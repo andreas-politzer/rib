@@ -65,6 +65,11 @@ For Claude Desktop, add this to `claude_desktop_config.json` (use your own absol
 
 Restart the client. Then ask for a project in plain words, for example: "I want to start a coding project with matplotlib. Set it up with Rib." The draft appears in the app's **Inbox**. You review it and decide.
 
+## Good to know
+
+- **VS Code and VSCodium show a Welcome tab** in the window Rib opens. The first `Cmd+W` closes only that tab and the second closes the window, which can look like two windows. It is one window. To get rid of the tab, untick "Show welcome page on startup" on the Welcome page.
+- Rib opens your apps in a fixed order: Finder, editor, terminal last, so the terminal ends up in front. On a single screen the windows lie on top of each other; macOS decides where they go.
+
 ## Safety rules
 
 - No tool for chats creates anything. Drafts are forms, nothing else.
