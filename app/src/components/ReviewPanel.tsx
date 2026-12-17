@@ -5,7 +5,8 @@ import type { Language, ReviewItem, ReviewResponse } from "../types/contract";
 import { FileTree } from "./FileTree";
 
 interface ReviewPanelProps {
-  review: ReviewResponse;
+  review: ReviewResponse | null;
+  emptyReason?: string | null;
   lang: Language;
   isLocked: boolean;
   onRemoveFolder: (folder: string) => void;
@@ -15,6 +16,7 @@ interface ReviewPanelProps {
 
 export function ReviewPanel({
   review,
+  emptyReason,
   lang,
   isLocked,
   onRemoveFolder,
@@ -23,9 +25,10 @@ export function ReviewPanel({
 }: ReviewPanelProps) {
   const [treeExpanded, setTreeExpanded] = useState(false);
 
-  const blockingItemObj: ReviewItem | undefined = review.blocking_item
-    ? review.items.find((i) => i.id === review.blocking_item)
-    : undefined;
+  const blockingItemObj: ReviewItem | undefined =
+    review && review.blocking_item
+      ? review.items.find((i) => i.id === review.blocking_item)
+      : undefined;
 
   const blockingText = blockingItemObj
     ? tEngine(
@@ -34,7 +37,7 @@ export function ReviewPanel({
         lang,
         blockingItemObj.detail
       )
-    : review.blocking_message;
+    : review?.blocking_message ?? null;
 
   return (
     <aside className="panel review-panel">
@@ -48,8 +51,13 @@ export function ReviewPanel({
       </div>
 
       <div className="review-scroll-body">
-        <div className="review-list">
-          {review.items.map((item) => {
+        {!review ? (
+          <div className="review-empty-state">
+            {emptyReason || getUiText("review.emptyPrompt", lang)}
+          </div>
+        ) : (
+          <div className="review-list">
+            {review.items.map((item) => {
             const label = tLabel(item.id, lang, item.label);
             const detail = tEngine(item.key, item.params, lang, item.detail);
             const isHighlighted = Boolean(item.highlight);
@@ -161,11 +169,12 @@ export function ReviewPanel({
               </div>
             );
           })}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="review-footer">
-        {!review.can_generate && blockingText && (
+        {review && !review.can_generate && blockingText && (
           <div className="blocking-banner" role="alert">
             <strong>{getUiText("review.blockedPrefix", lang)}</strong>{" "}
             {blockingText}
@@ -183,7 +192,7 @@ export function ReviewPanel({
           <button
             type="button"
             className="btn-primary generate-btn"
-            disabled={!review.can_generate}
+            disabled={!review || !review.can_generate}
             onClick={onGenerate}
           >
             {getUiText("review.generateBtn", lang)}

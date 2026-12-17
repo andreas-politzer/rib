@@ -60,6 +60,9 @@ export function SettingsModal({
               <input
                 type="text"
                 className="input mono-inline"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
                 value={projectRoot}
                 onChange={(e) => setProjectRoot(e.target.value)}
               />

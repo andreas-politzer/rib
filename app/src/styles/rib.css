@@ -911,6 +911,16 @@ body,
   padding-right: 2px;
 }
 
+.review-empty-state {
+  padding: 20px 16px;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(190, 222, 255, 0.34);
+  background: var(--row-bg);
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
 .review-list {
   display: flex;
   flex-direction: column;

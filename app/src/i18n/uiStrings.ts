@@ -94,6 +94,7 @@ export const uiStrings = {
 
     "review.title": "Review & Confirm",
     "review.subtitle": "Nothing happens until you click Generate.",
+    "review.emptyPrompt": "Enter a project name to see the review.",
     "review.filetreeExpand": "Show file tree",
     "review.filetreeCollapse": "Hide file tree",
     "review.runtime": "Runtime",
@@ -255,6 +256,7 @@ export const uiStrings = {
 
     "review.title": "Bestätigungsseite",
     "review.subtitle": "Nichts passiert vor deinem Klick auf Projekt erzeugen.",
+    "review.emptyPrompt": "Gib einen Projektnamen ein, um die Prüfung zu sehen.",
     "review.filetreeExpand": "Dateibaum zeigen",
     "review.filetreeCollapse": "Dateibaum ausblenden",
     "review.runtime": "Runtime",

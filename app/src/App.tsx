@@ -153,10 +153,9 @@ export function App() {
   const [mockScenario, setMockScenario] = useState<MockScenario>("ok");
   const [mockRunMode, setMockRunMode] = useState<MockRunMode>("success");
 
-  // Live review response in Tauri mode
-  const [liveReview, setLiveReview] = useState<ReviewResponse>(() =>
-    getMockCheckDraft("ok")
-  );
+  // Live review response in Tauri mode (null = neutral empty state, never stale)
+  const [liveReview, setLiveReview] = useState<ReviewResponse | null>(null);
+  const [liveReviewError, setLiveReviewError] = useState<string | null>(null);
 
   // Run & bottom console drawer state
   const [consoleExpanded, setConsoleExpanded] = useState(false);
@@ -188,10 +187,12 @@ export function App() {
     );
   }, [normalizedParent, normalizedRoot]);
 
-  const review = useMemo(
-    () => (liveTauri ? liveReview : getMockCheckDraft(mockScenario)),
-    [liveTauri, liveReview, mockScenario]
-  );
+  const review = useMemo(() => {
+    if (!draft.project_name.trim()) {
+      return null;
+    }
+    return liveTauri ? liveReview : getMockCheckDraft(mockScenario);
+  }, [draft.project_name, liveTauri, liveReview, mockScenario]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -323,6 +324,11 @@ export function App() {
   // Contract D2: re-run immediately whenever reviewRefreshNonce bumps (e.g. "Back to review")
   useEffect(() => {
     if (!liveTauri || engineStopped || isDraftLocked) return;
+    if (!draft.project_name.trim()) {
+      setLiveReview(null);
+      setLiveReviewError(null);
+      return;
+    }
     const timer = window.setTimeout(() => {
       sendEngineRequest<ReviewResponse>("check_draft", {
         draft,
@@ -331,10 +337,14 @@ export function App() {
         .then((res) => {
           if (res && Array.isArray(res.items)) {
             setLiveReview(res);
+            setLiveReviewError(null);
           }
         })
-        .catch(() => {
-          // keep previous review if engine is busy
+        .catch((err) => {
+          // Never keep stale review items from a previous project when check_draft errors
+          setLiveReview(null);
+          const bErr = err as BridgeError;
+          setLiveReviewError(translateBridgeOrEngineError(bErr, lang));
         });
     }, 260);
     return () => window.clearTimeout(timer);
@@ -345,6 +355,7 @@ export function App() {
     draft,
     targetDir,
     reviewRefreshNonce,
+    lang,
   ]);
 
   const groupedPackages = useMemo(() => {
@@ -1220,6 +1231,9 @@ export function App() {
                     <input
                       type="text"
                       className="input"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={draft.project_name}
                       placeholder={getUiText("sec1.projectNamePlaceholder", lang)}
                       onChange={(e) => {
@@ -1279,6 +1293,9 @@ export function App() {
                       className={`input mono-inline ${
                         isOutsideRoot ? "is-input-error" : ""
                       }`}
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={parentDir}
                       onChange={(e) => setParentDir(e.target.value)}
                     />
@@ -1347,6 +1364,9 @@ export function App() {
                   <input
                     type="text"
                     className="input"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
                     maxLength={200}
                     value={draft.github.description}
                     placeholder={getUiText("sec1.descriptionPlaceholder", lang)}
@@ -1384,6 +1404,9 @@ export function App() {
                             ? "is-chat-updated"
                             : ""
                         }`}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
                         rows={2}
                         maxLength={2000}
                         value={draft.readme_intro}
@@ -1406,6 +1429,9 @@ export function App() {
                     <input
                       type="text"
                       className="input mono-inline"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={folderInput}
                       placeholder={getUiText("sec1.foldersPlaceholder", lang)}
                       onChange={(e) => setFolderInput(e.target.value)}
@@ -1556,6 +1582,9 @@ export function App() {
                   <input
                     type="search"
                     className="input pkg-search-inline"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={pkgSearch}
                     placeholder={getUiText("sec3.searchPlaceholder", lang)}
                     onChange={(e) => setPkgSearch(e.target.value)}
@@ -1637,6 +1666,9 @@ export function App() {
                       className={`input mono-inline ${
                         extraPkgError ? "is-input-error" : ""
                       }`}
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={extraPkgInput}
                       placeholder={getUiText("sec3.addExtraPlaceholder", lang)}
                       onChange={(e) => {
@@ -1745,6 +1777,9 @@ export function App() {
                         <input
                           type="text"
                           className="input mono-inline"
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck={false}
                           value={draft.github.repo_name}
                           onChange={(e) =>
                             setDraft((prev) => ({
@@ -1930,6 +1965,11 @@ export function App() {
 
         <ReviewPanel
           review={review}
+          emptyReason={
+            !draft.project_name.trim()
+              ? getUiText("review.emptyPrompt", lang)
+              : liveReviewError
+          }
           lang={lang}
           isLocked={isDraftLocked}
           onRemoveFolder={handleRemoveFolder}
