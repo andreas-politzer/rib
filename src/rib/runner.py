@@ -56,6 +56,14 @@ GITHUB_STEPS = frozenset({"create_github_repo", "push_initial_commit"})
 ALWAYS_DEV = ("pytest", "ruff", "ty")
 GITHUB_LICENSE_KEYS = {"Apache-2.0": "apache-2.0", "GPL-3.0": "gpl-3.0"}
 OPEN_ORDER = ["docker", "finder", "editor", "warp"]
+# The editor's own command line program. `open -a` wakes an editor that runs without
+# windows and makes it open an extra Welcome window next to the project, the same
+# way `code .` does not.
+EDITOR_CLI = {
+    "codium": ("VSCodium.app", "codium"),
+    "code": ("Visual Studio Code.app", "code"),
+    "cursor": ("Cursor.app", "cursor"),
+}
 EDITOR_APP_NAMES = {
     "codium": "VSCodium",
     "code": "Visual Studio Code",
@@ -457,14 +465,33 @@ class Runner:
             if app == "warp":
                 argv = ["open", "-a", "Warp", str(target)]
             elif app == "editor":
-                name = EDITOR_APP_NAMES.get(self.settings["editor"], "VSCodium")
-                argv = ["open", "-a", name, str(target)]
+                program = editor_cli(self.settings["editor"])
+                if program is not None:
+                    argv = [str(program), str(target)]
+                else:
+                    name = EDITOR_APP_NAMES.get(self.settings["editor"], "VSCodium")
+                    argv = ["open", "-a", name, str(target)]
             elif app == "finder":
                 argv = ["open", str(target)]
             else:
                 argv = ["open", "-a", "Docker"]
             if not self._run("open_apps", argv, target, timeout=30).ok:
                 self.warnings.append(f"The app '{app}' could not be opened.")
+
+
+def editor_cli(editor: str, app_dirs: list[Path] | None = None) -> Path | None:
+    """The command line program of the editor, if its app is installed."""
+    entry = EDITOR_CLI.get(editor)
+    if entry is None:
+        return None
+    folders = app_dirs or [Path("/Applications"), Path.home() / "Applications"]
+    for folder in folders:
+        program = (
+            folder / entry[0] / "Contents" / "Resources" / "app" / "bin" / entry[1]
+        )
+        if program.exists():
+            return program
+    return None
 
 
 def _step_failed(step: str, result: CommandResult) -> RibError:
