@@ -62,13 +62,21 @@ def _with_revision(
     return [{**preset, "revision": template_revision} for preset in presets]
 
 
+DEFAULT_PYTHON = "3.12"
+
+
+def _default_python(versions: list[str]) -> str:
+    """The template default if it is offered, otherwise the first entry."""
+    return DEFAULT_PYTHON if DEFAULT_PYTHON in versions else versions[0]
+
+
 def options_for_app(settings: dict[str, Any], template_revision: str) -> dict[str, Any]:
     """Answer to `get_options` (contract part B). Texts are `{en, de}`."""
     data = copy.deepcopy(_data())
     return {
         "defaults": {
             "target_parent": settings["project_root"],
-            "python_version": settings["python_versions"][0],
+            "python_version": _default_python(settings["python_versions"]),
         },
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,

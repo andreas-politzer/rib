@@ -33,7 +33,7 @@ def default_settings() -> dict[str, Any]:
         "project_root": "~/Developer",
         "editor": "codium",
         "default_apps": ["warp", "editor", "finder"],
-        "python_versions": ["3.12", "3.13"],
+        "python_versions": ["3.11", "3.12", "3.13", "3.14"],
         "language": "en",
     }
 
