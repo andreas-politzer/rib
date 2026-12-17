@@ -20,26 +20,60 @@ from .settings import load_settings
 STATUS_MARK = {"ok": "ok     ", "warning": "warning", "error": "ERROR  "}
 
 
+def run_inbox(engine: Engine, *, out: TextIO) -> int:
+    drafts = engine.store.list_inbox()
+    if not drafts:
+        print("The inbox is empty.", file=out)
+        return 0
+    for entry in drafts:
+        changed = ", ".join(entry["changed_fields"]) or "-"
+        print(
+            f"{entry['draft_id']}  {entry['project_name']}  "
+            f"(revision {entry['revision']}, from {entry['source']}, "
+            f"{entry['updated_at']}, changed: {changed})",
+            file=out,
+        )
+    return 0
+
+
 def run_new(
     engine: Engine,
-    draft_file: Path,
+    source: str,
     target: Path | None,
     *,
     assume_yes: bool,
     out: TextIO,
     ask: Callable[[str], str],
 ) -> int:
-    try:
-        raw = json.loads(draft_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        print(f"Cannot read the draft file: {error}", file=out)
-        return 2
-    try:
-        opened = engine.store.open_draft(raw, source="app")
-    except RibError as error:
-        print(f"The draft is not valid: {error.message} {error.details}", file=out)
-        return 2
-    draft_id = opened["draft_id"]
+    """`source` is a draft file, or the id of a draft in the inbox (from a chat)."""
+    draft_file = Path(source).expanduser()
+    created_here = draft_file.is_file()
+    if created_here:
+        try:
+            raw = json.loads(draft_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            print(f"Cannot read the draft file: {error}", file=out)
+            return 2
+        try:
+            draft_id = engine.store.open_draft(raw, source="app")["draft_id"]
+        except RibError as error:
+            print(f"The draft is not valid: {error.message} {error.details}", file=out)
+            return 2
+    else:
+        draft_id = source
+        try:
+            if engine.store.get(draft_id)["status"] != "open":
+                print("That draft is not open any more.", file=out)
+                return 2
+        except RibError:
+            print("Neither a file nor a draft in the inbox: " + source[:60], file=out)
+            return 2
+
+    def leave() -> None:
+        # A draft we made from a file goes away; one from a chat stays in the inbox.
+        if created_here:
+            engine.store.discard(draft_id)
+
     draft = engine.store.get(draft_id)["draft"]
     if target is None:
         root = Path(load_settings(engine.settings_path)["project_root"]).expanduser()
@@ -49,7 +83,7 @@ def run_new(
     review = _call(engine, "check_draft", draft=draft, target_dir=str(target))
     if review.get("type") == "error":
         print(f"Review failed: {review['message']}", file=out)
-        engine.store.discard(draft_id)
+        leave()
         return 2
     print(f"Review for {display_path(target)}", file=out)
     for item in review["items"]:
@@ -59,11 +93,11 @@ def run_new(
         )
     if not review["can_generate"]:
         print(f"Blocked: {review['blocking_message']}", file=out)
-        engine.store.discard(draft_id)
+        leave()
         return 1
     if not assume_yes and ask("Generate this project? [y/N] ").strip().lower() != "y":
         print("Nothing was created.", file=out)
-        engine.store.discard(draft_id)
+        leave()
         return 1
 
     def show(line: dict[str, Any]) -> None:

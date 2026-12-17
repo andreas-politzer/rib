@@ -1,7 +1,7 @@
 import io
 import json
 
-from rib.newcmd import run_new, run_resume
+from rib.newcmd import run_inbox, run_new, run_resume
 
 DRAFT = {
     "ecosystem": "python",
@@ -20,7 +20,9 @@ def write_draft(tmp_path, draft=DRAFT):
 
 def new(engine, path, *, yes=False, answer="y", target=None):
     out = io.StringIO()
-    code = run_new(engine, path, target, assume_yes=yes, out=out, ask=lambda _: answer)
+    code = run_new(
+        engine, str(path), target, assume_yes=yes, out=out, ask=lambda _: answer
+    )
     return code, out.getvalue()
 
 
@@ -54,6 +56,10 @@ def test_invalid_draft_file(engine, tmp_path):
     code, text = new(engine, write_draft(tmp_path, {"ecosystem": "python"}))
     assert code == 2 and "not valid" in text
     code, text = new(engine, tmp_path / "missing.json")
+    assert code == 2 and "Neither a file nor a draft" in text
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json")
+    code, text = new(engine, broken)
     assert code == 2 and "Cannot read" in text
 
 
@@ -78,3 +84,41 @@ def test_the_example_drafts_are_valid():
     for name in ("draft-local.json", "draft-github.json"):
         raw = json.loads((Path("examples") / name).read_text(encoding="utf-8"))
         validate_draft(raw, catalog_ids={"httpx"})
+
+
+def chat_draft(engine):
+    return engine.store.open_draft(DRAFT, source="chat")["draft_id"]
+
+
+def test_inbox_lists_open_drafts(engine):
+    out = io.StringIO()
+    assert run_inbox(engine, out=out) == 0 and "empty" in out.getvalue()
+    draft_id = chat_draft(engine)
+    out = io.StringIO()
+    run_inbox(engine, out=out)
+    assert draft_id in out.getvalue() and "Mein Tool" in out.getvalue()
+    assert "from chat" in out.getvalue()
+
+
+def test_a_draft_from_the_inbox_can_be_created(engine, root):
+    draft_id = chat_draft(engine)
+    out = io.StringIO()
+    code = run_new(engine, draft_id, None, assume_yes=False, out=out, ask=lambda _: "y")
+    assert code == 0 and (root / "mein-tool" / "pyproject.toml").exists()
+    assert engine.store.get(draft_id)["status"] == "completed"
+
+
+def test_saying_no_keeps_a_chat_draft_in_the_inbox(engine, root):
+    draft_id = chat_draft(engine)
+    out = io.StringIO()
+    code = run_new(engine, draft_id, None, assume_yes=False, out=out, ask=lambda _: "n")
+    assert code == 1 and not (root / "mein-tool").exists()
+    assert [d["draft_id"] for d in engine.store.list_inbox()] == [draft_id]
+
+
+def test_a_finished_draft_cannot_be_started_again(engine, root):
+    draft_id = chat_draft(engine)
+    run_new(engine, draft_id, None, assume_yes=True, out=io.StringIO(), ask=input)
+    out = io.StringIO()
+    code = run_new(engine, draft_id, None, assume_yes=True, out=out, ask=input)
+    assert code == 2 and "not open any more" in out.getvalue()

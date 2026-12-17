@@ -91,5 +91,17 @@ def options_for_app(settings: dict[str, Any], template_revision: str) -> dict[st
 def options_for_model(
     settings: dict[str, Any], template_revision: str
 ) -> dict[str, Any]:
-    """Answer to `get_template_options` (contract part A). Plain English texts."""
-    return _english(options_for_app(settings, template_revision))
+    """Answer to `get_template_options` (contract part A). Plain English texts.
+
+    The model never sees paths from this machine: no project root, no home folder.
+    """
+    data = _english(options_for_app(settings, template_revision))
+    return {
+        "python_versions": list(settings["python_versions"]),
+        "python_default": data["defaults"]["python_version"],
+        "catalog": data["catalog"],
+        "presets": data["presets"],
+        "always_included": data["always_included"],
+        "limits": data["limits"],
+        "template_revision": template_revision,
+    }
