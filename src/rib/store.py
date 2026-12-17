@@ -104,6 +104,15 @@ class DraftStore:
         checked = validate_draft(
             draft, catalog_ids=self.catalog_ids, preset_ids=self.preset_ids
         )
+        if source == "chat" and checked["extra_packages"]:
+            raise RibError(
+                "invalid_draft",
+                "extra_packages: can only be set in the app",
+                {
+                    "field": "extra_packages",
+                    "reason": "can only be set in the app; use suggested_extra_packages",
+                },
+            )
         warnings = [
             f"Package '{name}' is not in the catalog and stays inactive."
             for name in checked["suggested_extra_packages"]
@@ -147,6 +156,12 @@ class DraftStore:
                         {"current_revision": record["revision"]},
                         {"current_draft": record["draft"]},
                     )
+                if source == "chat":
+                    # Packages the person approved in the app survive a chat update.
+                    checked = {
+                        **checked,
+                        "extra_packages": record["draft"].get("extra_packages", []),
+                    }
                 record.update(
                     revision=record["revision"] + 1,
                     source=source,

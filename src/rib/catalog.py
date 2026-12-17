@@ -44,6 +44,7 @@ def limits() -> dict[str, Any]:
         "description_max": draft_rules.MAX_DESCRIPTION,
         "catalog_packages_max": draft_rules.MAX_CATALOG_PACKAGES,
         "suggested_extra_packages_max": draft_rules.MAX_EXTRA_PACKAGES,
+        "extra_packages_max": draft_rules.MAX_ACTIVE_EXTRA,
         "folders_max": draft_rules.MAX_FOLDERS,
         "folders_depth_max": draft_rules.MAX_FOLDER_DEPTH,
     }

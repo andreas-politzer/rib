@@ -26,6 +26,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `template_options` | Objekt | ja | siehe unten | |
 | `catalog_packages` | Liste von IDs | nein | `[]` | nur IDs aus dem Katalog, bis 50 |
 | `suggested_extra_packages` | Liste von Texten | nein | `[]` | bis 10, immer inaktiv, keine URLs, kein `git+`, kein `--` |
+| `extra_packages` | Liste von Texten | nein | `[]` | **nur aus der App**, bis 20, aktiv: wird als Laufzeitpaket installiert. Jeder Name von PyPI, auch mit Version oder Extras (`rich>=13`, `uvicorn[standard]`). Keine URLs, kein `git+`, kein `--`, keine Leerzeichen, keine Doppelten (Groß-/Kleinschreibung und `_` gegen `-` zählen als gleich) |
 | `folders` | Liste von Pfaden | nein | `[]` | **vorläufig**, siehe Abschnitt 1.2 |
 | `github` | Objekt | ja | siehe unten | |
 | `docker_push` | Wahrheitswert | nein | `false` | nur mit `template_options.dockerfile` und `github.create` |
@@ -61,6 +62,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 
 - `docker_push = true` verlangt `template_options.dockerfile = true` und `github.create = true`, sonst `invalid_draft`.
 - `github.visibility = "public"` verlangt `github.license`.
+- `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
 - Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, Pfade oder Befehle.
 
 ## 2. Statusobjekte
@@ -221,7 +223,7 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 | `target` | Zielpfad, frei oder belegt |
 | `template` | Commit-Hash der Vorlage; Hinweis, falls ein Rezept von einer älteren Revision stammt |
 | `filetree` | Dateibaum, aufklappbar. Das Frontend fragt mit Verzögerung beim Tippen, die Engine rechnet im Temp-Ordner |
-| `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev` |
+| `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev`, dazu `extra` (Pakete außerhalb des Katalogs, nur wenn vorhanden). Status `warning` mit Schlüssel `packages.count_extra` (Parameter `count`, `outside`), sobald `extra_packages` nicht leer ist, sonst `ok` |
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |
 | `git` | `git init`, ein Commit; Prüfung von `user.name` und `user.email` |
 | `github` | Name, Sichtbarkeit, Lizenz, Push. Bei `public` eigene hervorgehobene Zeile |
@@ -304,3 +306,52 @@ Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je 
 - Der MCP (Teil A) liefert dem Modell dieselben Daten nur auf Englisch als einfache Texte.
 - Der Hauptknopf heißt `Generate` (Englisch) und `Projekt erzeugen` (Deutsch). Er löst sofort die Erzeugung aus, deshalb steht auf der Bestätigungsseite alles Wichtige direkt darüber.
 - Nicht übersetzt werden: Paketnamen, Programmausgaben (`output`), Pfade und alles, was der Nutzer selbst schreibt (Projektname, README-Einschub, Beschreibung).
+
+## 11. Brücke (Tauri, Rust-Seite)
+
+Die Brücke verbindet die Oberfläche mit der Engine. Sie reicht Zeilen weiter und entscheidet nichts. Alle Regeln der Engine bleiben in der Engine. Das Frontend spricht nie direkt mit einem Prozess und kennt keinen Dateipfad der Engine.
+
+### 11.1 Prozess
+
+- Die Brücke startet **einen** langlebigen Kindprozess: `uv run --directory <Rib-Ordner> rib engine`. Der Rib-Ordner ist standardmäßig `~/Developer/rib`, überschreibbar mit der Umgebungsvariable `RIB_REPO`. Später ersetzt ein mitgelieferter Sidecar diesen Aufruf, die Zeilenprotokoll-Schnittstelle bleibt gleich.
+- Der Befehl ist in der Brücke **fest** eingebaut. Das Frontend kann weder Programm noch Argumente angeben.
+- Eine App aus dem Finder erbt nicht den PATH der Shell. Die Brücke sucht `uv` in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` und `~/.cargo/bin`. Wird es nicht gefunden, meldet sie `engine_not_found` (11.4), nicht einen Absturz.
+- Start beim Öffnen der App, nicht erst bei der ersten Anfrage. Die Brücke wartet nicht auf eine Begrüßung der Engine: die erste Anfrage darf sofort geschrieben werden.
+- Standardausgabe der Engine wird zeilenweise gelesen, jede Zeile ist ein JSON-Objekt (Abschnitt 5.2). Die Fehlerausgabe (`stderr`) der Engine wird **nur ins Protokoll der App geschrieben** und nie in der Oberfläche gezeigt. Sie enthält höchstens den Typ eines internen Fehlers.
+
+### 11.2 Anfragen und Ereignisse
+
+- Befehl `engine_request(message)`: schreibt `message` als **eine** JSON-Zeile (mit `\n`) an die Engine. Eine Zeile ist höchstens 1.000.000 Byte lang (wie in der Engine). Längere Nachrichten lehnt die Brücke selbst ab (`request_too_large`), ohne etwas zu senden.
+- Die Brücke prüft den Inhalt der Nachricht nicht, nur dass sie ein Objekt mit `v` und `id` ist. Die `id` vergibt das Frontend (Text, eindeutig je Anfrage, zum Beispiel ein Zähler).
+- Jede Zeile der Engine wird unverändert als Ereignis `engine-event` ans Frontend gegeben. Das Frontend ordnet sie über `id` der Anfrage zu. `progress` und `output` kommen live, **genau ein** `result` oder `error` beendet eine Anfrage (Abschnitt 5.2).
+- Mehrere Anfragen dürfen gleichzeitig offen sein, aber `generate` und `resume` laufen nur eine zugleich (die Engine lehnt eine zweite über den Entwurfsstatus ab). Die Brücke serialisiert nichts.
+
+### 11.3 Ende und Neustart
+
+- Schließt der Nutzer die App, schließt die Brücke die Standardeingabe der Engine und wartet bis zu 3 Sekunden. Danach beendet sie den Prozess. Läuft gerade eine Erzeugung, fragt das Frontend vorher nach. Wird sie trotzdem unterbrochen, bleibt der Lauf im Entwurf als fortsetzbar gespeichert (`resume`, Abschnitt 5.4).
+- Stirbt die Engine von selbst, schickt die Brücke das Ereignis `engine-exited` mit `code`. Alle offenen Anfragen bekommen ein `error` mit dem Code `engine_exited` (11.4). Die Oberfläche zeigt "Engine gestoppt" mit einem Knopf zum Neustart (`engine_restart`). Die Brücke startet **nicht** von selbst neu, damit ein Absturz nicht in einer Schleife endet.
+
+### 11.4 Fehler der Brücke
+
+Sie haben dieselbe Form wie Fehler der Engine (`type: "error"`, `id`, `code`, `message`, `details`), kommen aber von der Brücke und stehen deshalb nicht in Abschnitt 7. Ihre Texte (EN und DE) pflegt das Frontend in den eigenen Oberflächentexten, nicht in `messages.json`, denn diese Datei gehört der Engine und ihr Test erzwingt, dass sie genau die Codes aus Abschnitt 7 enthält.
+
+| Code | Bedeutung |
+|---|---|
+| `engine_not_found` | `uv` oder der Rib-Ordner nicht gefunden, `details.path` nennt den gesuchten Ort (mit `~`) |
+| `engine_exited` | die Engine ist beendet, `details.exit_code` |
+| `request_too_large` | die Nachricht ist länger als 1.000.000 Byte |
+| `engine_not_ready` | der Prozess läuft noch nicht (nur in den ersten Augenblicken nach dem Start) |
+
+### 11.5 Ordnerwahl
+
+Das Frontend ruft den Ordnerdialog von Tauri auf (nur Ordner, ein Eintrag). Der gewählte Pfad geht als Text in `target_dir` oder `project_root`. Die Brücke prüft ihn nicht, das macht die Engine (`check_target`, `invalid_settings`). Im Browser-Modus (ohne Tauri) ist der Dialog gesperrt.
+
+### 11.6 Neue Chat-Entwürfe sehen
+
+Das MCP legt Entwürfe als Dateien ab, die Engine sendet kein Ereignis dazu. Das Frontend fragt deshalb mit `list_inbox` nach: alle **3 Sekunden**, solange das Fenster sichtbar ist und keine Erzeugung läuft, und sofort, wenn das Fenster den Fokus bekommt. Ein höherer Zähler im Reiter "Inbox" genügt als Hinweis, die App öffnet nie von selbst einen Entwurf. Später kann die Brücke den Entwurfsordner überwachen und `inbox-changed` senden, das Frontend behandelt beides gleich.
+
+### 11.7 Sicherheit
+
+- Die Rechte der App (Tauri-Capabilities) erlauben genau: die Befehle `engine_request` und `engine_restart` sowie den Ordnerdialog. Kein allgemeiner Shell-Zugriff, kein Dateizugriff aus dem Frontend, kein Netzwerk.
+- Die Oberfläche lädt keine Inhalte von außen (keine Schriften, Bilder oder Skripte aus dem Netz) und zeigt Texte nie als HTML.
+- Zugangsdaten gehen nie durch die Brücke. Maskierte Ausgabe (`[hidden]`) wird nicht verändert und nicht zusätzlich gefiltert.

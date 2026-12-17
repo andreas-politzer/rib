@@ -371,6 +371,7 @@
         "description_max": 200,
         "catalog_packages_max": 50,
         "suggested_extra_packages_max": 10,
+        "extra_packages_max": 20,
         "folders_max": 20,
         "folders_depth_max": 3
       }
@@ -1008,6 +1009,7 @@
         "description_max": 200,
         "catalog_packages_max": 50,
         "suggested_extra_packages_max": 10,
+        "extra_packages_max": 20,
         "folders_max": 20,
         "folders_depth_max": 3
       },

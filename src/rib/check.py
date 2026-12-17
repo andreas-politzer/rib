@@ -164,6 +164,17 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
         "dev": dev,
         "inactive_suggestions": list(draft["suggested_extra_packages"]),
     }
+    outside = draft["extra_packages"]
+    if outside:
+        extra["extra"] = list(outside)
+        return _item(
+            "packages",
+            "warning",
+            "packages.count_extra",
+            extra,
+            count=len(chosen) + len(outside),
+            outside=len(outside),
+        )
     return _item("packages", "ok", "packages.count", extra, count=len(chosen))
 
 

@@ -81,7 +81,8 @@ def open_draft(engine, **overrides):
         "apps_to_open": ["finder"],
     }
     draft.update(overrides)
-    return engine.store.open_draft(draft)["draft_id"]
+    source = "app" if draft.get("extra_packages") else "chat"
+    return engine.store.open_draft(draft, source=source)["draft_id"]
 
 
 def run(engine, kind, draft_id, root, request_id="g1", **fields):

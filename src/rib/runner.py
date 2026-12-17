@@ -353,6 +353,7 @@ class Runner:
             dict.fromkeys([*ALWAYS_DEV, *(p for p in chosen if kinds[p] == "dev")])
         )
         runtime = [p for p in chosen if kinds[p] == "runtime"]
+        runtime += draft["extra_packages"]
         self._must("install_packages", ["uv", "add", "--dev", *dev], target)
         if runtime:
             self._must("install_packages", ["uv", "add", *runtime], target)

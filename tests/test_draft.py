@@ -31,6 +31,7 @@ def test_minimal_draft_gets_all_defaults():
         },
         "catalog_packages": [],
         "suggested_extra_packages": [],
+        "extra_packages": [],
         "folders": [],
         "github": {"create": False},
         "docker_push": False,

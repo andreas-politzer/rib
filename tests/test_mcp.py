@@ -100,7 +100,7 @@ def test_nothing_about_this_machine_reaches_the_model(server, tmp_path):
 def test_schema_has_the_same_fields_and_limits_as_the_rules():
     schema = draft_schema(["pandas"], ["data-analysis"], ["3.12", "3.13"])
     props = schema["properties"]
-    assert set(props) == rules.TOP_LEVEL_FIELDS
+    assert set(props) == rules.TOP_LEVEL_FIELDS - rules.APP_ONLY_FIELDS
     assert set(props["template_options"]["properties"]) == rules.TEMPLATE_FIELDS
     assert set(props["github"]["properties"]) == rules.GITHUB_FIELDS
     assert set(schema["required"]) == {

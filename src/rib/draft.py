@@ -18,6 +18,7 @@ MAX_DESCRIPTION = 200
 MAX_ITEM_TEXT = 100
 MAX_CATALOG_PACKAGES = 50
 MAX_EXTRA_PACKAGES = 10
+MAX_ACTIVE_EXTRA = 20
 MAX_FOLDERS = 20
 MAX_FOLDER_DEPTH = 3
 
@@ -30,12 +31,15 @@ TOP_LEVEL_FIELDS = frozenset(
         "template_options",
         "catalog_packages",
         "suggested_extra_packages",
+        "extra_packages",
         "folders",
         "github",
         "docker_push",
         "apps_to_open",
     }
 )
+# Only a person in the app may set these. A chat can suggest packages, never activate them.
+APP_ONLY_FIELDS = frozenset({"extra_packages"})
 TEMPLATE_FIELDS = frozenset({"python_version", "ci", "dockerfile", "agents_md"})
 GITHUB_FIELDS = frozenset(
     {"create", "repo_name", "visibility", "license", "description", "push"}
@@ -156,8 +160,11 @@ def _catalog_packages(value: Any, catalog_ids: Collection[str] | None) -> list[s
     return ids
 
 
-def _extra_packages(value: Any) -> list[str]:
-    items = _string_list(value, "suggested_extra_packages", MAX_EXTRA_PACKAGES)
+def _extra_packages(
+    value: Any, field: str = "suggested_extra_packages", limit: int = MAX_EXTRA_PACKAGES
+) -> list[str]:
+    items = _string_list(value, field, limit)
+    seen: set[str] = set()
     for item in items:
         if (
             "://" in item
@@ -165,11 +172,11 @@ def _extra_packages(value: Any) -> list[str]:
             or "--" in item
             or not _EXTRA_PACKAGE.match(item)
         ):
-            _fail(
-                "invalid_draft",
-                "suggested_extra_packages",
-                f"'{item}' is not a plain package name",
-            )
+            _fail("invalid_draft", field, f"'{item}' is not a plain package name")
+        base = re.split(r"[\[<>=!~]", item, maxsplit=1)[0].lower().replace("_", "-")
+        if field == "extra_packages" and base in seen:
+            _fail("invalid_draft", field, f"'{base}' is listed twice")
+        seen.add(base)
     return items
 
 
@@ -297,6 +304,9 @@ def validate_draft(
         ),
         "suggested_extra_packages": _extra_packages(
             draft.get("suggested_extra_packages")
+        ),
+        "extra_packages": _extra_packages(
+            draft.get("extra_packages"), "extra_packages", MAX_ACTIVE_EXTRA
         ),
         "folders": _folders(draft.get("folders")),
         "github": github,
