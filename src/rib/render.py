@@ -1,0 +1,153 @@
+"""Render the Copier template into a project folder.
+
+The template only renders files. It has no tasks, no migrations and no Jinja
+extensions, and Copier runs without `--trust`. Every command (uv, git, gh,
+docker) runs from the engine, never from the template.
+"""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from copier import run_copy
+
+from rib.catalog import DEFAULT_PYTHON
+from rib.errors import RibError
+from rib.names import Names
+
+# The template lives next to the source tree. Packaging (Tauri sidecar) will
+# need another lookup; until then `Engine` takes the directory as a parameter.
+DEFAULT_TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "template"
+
+# Licenses whose text the template itself carries. The others are written by
+# the engine from GitHub's license texts (see the runner).
+TEMPLATE_LICENSES = frozenset({"MIT"})
+
+STAGING_PREFIX = ".rib-staging-"
+
+
+def copier_answers(
+    draft: Mapping[str, Any],
+    names: Names,
+    *,
+    uv_build_range: str | None = None,
+    copyright_holder: str = "",
+    year: int | None = None,
+) -> dict[str, Any]:
+    """Map a validated draft to the answers of `template/copier.yml`."""
+    options = draft["template_options"]
+    github = draft["github"]
+    answers: dict[str, Any] = {
+        "project_name": draft["project_name"],
+        "slug": names.slug,
+        "package": names.package,
+        "description": github.get("description") or "",
+        "readme_intro": draft.get("readme_intro") or "",
+        "python_version": options.get("python_version") or DEFAULT_PYTHON,
+        "ci": bool(options.get("ci")),
+        "dockerfile": bool(options.get("dockerfile")),
+        "agents_md": bool(options.get("agents_md")),
+        "license": github.get("license") or "none",
+        "copyright_holder": copyright_holder,
+    }
+    if uv_build_range:
+        answers["uv_build_range"] = uv_build_range
+    if year is not None:
+        answers["year"] = str(year)
+    return answers
+
+
+def render_template(
+    template_dir: Path, destination: Path, answers: Mapping[str, Any]
+) -> None:
+    """Run Copier into `destination` (which must not exist yet)."""
+    try:
+        run_copy(
+            str(template_dir),
+            str(destination),
+            data=dict(answers),
+            defaults=True,
+            overwrite=False,
+            quiet=True,
+            unsafe=False,
+            cleanup_on_error=True,
+        )
+    except Exception as exc:  # Copier raises many error types.
+        raise RibError(
+            "step_failed",
+            "The project template could not be rendered.",
+            {"step": "create_project", "reason": str(exc)[:500]},
+        ) from exc
+
+
+def add_extra_folders(project_dir: Path, folders: list[str]) -> None:
+    """Create each extra folder with a `.gitkeep` (paths were validated)."""
+    for relative in folders:
+        folder = project_dir / relative
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / ".gitkeep").touch()
+
+
+def create_project_dir(
+    template_dir: Path,
+    target: Path,
+    answers: Mapping[str, Any],
+    folders: list[str],
+) -> None:
+    """Render into a staging folder, then move it to `target` in one step.
+
+    A failure never leaves a half-finished target behind, and an existing
+    target is never touched.
+    """
+    if target.exists() or target.is_symlink():
+        raise RibError(
+            "target_exists",
+            "The target folder already exists and is never overwritten.",
+            {"target": str(target)},
+        )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX, dir=target.parent))
+    try:
+        rendered = staging / "project"
+        render_template(template_dir, rendered, answers)
+        add_extra_folders(rendered, folders)
+        rendered.rename(target)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def preview_tree(
+    template_dir: Path,
+    draft: Mapping[str, Any],
+    names: Names,
+    *,
+    copyright_holder: str = "",
+) -> dict[str, Any]:
+    """The file tree the engine would create, rendered in a temp folder."""
+    answers = copier_answers(draft, names, copyright_holder=copyright_holder)
+    with tempfile.TemporaryDirectory(prefix="rib-preview-") as scratch:
+        root = Path(scratch) / names.folder
+        render_template(template_dir, root, answers)
+        add_extra_folders(root, list(draft.get("folders") or []))
+        license_key = answers["license"]
+        if license_key != "none" and license_key not in TEMPLATE_LICENSES:
+            (root / "LICENSE").touch()
+        return _tree(root, names.folder)
+
+
+def _tree(path: Path, name: str) -> dict[str, Any]:
+    children = sorted(path.iterdir(), key=lambda p: (not p.is_dir(), p.name))
+    return {
+        "name": name,
+        "type": "dir",
+        "children": [
+            _tree(child, child.name)
+            if child.is_dir()
+            else {"name": child.name, "type": "file"}
+            for child in children
+        ],
+    }

@@ -1,0 +1,45 @@
+# Rib project template (Copier). No tasks, no migrations, no Jinja extensions:
+# the template only renders files; every command runs from the Rib engine.
+_min_copier_version: "9.17.2"
+_subdirectory: project
+_templates_suffix: .jinja
+_exclude:
+  - ".DS_Store"
+  - "__pycache__"
+
+project_name:
+  type: str
+slug:
+  type: str
+package:
+  type: str
+description:
+  type: str
+  default: ""
+readme_intro:
+  type: str
+  default: ""
+python_version:
+  type: str
+  default: "3.12"
+uv_build_range:
+  type: str
+  default: ">=0.9.0,<0.20.0"
+ci:
+  type: bool
+  default: false
+dockerfile:
+  type: bool
+  default: false
+agents_md:
+  type: bool
+  default: false
+license:
+  type: str
+  default: "none"
+copyright_holder:
+  type: str
+  default: ""
+year:
+  type: str
+  default: "2026"

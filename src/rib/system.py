@@ -12,7 +12,9 @@ from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 
+from .errors import RibError
 from .names import Names
+from .render import DEFAULT_TEMPLATE_DIR, preview_tree
 
 APP_BUNDLES = {
     "warp": ("Warp.app",),
@@ -43,6 +45,7 @@ class SystemEnvironment:
         preset_revisions: Mapping[str, str] | None = None,
         run: Runner = subprocess.run,
         application_dirs: Collection[Path] | None = None,
+        template_dir: Path = DEFAULT_TEMPLATE_DIR,
     ) -> None:
         self.project_root = project_root
         self.catalog = catalog
@@ -52,6 +55,7 @@ class SystemEnvironment:
         self._template_revision = template_revision
         self._preset_revisions = dict(preset_revisions or {})
         self._run = run
+        self._template_dir = template_dir
         self._application_dirs = (
             tuple(application_dirs)
             if application_dirs is not None
@@ -87,7 +91,11 @@ class SystemEnvironment:
     def preview_tree(
         self, draft: dict[str, Any], names: Names
     ) -> dict[str, Any] | None:
-        return None  # Needs the Copier template, which does not exist yet.
+        try:
+            return preview_tree(self._template_dir, draft, names)
+        except (RibError, KeyError, TypeError, ValueError):
+            # The preview is optional: `check_draft` shows a warning instead.
+            return None
 
     def _git_config_value(self, key: str) -> bool:
         result = self._command(["git", "config", "--get", key])

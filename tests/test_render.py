@@ -1,0 +1,176 @@
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from rib.draft import validate_draft
+from rib.errors import RibError
+from rib.names import derive_names
+from rib.render import (
+    DEFAULT_TEMPLATE_DIR,
+    STAGING_PREFIX,
+    copier_answers,
+    create_project_dir,
+    preview_tree,
+)
+
+
+def make_draft(**overrides):
+    raw = {"ecosystem": "python", "project_name": "Mein Tool"}
+    raw.update(overrides)
+    return validate_draft(raw)
+
+
+def render(tmp_path, draft, *, holder="Max Muster"):
+    names = derive_names(draft["project_name"])
+    answers = copier_answers(draft, names, copyright_holder=holder, year=2026)
+    target = tmp_path / "Developer" / names.folder
+    create_project_dir(DEFAULT_TEMPLATE_DIR, target, answers, draft["folders"])
+    return target
+
+
+def files_in(root: Path) -> set[str]:
+    return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
+
+
+def test_template_is_inert():
+    text = (DEFAULT_TEMPLATE_DIR / "copier.yml").read_text()
+    for forbidden in ("_tasks", "_migrations", "_jinja_extensions"):
+        assert forbidden not in text
+
+
+def test_answers_follow_the_draft():
+    draft = make_draft(
+        readme_intro="Reads CSV.",
+        template_options={"python_version": "3.13", "ci": True},
+        github={"create": True, "visibility": "public", "license": "MIT"},
+    )
+    answers = copier_answers(draft, derive_names("Mein Tool"))
+    assert answers["slug"] == "mein-tool"
+    assert answers["package"] == "mein_tool"
+    assert answers["python_version"] == "3.13"
+    assert answers["ci"] is True
+    assert answers["dockerfile"] is False
+    assert answers["license"] == "MIT"
+    assert answers["readme_intro"] == "Reads CSV."
+
+
+def test_default_python_version_and_no_license():
+    answers = copier_answers(make_draft(), derive_names("Mein Tool"))
+    assert answers["python_version"] == "3.12"
+    assert answers["license"] == "none"
+
+
+def test_minimal_project(tmp_path):
+    target = render(tmp_path, make_draft())
+    assert files_in(target) == {
+        ".gitignore",
+        ".python-version",
+        "README.md",
+        "pyproject.toml",
+        "src/mein_tool/__init__.py",
+        "tests/test_smoke.py",
+    }
+    project = tomllib.loads((target / "pyproject.toml").read_text())
+    assert project["project"]["name"] == "mein-tool"
+    assert project["project"]["requires-python"] == ">=3.12"
+    assert project["project"]["scripts"] == {"mein-tool": "mein_tool:main"}
+    assert "license" not in project["project"]
+    assert (target / ".python-version").read_text() == "3.12\n"
+
+
+def test_all_options(tmp_path):
+    draft = make_draft(
+        template_options={"ci": True, "dockerfile": True, "agents_md": True},
+        folders=["data", "docs/notes"],
+        github={"create": True, "visibility": "public", "license": "MIT"},
+    )
+    target = render(tmp_path, draft)
+    assert {
+        ".github/workflows/ci.yml",
+        "Dockerfile",
+        ".dockerignore",
+        "AGENTS.md",
+        "LICENSE",
+        "data/.gitkeep",
+        "docs/notes/.gitkeep",
+    } <= files_in(target)
+    assert "Copyright (c) 2026 Max Muster" in (target / "LICENSE").read_text()
+    docker = (target / "Dockerfile").read_text()
+    assert "USER app" in docker
+    assert 'CMD ["mein-tool"]' in docker
+    assert "uv run ty check" in (target / ".github/workflows/ci.yml").read_text()
+
+
+def test_other_licenses_are_left_to_the_engine(tmp_path):
+    target = render(
+        tmp_path,
+        make_draft(
+            github={"create": True, "visibility": "public", "license": "GPL-3.0"}
+        ),
+    )
+    assert "LICENSE" not in files_in(target)
+    project = tomllib.loads((target / "pyproject.toml").read_text())
+    assert project["project"]["license"] == "GPL-3.0-only"
+
+
+def test_special_characters_stay_valid_toml(tmp_path):
+    draft = make_draft(github={"create": True, "description": 'Ein "Test" <tool> \\ x'})
+    target = render(tmp_path, draft)
+    project = tomllib.loads((target / "pyproject.toml").read_text())
+    assert project["project"]["description"] == 'Ein "Test" <tool> \\ x'
+
+
+def test_existing_target_is_never_touched(tmp_path):
+    draft = make_draft()
+    names = derive_names("Mein Tool")
+    target = tmp_path / names.folder
+    target.mkdir()
+    (target / "mine.txt").write_text("keep")
+    answers = copier_answers(draft, names)
+    with pytest.raises(RibError) as info:
+        create_project_dir(DEFAULT_TEMPLATE_DIR, target, answers, [])
+    assert info.value.code == "target_exists"
+    assert [p.name for p in target.iterdir()] == ["mine.txt"]
+
+
+def test_no_staging_folder_is_left_behind(tmp_path):
+    target = render(tmp_path, make_draft())
+    assert [p.name for p in target.parent.iterdir()] == [target.name]
+
+
+def test_failure_leaves_nothing_behind(tmp_path):
+    names = derive_names("Mein Tool")
+    target = tmp_path / names.folder
+    with pytest.raises(RibError) as info:
+        create_project_dir(tmp_path / "no-such-template", target, {}, [])
+    assert info.value.code == "step_failed"
+    assert info.value.details["step"] == "create_project"
+    assert not target.exists()
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(STAGING_PREFIX)]
+
+
+def test_preview_tree_matches_what_is_created(tmp_path):
+    draft = make_draft(
+        template_options={"ci": True},
+        folders=["data"],
+        github={"create": True, "visibility": "public", "license": "Apache-2.0"},
+    )
+    names = derive_names("Mein Tool")
+    tree = preview_tree(DEFAULT_TEMPLATE_DIR, draft, names)
+    assert tree["name"] == "mein-tool"
+
+    def collect(node, prefix=""):
+        out = set()
+        for child in node["children"]:
+            path = f"{prefix}{child['name']}"
+            if child["type"] == "dir":
+                out |= collect(child, path + "/")
+            else:
+                out.add(path)
+        return out
+
+    created = files_in(render(tmp_path, draft))
+    # The engine writes the LICENSE text for licenses the template does not carry.
+    assert collect(tree) == created | {"LICENSE"}
+    assert tree["children"][0]["type"] == "dir"  # Folders come first.

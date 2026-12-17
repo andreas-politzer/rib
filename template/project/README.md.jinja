@@ -1,0 +1,18 @@
+# {{ project_name }}
+
+{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% else %}A new Python project.{% endif %}
+
+## Getting started
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check .
+uv run ty check
+uv run {{ slug }}
+```
+{% if license != "none" %}
+## License
+
+{{ license }}
+{% endif %}

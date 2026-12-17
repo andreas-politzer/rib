@@ -1,0 +1,6 @@
+import {{ package }}
+
+
+def test_main_runs(capsys) -> None:
+    {{ package }}.main()
+    assert "{{ slug }}" in capsys.readouterr().out

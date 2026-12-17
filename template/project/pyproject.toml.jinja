@@ -1,0 +1,17 @@
+[project]
+name = "{{ slug }}"
+version = "0.1.0"
+description = {{ description | tojson }}
+readme = "README.md"
+requires-python = ">={{ python_version }}"
+dependencies = []
+{% if license == "MIT" %}license = "MIT"
+{% elif license == "Apache-2.0" %}license = "Apache-2.0"
+{% elif license == "GPL-3.0" %}license = "GPL-3.0-only"
+{% endif %}
+[project.scripts]
+{{ slug }} = "{{ package }}:main"
+
+[build-system]
+requires = ["uv_build{{ uv_build_range }}"]
+build-backend = "uv_build"

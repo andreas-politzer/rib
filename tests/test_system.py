@@ -82,4 +82,4 @@ def test_revisions_and_preview(tmp_path):
     assert env.template_revision() == "abc1234"
     assert env.preset_revision("p") == "old"
     assert env.preset_revision("nope") is None
-    assert env.preview_tree({}, None) is None
+    assert env.preview_tree({}, None) is None  # A broken draft gives no preview.
