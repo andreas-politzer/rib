@@ -214,7 +214,7 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |
 | `git` | `git init`, ein Commit; Prüfung von `user.name` und `user.email` |
 | `github` | Name, Sichtbarkeit, Lizenz, Push. Bei `public` eigene hervorgehobene Zeile |
-| `docker_image` | nur bei `docker_push`; Ziel `ghcr.io` |
+| `docker_image` | nur bei `docker_push`; Ziel `ghcr.io`; Status `error` (Schlüssel `docker_image.not_running`), wenn Docker nicht läuft |
 | `apps` | Programme, die danach geöffnet werden; fehlende als `warning` |
 
 ### 5.4 Ergebnis der Erzeugung (`result` auf `generate` und `resume`)
@@ -263,6 +263,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `target_outside_root` | Zielpfad liegt außerhalb der Projektwurzel |
 | `git_identity_missing` | `user.name` oder `user.email` fehlt |
 | `gh_not_authenticated` | `gh` nicht angemeldet |
+| `docker_not_running` | `docker_push` gewählt, aber Docker läuft nicht oder fehlt |
 | `repo_name_taken` | GitHub-Name schon vergeben |
 | `license_required` | öffentlich ohne Lizenz |
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |

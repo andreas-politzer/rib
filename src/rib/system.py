@@ -106,6 +106,12 @@ class SystemEnvironment:
         result = self._command(["gh", "auth", "status"])
         return result is not None and result.returncode == 0
 
+    def docker_running(self) -> bool:
+        # `docker info` needs the daemon, so it also fails when Docker is installed
+        # but not started. The check only runs when the draft asks for an image push.
+        result = self._command(["docker", "info", "--format", "{{.ServerVersion}}"])
+        return result is not None and result.returncode == 0
+
     def app_available(self, app: str) -> bool:
         if app == "finder":
             return True

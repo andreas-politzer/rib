@@ -16,6 +16,7 @@ class FakeEnv:
         self.preset_revisions = {"data-analysis": "rev-new"}
         self.git_ok = True
         self.gh_ok = True
+        self.docker_ok = True
         self.missing_apps: set[str] = set()
         self.tree = {
             "name": "mein-tool",
@@ -35,6 +36,9 @@ class FakeEnv:
 
     def gh_authenticated(self):
         return self.gh_ok
+
+    def docker_running(self):
+        return self.docker_ok
 
     def app_available(self, app):
         return app not in self.missing_apps
@@ -192,6 +196,21 @@ def test_docker_item_only_with_docker_push(env, root):
     }
     pushed = check_draft(draft, str(root / "mein-tool"), env)
     assert items_by_id(pushed)["docker_image"]["status"] == "ok"
+
+
+def test_docker_not_running_is_a_red_item_only_when_an_image_is_wanted(env, root):
+    env.docker_ok = False
+    plain = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
+    assert plain["can_generate"] is True
+    assert "docker_image" not in items_by_id(plain)
+    draft = {
+        "project_name": "Mein Tool",
+        "docker_push": True,
+        "template_options": {"dockerfile": True},
+        "github": {"create": True},
+    }
+    item = items_by_id(check_draft(draft, str(root / "mein-tool"), env))["docker_image"]
+    assert item["status"] == "error" and item["key"] == "docker_image.not_running"
 
 
 def test_old_recipe_revision_warns_but_does_not_block(env, root):

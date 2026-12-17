@@ -50,6 +50,8 @@ class Environment(Protocol):
 
     def gh_authenticated(self) -> bool: ...
 
+    def docker_running(self) -> bool: ...
+
     def app_available(self, app: str) -> bool: ...
 
     def preview_tree(
@@ -199,7 +201,9 @@ def _github_item(
     return _item("github", "ok", key, {"highlight": public}, repo=github["repo_name"])
 
 
-def _docker_item() -> dict[str, Any]:
+def _docker_item(env: Environment) -> dict[str, Any]:
+    if not env.docker_running():
+        return _item("docker_image", "error", "docker_image.not_running")
     return _item("docker_image", "ok", "docker_image.ok")
 
 
@@ -260,7 +264,7 @@ def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, 
         _github_item(draft, env, license_missing),
     ]
     if draft["docker_push"]:
-        items.append(_docker_item())
+        items.append(_docker_item(env))
     items.append(_apps_item(draft, env))
 
     blocking = next((item for item in items if item["status"] == "error"), None)

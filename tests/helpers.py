@@ -13,6 +13,7 @@ class FakeEnv:
         self.preset_ids = set()
         self.identity = True
         self.gh = True
+        self.docker = True
         self.apps = set(apps)
 
     def template_revision(self):
@@ -26,6 +27,9 @@ class FakeEnv:
 
     def gh_authenticated(self):
         return self.gh
+
+    def docker_running(self):
+        return self.docker
 
     def app_available(self, app):
         return app in self.apps

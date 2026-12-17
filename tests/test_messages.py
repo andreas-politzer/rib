@@ -44,6 +44,7 @@ def test_every_error_code_has_a_text():
         "target_outside_root",
         "git_identity_missing",
         "gh_not_authenticated",
+        "docker_not_running",
         "repo_name_taken",
         "license_required",
         "step_failed",

@@ -46,6 +46,13 @@ def test_gh_status_by_exit_code(tmp_path):
     assert make(tmp_path, {key: (1, "")})[0].gh_authenticated() is False
 
 
+def test_docker_needs_a_running_daemon(tmp_path):
+    key = ("docker", "info", "--format", "{{.ServerVersion}}")
+    assert make(tmp_path, {key: (0, "27.0\n")})[0].docker_running() is True
+    assert make(tmp_path, {key: (1, "")})[0].docker_running() is False
+    assert make(tmp_path, {key: FileNotFoundError()})[0].docker_running() is False
+
+
 def test_missing_program_or_timeout_means_no(tmp_path):
     key = ("gh", "auth", "status")
     assert make(tmp_path, {key: FileNotFoundError()})[0].gh_authenticated() is False

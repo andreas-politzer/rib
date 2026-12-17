@@ -66,6 +66,7 @@ _BLOCKING_CODES = {
     "git.identity_missing": "git_identity_missing",
     "github.license_required": "license_required",
     "github.not_authenticated": "gh_not_authenticated",
+    "docker_image.not_running": "docker_not_running",
 }
 _REPO_URL = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 _UV_VERSION = re.compile(r"uv (\d+)\.(\d+)\.(\d+)")

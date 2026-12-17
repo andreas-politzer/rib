@@ -27,6 +27,9 @@ class FakeEnv:
     def gh_authenticated(self):
         return True
 
+    def docker_running(self):
+        return True
+
     def app_available(self, app):
         return True
 

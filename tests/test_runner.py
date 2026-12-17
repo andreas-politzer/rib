@@ -304,6 +304,20 @@ def test_gh_not_signed_in_at_the_github_step(engine, env, tools, root):
     assert result["error"]["code"] == "gh_not_authenticated"
 
 
+def test_docker_not_running_blocks_before_anything_happens(engine, env, root):
+    env.docker = False
+    draft_id = open_draft(
+        engine,
+        docker_push=True,
+        template_options={"dockerfile": True},
+        github={"create": True},
+    )
+    error = run(engine, "generate", draft_id, root)[-1]
+    assert error["code"] == "docker_not_running"
+    assert not (root / "mein-tool").exists()
+    assert engine.store.get(draft_id)["status"] == "open"
+
+
 def test_uv_missing_blocks_before_anything_happens(engine, tools, root):
     tools.captures.pop(("uv", "--version"))
     draft_id = open_draft(engine)
