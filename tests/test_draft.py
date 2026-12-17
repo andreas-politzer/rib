@@ -1,0 +1,194 @@
+import copy
+
+import pytest
+
+from rib.draft import validate_draft
+from rib.errors import RibError
+
+
+def check(draft, **kwargs):
+    return validate_draft(draft, **kwargs)
+
+
+def code_of(draft, **kwargs):
+    with pytest.raises(RibError) as error:
+        validate_draft(draft, **kwargs)
+    return error.value.code
+
+
+def test_minimal_draft_gets_all_defaults():
+    result = check({"project_name": "Mein Tool"})
+    assert result == {
+        "ecosystem": "python",
+        "based_on_preset": None,
+        "project_name": "Mein Tool",
+        "readme_intro": "",
+        "template_options": {"python_version": None, "ci": False, "dockerfile": False, "agents_md": False},
+        "catalog_packages": [],
+        "suggested_extra_packages": [],
+        "folders": [],
+        "github": {"create": False},
+        "docker_push": False,
+        "apps_to_open": None,
+    }
+
+
+def test_input_is_not_modified():
+    draft = {"project_name": "Mein Tool", "github": {"create": True}, "folders": ["docs"]}
+    before = copy.deepcopy(draft)
+    check(draft)
+    assert draft == before
+
+
+def test_not_an_object():
+    assert code_of([]) == "invalid_draft"
+    assert code_of(None) == "invalid_draft"
+
+
+def test_unknown_fields_are_rejected():
+    assert code_of({"project_name": "Mein Tool", "target_dir": "/tmp"}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "github": {"create": True, "token": "x"}}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "template_options": {"magic": True}}) == "invalid_draft"
+
+
+def test_project_name_is_required_and_checked():
+    assert code_of({}) == "invalid_draft"
+    assert code_of({"project_name": "x"}) == "invalid_name"
+    assert code_of({"project_name": "test"}) == "reserved_name"
+
+
+def test_only_python():
+    assert code_of({"project_name": "Mein Tool", "ecosystem": "node"}) == "invalid_draft"
+
+
+def test_credentials_are_rejected_everywhere():
+    token = "ghp_" + "a" * 30
+    assert code_of({"project_name": "Mein Tool", "readme_intro": f"key {token}"}) == "invalid_text"
+    assert code_of({"project_name": "Mein Tool", "github": {"create": True, "description": token}}) == "invalid_text"
+    assert code_of({"project_name": "Mein Tool", "readme_intro": "github_pat_" + "B" * 30}) == "invalid_text"
+    assert code_of({"project_name": "Mein Tool", "readme_intro": "sk-" + "c" * 30}) == "invalid_text"
+
+
+def test_harmless_text_with_similar_letters_passes():
+    assert check({"project_name": "Mein Tool", "readme_intro": "a task-runner for ghp_ prefixes"})
+
+
+def test_text_length_limits():
+    assert check({"project_name": "Mein Tool", "readme_intro": "a" * 2000})
+    assert code_of({"project_name": "Mein Tool", "readme_intro": "a" * 2001}) == "invalid_text"
+    assert code_of({"project_name": "Mein Tool", "readme_intro": "a\x00b"}) == "invalid_text"
+    assert code_of({"project_name": "Mein Tool", "readme_intro": 5}) == "invalid_draft"
+
+
+def test_presets():
+    assert check({"project_name": "Mein Tool", "based_on_preset": "web-api"}, preset_ids={"web-api"})
+    assert code_of({"project_name": "Mein Tool", "based_on_preset": "nope"}, preset_ids={"web-api"}) == "unknown_preset"
+    assert check({"project_name": "Mein Tool", "based_on_preset": "anything"})["based_on_preset"] == "anything"
+
+
+def test_catalog_packages():
+    catalog = {"pandas", "fastapi"}
+    assert check({"project_name": "Mein Tool", "catalog_packages": ["pandas"]}, catalog_ids=catalog)
+    assert code_of({"project_name": "Mein Tool", "catalog_packages": ["evil"]}, catalog_ids=catalog) == "unknown_package"
+    assert code_of({"project_name": "Mein Tool", "catalog_packages": ["pandas", "pandas"]}, catalog_ids=catalog) == "invalid_draft"
+    too_many = [f"p{i}" for i in range(51)]
+    assert code_of({"project_name": "Mein Tool", "catalog_packages": too_many}) == "invalid_draft"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["https://evil.example/x.whl", "git+https://x/y", "--index-url", "-e", "a b", "pkg--x"],
+)
+def test_bad_extra_packages(bad):
+    assert code_of({"project_name": "Mein Tool", "suggested_extra_packages": [bad]}) == "invalid_draft"
+
+
+def test_good_extra_packages_and_limit():
+    result = check({"project_name": "Mein Tool", "suggested_extra_packages": ["requests>=2.31", "uvicorn[standard]"]})
+    assert result["suggested_extra_packages"] == ["requests>=2.31", "uvicorn[standard]"]
+    too_many = [f"pkg{i}" for i in range(11)]
+    assert code_of({"project_name": "Mein Tool", "suggested_extra_packages": too_many}) == "invalid_draft"
+
+
+def test_good_folders():
+    folders = ["docs", "data/raw", "notebooks", "a_b-c/d/e"]
+    assert check({"project_name": "Mein Tool", "folders": folders})["folders"] == folders
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["/abs", "a/../b", "Docs", "a/b/c/d", "src", "src/x", "tests", ".git", ".github/x", "a//b", "a/", "", "a b", ".venv"],
+)
+def test_bad_folders(bad):
+    assert code_of({"project_name": "Mein Tool", "folders": [bad]}) == "invalid_draft"
+
+
+def test_folder_duplicates_and_limit():
+    assert code_of({"project_name": "Mein Tool", "folders": ["a", "a"]}) == "invalid_draft"
+    assert check({"project_name": "Mein Tool", "folders": [f"d{i}" for i in range(20)]})
+    assert code_of({"project_name": "Mein Tool", "folders": [f"d{i}" for i in range(21)]}) == "invalid_draft"
+
+
+def test_github_defaults_private():
+    result = check({"project_name": "Mein Tool", "github": {"create": True}})
+    assert result["github"] == {
+        "create": True,
+        "repo_name": "mein-tool",
+        "visibility": "private",
+        "license": None,
+        "description": "",
+        "push": True,
+    }
+
+
+def test_github_public_needs_license():
+    base = {"create": True, "visibility": "public"}
+    assert code_of({"project_name": "Mein Tool", "github": base}) == "license_required"
+    result = check({"project_name": "Mein Tool", "github": {**base, "license": "MIT"}})
+    assert result["github"]["push"] is False
+    assert check({"project_name": "Mein Tool", "github": {**base, "license": "none"}})
+
+
+def test_github_other_rules():
+    assert code_of({"project_name": "Mein Tool", "github": {"create": True, "description": "a" * 201}}) == "invalid_text"
+    assert code_of({"project_name": "Mein Tool", "github": {"create": True, "repo_name": "a b"}}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "github": {"create": True, "visibility": "secret"}}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "github": {"create": True, "license": "WTFPL"}}) == "invalid_draft"
+    custom = check({"project_name": "Mein Tool", "github": {"create": True, "repo_name": "my.repo", "push": False}})
+    assert custom["github"]["repo_name"] == "my.repo"
+    assert custom["github"]["push"] is False
+
+
+def test_github_off_drops_other_fields():
+    result = check({"project_name": "Mein Tool", "github": {"create": False, "visibility": "public"}})
+    assert result["github"] == {"create": False}
+
+
+def test_docker_push_rules():
+    options = {"dockerfile": True}
+    assert code_of({"project_name": "Mein Tool", "docker_push": True}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "docker_push": True, "template_options": options}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "docker_push": True, "github": {"create": True}}) == "invalid_draft"
+    ok = check(
+        {"project_name": "Mein Tool", "docker_push": True, "template_options": options, "github": {"create": True}}
+    )
+    assert ok["docker_push"] is True
+
+
+def test_template_options():
+    assert check({"project_name": "Mein Tool", "template_options": {"python_version": "3.12", "ci": True}})
+    assert code_of({"project_name": "Mein Tool", "template_options": {"python_version": "latest"}}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "template_options": {"ci": "yes"}}) == "invalid_draft"
+
+
+def test_apps():
+    assert check({"project_name": "Mein Tool", "apps_to_open": ["warp", "editor"]})["apps_to_open"] == ["warp", "editor"]
+    assert check({"project_name": "Mein Tool", "apps_to_open": []})["apps_to_open"] == []
+    assert code_of({"project_name": "Mein Tool", "apps_to_open": ["rm"]}) == "invalid_draft"
+    assert code_of({"project_name": "Mein Tool", "apps_to_open": ["warp", "warp"]}) == "invalid_draft"
+
+
+def test_error_carries_field_details():
+    with pytest.raises(RibError) as error:
+        validate_draft({"project_name": "Mein Tool", "folders": ["src"]})
+    assert error.value.details["field"] == "folders"

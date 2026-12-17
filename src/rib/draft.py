@@ -1,0 +1,247 @@
+"""Validate and normalise project drafts.
+
+Rules: docs/contract.md, sections 1 and 7. Pure functions, standard library only.
+Nothing here touches the disk, Git or the network.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Collection
+from typing import Any, NoReturn
+
+from .errors import RibError
+from .names import derive_names
+
+MAX_TEXT = 2000
+MAX_DESCRIPTION = 200
+MAX_ITEM_TEXT = 100
+MAX_CATALOG_PACKAGES = 50
+MAX_EXTRA_PACKAGES = 10
+MAX_FOLDERS = 20
+MAX_FOLDER_DEPTH = 3
+
+TOP_LEVEL_FIELDS = frozenset(
+    {
+        "ecosystem",
+        "based_on_preset",
+        "project_name",
+        "readme_intro",
+        "template_options",
+        "catalog_packages",
+        "suggested_extra_packages",
+        "folders",
+        "github",
+        "docker_push",
+        "apps_to_open",
+    }
+)
+TEMPLATE_FIELDS = frozenset({"python_version", "ci", "dockerfile", "agents_md"})
+GITHUB_FIELDS = frozenset({"create", "repo_name", "visibility", "license", "description", "push"})
+VISIBILITIES = ("private", "public")
+LICENSES = ("MIT", "Apache-2.0", "GPL-3.0", "none")
+APPS = ("warp", "editor", "finder", "docker")
+FORBIDDEN_FOLDER_ROOTS = frozenset({".git", ".github", ".venv", "src", "tests"})
+
+_SECRET_PATTERNS = (
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{10,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{10,}"),
+    re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}"),
+)
+_FOLDER_SEGMENT = re.compile(r"^[a-z0-9_-]+$")
+_PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
+_EXTRA_PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$")
+_REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+
+
+def _fail(code: str, field: str, reason: str) -> NoReturn:
+    raise RibError(code, f"{field}: {reason}", {"field": field, "reason": reason})
+
+
+def _scan_secrets(value: Any, path: str) -> None:
+    if isinstance(value, str):
+        if any(pattern.search(value) for pattern in _SECRET_PATTERNS):
+            _fail("invalid_text", path, "looks like a credential and is not accepted")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _scan_secrets(item, f"{path}[{index}]")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _scan_secrets(item, f"{path}.{key}")
+
+
+def _text(value: Any, field: str, max_len: int) -> str:
+    if not isinstance(value, str):
+        _fail("invalid_draft", field, "must be text")
+    if len(value) > max_len:
+        _fail("invalid_text", field, f"longer than {max_len} characters")
+    if any(ord(char) < 32 and char not in "\n\r\t" for char in value):
+        _fail("invalid_text", field, "contains control characters")
+    return value
+
+
+def _object(value: Any, field: str, allowed: frozenset[str]) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        _fail("invalid_draft", field, "must be an object")
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        _fail("invalid_draft", field, f"unknown field(s): {', '.join(map(str, unknown))}")
+    return value
+
+
+def _bool(obj: dict[str, Any], key: str, default: bool, field: str) -> bool:
+    value = obj.get(key, default)
+    if not isinstance(value, bool):
+        _fail("invalid_draft", f"{field}.{key}", "must be true or false")
+    return value
+
+
+def _string_list(value: Any, field: str, max_items: int) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        _fail("invalid_draft", field, "must be a list")
+    if len(value) > max_items:
+        _fail("invalid_draft", field, f"more than {max_items} entries")
+    return [_text(item, f"{field}[{index}]", MAX_ITEM_TEXT) for index, item in enumerate(value)]
+
+
+def _template_options(value: Any) -> dict[str, Any]:
+    obj = _object(value, "template_options", TEMPLATE_FIELDS)
+    version = obj.get("python_version")
+    if version is not None:
+        version = _text(version, "template_options.python_version", 10)
+        if not _PYTHON_VERSION.match(version):
+            _fail("invalid_draft", "template_options.python_version", "must look like 3.12")
+    return {
+        "python_version": version,
+        "ci": _bool(obj, "ci", False, "template_options"),
+        "dockerfile": _bool(obj, "dockerfile", False, "template_options"),
+        "agents_md": _bool(obj, "agents_md", False, "template_options"),
+    }
+
+
+def _catalog_packages(value: Any, catalog_ids: Collection[str] | None) -> list[str]:
+    ids = _string_list(value, "catalog_packages", MAX_CATALOG_PACKAGES)
+    if len(set(ids)) != len(ids):
+        _fail("invalid_draft", "catalog_packages", "contains duplicates")
+    for item in ids:
+        if not item or (catalog_ids is not None and item not in catalog_ids):
+            _fail("unknown_package", "catalog_packages", f"'{item}' is not in the catalog")
+    return ids
+
+
+def _extra_packages(value: Any) -> list[str]:
+    items = _string_list(value, "suggested_extra_packages", MAX_EXTRA_PACKAGES)
+    for item in items:
+        if "://" in item or item.startswith("git+") or "--" in item or not _EXTRA_PACKAGE.match(item):
+            _fail("invalid_draft", "suggested_extra_packages", f"'{item}' is not a plain package name")
+    return items
+
+
+def _folders(value: Any) -> list[str]:
+    items = _string_list(value, "folders", MAX_FOLDERS)
+    if len(set(items)) != len(items):
+        _fail("invalid_draft", "folders", "contains duplicates")
+    for item in items:
+        parts = item.split("/")
+        if len(parts) > MAX_FOLDER_DEPTH:
+            _fail("invalid_draft", "folders", f"'{item}' is deeper than {MAX_FOLDER_DEPTH} levels")
+        if not all(_FOLDER_SEGMENT.match(part) for part in parts):
+            _fail("invalid_draft", "folders", f"'{item}' must be a relative path of a-z, 0-9, _ and -")
+        if parts[0] in FORBIDDEN_FOLDER_ROOTS:
+            _fail("invalid_draft", "folders", f"'{item}' uses a reserved name")
+    return items
+
+
+def _github(value: Any, slug: str) -> dict[str, Any]:
+    obj = _object(value, "github", GITHUB_FIELDS)
+    create = _bool(obj, "create", False, "github")
+    if not create:
+        return {"create": False}
+    repo_name = _text(obj.get("repo_name", slug), "github.repo_name", 100)
+    if not _REPO_NAME.match(repo_name) or repo_name in {".", ".."}:
+        _fail("invalid_draft", "github.repo_name", "not a valid repository name")
+    visibility = obj.get("visibility", "private")
+    if visibility not in VISIBILITIES:
+        _fail("invalid_draft", "github.visibility", "must be private or public")
+    license_id = obj.get("license")
+    if license_id is not None and license_id not in LICENSES:
+        _fail("invalid_draft", "github.license", f"must be one of {', '.join(LICENSES)}")
+    if visibility == "public" and license_id is None:
+        _fail("license_required", "github.license", "a public repository needs a license")
+    description = _text(obj.get("description", ""), "github.description", MAX_DESCRIPTION)
+    return {
+        "create": True,
+        "repo_name": repo_name,
+        "visibility": visibility,
+        "license": license_id,
+        "description": description,
+        "push": _bool(obj, "push", visibility == "private", "github"),
+    }
+
+
+def _apps(value: Any) -> list[str] | None:
+    if value is None:
+        return None
+    apps = _string_list(value, "apps_to_open", len(APPS))
+    if any(app not in APPS for app in apps) or len(set(apps)) != len(apps):
+        _fail("invalid_draft", "apps_to_open", f"only {', '.join(APPS)}, each once")
+    return apps
+
+
+def validate_draft(
+    draft: Any,
+    *,
+    catalog_ids: Collection[str] | None = None,
+    preset_ids: Collection[str] | None = None,
+) -> dict[str, Any]:
+    """Return the normalised draft with all defaults filled in, or raise `RibError`.
+
+    `catalog_ids` and `preset_ids` come from the engine's catalog. If they are None,
+    those two checks are skipped. The input is never modified.
+    """
+    if not isinstance(draft, dict):
+        _fail("invalid_draft", "draft", "must be an object")
+    _scan_secrets(draft, "draft")
+    unknown = sorted(set(draft) - TOP_LEVEL_FIELDS)
+    if unknown:
+        _fail("invalid_draft", "draft", f"unknown field(s): {', '.join(map(str, unknown))}")
+
+    if draft.get("ecosystem", "python") != "python":
+        _fail("invalid_draft", "ecosystem", "only python is supported")
+
+    preset = draft.get("based_on_preset")
+    if preset is not None:
+        preset = _text(preset, "based_on_preset", MAX_ITEM_TEXT)
+        if preset_ids is not None and preset not in preset_ids:
+            _fail("unknown_preset", "based_on_preset", f"'{preset}' not found")
+
+    if "project_name" not in draft:
+        _fail("invalid_draft", "project_name", "is required")
+    project_name = _text(draft["project_name"], "project_name", MAX_TEXT)
+    names = derive_names(project_name)
+
+    github = _github(draft.get("github"), names.repo)
+    template_options = _template_options(draft.get("template_options"))
+    docker_push = draft.get("docker_push", False)
+    if not isinstance(docker_push, bool):
+        _fail("invalid_draft", "docker_push", "must be true or false")
+    if docker_push and not (template_options["dockerfile"] and github["create"]):
+        _fail("invalid_draft", "docker_push", "needs template_options.dockerfile and github.create")
+
+    return {
+        "ecosystem": "python",
+        "based_on_preset": preset,
+        "project_name": project_name,
+        "readme_intro": _text(draft.get("readme_intro", ""), "readme_intro", MAX_TEXT),
+        "template_options": template_options,
+        "catalog_packages": _catalog_packages(draft.get("catalog_packages"), catalog_ids),
+        "suggested_extra_packages": _extra_packages(draft.get("suggested_extra_packages")),
+        "folders": _folders(draft.get("folders")),
+        "github": github,
+        "docker_push": docker_push,
+        "apps_to_open": _apps(draft.get("apps_to_open")),
+    }
