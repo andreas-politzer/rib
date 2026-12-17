@@ -34,6 +34,11 @@ named field and send the draft again.
 revision as base_revision, and the whole new draft (never only the change). On \
 revision_conflict, merge your change into current_draft and send it again.
 
+If the user gave no project name, choose a short, fitting one yourself and tell \
+them; do not ask first. Set only what the user asked for and leave everything else \
+at its default. Put a one-sentence summary of the idea into github.description \
+when the user described what the project should do.
+
 Never put passwords, tokens, keys, user names, e-mail addresses or file paths into \
 a draft. Packages outside the catalog go into suggested_extra_packages; they stay \
 inactive until the user allows them.\
