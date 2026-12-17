@@ -2,28 +2,82 @@
 
 **Frame the hull, ship the code.**
 
-A local project bootstrapper: you or an LLM prepare a draft, you confirm it on a review page, and Rib creates the project with uv, Git and GitHub.
+A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it on a **review page**, and Rib creates the project: files from a template, packages with [uv](https://docs.astral.sh/uv/), checks, Git, and on request a GitHub repository with the first push.
 
-> **Work in progress.** Rib is at the very beginning. Nothing is usable yet, the repository is a construction site. Give us a little time, and feel free to look in again in the coming days.
+**The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-## What Rib should become
+> **Version 0.1.0, early and rough.** Tested on one Mac so far. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
-Setting up a new project is always the same chore: folders, `pyproject.toml`, tools, CI, a Git repository, a GitHub repository. Rib does it for you, safely and in one go.
+## What it does
 
-1. A language model (or you) fills in a **draft**: name, description, template options, packages, folders.
-2. You check the draft on a **review page** that shows exactly what will happen, and you confirm it.
-3. Rib creates the project from a template, installs packages with [uv](https://docs.astral.sh/uv/), runs checks, sets up Git and, if you want, creates the GitHub repository and pushes the first commit.
+1. **Draft.** You type into the app, or a chat model leaves a draft in your inbox through Rib's MCP server (tested with Claude Desktop; any MCP client that starts a local stdio server should work).
+2. **Review.** The app shows exactly what will happen: target folder, file tree, packages (extras from outside the catalog are marked yellow), Git, GitHub, which apps open afterwards. Nothing happens until you click **Generate**.
+3. **Generate.** Rib renders the template, runs `uv add`, tests, `ruff` and `ty`, initialises Git, optionally creates a private or public GitHub repository and pushes, then opens your terminal, editor and Finder. A failed run can be resumed from the last finished step.
 
-**The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after your explicit confirmation.
+Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
 
-## Plan
+## Requirements
 
-- Python projects first (uv, ruff, ty, pytest), other ecosystems later
-- Template engine with a step-by-step state machine, so a failed run can be resumed
-- MCP server with two tools, so any compatible model can hand over a draft
-- Local app (React, TypeScript, Tauri) with the review page and a read-only live console
+- macOS (the only system tested)
+- [uv](https://docs.astral.sh/uv/) and Git
+- For the app: Node.js and a Rust toolchain (Tauri)
+- Optional: the GitHub CLI `gh` (for the GitHub steps), Docker (for the Dockerfile and image options)
 
-Details are in [`docs/contract.md`](docs/contract.md).
+## Install and run
+
+Clone this repository to `~/Developer/rib`. The app looks for the engine in exactly that folder (or in the folder named by the environment variable `RIB_REPO`).
+
+```bash
+cd ~/Developer/rib
+uv sync
+cd app
+npm install
+npm run tauri dev
+```
+
+The first start compiles the Rust part and takes a few minutes.
+
+## Use it without the app
+
+```bash
+cd ~/Developer/rib
+uv run rib new examples/draft-local.json
+```
+
+`rib new` shows the same review in the terminal and asks for confirmation. `rib inbox` lists drafts that chats have left for you.
+
+## Connect a chat (MCP)
+
+Rib never connects to a model itself. Your chat client starts Rib's MCP server, which has exactly two tools: `get_template_options` (read only) and `open_project_draft`. There is no tool that creates a project.
+
+For Claude Desktop, add this to `claude_desktop_config.json` (use your own absolute path):
+
+```json
+{
+  "mcpServers": {
+    "rib": {
+      "command": "uv",
+      "args": ["run", "--directory", "/Users/YOU/Developer/rib", "rib", "mcp"]
+    }
+  }
+}
+```
+
+Restart the client. Then ask for a project in plain words, for example: "I want to start a coding project with matplotlib. Set it up with Rib." The draft appears in the app's **Inbox**. You review it and decide.
+
+## Safety rules
+
+- No tool for chats creates anything. Drafts are forms, nothing else.
+- A chat cannot activate packages outside the catalog. It can only suggest them; you allow them in the app.
+- Rib stores no passwords or tokens. GitHub goes through your own `gh` login, Docker through your own `docker login`.
+- A target folder that already exists is never overwritten.
+
+## Status and plan
+
+- Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
+- Next: engine bundled into the app (a real download), Node and React projects, signed releases.
+
+The full protocol is in [`docs/contract.md`](docs/contract.md).
 
 ## License
 
