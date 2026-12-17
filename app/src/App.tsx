@@ -926,6 +926,10 @@ export function App() {
   const dockerPushAllowed =
     draft.template_options.dockerfile && draft.github.create;
 
+  const waitingInboxCount = inbox.filter(
+    (item) => item.draft_id !== activeDraftId
+  ).length;
+
   return (
     <div className="app-frame">
       <div className="blueprint-backdrop" aria-hidden="true" />
@@ -946,11 +950,17 @@ export function App() {
                 type="button"
                 className="btn-header"
                 disabled={isRunning}
+                title={getUiText("header.inboxTooltip", lang)}
                 onClick={() => setInboxOpen((v) => !v)}
               >
                 <span>{getUiText("header.inbox", lang)}</span>
-                {inbox.length > 0 && (
-                  <span className="count-badge">{inbox.length}</span>
+                {waitingInboxCount > 0 && (
+                  <span
+                    className="count-badge"
+                    title={getUiText("header.inboxTooltip", lang)}
+                  >
+                    {waitingInboxCount}
+                  </span>
                 )}
               </button>
 
@@ -961,47 +971,55 @@ export function App() {
                       {getUiText("header.inboxEmpty", lang)}
                     </div>
                   ) : (
-                    inbox.map((item) => (
-                      <div key={item.draft_id} className="inbox-row">
-                        <div className="inbox-info">
-                          <div className="inbox-name">
-                            <strong>{item.project_name}</strong>{" "}
-                            <span className="badge-subtle">
-                              {getUiText("header.inboxRev", lang, {
-                                rev: item.revision,
-                              })}
-                            </span>
-                          </div>
-                          {item.changed_fields.length > 0 && (
-                            <div className="inbox-changed">
-                              {getUiText("header.draftChanged", lang, {
-                                fields: item.changed_fields.join(", "),
-                              })}
+                    inbox.map((item) => {
+                      const isLoaded = item.draft_id === activeDraftId;
+                      return (
+                        <div key={item.draft_id} className="inbox-row">
+                          <div className="inbox-info">
+                            <div className="inbox-name">
+                              <strong>{item.project_name}</strong>{" "}
+                              <span className="badge-subtle">
+                                {getUiText("header.inboxRev", lang, {
+                                  rev: item.revision,
+                                })}
+                              </span>
+                              {isLoaded && (
+                                <span className="loaded-badge">
+                                  {getUiText("header.inboxLoadedBadge", lang)}
+                                </span>
+                              )}
                             </div>
-                          )}
+                            {item.changed_fields.length > 0 && (
+                              <div className="inbox-changed">
+                                {getUiText("header.draftChanged", lang, {
+                                  fields: item.changed_fields.join(", "),
+                                })}
+                              </div>
+                            )}
+                          </div>
+                          <div className="inbox-actions">
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              onClick={() =>
+                                void handleLoadInboxDraft(item.draft_id)
+                              }
+                            >
+                              {getUiText("header.inboxLoad", lang)}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost btn-sm"
+                              onClick={() =>
+                                void handleDiscardInboxDraft(item.draft_id)
+                              }
+                            >
+                              {getUiText("header.inboxDiscard", lang)}
+                            </button>
+                          </div>
                         </div>
-                        <div className="inbox-actions">
-                          <button
-                            type="button"
-                            className="btn-primary btn-sm"
-                            onClick={() =>
-                              void handleLoadInboxDraft(item.draft_id)
-                            }
-                          >
-                            {getUiText("header.inboxLoad", lang)}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost btn-sm"
-                            onClick={() =>
-                              void handleDiscardInboxDraft(item.draft_id)
-                            }
-                          >
-                            {getUiText("header.inboxDiscard", lang)}
-                          </button>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}

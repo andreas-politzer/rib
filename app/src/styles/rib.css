@@ -303,6 +303,17 @@ body,
   color: var(--accent);
 }
 
+.loaded-badge {
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.48);
+  color: #a7f3d0;
+}
+
 .inbox-actions {
   display: flex;
   gap: 6px;
