@@ -19,10 +19,12 @@ from .check import Environment, check_draft, check_target, display_path
 from .errors import RibError
 from .messages import text
 from .names import derive_names
+from .recipes import RecipeBook
 from .render import DEFAULT_TEMPLATE_DIR
 from .runner import Runner
 from .settings import (
     default_drafts_dir,
+    default_recipes_dir,
     default_settings_path,
     load_settings,
     save_settings,
@@ -33,27 +35,25 @@ from .tools import SubprocessTools, Tools
 
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 1_000_000
-NOT_AVAILABLE_YET = frozenset(
-    {
-        "list_recipes",
-        "save_recipe",
-        "rename_recipe",
-        "delete_recipe",
-    }
-)
+NOT_AVAILABLE_YET: frozenset[str] = frozenset()
 
 EnvFactory = Callable[[dict[str, Any]], Environment]
 Emit = Callable[[dict[str, Any]], None]
 
 
-def system_environment(settings: dict[str, Any]) -> Environment:
+def system_environment(
+    settings: dict[str, Any], recipes: RecipeBook | None = None
+) -> Environment:
+    recipes = recipes or RecipeBook(default_recipes_dir())
+    revision = git_template_revision(DEFAULT_TEMPLATE_DIR)
     return SystemEnvironment(
         project_root=Path(settings["project_root"]).expanduser(),
         catalog=catalog.catalog_kinds(),
-        preset_ids=catalog.preset_ids(),
+        preset_ids=set(recipes.ids),
         default_apps=settings["default_apps"],
         editor=settings["editor"],
-        template_revision=git_template_revision(DEFAULT_TEMPLATE_DIR),
+        template_revision=revision,
+        preset_revisions=recipes.revisions(revision),
     )
 
 
@@ -80,17 +80,19 @@ class Engine:
         self,
         settings_path: Path | None = None,
         store: DraftStore | None = None,
-        env_factory: EnvFactory = system_environment,
+        env_factory: EnvFactory | None = None,
         tools: Tools | None = None,
         template_dir: Path = DEFAULT_TEMPLATE_DIR,
+        recipes: RecipeBook | None = None,
     ) -> None:
         self.settings_path = settings_path or default_settings_path()
+        self.recipes = recipes or RecipeBook(default_recipes_dir())
         self.store = store or DraftStore(
             default_drafts_dir(),
             catalog_ids=set(catalog.catalog_kinds()),
-            preset_ids=catalog.preset_ids(),
+            preset_ids=self.recipes.ids,
         )
-        self.env_factory = env_factory
+        self.env_factory: EnvFactory = env_factory or self._system_environment
         self.tools = tools or SubprocessTools()
         self.template_dir = template_dir
         self._handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
@@ -104,6 +106,10 @@ class Engine:
             "derive_names": self._derive_names,
             "check_target": self._check_target,
             "check_draft": self._check_draft,
+            "list_recipes": self._list_recipes,
+            "save_recipe": self._save_recipe,
+            "rename_recipe": self._rename_recipe,
+            "delete_recipe": self._delete_recipe,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -182,6 +188,9 @@ class Engine:
     def _settings(self) -> dict[str, Any]:
         return load_settings(self.settings_path)
 
+    def _system_environment(self, settings: dict[str, Any]) -> Environment:
+        return system_environment(settings, self.recipes)
+
     @staticmethod
     def _field(
         message: dict[str, Any], name: str, kind: type | tuple[type, ...]
@@ -196,7 +205,7 @@ class Engine:
     def _get_options(self, message: dict[str, Any]) -> dict[str, Any]:
         settings = self._settings()
         revision = self.env_factory(settings).template_revision()
-        return catalog.options_for_app(settings, revision)
+        return catalog.options_for_app(settings, revision, self.recipes.presets())
 
     def _get_settings(self, message: dict[str, Any]) -> dict[str, Any]:
         return self._settings()
@@ -238,6 +247,28 @@ class Engine:
         root = Path(self._settings()["project_root"]).expanduser()
         result = check_target(target_dir, root)
         return {"target_dir": display_path(result.path), "status": result.state}
+
+    def _list_recipes(self, message: dict[str, Any]) -> dict[str, Any]:
+        revision = self.env_factory(self._settings()).template_revision()
+        return {"recipes": self.recipes.listing(revision)}
+
+    def _save_recipe(self, message: dict[str, Any]) -> dict[str, Any]:
+        draft_id = self._field(message, "draft_id", str)
+        name = self._field(message, "name", str)
+        description = message.get("description", "")
+        draft = self.store.get(draft_id)["draft"]
+        revision = self.env_factory(self._settings()).template_revision()
+        return self.recipes.save(name, description, draft, revision)
+
+    def _rename_recipe(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self.recipes.rename(
+            self._field(message, "recipe_id", str),
+            self._field(message, "name", str),
+            message.get("description", ""),
+        )
+
+    def _delete_recipe(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self.recipes.delete(self._field(message, "recipe_id", str))
 
     def _runner(self, request_id: Any, emit: Emit) -> Runner:
         settings = self._settings()

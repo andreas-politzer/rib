@@ -56,7 +56,9 @@ def build_server(engine: Engine | None = None) -> MCPServer:
         """Allowed values, limits, packages, recipes and the JSON schema of a draft."""
         settings = load_settings(engine.settings_path)
         revision = engine.env_factory(settings).template_revision()
-        options = catalog.options_for_model(settings, revision)
+        options = catalog.options_for_model(
+            settings, revision, engine.recipes.presets()
+        )
         return {
             "contract_version": CONTRACT_VERSION,
             "template_revision": revision,

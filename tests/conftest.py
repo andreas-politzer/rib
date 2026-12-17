@@ -2,6 +2,7 @@ import pytest
 from helpers import FakeEnv, FakeTools
 
 from rib.engine import Engine
+from rib.recipes import RecipeBook
 from rib.store import DraftStore
 
 
@@ -24,11 +25,17 @@ def tools():
 
 @pytest.fixture
 def engine(tmp_path, root, env, tools):
+    recipes = RecipeBook(tmp_path / "data" / "recipes")
     engine = Engine(
         settings_path=tmp_path / "data" / "local.yaml",
-        store=DraftStore(tmp_path / "data" / "drafts", catalog_ids=set(env.catalog)),
+        store=DraftStore(
+            tmp_path / "data" / "drafts",
+            catalog_ids=set(env.catalog),
+            preset_ids=recipes.ids,
+        ),
         env_factory=lambda settings: env,
         tools=tools,
+        recipes=recipes,
     )
     engine.handle(
         {

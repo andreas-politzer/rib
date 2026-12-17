@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,10 @@ def catalog_kinds() -> dict[str, str]:
 
 def preset_ids() -> set[str]:
     return {preset["id"] for preset in _data()["presets"]}
+
+
+def builtin_presets() -> list[dict[str, Any]]:
+    return copy.deepcopy(_data()["presets"])
 
 
 def limits() -> dict[str, Any]:
@@ -59,7 +64,10 @@ def _with_revision(
     presets: list[dict[str, Any]], template_revision: str
 ) -> list[dict[str, Any]]:
     # Built-in recipes are always current: they carry the revision of the template itself.
-    return [{**preset, "revision": template_revision} for preset in presets]
+    return [
+        {**preset, "revision": template_revision, "built_in": True}
+        for preset in presets
+    ]
 
 
 DEFAULT_PYTHON = "3.12"
@@ -70,7 +78,11 @@ def _default_python(versions: list[str]) -> str:
     return DEFAULT_PYTHON if DEFAULT_PYTHON in versions else versions[0]
 
 
-def options_for_app(settings: dict[str, Any], template_revision: str) -> dict[str, Any]:
+def options_for_app(
+    settings: dict[str, Any],
+    template_revision: str,
+    user_presets: Sequence[dict[str, Any]] = (),
+) -> dict[str, Any]:
     """Answer to `get_options` (contract part B). Texts are `{en, de}`."""
     data = copy.deepcopy(_data())
     return {
@@ -81,7 +93,10 @@ def options_for_app(settings: dict[str, Any], template_revision: str) -> dict[st
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,
         "catalog": data["catalog"],
-        "presets": _with_revision(data["presets"], template_revision),
+        "presets": [
+            *_with_revision(data["presets"], template_revision),
+            *copy.deepcopy(list(user_presets)),
+        ],
         "always_included": data["always_included"],
         "limits": limits(),
         "template_revision": template_revision,
@@ -89,13 +104,15 @@ def options_for_app(settings: dict[str, Any], template_revision: str) -> dict[st
 
 
 def options_for_model(
-    settings: dict[str, Any], template_revision: str
+    settings: dict[str, Any],
+    template_revision: str,
+    user_presets: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """Answer to `get_template_options` (contract part A). Plain English texts.
 
     The model never sees paths from this machine: no project root, no home folder.
     """
-    data = _english(options_for_app(settings, template_revision))
+    data = _english(options_for_app(settings, template_revision, user_presets))
     return {
         "python_versions": list(settings["python_versions"]),
         "python_default": data["defaults"]["python_version"],

@@ -176,6 +176,17 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 
 `generate` und `resume` sind die einzigen Nachrichten mit Nebenwirkung. Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
 
+Antworten der Rezept-Nachrichten (alle mit `ok: true`):
+
+| Nachricht | Antwort |
+|---|---|
+| `list_recipes` | `recipes`: Liste mit `id`, `name`, `description`, `revision`, `built_in`. Eingebaute zuerst (Text als `LocalizedText`), dann eigene (einfacher Text) |
+| `save_recipe` | `recipe_id`, `revision` (Revision der Vorlage zum Zeitpunkt des Speicherns) |
+| `rename_recipe` | `recipe_id` (die ID bleibt gleich, nur Name und Beschreibung ändern sich) |
+| `delete_recipe` | `recipe_id` |
+
+Ein eigenes Rezept speichert nur `template_options`, `catalog_packages` und `folders` aus dem Entwurf, nie Namen, Texte, Pfade oder GitHub-Angaben. Die ID ergibt sich aus dem Namen (Abschnitt 4, wie bei Projektnamen). `save_recipe` überschreibt nie: ein vorhandener Name ergibt `recipe_exists`. Eingebaute Rezepte lassen sich nicht umbenennen oder löschen (`recipe_built_in`). `get_options` liefert eigene Rezepte zusätzlich in `presets` (mit `settings`, `built_in: false`), eingebaute tragen `built_in: true`.
+
 ### 5.2 Antworten und Ereignisse (Engine zu App)
 
 | `type` | Inhalt |
@@ -256,6 +267,9 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `reserved_name` | reservierter Paketname |
 | `unknown_package` | ID nicht im Katalog |
 | `unknown_preset` | Rezept nicht gefunden oder nicht mehr zum Schema passend |
+| `recipe_not_found` | `recipe_id` gibt es nicht |
+| `recipe_exists` | ein Rezept mit dieser ID gibt es schon (auch eingebaute) |
+| `recipe_built_in` | eingebaute Rezepte lassen sich nicht ändern oder löschen |
 | `draft_not_found` | Entwurf unbekannt oder abgelaufen |
 | `draft_locked` | Entwurf nicht mehr änderbar |
 | `revision_conflict` | `base_revision` veraltet, `current_draft` liegt bei |

@@ -9,6 +9,7 @@ from rib import draft as rules
 from rib.engine import Engine
 from rib.errors import RibError
 from rib.mcp_server import CONTRACT_VERSION, MAX_DRAFT_BYTES, build_server
+from rib.recipes import RecipeBook
 from rib.schema import FOLDER_PATTERN, REPO_PATTERN, draft_schema
 from rib.store import DraftStore
 
@@ -37,6 +38,7 @@ def engine(tmp_path):
             preset_ids={"data-analysis", "web-api"},
         ),
         env_factory=lambda settings: Env(root),
+        recipes=RecipeBook(tmp_path / "recipes"),
     )
     engine.handle(
         {"v": 1, "id": "s", "type": "save_settings", "project_root": str(root)}

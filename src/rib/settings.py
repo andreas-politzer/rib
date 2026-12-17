@@ -50,6 +50,10 @@ def default_drafts_dir() -> Path:
     return default_data_dir() / "drafts"
 
 
+def default_recipes_dir() -> Path:
+    return default_data_dir() / "recipes"
+
+
 def _fail(field: str, reason: str) -> RibError:
     return RibError(
         "invalid_settings", f"{field}: {reason}", {"field": field, "reason": reason}

@@ -5,6 +5,7 @@ import pytest
 
 from rib.cli import main
 from rib.engine import MAX_LINE_BYTES, Engine, serve
+from rib.recipes import RecipeBook
 from rib.store import DraftStore
 
 
@@ -54,6 +55,7 @@ def engine(tmp_path, root):
             preset_ids={"data-analysis"},
         ),
         env_factory=lambda settings: FakeEnv(root),
+        recipes=RecipeBook(tmp_path / "data" / "recipes"),
     )
     engine.handle(
         {"v": 1, "id": "setup", "type": "save_settings", "project_root": str(root)}
@@ -130,20 +132,6 @@ def test_missing_or_wrong_fields(engine):
         ]
         == "invalid_request"
     )
-
-
-@pytest.mark.parametrize(
-    "kind",
-    [
-        "list_recipes",
-        "save_recipe",
-        "rename_recipe",
-        "delete_recipe",
-    ],
-)
-def test_functions_not_built_yet(engine, kind):
-    reply = call(engine, kind)
-    assert reply["code"] == "not_available" and reply["details"] == {"type": kind}
 
 
 def test_settings_round_trip(engine):
