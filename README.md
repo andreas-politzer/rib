@@ -16,14 +16,17 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
 
-## Requirements
+## Download (Apple Silicon Mac)
 
-- macOS (the only system tested)
-- [uv](https://docs.astral.sh/uv/) and Git
-- For the app: Node.js and a Rust toolchain (Tauri)
-- Optional: the GitHub CLI `gh` (for the GitHub steps), Docker (for the Dockerfile and image options)
+Get `Rib_0.1.0_aarch64.dmg` from the [Releases](../../releases) page, open it and drag Rib into your Applications folder. The engine is built in; you need no Python and no clone.
 
-## Install and run
+- You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
+- The app is **not signed**. The first time, macOS says it cannot verify the developer: right-click Rib, choose **Open**, and confirm once.
+- Beta. Intel Macs, Windows and Linux are not covered yet; build from source (below) instead.
+
+## Run from source
+
+Requirements: macOS, [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js and a Rust toolchain (Tauri).
 
 Clone this repository to `~/Developer/rib`. The app looks for the engine in exactly that folder (or in the folder named by the environment variable `RIB_REPO`).
 
@@ -35,7 +38,7 @@ npm install
 npm run tauri dev
 ```
 
-The first start compiles the Rust part and takes a few minutes.
+The first start compiles the Rust part and takes a few minutes. To build the downloadable app yourself, run `npm run build:app` in the `app` folder.
 
 ## Use it without the app
 
@@ -80,7 +83,8 @@ Restart the client. Then ask for a project in plain words, for example: "I want 
 ## Status and plan
 
 - Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
-- Next: engine bundled into the app (a real download), Node and React projects, signed releases.
+- Done: a downloadable app for Apple Silicon Macs with the engine built in.
+- Next: builds for Windows, Linux and Intel Macs (GitHub Actions), signed releases, Node and React projects.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 
