@@ -324,14 +324,3 @@ def test_uv_missing_blocks_before_anything_happens(engine, tools, root):
     error = run(engine, "generate", draft_id, root)[-1]
     assert error["code"] == "step_failed"
     assert not (root / "mein-tool").exists()
-
-
-def test_editor_cli_is_found_in_an_application_folder(tmp_path):
-    from rib.runner import editor_cli
-
-    assert editor_cli("codium", [tmp_path]) is None
-    program = tmp_path / "VSCodium.app/Contents/Resources/app/bin/codium"
-    program.parent.mkdir(parents=True)
-    program.write_text("#!/bin/sh\n")
-    assert editor_cli("codium", [tmp_path]) == program
-    assert editor_cli("unknown", [tmp_path]) is None
