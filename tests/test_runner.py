@@ -274,7 +274,7 @@ def test_apps_open_and_missing_ones_warn(engine, env, tools, root):
     )
     result = result_of(run(engine, "generate", draft_id, root))
     target = str(root / "mein-tool")
-    assert tools.ran("open") == [("open", "-a", "Warp", target), ("open", target)]
+    assert tools.ran("open") == [("open", target), ("open", "-a", "Warp", target)]
     assert result["ok"] is True
     assert result["warnings"] == ["The app 'editor' was not found and stays closed."]
 

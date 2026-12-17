@@ -55,6 +55,7 @@ STEP_STATES = {
 GITHUB_STEPS = frozenset({"create_github_repo", "push_initial_commit"})
 ALWAYS_DEV = ("pytest", "ruff", "ty")
 GITHUB_LICENSE_KEYS = {"Apache-2.0": "apache-2.0", "GPL-3.0": "gpl-3.0"}
+OPEN_ORDER = ["docker", "finder", "editor", "warp"]
 EDITOR_APP_NAMES = {
     "codium": "VSCodium",
     "code": "Visual Studio Code",
@@ -447,7 +448,9 @@ class Runner:
         apps = draft.get("apps_to_open")
         if apps is None:
             apps = list(self.settings["default_apps"])
-        for app in apps:
+        # Fixed order, whatever the draft lists: the terminal opens last, so it ends
+        # up in front. Finder and the editor stay behind it, not the other way round.
+        for app in sorted(apps, key=OPEN_ORDER.index):
             if not self.env.app_available(app):
                 self.warnings.append(f"The app '{app}' was not found and stays closed.")
                 continue

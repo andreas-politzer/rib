@@ -30,7 +30,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `folders` | Liste von Pfaden | nein | `[]` | **vorläufig**, siehe Abschnitt 1.2 |
 | `github` | Objekt | ja | siehe unten | |
 | `docker_push` | Wahrheitswert | nein | `false` | nur mit `template_options.dockerfile` und `github.create` |
-| `apps_to_open` | Liste | nein | aus `local.yaml` | aus `warp`, `editor`, `finder`, `docker` |
+| `apps_to_open` | Liste | nein | aus `local.yaml` | aus `warp`, `editor`, `finder`, `docker`. Die Engine öffnet sie immer in fester Reihenfolge (Docker, Finder, Editor, Warp), unabhängig von der Reihenfolge im Entwurf, damit das Terminal zuletzt kommt und vorn liegt |
 
 ### 1.1 Unterobjekte
 
