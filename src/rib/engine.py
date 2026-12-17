@@ -1,9 +1,9 @@
 """The engine's line protocol for the app (docs/contract.md, part B).
 
 One JSON object per line on stdin, one or more JSON lines back on stdout. Every line has
-`v` (version, 1) and `id`. `generate` and `resume` do not exist yet and answer
-`not_available`. Nothing here keeps a server running: the app starts `rib engine` and
-talks to it through the pipes.
+`v` (version, 1) and `id`. `generate` and `resume` first send `progress` and `output`
+lines while they work, then one `result`. Nothing here keeps a server running: the app
+starts `rib engine` and talks to it through the pipes.
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ from .check import Environment, check_draft, check_target, display_path
 from .errors import RibError
 from .messages import text
 from .names import derive_names
+from .render import DEFAULT_TEMPLATE_DIR
+from .runner import Runner
 from .settings import (
     default_drafts_dir,
     default_settings_path,
@@ -26,7 +28,8 @@ from .settings import (
     save_settings,
 )
 from .store import DraftStore
-from .system import SystemEnvironment
+from .system import SystemEnvironment, git_template_revision
+from .tools import SubprocessTools, Tools
 
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 1_000_000
@@ -36,12 +39,11 @@ NOT_AVAILABLE_YET = frozenset(
         "save_recipe",
         "rename_recipe",
         "delete_recipe",
-        "generate",
-        "resume",
     }
 )
 
 EnvFactory = Callable[[dict[str, Any]], Environment]
+Emit = Callable[[dict[str, Any]], None]
 
 
 def system_environment(settings: dict[str, Any]) -> Environment:
@@ -51,6 +53,7 @@ def system_environment(settings: dict[str, Any]) -> Environment:
         preset_ids=catalog.preset_ids(),
         default_apps=settings["default_apps"],
         editor=settings["editor"],
+        template_revision=git_template_revision(DEFAULT_TEMPLATE_DIR),
     )
 
 
@@ -78,6 +81,8 @@ class Engine:
         settings_path: Path | None = None,
         store: DraftStore | None = None,
         env_factory: EnvFactory = system_environment,
+        tools: Tools | None = None,
+        template_dir: Path = DEFAULT_TEMPLATE_DIR,
     ) -> None:
         self.settings_path = settings_path or default_settings_path()
         self.store = store or DraftStore(
@@ -86,6 +91,8 @@ class Engine:
             preset_ids=catalog.preset_ids(),
         )
         self.env_factory = env_factory
+        self.tools = tools or SubprocessTools()
+        self.template_dir = template_dir
         self._handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "get_options": self._get_options,
             "get_settings": self._get_settings,
@@ -98,17 +105,31 @@ class Engine:
             "check_target": self._check_target,
             "check_draft": self._check_draft,
         }
+        # These send progress lines while they work.
+        self._streaming: dict[
+            str, Callable[[dict[str, Any], Runner], dict[str, Any]]
+        ] = {
+            "generate": self._generate,
+            "resume": self._resume,
+        }
 
     # --- one line in, lines out ---------------------------------------------------
 
-    def handle_line(self, line: str) -> list[dict[str, Any]]:
+    def handle_line(self, line: str, emit: Emit | None = None) -> list[dict[str, Any]]:
         try:
             message = json.loads(line)
         except (json.JSONDecodeError, RecursionError):
             return [_error(None, _invalid("not valid JSON"))]
-        return self.handle(message)
+        return self.handle(message, emit)
 
-    def handle(self, message: Any) -> list[dict[str, Any]]:
+    def handle(self, message: Any, emit: Emit | None = None) -> list[dict[str, Any]]:
+        """Answer one request.
+
+        With `emit`, progress lines are passed on at once and only the final line is
+        returned. Without it, all lines are returned in order.
+        """
+        events: list[dict[str, Any]] = []
+        sink: Emit = emit if emit is not None else events.append
         request_id = message.get("id") if isinstance(message, dict) else None
         if not isinstance(request_id, (str, int)) or isinstance(request_id, bool):
             request_id = None
@@ -126,27 +147,34 @@ class Engine:
                 raise RibError(
                     "not_available", text("error.not_available"), {"type": kind}
                 )
+            streaming = self._streaming.get(kind)
             handler = self._handlers.get(kind)
-            if handler is None:
+            if streaming is not None:
+                runner = self._runner(request_id, sink)
+                data = streaming(message, runner)
+            elif handler is not None:
+                data = handler(message)
+            else:
                 raise _invalid("unknown type", type=kind[:50])
-            data = handler(message)
         except RibError as error:
-            return [_error(request_id, error)]
+            return [*events, _error(request_id, error)]
         except Exception as error:  # noqa: BLE001 - last line of defence, never leak details
             print(f"internal error: {type(error).__name__}", file=sys.stderr)
             return [
+                *events,
                 _error(
                     request_id, RibError("internal_error", text("error.internal_error"))
-                )
+                ),
             ]
         return [
+            *events,
             {
                 "v": PROTOCOL_VERSION,
                 "id": request_id,
                 "type": "result",
                 "ok": True,
                 **data,
-            }
+            },
         ]
 
     # --- helpers --------------------------------------------------------------------
@@ -211,6 +239,26 @@ class Engine:
         result = check_target(target_dir, root)
         return {"target_dir": display_path(result.path), "status": result.state}
 
+    def _runner(self, request_id: Any, emit: Emit) -> Runner:
+        settings = self._settings()
+        return Runner(
+            store=self.store,
+            tools=self.tools,
+            env=self.env_factory(settings),
+            settings=settings,
+            emit=emit,
+            request_id=request_id,
+            template_dir=self.template_dir,
+        )
+
+    def _generate(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
+        draft_id = self._field(message, "draft_id", str)
+        target_dir = self._field(message, "target_dir", str)
+        return runner.generate(draft_id, target_dir)
+
+    def _resume(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
+        return runner.resume(self._field(message, "draft_id", str))
+
     def _check_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         target_dir = self._field(message, "target_dir", str)
         env = self.env_factory(self._settings())
@@ -234,14 +282,17 @@ def _read_line(stream: TextIO) -> str | None:
 def serve(stdin: TextIO, stdout: TextIO, engine: Engine | None = None) -> None:
     """Answer requests until stdin is closed."""
     engine = engine or Engine()
+
+    def write(reply: dict[str, Any]) -> None:
+        stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
+        stdout.flush()
+
     while (line := _read_line(stdin)) is not None:
         if line == "":
             replies = [_error(None, _invalid("line too long", limit=MAX_LINE_BYTES))]
         elif line.strip() == "":
             continue
         else:
-            replies = engine.handle_line(line)
-        stdout.writelines(
-            json.dumps(reply, ensure_ascii=False) + "\n" for reply in replies
-        )
-        stdout.flush()
+            replies = engine.handle_line(line, emit=write)
+        for reply in replies:
+            write(reply)

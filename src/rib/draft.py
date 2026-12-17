@@ -50,6 +50,16 @@ _SECRET_PATTERNS = (
     re.compile(r"github_pat_[A-Za-z0-9_]{10,}"),
     re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}"),
 )
+MASK = "[hidden]"
+
+
+def mask_secrets(text: str) -> str:
+    """Replace anything that looks like an access token (used for program output)."""
+    for pattern in _SECRET_PATTERNS:
+        text = pattern.sub(MASK, text)
+    return text
+
+
 _FOLDER_SEGMENT = re.compile(r"^[a-z0-9_-]+$")
 _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
 _EXTRA_PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$")

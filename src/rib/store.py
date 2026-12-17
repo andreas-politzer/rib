@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import os
 import re
 import secrets
 from collections.abc import Callable, Collection, Generator
@@ -19,6 +20,7 @@ from typing import Any
 from .draft import TOP_LEVEL_FIELDS, validate_draft
 from .errors import RibError
 from .fsutil import atomic_write_text
+from .messages import text
 
 OPEN = "open"
 RUNNING = "running"
@@ -47,6 +49,21 @@ def _stamp(moment: datetime) -> str:
 
 def _parse(stamp: str) -> datetime:
     return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+def _alive(pid: Any) -> bool:
+    """Is a process with this id running? (A run whose engine died can be resumed.)"""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _changed_fields(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
@@ -198,6 +215,64 @@ class DraftStore:
             record["updated_at"] = _stamp(self._now())
             self._write(record)
         return self._view(record)
+
+    # --- runs (the engine's `generate` and `resume`) -----------------------------------
+
+    def start_run(self, draft_id: str, target_dir: str) -> dict[str, Any]:
+        """open -> running. Returns the stored draft and its new run record."""
+        with self._locked():
+            record = self._read(draft_id)
+            if record["status"] != OPEN:
+                raise self._locked_error(record)
+            record["status"] = RUNNING
+            record["updated_at"] = _stamp(self._now())
+            record["run"] = {
+                "target_dir": target_dir,
+                "done": [],
+                "state": None,
+                "repo_url": None,
+                "image_ref": None,
+                "failed_step": None,
+                "pid": os.getpid(),
+            }
+            self._write(record)
+        return record
+
+    def resume_run(self, draft_id: str) -> dict[str, Any]:
+        """failed_resumable (or a run whose engine process is gone) -> running."""
+        with self._locked():
+            record = self._read(draft_id)
+            run = record.get("run")
+            resumable = isinstance(run, dict) and (
+                record["status"] == FAILED_RESUMABLE
+                or (record["status"] == RUNNING and not _alive(run.get("pid")))
+            )
+            if not resumable:
+                raise RibError("resume_not_possible", text("error.resume_not_possible"))
+            record["status"] = RUNNING
+            record["updated_at"] = _stamp(self._now())
+            run["failed_step"] = None
+            run["pid"] = os.getpid()
+            self._write(record)
+        return record
+
+    def save_run(self, draft_id: str, run: dict[str, Any]) -> None:
+        """Remember how far a running project is."""
+        with self._locked():
+            record = self._read(draft_id)
+            record["run"] = run
+            self._write(record)
+
+    def end_run(self, draft_id: str, status: str, run: dict[str, Any]) -> None:
+        """running -> completed or failed_resumable."""
+        if status not in (COMPLETED, FAILED_RESUMABLE):
+            raise ValueError(f"a run cannot end as {status}")
+        with self._locked():
+            record = self._read(draft_id)
+            record["status"] = status
+            record["updated_at"] = _stamp(self._now())
+            record["run"] = run
+            self._write(record)
 
     # --- internals --------------------------------------------------------------
 

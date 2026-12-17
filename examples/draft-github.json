@@ -1,0 +1,15 @@
+{
+  "ecosystem": "python",
+  "project_name": "Rib Smoke Test",
+  "readme_intro": "A throwaway project to test Rib with GitHub.",
+  "template_options": { "ci": true },
+  "catalog_packages": ["httpx"],
+  "github": {
+    "create": true,
+    "repo_name": "rib-smoke-test",
+    "visibility": "private",
+    "description": "Throwaway test of Rib. Safe to delete.",
+    "push": true
+  },
+  "apps_to_open": []
+}

@@ -132,8 +132,6 @@ def test_missing_or_wrong_fields(engine):
 @pytest.mark.parametrize(
     "kind",
     [
-        "generate",
-        "resume",
         "list_recipes",
         "save_recipe",
         "rename_recipe",

@@ -1,0 +1,312 @@
+from helpers import REPO_URL, open_draft, result_of, run
+
+from rib.runner import (
+    STEPS,
+    image_reference,
+    planned_steps,
+    uv_build_range,
+)
+
+
+def test_helpers():
+    assert uv_build_range("uv 0.13.9 (abc 2026-01-01)") == ">=0.13.9,<0.14.0"
+    assert uv_build_range("uv 1.2.3") is None
+    assert uv_build_range("garbage") is None
+    assert image_reference(REPO_URL, "x") == "ghcr.io/some-owner/mein-tool:latest"
+    assert image_reference("http://example.com/a/b", "x") is None
+    draft = {"github": {"create": False, "push": True}, "docker_push": False}
+    assert planned_steps({**draft, "apps_to_open": []}, ["finder"]) == [
+        "validate",
+        "create_project",
+        "install_packages",
+        "verify_project",
+        "init_git",
+    ]
+
+
+def test_full_run(engine, tools, root):
+    draft_id = open_draft(engine)
+    replies = run(engine, "generate", draft_id, root)
+    result = result_of(replies)
+    assert result["id"] == "g1" and result["ok"] is True
+    assert result["final_state"] == "COMPLETED"
+    assert result["repo_url"] == REPO_URL
+    assert result["failed_step"] is None and result["can_resume"] is False
+    assert result["project_path"].endswith("Developer/mein-tool")
+    target = root / "mein-tool"
+    assert (target / "pyproject.toml").exists()
+    assert (target / ".github/workflows/ci.yml").exists()
+
+    assert tools.commands == [
+        ("uv", "add", "--dev", "pytest", "ruff", "ty", "ipykernel"),
+        ("uv", "add", "pandas"),
+        ("uv", "sync"),
+        ("uv", "run", "pytest", "-q"),
+        ("uv", "run", "ruff", "check", "."),
+        ("uv", "run", "ty", "check"),
+        ("git", "init", "-b", "main"),
+        ("git", "add", "-A"),
+        ("git", "commit", "-m", "Initial commit"),
+        (
+            "gh",
+            "repo",
+            "create",
+            "mein-tool",
+            "--private",
+            "--source",
+            ".",
+            "--remote",
+            "origin",
+            "--description",
+            "A tool",
+        ),
+        ("git", "push", "-u", "origin", "main"),
+        ("open", str(target)),
+    ]
+    assert engine.store.get(draft_id)["status"] == "completed"
+
+
+def test_events_come_in_order_with_the_request_id(engine, root):
+    draft_id = open_draft(engine, github={"create": False})
+    replies = run(engine, "generate", draft_id, root)
+    assert all(r["id"] == "g1" and r["v"] == 1 for r in replies)
+    first = replies[0]
+    assert first["type"] == "progress"
+    assert [s["step"] for s in first["steps"]] == list(STEPS)
+    statuses = {s["step"]: s["status"] for s in first["steps"]}
+    assert statuses["create_github_repo"] == "skipped"
+    assert statuses["push_docker_image"] == "skipped"
+    assert statuses["install_packages"] == "pending"
+    steps = [
+        (r["step"], r["status"])
+        for r in replies
+        if r["type"] == "progress" and "step" in r
+    ]
+    assert steps[:4] == [
+        ("validate", "started"),
+        ("validate", "done"),
+        ("create_project", "started"),
+        ("create_project", "done"),
+    ]
+    states = {r["step"]: r["state"] for r in replies if r.get("status") == "done"}
+    assert states["verify_project"] == "VERIFIED"
+    assert states["open_apps"] is None
+    outputs = [r for r in replies if r["type"] == "output"]
+    assert outputs and {r["stream"] for r in outputs} == {"stdout"}
+
+
+def test_events_are_passed_on_while_running(engine, root):
+    draft_id = open_draft(engine, github={"create": False})
+    seen = []
+    replies = engine.handle(
+        {
+            "v": 1,
+            "id": "g2",
+            "type": "generate",
+            "draft_id": draft_id,
+            "target_dir": str(root / "mein-tool"),
+        },
+        emit=seen.append,
+    )
+    assert len(replies) == 1 and replies[0]["type"] == "result"
+    assert seen and all(r["type"] in {"progress", "output"} for r in seen)
+
+
+def test_validation_failure_changes_nothing(engine, tools, root):
+    (root / "mein-tool").mkdir()
+    draft_id = open_draft(engine)
+    replies = run(engine, "generate", draft_id, root)
+    error = replies[-1]
+    assert error["type"] == "error" and error["code"] == "target_exists"
+    assert ("validate", "failed") in [
+        (r["step"], r["status"])
+        for r in replies
+        if r["type"] == "progress" and "step" in r
+    ]
+    assert tools.commands == []
+    assert engine.store.get(draft_id)["status"] == "open"
+
+
+def test_missing_git_identity_blocks(engine, env, tools, root):
+    env.identity = False
+    draft_id = open_draft(engine)
+    assert run(engine, "generate", draft_id, root)[-1]["code"] == "git_identity_missing"
+    assert tools.commands == []
+
+
+def test_second_generate_is_locked(engine, root):
+    draft_id = open_draft(engine, github={"create": False})
+    assert result_of(run(engine, "generate", draft_id, root))["ok"] is True
+    again = run(engine, "generate", draft_id, root, request_id="g3")
+    assert again[-1]["code"] == "draft_locked"
+
+
+def test_repo_name_taken_then_resume(engine, tools, root):
+    tools.fail[("gh", "repo", "create")] = (
+        1,
+        ["GraphQL: Name already exists on this account (createRepository)"],
+    )
+    draft_id = open_draft(engine)
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is False
+    assert result["final_state"] == "github_pending"
+    assert result["failed_step"] == "create_github_repo"
+    assert result["can_resume"] is True
+    assert result["error"]["code"] == "repo_name_taken"
+    assert "type" not in result["error"]
+    assert engine.store.get(draft_id)["status"] == "failed_resumable"
+    assert len(tools.ran("git", "commit")) == 1
+
+    tools.fail.clear()
+    done = result_of(run(engine, "resume", draft_id, root, request_id="r2"))
+    assert done["ok"] is True and done["final_state"] == "COMPLETED"
+    assert done["repo_url"] == REPO_URL
+    assert len(tools.ran("git", "commit")) == 1  # no second commit
+    assert len(tools.ran("uv", "add")) == 2  # nothing reinstalled
+    assert len(tools.ran("gh", "repo", "create")) == 2  # the retry only
+    assert engine.store.get(draft_id)["status"] == "completed"
+
+
+def test_resume_announces_finished_steps_as_done(engine, tools, root):
+    tools.fail[("git", "push")] = (1, ["rejected"])
+    draft_id = open_draft(engine)
+    result_of(run(engine, "generate", draft_id, root))
+    tools.fail.clear()
+    replies = run(engine, "resume", draft_id, root, request_id="r2")
+    statuses = {s["step"]: s["status"] for s in replies[0]["steps"]}
+    assert statuses["create_project"] == "done"
+    assert statuses["push_initial_commit"] == "pending"
+    started = [r["step"] for r in replies if r.get("status") == "started"]
+    assert started == ["push_initial_commit", "open_apps"]
+
+
+def test_failed_install_keeps_the_project_and_can_resume(engine, tools, root):
+    tools.fail[("uv", "add", "--dev")] = (2, ["error: no solution found"])
+    draft_id = open_draft(engine, github={"create": False})
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "failed"
+    assert result["failed_step"] == "install_packages"
+    assert result["error"]["code"] == "step_failed"
+    assert result["error"]["details"]["step"] == "install_packages"
+    assert result["error"]["details"]["output"] == ["error: no solution found"]
+    assert (root / "mein-tool" / "pyproject.toml").exists()
+
+    tools.fail.clear()
+    done = result_of(run(engine, "resume", draft_id, root, request_id="r2"))
+    assert done["final_state"] == "COMPLETED"
+
+
+def test_resume_needs_a_failed_run(engine, root):
+    draft_id = open_draft(engine)
+    assert run(engine, "resume", draft_id, root)[-1]["code"] == "resume_not_possible"
+    unknown = run(engine, "resume", "no-such-id-1", root)
+    assert unknown[-1]["code"] == "draft_not_found"
+
+
+def test_a_run_whose_engine_died_can_be_resumed(engine, root):
+    draft_id = open_draft(engine)
+    record = engine.store.start_run(draft_id, str(root / "mein-tool"))
+    run_state = record["run"]
+    assert engine.store.get(draft_id)["status"] == "running"
+    # Our own process is alive, so this run cannot be taken over.
+    assert run(engine, "resume", draft_id, root)[-1]["code"] == "resume_not_possible"
+    run_state["pid"] = 2**22 + 12345  # no such process
+    engine.store.save_run(draft_id, run_state)
+    assert engine.store.resume_run(draft_id)["status"] == "running"
+
+
+def test_docker_image_push(engine, tools, root):
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        docker_push=True,
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["image_ref"] == "ghcr.io/some-owner/mein-tool:latest"
+    assert tools.ran("docker") == [
+        ("docker", "build", "-t", "mein-tool", "."),
+        ("docker", "tag", "mein-tool", "ghcr.io/some-owner/mein-tool:latest"),
+        ("docker", "push", "ghcr.io/some-owner/mein-tool:latest"),
+    ]
+
+
+def test_docker_failure_leaves_an_image_push_pending(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: permission_denied"])
+    draft_id = open_draft(
+        engine, template_options={"dockerfile": True}, docker_push=True
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "image_push_pending"
+    assert result["failed_step"] == "push_docker_image"
+    assert result["repo_url"] == REPO_URL  # the repository stands
+    tools.fail.clear()
+    done = result_of(run(engine, "resume", draft_id, root, request_id="r2"))
+    assert done["final_state"] == "COMPLETED"
+    assert len(tools.ran("docker", "build")) == 2
+
+
+def test_license_text_comes_from_github(engine, tools, root):
+    draft_id = open_draft(
+        engine,
+        github={"create": True, "visibility": "public", "license": "Apache-2.0"},
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert (root / "mein-tool" / "LICENSE").read_text() == "LICENSE TEXT\n"
+    assert result["warnings"] == []
+
+
+def test_missing_license_text_is_only_a_warning(engine, tools, root):
+    tools.captures.pop(("gh", "api"))
+    draft_id = open_draft(
+        engine,
+        github={"create": True, "visibility": "public", "license": "GPL-3.0"},
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is True
+    assert not (root / "mein-tool" / "LICENSE").exists()
+    assert "license text could not be fetched" in result["warnings"][0]
+
+
+def test_apps_open_and_missing_ones_warn(engine, env, tools, root):
+    env.apps = {"warp", "finder"}
+    draft_id = open_draft(
+        engine, github={"create": False}, apps_to_open=["warp", "editor", "finder"]
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    target = str(root / "mein-tool")
+    assert tools.ran("open") == [("open", "-a", "Warp", target), ("open", target)]
+    assert result["ok"] is True
+    assert result["warnings"] == ["The app 'editor' was not found and stays closed."]
+
+
+def test_an_app_that_will_not_open_is_only_a_warning(engine, tools, root):
+    tools.fail[("open",)] = (1, ["not found"])
+    draft_id = open_draft(engine, github={"create": False})
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is True and result["final_state"] == "COMPLETED"
+    assert result["warnings"] == ["The app 'finder' could not be opened."]
+
+
+def test_gh_not_signed_in_at_the_github_step(engine, env, tools, root):
+    draft_id = open_draft(engine)
+    env.gh = True
+    original = env.gh_authenticated
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        return len(calls) == 1  # fine during validation, gone later
+
+    env.gh_authenticated = flaky
+    result = result_of(run(engine, "generate", draft_id, root))
+    env.gh_authenticated = original
+    assert result["final_state"] == "github_pending"
+    assert result["error"]["code"] == "gh_not_authenticated"
+
+
+def test_uv_missing_blocks_before_anything_happens(engine, tools, root):
+    tools.captures.pop(("uv", "--version"))
+    draft_id = open_draft(engine)
+    error = run(engine, "generate", draft_id, root)[-1]
+    assert error["code"] == "step_failed"
+    assert not (root / "mein-tool").exists()

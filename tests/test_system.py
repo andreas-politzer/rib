@@ -83,3 +83,20 @@ def test_revisions_and_preview(tmp_path):
     assert env.preset_revision("p") == "old"
     assert env.preset_revision("nope") is None
     assert env.preview_tree({}, None) is None  # A broken draft gives no preview.
+
+
+def test_template_revision_from_git(tmp_path):
+    import subprocess
+
+    from rib.system import git_template_revision
+
+    template = tmp_path / "template"
+    template.mkdir()
+    assert git_template_revision(template) == "none"  # not a git repository
+    (template / "copier.yml").write_text("x: 1\n")
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+    revision = git_template_revision(template)
+    assert 4 <= len(revision) <= 12 and revision != "none"

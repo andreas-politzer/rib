@@ -1,0 +1,165 @@
+"""Run the programs the engine needs (uv, git, gh, docker, open).
+
+Always a list of arguments, never a shell. Output is streamed line by line and
+passes through `mask_secrets` before anyone sees it. The engine starts programs only
+from fixed command lists in `runner.py`; nothing here takes a command from a draft.
+"""
+
+from __future__ import annotations
+
+import os
+import queue
+import subprocess
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol
+
+from .draft import mask_secrets
+
+EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
+TAIL_LINES = 30
+NOT_FOUND = 127
+TIMED_OUT = 124
+
+# Called with (stream, text) for each output line: stream is "stdout" or "stderr".
+LineHandler = Callable[[str, str], None]
+
+
+@dataclass
+class CommandResult:
+    returncode: int
+    stdout: str = ""
+    tail: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.returncode == 0
+
+
+class Tools(Protocol):
+    def run(
+        self,
+        argv: list[str],
+        *,
+        cwd: Path,
+        on_line: LineHandler,
+        timeout: float = 600,
+    ) -> CommandResult:
+        """Run a program, streaming its output. `tail` holds the last masked lines."""
+        ...
+
+    def capture(
+        self, argv: list[str], *, cwd: Path | None = None, timeout: float = 30
+    ) -> CommandResult:
+        """Run a short program and return its (unmasked) standard output."""
+        ...
+
+
+def command_environment() -> dict[str, str]:
+    """The environment for child programs.
+
+    An app started from the Dock has a short PATH, so Homebrew's folders are added.
+    Programs must never wait for a prompt.
+    """
+    env = dict(os.environ)
+    path = [p for p in env.get("PATH", "").split(os.pathsep) if p]
+    path += [p for p in EXTRA_PATH if p not in path]
+    env.update(
+        PATH=os.pathsep.join(path),
+        GIT_TERMINAL_PROMPT="0",
+        GH_PROMPT_DISABLED="1",
+        GH_NO_UPDATE_NOTIFIER="1",
+        NO_COLOR="1",
+        UV_NO_PROGRESS="1",
+        TERM="dumb",
+    )
+    return env
+
+
+class SubprocessTools:
+    def run(
+        self,
+        argv: list[str],
+        *,
+        cwd: Path,
+        on_line: LineHandler,
+        timeout: float = 600,
+    ) -> CommandResult:
+        try:
+            process = subprocess.Popen(
+                argv,
+                cwd=cwd,
+                env=command_environment(),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                errors="replace",
+            )
+        except FileNotFoundError:
+            line = f"program not found: {argv[0]}"
+            on_line("stderr", line)
+            return CommandResult(NOT_FOUND, tail=[line])
+
+        lines: queue.Queue[tuple[str, str] | None] = queue.Queue()
+
+        def pump(stream_name: str, pipe) -> None:
+            for raw in pipe:
+                lines.put((stream_name, raw.rstrip("\r\n")))
+            lines.put(None)
+
+        for name, pipe in (("stdout", process.stdout), ("stderr", process.stderr)):
+            threading.Thread(target=pump, args=(name, pipe), daemon=True).start()
+
+        tail: deque[str] = deque(maxlen=TAIL_LINES)
+        deadline = time.monotonic() + timeout
+        open_pipes = 2
+        timed_out = False
+        while open_pipes:
+            try:
+                item = lines.get(timeout=0.2)
+            except queue.Empty:
+                if time.monotonic() > deadline:
+                    timed_out = True
+                    process.kill()
+                    break
+                continue
+            if item is None:
+                open_pipes -= 1
+                continue
+            stream_name, text = item
+            shown = mask_secrets(text)
+            tail.append(shown)
+            on_line(stream_name, shown)
+        returncode = TIMED_OUT if timed_out else process.wait()
+        if timed_out:
+            message = f"timed out after {int(timeout)} seconds"
+            tail.append(message)
+            on_line("stderr", message)
+        return CommandResult(returncode, tail=list(tail))
+
+    def capture(
+        self, argv: list[str], *, cwd: Path | None = None, timeout: float = 30
+    ) -> CommandResult:
+        try:
+            done = subprocess.run(
+                argv,
+                cwd=cwd,
+                env=command_environment(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+        except FileNotFoundError:
+            return CommandResult(NOT_FOUND, tail=[f"program not found: {argv[0]}"])
+        except subprocess.TimeoutExpired:
+            return CommandResult(TIMED_OUT, tail=["timed out"])
+        tail = [mask_secrets(line) for line in done.stderr.splitlines()[-TAIL_LINES:]]
+        return CommandResult(done.returncode, stdout=done.stdout, tail=tail)

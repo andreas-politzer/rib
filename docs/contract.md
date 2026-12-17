@@ -231,9 +231,17 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 
 Ein zweiter Klick setzt beim letzten abgeschlossenen Schritt fort und legt weder ein zweites Repo noch einen zweiten Commit an.
 
+Bei einem Teilfehler ist `ok` `false`, und das Ergebnis trägt zusätzlich `error` (`code`, `message`, `details`). Bei `step_failed` hat `details` die Felder `step`, `exit_code` und `output` (die letzten Zeilen der Programmausgabe, Zugangsdaten maskiert). `final_state` ist `github_pending`, wenn `create_github_repo` oder `push_initial_commit` fehlschlug, `image_push_pending` bei `push_docker_image` und sonst `failed`. Ein Fehler vor dem ersten Schritt (`validate`) ist kein `result`, sondern ein `error` mit dem Code aus Abschnitt 7, der Entwurf bleibt dann `open`.
+
+`warnings` ist vorläufig eine Liste englischer Sätze (zum Beispiel "The app 'editor' was not found and stays closed."). Sie bekommt später Schlüssel wie die Bestätigungsseite.
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
+
+Die Liste `steps` enthält immer alle neun Schritte in fester Reihenfolge, jeder mit `status`: `pending` (läuft noch), `skipped` (in diesem Lauf nicht vorgesehen) oder `done` (bei `resume`: schon erledigt). Danach folgen je Schritt `progress`-Ereignisse mit `started`, `done` oder `failed` und dazwischen `output`-Zeilen. Der Lauf endet mit genau einem `result`.
+
+Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `output` mit `stream: "stderr"` ist nicht automatisch ein Fehler: `uv` schreibt seine normale Fortschrittsausgabe dorthin. Das Frontend färbt `stderr` deshalb nicht rot. Ein Fehler zeigt sich an `progress` mit `failed` und am `result`.
 
 ## 7. Fehlercodes
 

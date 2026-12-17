@@ -31,6 +31,37 @@ EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
+def git_template_revision(template_dir: Path, run: Runner = subprocess.run) -> str:
+    """Short hash of the last commit that touched the template, or "none"."""
+    try:
+        result = run(
+            [
+                "git",
+                "-C",
+                str(template_dir),
+                "log",
+                "-1",
+                "--format=%h",
+                "--",
+                str(template_dir),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=COMMAND_TIMEOUT_SECONDS,
+            check=False,
+            shell=False,
+            env={
+                **os.environ,
+                "PATH": os.pathsep.join([*EXTRA_PATH, os.environ.get("PATH", "")]),
+                "GIT_TERMINAL_PROMPT": "0",
+            },
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "none"
+    revision = result.stdout.strip()
+    return revision if result.returncode == 0 and revision else "none"
+
+
 class SystemEnvironment:
     """Answers the questions of `check_draft` from the real machine."""
 
