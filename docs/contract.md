@@ -1,6 +1,6 @@
-# Project Generator: Vertrag (Contract)
+# Rib: Vertrag (Contract)
 
-Version 0.1, Stand 17.12.2026. Einzige Wahrheit für die Schnittstelle zwischen Frontend (`app/`), Engine (`src/project_generator/`) und MCP. Maßgeblich für Werte und Regeln bleibt `Projects/Project Generator/Architekturplan.md` im Vault. Änderungen am Vertrag nur ergänzend. Wünsche des Frontends stehen unter "Offene Wünsche" ganz unten.
+Version 0.1, Stand 17.12.2026. Einzige Wahrheit für die Schnittstelle zwischen Frontend (`app/`), Engine (`src/rib/`) und MCP. Maßgeblich für Werte und Regeln bleibt `Projects/Project Generator/Architekturplan.md` im Vault. Änderungen am Vertrag nur ergänzend. Wünsche des Frontends stehen unter "Offene Wünsche" ganz unten.
 
 Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 
