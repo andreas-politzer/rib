@@ -1,0 +1,1946 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
+import {
+  RecipesModal,
+  SaveRecipeModal,
+  SettingsModal,
+} from "./components/Modals";
+import { ReviewPanel } from "./components/ReviewPanel";
+import { RibTitleBlock } from "./components/RibBrand";
+import {
+  createEmptyDraft,
+  deriveNamesFromRule,
+  getMockCheckDraft,
+  getMockDraft,
+  getMockInbox,
+  getMockInitialRecipes,
+  getMockOptions,
+  getMockSettings,
+  runMockGenerate,
+  runMockResume,
+  saveMockRecipe,
+  updateMockDraft,
+} from "./engine/mockBridge";
+import {
+  attachCloseGuard,
+  initTauriBridge,
+  isLiveTauriMode,
+  isTauriRuntime,
+  pickFolderNative,
+  restartTauriEngine,
+  sendEngineRequest,
+  type BridgeError,
+} from "./engine/tauriBridge";
+import {
+  formatErrorDetails,
+  resolveLocalized,
+  tEngine,
+  tError,
+} from "./i18n/translate";
+import { getUiText, type UiKey } from "./i18n/uiStrings";
+import type {
+  AppChoice,
+  AppSettings,
+  CatalogPackage,
+  Draft,
+  InboxDraftSummary,
+  Language,
+  LicenseOption,
+  LoadedDraft,
+  MockRunMode,
+  MockScenario,
+  OptionsResponse,
+  Preset,
+  ReviewResponse,
+  RunEvent,
+  RunResult,
+  StepItem,
+} from "./types/contract";
+
+type ConfigTab = "project" | "blocks" | "publish";
+
+const BRIDGE_CODES = new Set([
+  "engine_not_found",
+  "engine_exited",
+  "request_too_large",
+  "engine_not_ready",
+]);
+
+function translateBridgeOrEngineError(err: BridgeError, lang: Language): string {
+  if (BRIDGE_CODES.has(err.code)) {
+    const detailsObj =
+      err.details && typeof err.details === "object"
+        ? (err.details as Record<string, unknown>)
+        : {};
+    const path =
+      typeof detailsObj.path === "string" ? detailsObj.path : "~/Developer/rib";
+    return getUiText(`bridge.${err.code}` as UiKey, lang, { path });
+  }
+  return tError(err.code, lang, err.message);
+}
+
+export function App() {
+  const liveTauri = useMemo(() => isLiveTauriMode(), []);
+  const tauriRuntime = useMemo(() => isTauriRuntime(), []);
+
+  const [options, setOptions] = useState<OptionsResponse>(() =>
+    getMockOptions()
+  );
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    getMockSettings()
+  );
+  const [lang, setLang] = useState<Language>(settings.language);
+
+  const [activeTab, setActiveTab] = useState<ConfigTab>("project");
+  const [inbox, setInbox] = useState<InboxDraftSummary[]>(() =>
+    liveTauri ? [] : getMockInbox()
+  );
+  const [inboxOpen, setInboxOpen] = useState(false);
+
+  const initialLoaded = useMemo(
+    () => (liveTauri ? null : getMockDraft("mock-Zk3p9QxT_u1")),
+    [liveTauri]
+  );
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(
+    initialLoaded ? initialLoaded.draft_id : null
+  );
+  const [activeRevision, setActiveRevision] = useState<number>(
+    initialLoaded ? initialLoaded.revision : 0
+  );
+  const [changedFields, setChangedFields] = useState<string[]>(
+    initialLoaded ? initialLoaded.changed_fields : []
+  );
+  const [draft, setDraft] = useState<Draft>(() =>
+    initialLoaded
+      ? initialLoaded.draft
+      : createEmptyDraft(getMockOptions(), getMockSettings())
+  );
+
+  const [extraPkgInput, setExtraPkgInput] = useState("");
+  const [extraPkgError, setExtraPkgError] = useState<string | null>(null);
+  const [parentDir, setParentDir] = useState<string>(
+    () => options.defaults.target_parent
+  );
+  const [folderInput, setFolderInput] = useState("");
+  const [readmeOpen, setReadmeOpen] = useState(
+    Boolean(initialLoaded?.changed_fields.includes("readme_intro"))
+  );
+  const [alwaysOpen, setAlwaysOpen] = useState(false);
+
+  const [pkgSearch, setPkgSearch] = useState("");
+  const [openAreas, setOpenAreas] = useState<Record<string, boolean>>({});
+
+  const [recipes, setRecipes] = useState<Preset[]>(() =>
+    liveTauri ? [] : getMockInitialRecipes()
+  );
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [recipesModalOpen, setRecipesModalOpen] = useState(false);
+  const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [conflictNotice, setConflictNotice] = useState<{
+    message: string;
+    currentRevision: number;
+    currentDraft: Draft;
+  } | null>(null);
+
+  // Bridge status (live Tauri mode only)
+  const [engineStopped, setEngineStopped] = useState(false);
+  const [bridgeBanner, setBridgeBanner] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [reviewRefreshNonce, setReviewRefreshNonce] = useState(0);
+
+  // Mock controls (Browser / ?mock=1 only)
+  const [mockScenario, setMockScenario] = useState<MockScenario>("ok");
+  const [mockRunMode, setMockRunMode] = useState<MockRunMode>("success");
+
+  // Live review response in Tauri mode
+  const [liveReview, setLiveReview] = useState<ReviewResponse>(() =>
+    getMockCheckDraft("ok")
+  );
+
+  // Run & bottom console drawer state
+  const [consoleExpanded, setConsoleExpanded] = useState(false);
+  const [isRunning, setIsRunning] = useState(false);
+  const [steps, setSteps] = useState<StepItem[]>([]);
+  const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
+  const [runResult, setRunResult] = useState<RunResult | null>(null);
+
+  const isRunningRef = useRef(false);
+  isRunningRef.current = isRunning;
+
+  const isDraftLocked = isRunning || runResult !== null;
+
+  const derived = useMemo(
+    () => deriveNamesFromRule(draft.project_name || "my-project"),
+    [draft.project_name]
+  );
+
+  const normalizedRoot = settings.project_root.replace(/\/+$/, "");
+  const normalizedParent =
+    parentDir.trim().replace(/\/+$/, "") || normalizedRoot;
+  const targetDir = `${normalizedParent}/${derived.folder_name}`;
+
+  const isOutsideRoot = useMemo(() => {
+    if (normalizedParent.includes("..")) return true;
+    return (
+      normalizedParent !== normalizedRoot &&
+      !normalizedParent.startsWith(`${normalizedRoot}/`)
+    );
+  }, [normalizedParent, normalizedRoot]);
+
+  const review = useMemo(
+    () => (liveTauri ? liveReview : getMockCheckDraft(mockScenario)),
+    [liveTauri, liveReview, mockScenario]
+  );
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => setToastMessage(null), 2600);
+  }, []);
+
+  const refreshInboxLive = useCallback(async () => {
+    if (!liveTauri || isRunningRef.current || engineStopped) return;
+    try {
+      const res = await sendEngineRequest<{
+        drafts?: InboxDraftSummary[];
+      }>("list_inbox");
+      if (Array.isArray(res.drafts)) {
+        setInbox(res.drafts);
+      }
+    } catch {
+      // ignore transient polling errors
+    }
+  }, [liveTauri, engineStopped]);
+
+  const bootstrapLiveEngine = useCallback(async () => {
+    if (!liveTauri) return;
+    try {
+      const [optRes, setRes, inboxRes, recRes] = await Promise.all([
+        sendEngineRequest<OptionsResponse>("get_options"),
+        sendEngineRequest<AppSettings>("get_settings"),
+        sendEngineRequest<{ drafts?: InboxDraftSummary[] }>("list_inbox"),
+        sendEngineRequest<{ recipes?: Preset[] }>("list_recipes"),
+      ]);
+      setOptions(optRes);
+      setSettings(setRes);
+      setLang(setRes.language);
+      setParentDir(optRes.defaults.target_parent || setRes.project_root);
+      if (Array.isArray(inboxRes.drafts)) setInbox(inboxRes.drafts);
+      if (Array.isArray(recRes.recipes)) {
+        const merged = recRes.recipes.map((r) => {
+          const withSettings = optRes.presets.find((p) => p.id === r.id);
+          return withSettings ? { ...r, settings: withSettings.settings } : r;
+        });
+        setRecipes(merged);
+      }
+      setDraft((prev) =>
+        prev.project_name
+          ? prev
+          : createEmptyDraft(optRes, setRes)
+      );
+      setEngineStopped(false);
+      setBridgeBanner(null);
+    } catch (err) {
+      const bErr = err as BridgeError;
+      if (bErr.code === "engine_exited" || bErr.code === "engine_not_found") {
+        setEngineStopped(true);
+      }
+      setBridgeBanner(translateBridgeOrEngineError(bErr, lang));
+    }
+  }, [liveTauri, lang]);
+
+  // Initialize Tauri bridge + close confirmation guard
+  useEffect(() => {
+    if (!liveTauri) return;
+    let cleanupBridge = () => {};
+    let cleanupClose = () => {};
+
+    initTauriBridge({
+      onEngineExited: () => {
+        setEngineStopped(true);
+        setIsRunning(false);
+        setBridgeBanner(getUiText("bridge.engine_exited", lang));
+      },
+      onInboxChanged: () => {
+        void refreshInboxLive();
+      },
+    }).then((fn) => {
+      cleanupBridge = fn;
+      void bootstrapLiveEngine();
+    });
+
+    attachCloseGuard(isRunningRef, () =>
+      getUiText("bridge.confirmCloseRunning", lang)
+    ).then((fn) => {
+      cleanupClose = fn;
+    });
+
+    return () => {
+      cleanupBridge();
+      cleanupClose();
+    };
+  }, [liveTauri]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Contract 11.6: Poll list_inbox every 3s while window is visible and not running, plus on focus
+  useEffect(() => {
+    if (!liveTauri) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible" && !isRunningRef.current) {
+        void refreshInboxLive();
+      }
+    }, 3000);
+
+    const onFocus = () => {
+      if (!isRunningRef.current) {
+        void refreshInboxLive();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [liveTauri, refreshInboxLive]);
+
+  // Debounced live check_draft in Tauri mode
+  // Contract D1: stop re-checking while running OR after a completed/paused run (isDraftLocked)
+  // Contract D2: re-run immediately whenever reviewRefreshNonce bumps (e.g. "Back to review")
+  useEffect(() => {
+    if (!liveTauri || engineStopped || isDraftLocked) return;
+    const timer = window.setTimeout(() => {
+      sendEngineRequest<ReviewResponse>("check_draft", {
+        draft,
+        target_dir: targetDir,
+      })
+        .then((res) => {
+          if (res && Array.isArray(res.items)) {
+            setLiveReview(res);
+          }
+        })
+        .catch(() => {
+          // keep previous review if engine is busy
+        });
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [
+    liveTauri,
+    engineStopped,
+    isDraftLocked,
+    draft,
+    targetDir,
+    reviewRefreshNonce,
+  ]);
+
+  const groupedPackages = useMemo(() => {
+    const query = pkgSearch.trim().toLowerCase();
+    const groups = new Map<string, CatalogPackage[]>();
+
+    for (const pkg of options.catalog) {
+      const areaLabel = resolveLocalized(pkg.area, lang);
+      const reasonLabel = resolveLocalized(pkg.reason, lang);
+      if (
+        query &&
+        !pkg.name.toLowerCase().includes(query) &&
+        !pkg.id.toLowerCase().includes(query) &&
+        !reasonLabel.toLowerCase().includes(query) &&
+        !areaLabel.toLowerCase().includes(query)
+      ) {
+        continue;
+      }
+      const existing = groups.get(areaLabel) ?? [];
+      existing.push(pkg);
+      groups.set(areaLabel, existing);
+    }
+    return Array.from(groups.entries());
+  }, [options.catalog, pkgSearch, lang]);
+
+  async function handleRestartEngine() {
+    if (!liveTauri) return;
+    try {
+      await restartTauriEngine();
+      setEngineStopped(false);
+      setBridgeBanner(null);
+      await bootstrapLiveEngine();
+    } catch (err) {
+      const path = typeof err === "string" ? err : "~/Developer/rib";
+      setEngineStopped(true);
+      setBridgeBanner(getUiText("bridge.engine_not_found", lang, { path }));
+    }
+  }
+
+  function handleLanguageSwitch(nextLang: Language) {
+    setLang(nextLang);
+    const nextSettings = { ...settings, language: nextLang };
+    setSettings(nextSettings);
+    if (liveTauri && !engineStopped) {
+      void sendEngineRequest("save_settings", { ...nextSettings }).catch(
+        () => {}
+      );
+    }
+  }
+
+  async function handleLoadInboxDraft(draftId: string) {
+    if (isDraftLocked) return;
+    try {
+      const loaded = liveTauri
+        ? await sendEngineRequest<LoadedDraft>("get_draft", {
+            draft_id: draftId,
+          })
+        : getMockDraft(draftId);
+      setActiveDraftId(loaded.draft_id);
+      setActiveRevision(loaded.revision);
+      setChangedFields(loaded.changed_fields ?? []);
+      setDraft({
+        ...loaded.draft,
+        extra_packages: Array.isArray(loaded.draft.extra_packages)
+          ? loaded.draft.extra_packages
+          : [],
+      });
+      setExtraPkgError(null);
+      setStartError(null);
+      setReadmeOpen(Boolean(loaded.changed_fields?.includes("readme_intro")));
+      setInboxOpen(false);
+    } catch (err) {
+      showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+    }
+  }
+
+  async function handleDiscardInboxDraft(draftId: string) {
+    if (isDraftLocked) return;
+    if (liveTauri) {
+      try {
+        await sendEngineRequest("discard_draft", { draft_id: draftId });
+      } catch (err) {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+        return;
+      }
+    }
+    setInbox((prev) => prev.filter((item) => item.draft_id !== draftId));
+    if (activeDraftId === draftId) {
+      handleStartFresh();
+    }
+  }
+
+  function handleStartFresh() {
+    setActiveDraftId(null);
+    setActiveRevision(0);
+    setChangedFields([]);
+    setDraft(createEmptyDraft(options, settings));
+    setExtraPkgInput("");
+    setExtraPkgError(null);
+    setStartError(null);
+    setConflictNotice(null);
+    setReadmeOpen(false);
+    setRunResult(null);
+    setSteps([]);
+    setConsoleLines([]);
+    setConsoleExpanded(false);
+    setReviewRefreshNonce((n) => n + 1);
+  }
+
+  function handleBackToReview() {
+    if (isRunning) return;
+    // Contract D3: after a completed run, clear activeDraftId so next Generate creates a fresh draft
+    if (runResult?.ok) {
+      setActiveDraftId(null);
+      setActiveRevision(0);
+      setChangedFields([]);
+    }
+    setRunResult(null);
+    setStartError(null);
+    setConsoleExpanded(false);
+    // Contract D2: force fresh check_draft on return
+    setReviewRefreshNonce((n) => n + 1);
+  }
+
+  async function handleSaveDraft(simulateConflict = false) {
+    if (!activeDraftId || isDraftLocked) return;
+
+    if (liveTauri) {
+      try {
+        const res = await sendEngineRequest<{ revision: number }>(
+          "update_draft",
+          {
+            draft_id: activeDraftId,
+            base_revision: activeRevision,
+            draft,
+          }
+        );
+        setActiveRevision(res.revision);
+        setConflictNotice(null);
+        showToast(getUiText("header.draftSaved", lang, { rev: res.revision }));
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const detailsObj =
+          bErr.details && typeof bErr.details === "object"
+            ? (bErr.details as Record<string, unknown>)
+            : {};
+        if (
+          bErr.code === "revision_conflict" &&
+          bErr.current_draft &&
+          typeof detailsObj.current_revision === "number"
+        ) {
+          setConflictNotice({
+            message: tError("revision_conflict", lang, bErr.message),
+            currentRevision: detailsObj.current_revision,
+            currentDraft: bErr.current_draft,
+          });
+          return;
+        }
+        showToast(translateBridgeOrEngineError(bErr, lang));
+      }
+      return;
+    }
+
+    const res = updateMockDraft(
+      activeDraftId,
+      activeRevision,
+      draft,
+      simulateConflict
+    );
+    if (res.ok) {
+      setActiveRevision(res.revision);
+      setConflictNotice(null);
+      showToast(getUiText("header.draftSaved", lang, { rev: res.revision }));
+      return;
+    }
+
+    if (
+      res.error.code === "revision_conflict" &&
+      res.error.current_draft &&
+      typeof res.error.details?.current_revision === "number"
+    ) {
+      setConflictNotice({
+        message: tError("revision_conflict", lang, res.error.message),
+        currentRevision: res.error.details.current_revision,
+        currentDraft: res.error.current_draft,
+      });
+      return;
+    }
+
+    showToast(tError(res.error.code, lang, res.error.message));
+  }
+
+  function handleLoadRecipe(recipe: Preset) {
+    if (isDraftLocked) return;
+    setDraft((prev) => ({
+      ...prev,
+      based_on_preset: recipe.id,
+      template_options: structuredClone(recipe.settings.template_options),
+      catalog_packages: [...recipe.settings.catalog_packages],
+      folders: [...recipe.settings.folders],
+    }));
+  }
+
+  function isLightValidExtraPackage(spec: string): boolean {
+    if (!spec || /\s/.test(spec)) return false;
+    const lower = spec.toLowerCase();
+    if (
+      lower.startsWith("http://") ||
+      lower.startsWith("https://") ||
+      lower.startsWith("git+") ||
+      lower.startsWith("--") ||
+      lower.includes("://")
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  function handleAddExtraPackage() {
+    if (isDraftLocked) return;
+    const clean = extraPkgInput.trim();
+    if (!clean) return;
+    if (
+      !isLightValidExtraPackage(clean) ||
+      draft.extra_packages.length >= 20 ||
+      draft.extra_packages.includes(clean)
+    ) {
+      setExtraPkgError(getUiText("sec3.addExtraInvalid", lang));
+      return;
+    }
+    setExtraPkgError(null);
+    setDraft((prev) => ({
+      ...prev,
+      extra_packages: [...prev.extra_packages, clean],
+    }));
+    setExtraPkgInput("");
+  }
+
+  function handleRemoveExtraPackage(pkgSpec: string) {
+    if (isDraftLocked) return;
+    setDraft((prev) => ({
+      ...prev,
+      extra_packages: prev.extra_packages.filter((p) => p !== pkgSpec),
+    }));
+  }
+
+  async function handleAllowSuggestedExtra(pkgName: string) {
+    if (isDraftLocked) return;
+    const nextDraft: Draft = {
+      ...draft,
+      suggested_extra_packages: draft.suggested_extra_packages.filter(
+        (p) => p !== pkgName
+      ),
+      extra_packages: draft.extra_packages.includes(pkgName)
+        ? draft.extra_packages
+        : [...draft.extra_packages, pkgName],
+    };
+    setDraft(nextDraft);
+
+    if (liveTauri && activeDraftId) {
+      try {
+        const res = await sendEngineRequest<{ revision: number }>(
+          "update_draft",
+          {
+            draft_id: activeDraftId,
+            base_revision: activeRevision,
+            draft: nextDraft,
+          }
+        );
+        setActiveRevision(res.revision);
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const msg = translateBridgeOrEngineError(bErr, lang);
+        const det = formatErrorDetails(bErr.details);
+        setStartError(det ? `${msg} (${det})` : msg);
+      }
+    }
+  }
+
+  function handleToggleCatalogPkg(id: string) {
+    if (isDraftLocked) return;
+    setDraft((prev) => {
+      const exists = prev.catalog_packages.includes(id);
+      return {
+        ...prev,
+        catalog_packages: exists
+          ? prev.catalog_packages.filter((p) => p !== id)
+          : [...prev.catalog_packages, id],
+      };
+    });
+  }
+
+  function handleAddFolder() {
+    if (isDraftLocked) return;
+    const clean = folderInput.trim().replace(/^\/+|\/+$/g, "");
+    if (!clean || draft.folders.includes(clean)) return;
+    setDraft((prev) => ({ ...prev, folders: [...prev.folders, clean] }));
+    setFolderInput("");
+  }
+
+  function handleRemoveFolder(folder: string) {
+    if (isDraftLocked) return;
+    setDraft((prev) => ({
+      ...prev,
+      folders: prev.folders.filter((f) => f !== folder),
+    }));
+  }
+
+  function handleToggleApp(app: AppChoice) {
+    if (isDraftLocked) return;
+    setDraft((prev) => {
+      const exists = prev.apps_to_open.includes(app);
+      return {
+        ...prev,
+        apps_to_open: exists
+          ? prev.apps_to_open.filter((a) => a !== app)
+          : [...prev.apps_to_open, app],
+      };
+    });
+  }
+
+  function applyRunEvent(ev: RunEvent) {
+    if (ev.type === "progress") {
+      if (ev.steps) {
+        setSteps(ev.steps);
+      } else if (ev.step && ev.status) {
+        setSteps((prev) =>
+          prev.map((s) =>
+            s.step === ev.step ? { ...s, status: ev.status! } : s
+          )
+        );
+      }
+    } else if (ev.type === "output") {
+      setConsoleLines((prev) => [
+        ...prev,
+        {
+          id: `${ev.id}-${prev.length}`,
+          step: ev.step,
+          stream: ev.stream,
+          text: ev.text,
+        },
+      ]);
+    }
+  }
+
+  async function handleGenerate() {
+    if (isDraftLocked) return;
+    setStartError(null);
+    setConsoleExpanded(true);
+    setIsRunning(true);
+    setSteps([]);
+    setConsoleLines([
+      {
+        id: "init-0",
+        step: "rib",
+        stream: "system",
+        text: `Starting generation for ${targetDir} ...`,
+      },
+    ]);
+    setRunResult(null);
+
+    if (liveTauri) {
+      try {
+        let draftIdToRun = activeDraftId;
+        if (!draftIdToRun) {
+          const saved = await sendEngineRequest<{
+            draft_id: string;
+            revision: number;
+          }>("update_draft", { draft });
+          draftIdToRun = saved.draft_id;
+          setActiveDraftId(saved.draft_id);
+          setActiveRevision(saved.revision);
+        } else {
+          const saved = await sendEngineRequest<{ revision: number }>(
+            "update_draft",
+            {
+              draft_id: draftIdToRun,
+              base_revision: activeRevision,
+              draft,
+            }
+          );
+          setActiveRevision(saved.revision);
+        }
+        const res = await sendEngineRequest<RunResult>(
+          "generate",
+          { draft_id: draftIdToRun, target_dir: targetDir },
+          applyRunEvent
+        );
+        setRunResult(res);
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const translated = translateBridgeOrEngineError(bErr, lang);
+        const detailStr = formatErrorDetails(bErr.details);
+        const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;
+        // Contract D5: show error immediately above the console as well as in the console
+        setStartError(fullErr);
+        setConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `err-${prev.length}`,
+            step: "rib",
+            stream: "error",
+            text: fullErr,
+          },
+        ]);
+        // Pre-validate error leaves draft open (Contract 5.4)
+      } finally {
+        setIsRunning(false);
+      }
+      return;
+    }
+
+    const res = await runMockGenerate(mockRunMode, applyRunEvent);
+    setRunResult(res);
+    setIsRunning(false);
+  }
+
+  async function handleResume() {
+    if (isRunning) return;
+    setStartError(null);
+    setConsoleExpanded(true);
+    setIsRunning(true);
+    setConsoleLines((prev) => [
+      ...prev,
+      {
+        id: `resume-${prev.length}`,
+        step: "rib",
+        stream: "system",
+        text: "Resuming from last completed step ...",
+      },
+    ]);
+
+    if (liveTauri && activeDraftId) {
+      try {
+        const res = await sendEngineRequest<RunResult>(
+          "resume",
+          { draft_id: activeDraftId },
+          applyRunEvent
+        );
+        setRunResult(res);
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const translated = translateBridgeOrEngineError(bErr, lang);
+        const detailStr = formatErrorDetails(bErr.details);
+        const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;
+        setStartError(fullErr);
+        setConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `err-${prev.length}`,
+            step: "rib",
+            stream: "error",
+            text: fullErr,
+          },
+        ]);
+      } finally {
+        setIsRunning(false);
+      }
+      return;
+    }
+
+    const res = await runMockResume(applyRunEvent);
+    setRunResult(res);
+    setIsRunning(false);
+  }
+
+  async function handleSaveSettings(next: AppSettings) {
+    setSettings(next);
+    setLang(next.language);
+    if (liveTauri) {
+      try {
+        await sendEngineRequest("save_settings", { ...next });
+      } catch (err) {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+      }
+    }
+  }
+
+  function handleSaveNewRecipe(
+    name: string,
+    description: string
+  ): { ok: true } | { ok: false; code: string; fallbackMessage: string } {
+    const res = saveMockRecipe(recipes, name, options.template_revision);
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: res.error.code,
+        fallbackMessage: res.error.message,
+      };
+    }
+    if (liveTauri && activeDraftId) {
+      void sendEngineRequest("save_recipe", {
+        name,
+        description,
+        draft_id: activeDraftId,
+      }).catch((err) => {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+      });
+    }
+    const nextRecipe: Preset = {
+      id: res.recipe_id,
+      name,
+      description,
+      revision: res.revision,
+      built_in: false,
+      settings: {
+        template_options: structuredClone(draft.template_options),
+        catalog_packages: [...draft.catalog_packages],
+        folders: [...draft.folders],
+      },
+    };
+    setRecipes((prev) => [...prev, nextRecipe]);
+    showToast(getUiText("modal.recipeSaved", lang, { id: res.recipe_id }));
+    return { ok: true };
+  }
+
+  function handleRenameRecipe(id: string, name: string, description: string) {
+    if (liveTauri) {
+      void sendEngineRequest("rename_recipe", {
+        recipe_id: id,
+        name,
+        description,
+      }).catch((err) => {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+      });
+    }
+    setRecipes((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, name, description } : r))
+    );
+  }
+
+  function handleDeleteRecipe(id: string) {
+    if (liveTauri) {
+      void sendEngineRequest("delete_recipe", { recipe_id: id }).catch(
+        (err) => {
+          showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+        }
+      );
+    }
+    setRecipes((prev) => prev.filter((r) => r.id !== id));
+  }
+
+  const dockerPushAllowed =
+    draft.template_options.dockerfile && draft.github.create;
+
+  return (
+    <div className="app-frame">
+      <div className="blueprint-backdrop" aria-hidden="true" />
+
+      <header className="top-bar">
+        <RibTitleBlock tagline={getUiText("brand.tagline", lang)} />
+
+        <div className="header-right">
+          <div className="header-controls">
+            {!liveTauri && (
+              <span className="mock-pill">
+                {getUiText("header.mockBadge", lang)}
+              </span>
+            )}
+
+            <div className="inbox-wrapper">
+              <button
+                type="button"
+                className="btn-header"
+                disabled={isDraftLocked}
+                onClick={() => setInboxOpen((v) => !v)}
+              >
+                <span>{getUiText("header.inbox", lang)}</span>
+                {inbox.length > 0 && (
+                  <span className="count-badge">{inbox.length}</span>
+                )}
+              </button>
+
+              {inboxOpen && (
+                <div className="inbox-popover">
+                  {inbox.length === 0 ? (
+                    <div className="inbox-empty">
+                      {getUiText("header.inboxEmpty", lang)}
+                    </div>
+                  ) : (
+                    inbox.map((item) => (
+                      <div key={item.draft_id} className="inbox-row">
+                        <div className="inbox-info">
+                          <div className="inbox-name">
+                            <strong>{item.project_name}</strong>{" "}
+                            <span className="badge-subtle">
+                              {getUiText("header.inboxRev", lang, {
+                                rev: item.revision,
+                              })}
+                            </span>
+                          </div>
+                          {item.changed_fields.length > 0 && (
+                            <div className="inbox-changed">
+                              {getUiText("header.draftChanged", lang, {
+                                fields: item.changed_fields.join(", "),
+                              })}
+                            </div>
+                          )}
+                        </div>
+                        <div className="inbox-actions">
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            onClick={() =>
+                              void handleLoadInboxDraft(item.draft_id)
+                            }
+                          >
+                            {getUiText("header.inboxLoad", lang)}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm"
+                            onClick={() =>
+                              void handleDiscardInboxDraft(item.draft_id)
+                            }
+                          >
+                            {getUiText("header.inboxDiscard", lang)}
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <select
+              className="header-select"
+              aria-label={getUiText("header.recipeLoad", lang)}
+              disabled={isDraftLocked}
+              value=""
+              onChange={(e) => {
+                const found = recipes.find((r) => r.id === e.target.value);
+                if (found) handleLoadRecipe(found);
+              }}
+            >
+              <option value="" disabled>
+                {getUiText("header.recipeLoad", lang)}
+              </option>
+              {recipes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {resolveLocalized(r.name, lang)}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              className="btn-header"
+              onClick={() => setRecipesModalOpen(true)}
+            >
+              {getUiText("header.recipes", lang)}
+            </button>
+
+            <button
+              type="button"
+              className="btn-header"
+              onClick={() => setSettingsModalOpen(true)}
+            >
+              {getUiText("header.settings", lang)}
+            </button>
+
+            <div className="lang-switch" role="group" aria-label="Language">
+              <button
+                type="button"
+                className={lang === "en" ? "is-active" : ""}
+                onClick={() => handleLanguageSwitch("en")}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={lang === "de" ? "is-active" : ""}
+                onClick={() => handleLanguageSwitch("de")}
+              >
+                DE
+              </button>
+            </div>
+          </div>
+
+          {!liveTauri && (
+            <div className="mock-strip">
+              <label className="mock-control-item">
+                <span>{getUiText("header.scenario", lang)}:</span>
+                <select
+                  className="mini-select"
+                  value={mockScenario}
+                  onChange={(e) =>
+                    setMockScenario(e.target.value as MockScenario)
+                  }
+                >
+                  <option value="ok">
+                    {getUiText("header.scenario.ok", lang)}
+                  </option>
+                  <option value="warning">
+                    {getUiText("header.scenario.warning", lang)}
+                  </option>
+                  <option value="error">
+                    {getUiText("header.scenario.error", lang)}
+                  </option>
+                  <option value="docker_not_running">
+                    {getUiText("header.scenario.docker_not_running", lang)}
+                  </option>
+                </select>
+              </label>
+              <label className="mock-control-item">
+                <span>{getUiText("header.runOutcome", lang)}:</span>
+                <select
+                  className="mini-select"
+                  value={mockRunMode}
+                  onChange={(e) =>
+                    setMockRunMode(e.target.value as MockRunMode)
+                  }
+                >
+                  <option value="success">
+                    {getUiText("header.runOutcome.success", lang)}
+                  </option>
+                  <option value="partial_failure">
+                    {getUiText("header.runOutcome.partial_failure", lang)}
+                  </option>
+                </select>
+              </label>
+              <span className="scenario-hint">
+                {getUiText("header.scenarioHint", lang)}
+              </span>
+            </div>
+          )}
+
+          {liveTauri && engineStopped && (
+            <div className="engine-stopped-strip" role="alert">
+              <strong>{getUiText("bridge.stoppedBanner", lang)}</strong>
+              {bridgeBanner && <span>{bridgeBanner}</span>}
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => void handleRestartEngine()}
+              >
+                {getUiText("bridge.restartBtn", lang)}
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {toastMessage && <div className="toast-banner">{toastMessage}</div>}
+
+      <main className="workspace-main">
+        <section className="panel config-panel">
+          <div className="config-top-row">
+            <div className="tab-bar" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "project"}
+                className={`tab-btn ${activeTab === "project" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("project")}
+              >
+                {getUiText("tab.project", lang)}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "blocks"}
+                className={`tab-btn ${activeTab === "blocks" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("blocks")}
+              >
+                {getUiText("tab.blocks", lang)}
+                {draft.catalog_packages.length > 0 && (
+                  <span className="tab-count">
+                    {draft.catalog_packages.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "publish"}
+                className={`tab-btn ${activeTab === "publish" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("publish")}
+              >
+                {getUiText("tab.publish", lang)}
+              </button>
+            </div>
+
+            {activeDraftId && (
+              <div className="chat-chip">
+                <span className="status-dot status-ok" />
+                <span>
+                  {getUiText("header.draftBanner", lang, {
+                    rev: activeRevision,
+                  })}
+                </span>
+                {!isDraftLocked && (
+                  <>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => void handleSaveDraft(false)}
+                    >
+                      {getUiText("header.draftSave", lang)}
+                    </button>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={handleStartFresh}
+                    >
+                      {getUiText("header.draftNew", lang)}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {conflictNotice && (
+            <div className="blocking-banner" role="alert">
+              <span>{conflictNotice.message}</span>{" "}
+              <button
+                type="button"
+                className="link-btn error-link-btn"
+                onClick={() => {
+                  setDraft(conflictNotice.currentDraft);
+                  setActiveRevision(conflictNotice.currentRevision);
+                  setConflictNotice(null);
+                }}
+              >
+                {getUiText("header.inboxLoad", lang)} (Rev{" "}
+                {conflictNotice.currentRevision})
+              </button>
+            </div>
+          )}
+
+          {isDraftLocked && (
+            <div className="locked-banner">
+              <strong>{tError("draft_locked", lang)}</strong>{" "}
+              {getUiText("header.lockedNotice", lang)}
+            </div>
+          )}
+
+          <fieldset className="tab-fieldset" disabled={isDraftLocked}>
+            {activeTab === "project" && (
+              <div className="tab-content">
+                <div className="field-grid-2">
+                  <label className="field">
+                    <span className="field-label">
+                      {getUiText("sec1.projectName", lang)}
+                    </span>
+                    <input
+                      type="text"
+                      className="input"
+                      value={draft.project_name}
+                      placeholder={getUiText("sec1.projectNamePlaceholder", lang)}
+                      onChange={(e) => {
+                        const nextName = e.target.value;
+                        const nextDerived = deriveNamesFromRule(nextName);
+                        setDraft((prev) => ({
+                          ...prev,
+                          project_name: nextName,
+                          github: {
+                            ...prev.github,
+                            repo_name: nextDerived.repo_name,
+                          },
+                        }));
+                      }}
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span className="field-label">
+                      {getUiText("sec1.pythonVersion", lang)}
+                    </span>
+                    <select
+                      className="input"
+                      value={draft.template_options.python_version}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          template_options: {
+                            ...prev.template_options,
+                            python_version: e.target.value,
+                          },
+                        }))
+                      }
+                    >
+                      {(settings.python_versions.length > 0
+                        ? settings.python_versions
+                        : [options.defaults.python_version]
+                      ).map((v) => (
+                        <option key={v} value={v}>
+                          Python {v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="field">
+                  <span className="field-label">
+                    {getUiText("sec1.parentDir", lang)}
+                  </span>
+                  <div className="folder-input-row">
+                    <input
+                      type="text"
+                      className={`input mono-inline ${
+                        isOutsideRoot ? "is-input-error" : ""
+                      }`}
+                      value={parentDir}
+                      onChange={(e) => setParentDir(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary choose-folder-btn"
+                      disabled={!tauriRuntime || isDraftLocked}
+                      title={
+                        tauriRuntime
+                          ? getUiText("sec1.chooseFolder", lang)
+                          : getUiText("sec1.chooseAppOnly", lang)
+                      }
+                      onClick={async () => {
+                        const chosen = await pickFolderNative(parentDir);
+                        if (chosen) setParentDir(chosen);
+                      }}
+                    >
+                      {getUiText("sec1.chooseFolder", lang)}
+                    </button>
+                  </div>
+                  {isOutsideRoot && (
+                    <div className="outside-root-error" role="alert">
+                      <span>
+                        {tEngine(
+                          "target.outside_root",
+                          { path: targetDir },
+                          lang
+                        )}
+                      </span>{" "}
+                      <button
+                        type="button"
+                        className="link-btn error-link-btn"
+                        onClick={() => setSettingsModalOpen(true)}
+                      >
+                        {getUiText("sec1.changeRootHint", lang)}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="derived-strip">
+                  <span>
+                    <span className="muted-tag">
+                      {getUiText("sec1.derivedFolder", lang)}:
+                    </span>{" "}
+                    <span className="mono-inline">{derived.folder_name}</span>
+                  </span>
+                  <span>
+                    <span className="muted-tag">
+                      {getUiText("sec1.derivedPackage", lang)}:
+                    </span>{" "}
+                    <span className="mono-inline">{derived.package_name}</span>
+                  </span>
+                  <span>
+                    <span className="muted-tag">
+                      {getUiText("sec1.targetDir", lang)}:
+                    </span>{" "}
+                    <span className="mono-inline">{targetDir}</span>
+                  </span>
+                </div>
+
+                <label className="field">
+                  <span className="field-label">
+                    {getUiText("sec1.description", lang)}
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    maxLength={200}
+                    value={draft.github.description}
+                    placeholder={getUiText("sec1.descriptionPlaceholder", lang)}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        github: { ...prev.github, description: e.target.value },
+                      }))
+                    }
+                  />
+                </label>
+
+                <div className="expand-block">
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setReadmeOpen((v) => !v)}
+                  >
+                    {readmeOpen ? "▾" : "▸"}{" "}
+                    {getUiText("sec1.readmeToggle", lang)}
+                    {changedFields.includes("readme_intro") && (
+                      <span className="changed-pill inline-pill">
+                        {getUiText("changed.badge", lang)}
+                      </span>
+                    )}
+                  </button>
+                  {readmeOpen && (
+                    <label className="field nested-field">
+                      <span className="field-label">
+                        {getUiText("sec1.readmeLabel", lang)}
+                      </span>
+                      <textarea
+                        className={`input textarea ${
+                          changedFields.includes("readme_intro")
+                            ? "is-chat-updated"
+                            : ""
+                        }`}
+                        rows={2}
+                        maxLength={2000}
+                        value={draft.readme_intro}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            readme_intro: e.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="field">
+                  <span className="field-label">
+                    {getUiText("sec1.foldersLabel", lang)}
+                  </span>
+                  <div className="folder-input-row">
+                    <input
+                      type="text"
+                      className="input mono-inline"
+                      value={folderInput}
+                      placeholder={getUiText("sec1.foldersPlaceholder", lang)}
+                      onChange={(e) => setFolderInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddFolder();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={handleAddFolder}
+                    >
+                      {getUiText("sec1.foldersAdd", lang)}
+                    </button>
+                  </div>
+                  {draft.folders.length > 0 && (
+                    <div className="folder-chip-row">
+                      {draft.folders.map((folder) => (
+                        <span key={folder} className="folder-chip">
+                          <span className="mono-inline">{folder}/</span>
+                          <button
+                            type="button"
+                            className="chip-remove"
+                            onClick={() => handleRemoveFolder(folder)}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "blocks" && (
+              <div className="tab-content">
+                <div className="always-box">
+                  <button
+                    type="button"
+                    className="always-toggle"
+                    onClick={() => setAlwaysOpen((v) => !v)}
+                  >
+                    {alwaysOpen ? "▾" : "▸"}{" "}
+                    {getUiText("sec2.alwaysIncludedToggle", lang, {
+                      count: options.always_included.length,
+                    })}
+                  </button>
+                  {alwaysOpen && (
+                    <div className="always-grid">
+                      {options.always_included.map((item) => (
+                        <div key={item.id} className="always-item">
+                          <strong>{resolveLocalized(item.label, lang)}</strong>
+                          <span>{resolveLocalized(item.detail, lang)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="option-cards-row">
+                  <label className="toggle-card compact-card">
+                    <input
+                      type="checkbox"
+                      checked={draft.template_options.ci}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          template_options: {
+                            ...prev.template_options,
+                            ci: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <div>
+                      <div className="toggle-title">
+                        {getUiText("sec2.optCi", lang)}
+                      </div>
+                      <div className="toggle-hint">
+                        {getUiText("sec2.optCiHint", lang)}
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="toggle-card compact-card">
+                    <input
+                      type="checkbox"
+                      checked={draft.template_options.dockerfile}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setDraft((prev) => ({
+                          ...prev,
+                          template_options: {
+                            ...prev.template_options,
+                            dockerfile: checked,
+                          },
+                          docker_push: checked ? prev.docker_push : false,
+                        }));
+                      }}
+                    />
+                    <div>
+                      <div className="toggle-title">
+                        {getUiText("sec2.optDocker", lang)}
+                      </div>
+                      <div className="toggle-hint">
+                        {getUiText("sec2.optDockerHint", lang)}
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="toggle-card compact-card">
+                    <input
+                      type="checkbox"
+                      checked={draft.template_options.agents_md}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          template_options: {
+                            ...prev.template_options,
+                            agents_md: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <div>
+                      <div className="toggle-title">
+                        {getUiText("sec2.optAgents", lang)}
+                      </div>
+                      <div className="toggle-hint">
+                        {getUiText("sec2.optAgentsHint", lang)}
+                      </div>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="pkg-toolbar">
+                  <span className="field-label">
+                    {getUiText("sec3.packagesTitle", lang)} (
+                    {getUiText("sec3.selectedCount", lang, {
+                      count: draft.catalog_packages.length,
+                    })}
+                    )
+                  </span>
+                  <input
+                    type="search"
+                    className="input pkg-search-inline"
+                    value={pkgSearch}
+                    placeholder={getUiText("sec3.searchPlaceholder", lang)}
+                    onChange={(e) => setPkgSearch(e.target.value)}
+                  />
+                </div>
+
+                <div className="pkg-categories">
+                  {groupedPackages.map(([areaName, pkgs]) => {
+                    const selectedInArea = pkgs.filter((p) =>
+                      draft.catalog_packages.includes(p.id)
+                    ).length;
+                    const isOpen =
+                      pkgSearch.trim().length > 0 ||
+                      openAreas[areaName] === true;
+
+                    return (
+                      <div key={areaName} className="pkg-category-tile">
+                        <button
+                          type="button"
+                          className="pkg-category-head"
+                          onClick={() =>
+                            setOpenAreas((prev) => ({
+                              ...prev,
+                              [areaName]: !isOpen,
+                            }))
+                          }
+                        >
+                          <span>
+                            {isOpen ? "▾" : "▸"} {areaName}
+                          </span>
+                          {selectedInArea > 0 && (
+                            <span className="count-badge">
+                              {selectedInArea}
+                            </span>
+                          )}
+                        </button>
+
+                        {isOpen && (
+                          <div className="pkg-chip-grid">
+                            {pkgs.map((pkg) => {
+                              const active = draft.catalog_packages.includes(
+                                pkg.id
+                              );
+                              return (
+                                <button
+                                  key={pkg.id}
+                                  type="button"
+                                  className={`pkg-chip ${
+                                    active ? "is-active" : ""
+                                  }`}
+                                  onClick={() => handleToggleCatalogPkg(pkg.id)}
+                                >
+                                  <div className="pkg-chip-top">
+                                    <span className="pkg-chip-name">
+                                      {pkg.name}
+                                    </span>
+                                    <span className="pkg-kind">{pkg.kind}</span>
+                                  </div>
+                                  <div className="pkg-chip-reason">
+                                    {resolveLocalized(pkg.reason, lang)}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="field">
+                  <span className="field-label">
+                    {getUiText("sec3.addExtraLabel", lang)}
+                  </span>
+                  <div className="folder-input-row">
+                    <input
+                      type="text"
+                      className={`input mono-inline ${
+                        extraPkgError ? "is-input-error" : ""
+                      }`}
+                      value={extraPkgInput}
+                      placeholder={getUiText("sec3.addExtraPlaceholder", lang)}
+                      onChange={(e) => {
+                        setExtraPkgInput(e.target.value);
+                        if (extraPkgError) setExtraPkgError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddExtraPackage();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary choose-folder-btn"
+                      onClick={handleAddExtraPackage}
+                    >
+                      {getUiText("sec3.addExtraBtn", lang)}
+                    </button>
+                  </div>
+                  {extraPkgError && (
+                    <div className="outside-root-error" role="alert">
+                      {extraPkgError}
+                    </div>
+                  )}
+                  {draft.extra_packages.length > 0 && (
+                    <div className="folder-chip-row">
+                      {draft.extra_packages.map((pkgSpec) => (
+                        <span key={pkgSpec} className="extra-pkg-chip">
+                          <span className="mono-inline">{pkgSpec}</span>
+                          <button
+                            type="button"
+                            className="chip-remove"
+                            onClick={() => handleRemoveExtraPackage(pkgSpec)}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {draft.suggested_extra_packages.length > 0 && (
+                  <div className="extra-packages-box">
+                    <div className="extra-packages-title">
+                      {getUiText("sec3.extraTitle", lang)}
+                    </div>
+                    <p className="extra-packages-hint">
+                      {getUiText("sec3.extraHint", lang)}
+                    </p>
+                    <div className="extra-list">
+                      {draft.suggested_extra_packages.map((pkgName) => (
+                        <div key={pkgName} className="extra-row">
+                          <div>
+                            <span className="mono-inline">{pkgName}</span>{" "}
+                            <span className="warning-tag">
+                              {getUiText("sec3.extraInactive", lang)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() =>
+                              void handleAllowSuggestedExtra(pkgName)
+                            }
+                          >
+                            {getUiText("sec3.extraEnable", lang)}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === "publish" && (
+              <div className="tab-content">
+                <label className="toggle-card">
+                  <input
+                    type="checkbox"
+                    checked={draft.github.create}
+                    onChange={(e) => {
+                      const create = e.target.checked;
+                      setDraft((prev) => ({
+                        ...prev,
+                        github: { ...prev.github, create },
+                        docker_push: create ? prev.docker_push : false,
+                      }));
+                    }}
+                  />
+                  <div className="toggle-title">
+                    {getUiText("sec4.createRepo", lang)}
+                  </div>
+                </label>
+
+                {draft.github.create && (
+                  <div className="github-subfields">
+                    <div className="field-grid-2">
+                      <label className="field">
+                        <span className="field-label">
+                          {getUiText("sec4.repoName", lang)}
+                        </span>
+                        <input
+                          type="text"
+                          className="input mono-inline"
+                          value={draft.github.repo_name}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              github: {
+                                ...prev.github,
+                                repo_name: e.target.value,
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+
+                      <div className="field">
+                        <span className="field-label">
+                          {getUiText("sec4.visibility", lang)}
+                        </span>
+                        <div className="pill-row">
+                          <button
+                            type="button"
+                            className={`pill-toggle ${
+                              draft.github.visibility === "private"
+                                ? "is-active"
+                                : ""
+                            }`}
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                github: {
+                                  ...prev.github,
+                                  visibility: "private",
+                                  license: null,
+                                  push: true,
+                                },
+                              }))
+                            }
+                          >
+                            {getUiText("sec4.private", lang)}
+                          </button>
+                          <button
+                            type="button"
+                            className={`pill-toggle ${
+                              draft.github.visibility === "public"
+                                ? "is-active is-public"
+                                : ""
+                            }`}
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                github: {
+                                  ...prev.github,
+                                  visibility: "public",
+                                  push: false,
+                                },
+                              }))
+                            }
+                          >
+                            {getUiText("sec4.public", lang)}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {draft.github.visibility === "public" && (
+                      <div className="public-box">
+                        <div className="public-box-notice">
+                          {getUiText("sec4.publicNotice", lang)}
+                        </div>
+                        <label className="field">
+                          <span className="field-label">
+                            {getUiText("sec4.license", lang)}
+                          </span>
+                          <select
+                            className="input"
+                            value={draft.github.license ?? ""}
+                            onChange={(e) => {
+                              const val = (e.target.value ||
+                                null) as LicenseOption;
+                              setDraft((prev) => ({
+                                ...prev,
+                                github: { ...prev.github, license: val },
+                              }));
+                            }}
+                          >
+                            <option value="">
+                              {getUiText("sec4.licenseSelect", lang)}
+                            </option>
+                            <option value="MIT">MIT</option>
+                            <option value="Apache-2.0">Apache-2.0</option>
+                            <option value="GPL-3.0">GPL-3.0</option>
+                            <option value="none">
+                              {getUiText("sec4.licenseNone", lang)}
+                            </option>
+                          </select>
+                        </label>
+                      </div>
+                    )}
+
+                    <div className="option-cards-2">
+                      <label className="toggle-card compact-card">
+                        <input
+                          type="checkbox"
+                          checked={draft.github.push}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              github: {
+                                ...prev.github,
+                                push: e.target.checked,
+                              },
+                            }))
+                          }
+                        />
+                        <div className="toggle-title">
+                          {getUiText("sec4.pushCommit", lang)}
+                        </div>
+                      </label>
+
+                      <label
+                        className={`toggle-card compact-card ${
+                          !dockerPushAllowed ? "is-disabled" : ""
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!dockerPushAllowed}
+                          checked={draft.docker_push}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              docker_push: e.target.checked,
+                            }))
+                          }
+                        />
+                        <div>
+                          <div className="toggle-title">
+                            {getUiText("sec4.dockerPush", lang)}
+                          </div>
+                          <div className="toggle-hint">
+                            {getUiText("sec4.dockerPushHint", lang)}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                <div className="apps-section">
+                  <span className="field-label">
+                    {getUiText("sec5.title", lang)}
+                  </span>
+                  <div className="pill-row">
+                    {(
+                      ["warp", "editor", "finder", "docker"] as AppChoice[]
+                    ).map((app) => {
+                      const active = draft.apps_to_open.includes(app);
+                      const label =
+                        app === "editor"
+                          ? getUiText("sec5.app.editor", lang, {
+                              editor:
+                                settings.editor === "codium"
+                                  ? "VS Codium"
+                                  : "VS Code",
+                            })
+                          : getUiText(`sec5.app.${app}`, lang);
+                      return (
+                        <button
+                          key={app}
+                          type="button"
+                          className={`pill-toggle ${active ? "is-active" : ""}`}
+                          onClick={() => handleToggleApp(app)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </fieldset>
+        </section>
+
+        <ReviewPanel
+          review={review}
+          lang={lang}
+          isLocked={isDraftLocked}
+          onRemoveFolder={handleRemoveFolder}
+          onGenerate={() => void handleGenerate()}
+          onBackToReview={handleBackToReview}
+        />
+      </main>
+
+      <ConsoleDrawer
+        lang={lang}
+        expanded={consoleExpanded}
+        onToggleExpand={() => setConsoleExpanded((v) => !v)}
+        isRunning={isRunning}
+        steps={steps}
+        consoleLines={consoleLines}
+        result={runResult}
+        startError={startError}
+        onDismissStartError={() => setStartError(null)}
+        onResume={() => void handleResume()}
+        onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
+        onReset={handleStartFresh}
+        onBackToReview={handleBackToReview}
+      />
+
+      {settingsModalOpen && (
+        <SettingsModal
+          lang={lang}
+          settings={settings}
+          canPickFolder={tauriRuntime}
+          onPickFolder={(curr) => pickFolderNative(curr)}
+          onSave={(next) => void handleSaveSettings(next)}
+          onClose={() => setSettingsModalOpen(false)}
+        />
+      )}
+
+      {recipesModalOpen && (
+        <RecipesModal
+          lang={lang}
+          recipes={recipes}
+          onLoad={handleLoadRecipe}
+          onRename={handleRenameRecipe}
+          onDelete={handleDeleteRecipe}
+          onClose={() => setRecipesModalOpen(false)}
+        />
+      )}
+
+      {saveRecipeModalOpen && (
+        <SaveRecipeModal
+          lang={lang}
+          draft={draft}
+          onSave={handleSaveNewRecipe}
+          onClose={() => setSaveRecipeModalOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

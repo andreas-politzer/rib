@@ -1,0 +1,431 @@
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { resolveLocalized, tError } from "../i18n/translate";
+import { getUiText } from "../i18n/uiStrings";
+import type {
+  AppChoice,
+  AppSettings,
+  Draft,
+  Language,
+  Preset,
+} from "../types/contract";
+
+interface SettingsModalProps {
+  lang: Language;
+  settings: AppSettings;
+  canPickFolder: boolean;
+  onPickFolder: (currentPath: string) => Promise<string | null>;
+  onSave: (next: AppSettings) => void;
+  onClose: () => void;
+}
+
+const ALL_APPS: AppChoice[] = ["warp", "editor", "finder", "docker"];
+
+export function SettingsModal({
+  lang,
+  settings,
+  canPickFolder,
+  onPickFolder,
+  onSave,
+  onClose,
+}: SettingsModalProps) {
+  const [projectRoot, setProjectRoot] = useState(settings.project_root);
+  const [editor, setEditor] = useState<"codium" | "code">(settings.editor);
+  const [defaultApps, setDefaultApps] = useState<AppChoice[]>(
+    settings.default_apps
+  );
+
+  function toggleApp(app: AppChoice) {
+    setDefaultApps((prev) =>
+      prev.includes(app) ? prev.filter((a) => a !== app) : [...prev, app]
+    );
+  }
+
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3>{getUiText("modal.settingsTitle", lang)}</h3>
+          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <div className="field">
+            <span className="field-label">
+              {getUiText("modal.projectRoot", lang)}
+            </span>
+            <div className="folder-input-row">
+              <input
+                type="text"
+                className="input mono-inline"
+                value={projectRoot}
+                onChange={(e) => setProjectRoot(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn-secondary choose-folder-btn"
+                disabled={!canPickFolder}
+                title={
+                  canPickFolder
+                    ? getUiText("sec1.chooseFolder", lang)
+                    : getUiText("sec1.chooseAppOnly", lang)
+                }
+                onClick={async () => {
+                  const chosen = await onPickFolder(projectRoot);
+                  if (chosen) setProjectRoot(chosen);
+                }}
+              >
+                {getUiText("sec1.chooseFolder", lang)}
+              </button>
+            </div>
+          </div>
+
+          <label className="field">
+            <span className="field-label">
+              {getUiText("modal.editor", lang)}
+            </span>
+            <select
+              className="input"
+              value={editor}
+              onChange={(e) =>
+                setEditor(e.target.value === "code" ? "code" : "codium")
+              }
+            >
+              <option value="codium">VS Codium (codium)</option>
+              <option value="code">VS Code (code)</option>
+            </select>
+          </label>
+
+          <div className="field">
+            <span className="field-label">
+              {getUiText("modal.defaultApps", lang)}
+            </span>
+            <div className="pill-row">
+              {ALL_APPS.map((app) => {
+                const active = defaultApps.includes(app);
+                return (
+                  <button
+                    key={app}
+                    type="button"
+                    className={`pill-toggle ${active ? "is-active" : ""}`}
+                    onClick={() => toggleApp(app)}
+                  >
+                    {app}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            {getUiText("modal.cancel", lang)}
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              onSave({
+                ...settings,
+                project_root: projectRoot.trim() || "~/Developer",
+                editor,
+                default_apps: defaultApps,
+              });
+              onClose();
+            }}
+          >
+            {getUiText("modal.save", lang)}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface RecipesModalProps {
+  lang: Language;
+  recipes: Preset[];
+  onLoad: (recipe: Preset) => void;
+  onRename: (id: string, name: string, description: string) => void;
+  onDelete: (id: string) => void;
+  onClose: () => void;
+}
+
+export function RecipesModal({
+  lang,
+  recipes,
+  onLoad,
+  onRename,
+  onDelete,
+  onClose,
+}: RecipesModalProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+
+  function startEdit(recipe: Preset) {
+    setEditingId(recipe.id);
+    setEditName(resolveLocalized(recipe.name, lang));
+    setEditDesc(resolveLocalized(recipe.description, lang));
+  }
+
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-card modal-wide"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h3>{getUiText("modal.recipesTitle", lang)}</h3>
+          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body recipe-list">
+          {recipes.map((recipe) => {
+            const name = resolveLocalized(recipe.name, lang);
+            const desc = resolveLocalized(recipe.description, lang);
+            const isEditing = editingId === recipe.id;
+
+            return (
+              <div key={recipe.id} className="recipe-row">
+                {isEditing ? (
+                  <div className="recipe-edit-form">
+                    <input
+                      type="text"
+                      className="input"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      className="input"
+                      value={editDesc}
+                      onChange={(e) => setEditDesc(e.target.value)}
+                    />
+                    <div className="recipe-actions">
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => {
+                          onRename(recipe.id, editName.trim() || name, editDesc.trim());
+                          setEditingId(null);
+                        }}
+                      >
+                        {getUiText("modal.save", lang)}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => setEditingId(null)}
+                      >
+                        {getUiText("modal.cancel", lang)}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="recipe-info">
+                      <div className="recipe-title-line">
+                        <strong>{name}</strong>
+                        <span className="badge-subtle">
+                          {recipe.built_in
+                            ? getUiText("modal.recipeBuiltIn", lang)
+                            : getUiText("modal.recipeCustom", lang)}
+                        </span>
+                        <span className="mono-inline muted-text">
+                          {recipe.revision}
+                        </span>
+                      </div>
+                      <div className="recipe-desc">{desc}</div>
+                    </div>
+                    <div className="recipe-actions">
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => {
+                          onLoad(recipe);
+                          onClose();
+                        }}
+                      >
+                        {getUiText("modal.recipeUse", lang)}
+                      </button>
+                      {!recipe.built_in && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() => startEdit(recipe)}
+                          >
+                            {getUiText("modal.recipeRename", lang)}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm danger-text"
+                            onClick={() => onDelete(recipe.id)}
+                          >
+                            {getUiText("modal.recipeDelete", lang)}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            {getUiText("modal.close", lang)}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface SaveRecipeModalProps {
+  lang: Language;
+  draft: Draft;
+  onSave: (
+    name: string,
+    description: string
+  ) => { ok: true } | { ok: false; code: string; fallbackMessage: string };
+  onClose: () => void;
+}
+
+export function SaveRecipeModal({
+  lang,
+  draft,
+  onSave,
+  onClose,
+}: SaveRecipeModalProps) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const enabledOptions: string[] = [
+    `Python ${draft.template_options.python_version}`,
+  ];
+  if (draft.template_options.ci) enabledOptions.push("ci.yml");
+  if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
+  if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");
+
+  function handleSubmit() {
+    if (!name.trim()) return;
+    const res = onSave(name.trim(), description.trim());
+    if (res.ok) {
+      setErrorMsg(null);
+      onClose();
+    } else {
+      setErrorMsg(tError(res.code, lang, res.fallbackMessage));
+    }
+  }
+
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3>{getUiText("modal.saveRecipeTitle", lang)}</h3>
+          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body">
+          {errorMsg && (
+            <div className="blocking-banner" role="alert">
+              {errorMsg}
+            </div>
+          )}
+
+          <label className="field">
+            <span className="field-label">
+              {getUiText("modal.recipeName", lang)}
+            </span>
+            <input
+              type="text"
+              className={`input ${errorMsg ? "is-input-error" : ""}`}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder="e.g. FastAPI + DuckDB"
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">
+              {getUiText("modal.recipeDesc", lang)}
+            </span>
+            <input
+              type="text"
+              className="input"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short description of this setup."
+            />
+          </label>
+
+          <div className="recipe-scope-box">
+            <div className="recipe-scope-title">
+              {getUiText("modal.recipeScopeTitle", lang)}
+            </div>
+            <div className="recipe-scope-line">
+              <span className="muted-tag">
+                {getUiText("modal.recipeScopeOptions", lang)}:
+              </span>{" "}
+              <span className="mono-inline">{enabledOptions.join(", ")}</span>
+            </div>
+            <div className="recipe-scope-line">
+              <span className="muted-tag">
+                {getUiText("modal.recipeScopePackages", lang)}:
+              </span>{" "}
+              <span className="mono-inline">
+                {draft.catalog_packages.length > 0
+                  ? draft.catalog_packages.join(", ")
+                  : getUiText("modal.recipeScopeNone", lang)}
+              </span>
+            </div>
+            <div className="recipe-scope-line">
+              <span className="muted-tag">
+                {getUiText("modal.recipeScopeFolders", lang)}:
+              </span>{" "}
+              <span className="mono-inline">
+                {draft.folders.length > 0
+                  ? draft.folders.join(", ")
+                  : getUiText("modal.recipeScopeNone", lang)}
+              </span>
+            </div>
+            <div className="recipe-scope-note">
+              {getUiText("modal.recipeScopeExcluded", lang)}
+            </div>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            {getUiText("modal.cancel", lang)}
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={!name.trim()}
+            onClick={handleSubmit}
+          >
+            {getUiText("modal.save", lang)}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

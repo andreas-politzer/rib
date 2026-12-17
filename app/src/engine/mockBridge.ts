@@ -1,0 +1,414 @@
+import mockResponses from "../data/mock_responses.json";
+import type {
+  AppSettings,
+  DerivedNames,
+  Draft,
+  InboxDraftSummary,
+  LoadedDraft,
+  MockRunMode,
+  MockScenario,
+  OptionsResponse,
+  Preset,
+  ReviewResponse,
+  RunEvent,
+  RunResult,
+} from "../types/contract";
+
+const appMocks = mockResponses.app;
+
+export function deriveNamesFromRule(projectName: string): DerivedNames {
+  const normalized = projectName
+    .toLowerCase()
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  const slug = normalized || "my-project";
+  return {
+    project_name: projectName,
+    folder_name: slug,
+    package_name: slug.replaceAll("-", "_"),
+    repo_name: slug,
+  };
+}
+
+export function getMockOptions(): OptionsResponse {
+  return appMocks.get_options as unknown as OptionsResponse;
+}
+
+export function getMockSettings(): AppSettings {
+  return appMocks.get_settings as unknown as AppSettings;
+}
+
+export function getMockInbox(): InboxDraftSummary[] {
+  return (appMocks.list_inbox.drafts as unknown as InboxDraftSummary[]).map(
+    (d) => ({ ...d, changed_fields: [...d.changed_fields] })
+  );
+}
+
+export function getMockDraft(draftId: string): LoadedDraft {
+  const base = appMocks.get_draft as unknown as LoadedDraft;
+  if (draftId === "mock-Q8m2LwAa_b7") {
+    return {
+      draft_id: "mock-Q8m2LwAa_b7",
+      revision: 1,
+      status: "open",
+      source: "chat",
+      changed_fields: [],
+      draft: {
+        ecosystem: "python",
+        based_on_preset: "web-api",
+        project_name: "Daten Labor",
+        readme_intro: "Small FastAPI service for inspecting local datasets.",
+        template_options: {
+          python_version: "3.12",
+          ci: true,
+          dockerfile: true,
+          agents_md: true,
+        },
+        catalog_packages: ["fastapi", "uvicorn", "pydantic", "httpx"],
+        extra_packages: [],
+        suggested_extra_packages: [],
+        folders: ["docs"],
+        github: {
+          create: true,
+          repo_name: "daten-labor",
+          visibility: "private",
+          license: null,
+          description: "Small FastAPI service for inspecting local datasets.",
+          push: true,
+        },
+        docker_push: false,
+        apps_to_open: ["warp", "editor", "finder"],
+      },
+    };
+  }
+  const cloned = structuredClone(base);
+  if (!Array.isArray(cloned.draft.extra_packages)) {
+    cloned.draft.extra_packages = [];
+  }
+  return cloned;
+}
+
+export function getMockCheckDraft(scenario: MockScenario): ReviewResponse {
+  if (scenario === "warning") {
+    return structuredClone(
+      appMocks.check_draft_warning as unknown as ReviewResponse
+    );
+  }
+  if (scenario === "error") {
+    return structuredClone(
+      appMocks.check_draft_error as unknown as ReviewResponse
+    );
+  }
+  if (scenario === "docker_not_running") {
+    const base = structuredClone(
+      appMocks.check_draft_ok as unknown as ReviewResponse
+    );
+    const itemsWithoutApps = base.items.filter((i) => i.id !== "apps");
+    const appsItem = base.items.find((i) => i.id === "apps");
+    itemsWithoutApps.push({
+      id: "docker_image",
+      label: "Docker image",
+      status: "error",
+      key: "docker_image.not_running",
+      params: {},
+      detail: "Docker is not running. Start Docker Desktop or turn off Docker push.",
+    });
+    if (appsItem) itemsWithoutApps.push(appsItem);
+    return {
+      can_generate: false,
+      blocking_message:
+        "Docker is not running. Start Docker Desktop or turn off Docker push.",
+      blocking_item: "docker_image",
+      items: itemsWithoutApps,
+    };
+  }
+  return structuredClone(appMocks.check_draft_ok as unknown as ReviewResponse);
+}
+
+export function getMockInitialRecipes(): Preset[] {
+  const options = getMockOptions();
+  const list = appMocks.list_recipes.recipes;
+  return list.map((r) => {
+    const match = options.presets.find((p) => p.id === r.id);
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      revision: r.revision,
+      built_in: r.built_in,
+      settings: match
+        ? structuredClone(match.settings)
+        : {
+            template_options: {
+              python_version: "3.12",
+              ci: true,
+              dockerfile: false,
+              agents_md: true,
+            },
+            catalog_packages: ["pandas", "altair", "python-dotenv"],
+            folders: ["data"],
+          },
+    };
+  });
+}
+
+export type SaveRecipeResponse =
+  | {
+      ok: true;
+      recipe_id: string;
+      revision: string;
+    }
+  | {
+      ok: false;
+      error: {
+        code: "recipe_exists" | "invalid_name" | "invalid_text";
+        message: string;
+      };
+    };
+
+export function saveMockRecipe(
+  existingRecipes: Preset[],
+  name: string,
+  templateRevision: string
+): SaveRecipeResponse {
+  const id = deriveNamesFromRule(name).folder_name;
+  const exists = existingRecipes.some((r) => r.id === id);
+  if (exists) {
+    return {
+      ok: false,
+      error: {
+        code: "recipe_exists",
+        message: "A recipe with this name already exists.",
+      },
+    };
+  }
+  return {
+    ok: true,
+    recipe_id: id,
+    revision: templateRevision,
+  };
+}
+
+export type UpdateDraftResponse =
+  | {
+      ok: true;
+      draft_id: string;
+      revision: number;
+      status: "open";
+    }
+  | {
+      ok: false;
+      error: {
+        code: string;
+        message: string;
+        details?: {
+          current_revision?: number;
+          status?: string;
+        };
+        current_draft?: Draft;
+      };
+    };
+
+export function updateMockDraft(
+  draftId: string,
+  baseRevision: number,
+  _draft: Draft,
+  simulateConflict = false
+): UpdateDraftResponse {
+  if (simulateConflict) {
+    return structuredClone(
+      mockResponses.mcp.open_project_draft_revision_conflict as unknown as UpdateDraftResponse
+    );
+  }
+  const okResp = structuredClone(
+    appMocks.update_draft_ok as unknown as Extract<
+      UpdateDraftResponse,
+      { ok: true }
+    >
+  );
+  return {
+    ...okResp,
+    draft_id: draftId,
+    revision: Math.max(okResp.revision, baseRevision + 1),
+  };
+}
+
+export function createEmptyDraft(
+  options: OptionsResponse,
+  settings: AppSettings
+): Draft {
+  return {
+    ecosystem: "python",
+    based_on_preset: null,
+    project_name: "",
+    readme_intro: "",
+    template_options: {
+      python_version: options.defaults.python_version,
+      ci: false,
+      dockerfile: false,
+      agents_md: false,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "",
+      visibility: "private",
+      license: null,
+      description: "",
+      push: true,
+    },
+    docker_push: false,
+    apps_to_open: [...settings.default_apps],
+  };
+}
+
+export async function runMockGenerate(
+  mode: MockRunMode,
+  onEvent: (event: RunEvent) => void
+): Promise<RunResult> {
+  const events = appMocks.generate_events_success.lines as unknown as RunEvent[];
+
+  for (const ev of events) {
+    if (
+      mode === "partial_failure" &&
+      ev.type === "progress" &&
+      ev.step === "create_github_repo"
+    ) {
+      onEvent({
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "create_github_repo",
+        state: "github_pending",
+        status: "started",
+      });
+      await delay(280);
+      onEvent({
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "create_github_repo",
+        stream: "stderr",
+        text: "gh: GraphQL: Name already exists on this account (createRepository)",
+      });
+      onEvent({
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "create_github_repo",
+        state: "github_pending",
+        status: "failed",
+      });
+      await delay(200);
+      return structuredClone(
+        appMocks.generate_result_partial_failure as unknown as RunResult
+      );
+    }
+
+    onEvent(ev);
+    await delay(ev.type === "output" ? 180 : 210);
+  }
+
+  return structuredClone(
+    appMocks.generate_result_success as unknown as RunResult
+  );
+}
+
+export async function runMockResume(
+  onEvent: (event: RunEvent) => void
+): Promise<RunResult> {
+  const resumeEvents: RunEvent[] = [
+    {
+      v: 1,
+      id: "r1",
+      type: "progress",
+      steps: [
+        { step: "validate", status: "done" },
+        { step: "create_project", status: "done" },
+        { step: "install_packages", status: "done" },
+        { step: "verify_project", status: "done" },
+        { step: "init_git", status: "done" },
+        { step: "create_github_repo", status: "pending" },
+        { step: "push_initial_commit", status: "pending" },
+        { step: "push_docker_image", status: "skipped" },
+        { step: "open_apps", status: "pending" },
+      ],
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "progress",
+      step: "create_github_repo",
+      state: "GITHUB_CREATED",
+      status: "started",
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "output",
+      step: "create_github_repo",
+      stream: "stdout",
+      text: "Created repository https://github.com/mock-user/mein-tool-2",
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "progress",
+      step: "create_github_repo",
+      state: "GITHUB_CREATED",
+      status: "done",
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "progress",
+      step: "push_initial_commit",
+      state: "GIT_PUSHED",
+      status: "started",
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "output",
+      step: "push_initial_commit",
+      stream: "stdout",
+      text: "Branch 'main' set up to track 'origin/main'.",
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "progress",
+      step: "push_initial_commit",
+      state: "GIT_PUSHED",
+      status: "done",
+    },
+    {
+      v: 1,
+      id: "r1",
+      type: "progress",
+      step: "open_apps",
+      status: "done",
+    },
+  ];
+
+  for (const ev of resumeEvents) {
+    onEvent(ev);
+    await delay(220);
+  }
+
+  return structuredClone(
+    appMocks.resume_result_success as unknown as RunResult
+  );
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

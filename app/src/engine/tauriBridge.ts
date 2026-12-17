@@ -1,0 +1,167 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import type { Draft, RunEvent } from "../types/contract";
+
+export interface BridgeError {
+  code: string;
+  message: string;
+  details?: unknown;
+  current_draft?: Draft;
+}
+
+interface PendingRequest {
+  resolve: (data: unknown) => void;
+  reject: (err: BridgeError) => void;
+  onEvent?: (ev: RunEvent) => void;
+}
+
+let reqCounter = 0;
+const pending = new Map<string, PendingRequest>();
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function isLiveTauriMode(): boolean {
+  if (!isTauriRuntime()) return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get("mock") !== "1";
+}
+
+export async function initTauriBridge(handlers: {
+  onEngineExited: (exitCode: number | null) => void;
+  onInboxChanged: () => void;
+}): Promise<() => void> {
+  const unlisteners: UnlistenFn[] = [];
+
+  const unlistenEvent = await listen<string>("engine-event", (event) => {
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(event.payload) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+
+    const id =
+      typeof parsed.id === "string" || typeof parsed.id === "number"
+        ? String(parsed.id)
+        : "";
+    const msgType = typeof parsed.type === "string" ? parsed.type : "";
+    const entry = pending.get(id);
+    if (!entry) return;
+
+    if (msgType === "progress" || msgType === "output") {
+      entry.onEvent?.(parsed as unknown as RunEvent);
+      return;
+    }
+
+    if (msgType === "result") {
+      pending.delete(id);
+      entry.resolve(parsed);
+      return;
+    }
+
+    if (msgType === "error") {
+      pending.delete(id);
+      entry.reject({
+        code: typeof parsed.code === "string" ? parsed.code : "internal_error",
+        message:
+          typeof parsed.message === "string" ? parsed.message : "Engine error",
+        details: parsed.details,
+        current_draft: parsed.current_draft as Draft | undefined,
+      });
+    }
+  });
+  unlisteners.push(unlistenEvent);
+
+  const unlistenExit = await listen<{ code: number | null }>(
+    "engine-exited",
+    (event) => {
+      const exitCode = event.payload?.code ?? null;
+      const err: BridgeError = {
+        code: "engine_exited",
+        message: "The engine has stopped.",
+        details: { exit_code: exitCode },
+      };
+      for (const [id, entry] of pending.entries()) {
+        pending.delete(id);
+        entry.reject(err);
+      }
+      handlers.onEngineExited(exitCode);
+    }
+  );
+  unlisteners.push(unlistenExit);
+
+  const unlistenInbox = await listen("inbox-changed", () => {
+    handlers.onInboxChanged();
+  });
+  unlisteners.push(unlistenInbox);
+
+  return () => {
+    for (const fn of unlisteners) {
+      fn();
+    }
+  };
+}
+
+export async function sendEngineRequest<T>(
+  type: string,
+  payload: Record<string, unknown> = {},
+  onEvent?: (ev: RunEvent) => void
+): Promise<T> {
+  reqCounter += 1;
+  const id = `app-${reqCounter}`;
+  const message = JSON.stringify({ v: 1, id, type, ...payload });
+
+  return new Promise<T>((resolve, reject) => {
+    pending.set(id, {
+      resolve: (data) => resolve(data as T),
+      reject,
+      onEvent,
+    });
+
+    invoke("engine_request", { message }).catch((err) => {
+      pending.delete(id);
+      reject({
+        code: "engine_not_ready",
+        message: typeof err === "string" ? err : "Bridge call failed",
+      });
+    });
+  });
+}
+
+export async function restartTauriEngine(): Promise<void> {
+  await invoke("engine_restart");
+}
+
+export async function pickFolderNative(
+  defaultPath?: string
+): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await openDialog({
+    directory: true,
+    multiple: false,
+    defaultPath,
+  });
+  if (typeof selected === "string") return selected;
+  return null;
+}
+
+export async function attachCloseGuard(
+  isRunningRef: { current: boolean },
+  getConfirmMessage: () => string
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  const win = getCurrentWindow();
+  const unlisten = await win.onCloseRequested((event) => {
+    if (isRunningRef.current) {
+      const ok = window.confirm(getConfirmMessage());
+      if (!ok) {
+        event.preventDefault();
+      }
+    }
+  });
+  return unlisten;
+}

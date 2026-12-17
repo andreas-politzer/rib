@@ -1,0 +1,190 @@
+export type Language = "en" | "de";
+
+export type LocalizedText = string | { en: string; de: string };
+
+export type AppChoice = "warp" | "editor" | "finder" | "docker";
+
+export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
+
+export interface TemplateOptions {
+  python_version: string;
+  ci: boolean;
+  dockerfile: boolean;
+  agents_md: boolean;
+}
+
+export interface GithubConfig {
+  create: boolean;
+  repo_name: string;
+  visibility: "private" | "public";
+  license: LicenseOption;
+  description: string;
+  push: boolean;
+}
+
+export interface Draft {
+  ecosystem: "python";
+  based_on_preset: string | null;
+  project_name: string;
+  readme_intro: string;
+  template_options: TemplateOptions;
+  catalog_packages: string[];
+  extra_packages: string[];
+  suggested_extra_packages: string[];
+  folders: string[];
+  github: GithubConfig;
+  docker_push: boolean;
+  apps_to_open: AppChoice[];
+}
+
+export interface CatalogPackage {
+  id: string;
+  name: string;
+  area: LocalizedText;
+  kind: "runtime" | "dev";
+  reason: LocalizedText;
+}
+
+export interface PresetSettings {
+  template_options: TemplateOptions;
+  catalog_packages: string[];
+  folders: string[];
+}
+
+export interface Preset {
+  id: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  revision: string;
+  built_in?: boolean;
+  settings: PresetSettings;
+}
+
+export interface AlwaysIncludedItem {
+  id: string;
+  label: LocalizedText;
+  detail: LocalizedText;
+}
+
+export interface OptionsResponse {
+  defaults: {
+    target_parent: string;
+    python_version: string;
+  };
+  languages: Language[];
+  default_language: Language;
+  catalog: CatalogPackage[];
+  presets: Preset[];
+  always_included: AlwaysIncludedItem[];
+  template_revision: string;
+}
+
+export interface AppSettings {
+  project_root: string;
+  editor: "codium" | "code";
+  default_apps: AppChoice[];
+  python_versions: string[];
+  language: Language;
+}
+
+export interface InboxDraftSummary {
+  draft_id: string;
+  project_name: string;
+  revision: number;
+  status: "open" | "running" | "failed_resumable" | "completed" | "discarded" | "expired";
+  source: "chat" | "app";
+  updated_at: string;
+  changed_fields: string[];
+}
+
+export interface LoadedDraft {
+  draft_id: string;
+  revision: number;
+  status: InboxDraftSummary["status"];
+  source: "chat" | "app";
+  changed_fields: string[];
+  draft: Draft;
+}
+
+export interface DerivedNames {
+  project_name: string;
+  folder_name: string;
+  package_name: string;
+  repo_name: string;
+}
+
+export interface FileTreeNode {
+  name: string;
+  type: "dir" | "file";
+  children?: FileTreeNode[];
+}
+
+export interface ReviewItem {
+  id: string;
+  label: string;
+  status: "ok" | "warning" | "error";
+  key: string;
+  params: Record<string, string | number>;
+  detail: string;
+  highlight?: boolean;
+  tree?: FileTreeNode;
+  runtime?: string[];
+  dev?: string[];
+  extra?: string[];
+  inactive_suggestions?: string[];
+  folders?: string[];
+}
+
+export interface ReviewResponse {
+  can_generate: boolean;
+  blocking_message: string | null;
+  blocking_item: string | null;
+  items: ReviewItem[];
+}
+
+export type StepRunStatus = "pending" | "started" | "done" | "skipped" | "failed";
+
+export interface StepItem {
+  step: string;
+  status: StepRunStatus;
+}
+
+export interface ProgressEvent {
+  v: number;
+  id: string;
+  type: "progress";
+  steps?: StepItem[];
+  step?: string;
+  state?: string;
+  status?: StepRunStatus;
+}
+
+export interface OutputEvent {
+  v: number;
+  id: string;
+  type: "output";
+  step: string;
+  stream: "stdout" | "stderr";
+  text: string;
+}
+
+export type RunEvent = ProgressEvent | OutputEvent;
+
+export interface RunResult {
+  ok: boolean;
+  final_state: "COMPLETED" | "github_pending" | "image_push_pending" | "failed";
+  project_path: string;
+  repo_url: string | null;
+  image_ref: string | null;
+  failed_step: string | null;
+  can_resume: boolean;
+  warnings: string[];
+  error?: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export type MockScenario = "ok" | "warning" | "error" | "docker_not_running";
+export type MockRunMode = "success" | "partial_failure";

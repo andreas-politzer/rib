@@ -295,6 +295,7 @@ Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je 
 - Engine: `details.reason` bei Entwurfsfehlern bekommt später einen Schlüssel, damit auch diese Texte übersetzt werden können. In v1 bleibt es englisch.
 - Engine: `warnings` im Ergebnis (`generate` / `resume`) bekommen später Schlüssel wie die Bestätigungsseite, damit auch Warnungen übersetzt werden können. In v1 zeigt das Frontend die englischen Sätze unverändert an.
 - Klarstellung: `python_versions` steht aktuell in `get_settings`, während `defaults.python_version` in `get_options` steht. Falls `python_versions` künftig auch direkt in `get_options` geliefert werden soll, kurz ergänzen.
+- Mock-Daten: Eigenes Szenario `check_draft_docker_not_running` (für `docker_image.not_running`) in `docs/mock_responses.json` ergänzen, damit `app/` es nicht mehr lokal in `mockBridge.ts` zusammenbauen muss.
 
 ## 10. Sprache (Englisch und Deutsch)
 

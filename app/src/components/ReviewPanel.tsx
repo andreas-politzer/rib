@@ -1,0 +1,195 @@
+import { useState } from "react";
+import { tEngine, tLabel } from "../i18n/translate";
+import { getUiText } from "../i18n/uiStrings";
+import type { Language, ReviewItem, ReviewResponse } from "../types/contract";
+import { FileTree } from "./FileTree";
+
+interface ReviewPanelProps {
+  review: ReviewResponse;
+  lang: Language;
+  isLocked: boolean;
+  onRemoveFolder: (folder: string) => void;
+  onGenerate: () => void;
+  onBackToReview: () => void;
+}
+
+export function ReviewPanel({
+  review,
+  lang,
+  isLocked,
+  onRemoveFolder,
+  onGenerate,
+  onBackToReview,
+}: ReviewPanelProps) {
+  const [treeExpanded, setTreeExpanded] = useState(false);
+
+  const blockingItemObj: ReviewItem | undefined = review.blocking_item
+    ? review.items.find((i) => i.id === review.blocking_item)
+    : undefined;
+
+  const blockingText = blockingItemObj
+    ? tEngine(
+        blockingItemObj.key,
+        blockingItemObj.params,
+        lang,
+        blockingItemObj.detail
+      )
+    : review.blocking_message;
+
+  return (
+    <aside className="panel review-panel">
+      <div className="review-header">
+        <div>
+          <h2 className="panel-title">{getUiText("review.title", lang)}</h2>
+          <p className="panel-subtitle">
+            {getUiText("review.subtitle", lang)}
+          </p>
+        </div>
+      </div>
+
+      <div className="review-scroll-body">
+        <div className="review-list">
+          {review.items.map((item) => {
+            const label = tLabel(item.id, lang, item.label);
+            const detail = tEngine(item.key, item.params, lang, item.detail);
+            const isHighlighted = Boolean(item.highlight);
+
+            return (
+              <div
+                key={item.id}
+                className={`review-item status-${item.status} ${
+                  isHighlighted ? "is-highlighted" : ""
+                }`}
+              >
+                <div className="review-item-row">
+                  <span className={`status-dot status-${item.status}`} />
+                  <span className="review-item-label">{label}</span>
+                  <span className="review-item-detail">{detail}</span>
+                  {isHighlighted && (
+                    <span className="public-badge">
+                      {getUiText("review.publicBadge", lang)}
+                    </span>
+                  )}
+                </div>
+
+                {item.id === "filetree" && item.tree && (
+                  <div className="review-extra">
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => setTreeExpanded((v) => !v)}
+                    >
+                      {treeExpanded
+                        ? getUiText("review.filetreeCollapse", lang)
+                        : getUiText("review.filetreeExpand", lang)}
+                    </button>
+                    {treeExpanded && (
+                      <div className="filetree-box">
+                        <FileTree node={item.tree} />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {item.id === "packages" && (
+                  <div className="review-extra review-pkg-groups">
+                    {item.runtime && item.runtime.length > 0 && (
+                      <span className="review-pkg-inline">
+                        <span className="muted-tag">
+                          {getUiText("review.runtime", lang)}:
+                        </span>{" "}
+                        <span className="mono-inline">
+                          {item.runtime.join(", ")}
+                        </span>
+                      </span>
+                    )}
+                    {item.dev && item.dev.length > 0 && (
+                      <span className="review-pkg-inline">
+                        <span className="muted-tag">
+                          {getUiText("review.dev", lang)}:
+                        </span>{" "}
+                        <span className="mono-inline">
+                          {item.dev.join(", ")}
+                        </span>
+                      </span>
+                    )}
+                    {item.extra && item.extra.length > 0 && (
+                      <span className="review-pkg-inline">
+                        <span className="warning-tag">
+                          {getUiText("review.extra", lang)}:
+                        </span>{" "}
+                        <span className="mono-inline">
+                          {item.extra.join(", ")}
+                        </span>
+                      </span>
+                    )}
+                    {item.inactive_suggestions &&
+                      item.inactive_suggestions.length > 0 && (
+                        <span className="review-pkg-inline">
+                          <span className="muted-tag">
+                            {getUiText("review.inactiveSuggestions", lang)}:
+                          </span>{" "}
+                          <span className="mono-inline muted-text">
+                            {item.inactive_suggestions.join(", ")}
+                          </span>
+                        </span>
+                      )}
+                  </div>
+                )}
+
+                {item.id === "folders" &&
+                  item.folders &&
+                  item.folders.length > 0 && (
+                    <div className="review-extra folder-chip-row">
+                      {item.folders.map((folder) => (
+                        <span key={folder} className="review-folder-chip">
+                          <span className="mono-inline">{folder}/</span>
+                          {!isLocked && (
+                            <button
+                              type="button"
+                              className="chip-remove"
+                              title={getUiText("review.removeFolder", lang)}
+                              onClick={() => onRemoveFolder(folder)}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="review-footer">
+        {!review.can_generate && blockingText && (
+          <div className="blocking-banner" role="alert">
+            <strong>{getUiText("review.blockedPrefix", lang)}</strong>{" "}
+            {blockingText}
+          </div>
+        )}
+        {isLocked ? (
+          <button
+            type="button"
+            className="btn-secondary generate-btn"
+            onClick={onBackToReview}
+          >
+            {getUiText("run.backToReview", lang)}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-primary generate-btn"
+            disabled={!review.can_generate}
+            onClick={onGenerate}
+          >
+            {getUiText("review.generateBtn", lang)}
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+}
