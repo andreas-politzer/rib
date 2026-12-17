@@ -1,0 +1,260 @@
+# Project Generator: Vertrag (Contract)
+
+Version 0.1, Stand 17.12.2026. Einzige Wahrheit für die Schnittstelle zwischen Frontend (`app/`), Engine (`src/project_generator/`) und MCP. Maßgeblich für Werte und Regeln bleibt `Projects/Project Generator/Architekturplan.md` im Vault. Änderungen am Vertrag nur ergänzend. Wünsche des Frontends stehen unter "Offene Wünsche" ganz unten.
+
+Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
+
+## 0. Grundregeln
+
+- Zwei getrennte Teile: **Teil A** (MCP, Chat zur Engine) hat genau zwei Werkzeuge. **Teil B** (App zur Engine) hat mehr Nachrichten, die das MCP nie aufrufen kann.
+- Ein Feld, das hier nicht steht, gibt es nicht. Unbekannte Felder werden abgelehnt (`invalid_draft`).
+- Alle Texte sind reiner Text. Das Frontend zeigt sie nie als HTML an.
+- Keine Zugangsdaten in Textfeldern. Muster wie `ghp_`, `github_pat_`, `sk-` werden abgelehnt (`invalid_text`).
+- Das Frontend pflegt keine eigene Optionsliste. Alles kommt aus `get_options` (Teil B) beziehungsweise `get_template_options` (Teil A).
+- `ecosystem` ist in v1 immer `python`.
+- Der Zielpfad (`target_dir`) kommt nie aus einem Chat-Entwurf, nur aus der App (Teil B).
+
+## 1. Der Entwurf (Draft)
+
+| Feld | Typ | Pflicht | Standard | Regeln |
+|---|---|---|---|---|
+| `ecosystem` | `"python"` | ja | `"python"` | nur `python` zulässig |
+| `based_on_preset` | Text oder null | nein | null | ID eines Rezepts; Felder im Entwurf überschreiben das Rezept |
+| `project_name` | Text | ja | | 2 bis 50 Zeichen, Ableitung der Namen siehe Abschnitt 4 |
+| `readme_intro` | Text | nein | `""` | bis 2000 Zeichen, reiner Text |
+| `template_options` | Objekt | ja | siehe unten | |
+| `catalog_packages` | Liste von IDs | nein | `[]` | nur IDs aus dem Katalog, bis 50 |
+| `suggested_extra_packages` | Liste von Texten | nein | `[]` | bis 10, immer inaktiv, keine URLs, kein `git+`, kein `--` |
+| `folders` | Liste von Pfaden | nein | `[]` | **vorläufig**, siehe Abschnitt 1.2 |
+| `github` | Objekt | ja | siehe unten | |
+| `docker_push` | Wahrheitswert | nein | `false` | nur mit `template_options.dockerfile` und `github.create` |
+| `apps_to_open` | Liste | nein | aus `local.yaml` | aus `warp`, `editor`, `finder`, `docker` |
+
+### 1.1 Unterobjekte
+
+`template_options`:
+
+| Feld | Typ | Standard |
+|---|---|---|
+| `python_version` | Text, aus der Liste der Engine | Standard der Vorlage |
+| `ci` | Wahrheitswert | `false` |
+| `dockerfile` | Wahrheitswert | `false` |
+| `agents_md` | Wahrheitswert | `false` |
+
+`github`:
+
+| Feld | Typ | Standard | Regeln |
+|---|---|---|---|
+| `create` | Wahrheitswert | `false` | bei `false` entfallen alle folgenden Felder |
+| `repo_name` | Text | abgeleitet (Abschnitt 4) | |
+| `visibility` | `"private"` oder `"public"` | `"private"` | |
+| `license` | `"MIT"`, `"Apache-2.0"`, `"GPL-3.0"`, `"none"` | null | Pflicht, wenn `visibility = public` |
+| `description` | Text | `""` | bis 200 Zeichen, ein Satz, geht an GitHub und als Vorgabe in den README-Einschub |
+| `push` | Wahrheitswert | `true` bei private, `false` bei public | |
+
+### 1.2 `folders` (vorläufig)
+
+Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: relativer Pfad, nur `a-z`, `0-9`, `_`, `-` und `/`, höchstens 3 Ebenen, höchstens 20 Einträge, keine Dopplungen, kein `..`, kein führender `/`. Verboten sind die Namen `.git`, `.github`, `.venv`, `src`, `tests`. Auf der Bestätigungsseite ist jeder Ordner einzeln abwählbar. Das Feld ist noch nicht im Architekturplan eingetragen.
+
+### 1.3 Semantische Regeln
+
+- `docker_push = true` verlangt `template_options.dockerfile = true` und `github.create = true`, sonst `invalid_draft`.
+- `github.visibility = "public"` verlangt `github.license`.
+- Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, Pfade oder Befehle.
+
+## 2. Statusobjekte
+
+### 2.1 Zustand eines Entwurfs (`draft.status`)
+
+| Wert | Bedeutung |
+|---|---|
+| `open` | bearbeitbar, vom Chat und von der App |
+| `running` | Erzeugung läuft, nicht mehr änderbar |
+| `failed_resumable` | Teilfehler, kann fortgesetzt werden |
+| `completed` | fertig |
+| `discarded` | verworfen |
+| `expired` | Ablaufzeit überschritten |
+
+### 2.2 Ausführungszustand (`state`)
+
+`VALIDATED`, `LOCAL_CREATED`, `PACKAGES_INSTALLED`, `VERIFIED`, `GIT_COMMITTED`, `GITHUB_CREATED`, `GIT_PUSHED`, `IMAGE_PUSHED`, `COMPLETED`. Dazu die Wartezustände `github_pending` und `image_push_pending` (lokales Projekt steht, Teilschritt fehlt, eigener zweiter Versuch). Das Öffnen der Programme gehört nicht zum Kernzustand.
+
+### 2.3 Schritte (nach Namen, nie nach Nummer)
+
+| `step` | Aktion | Ergebnis-Zustand | optional |
+|---|---|---|---|
+| `validate` | Vorprüfung | `VALIDATED` | nein |
+| `create_project` | Ordner anlegen, Vorlage erzeugen | `LOCAL_CREATED` | nein |
+| `install_packages` | `uv add`, `uv lock`, `uv sync` | `PACKAGES_INSTALLED` | nein |
+| `verify_project` | pytest, Ruff, `ty` | `VERIFIED` | nein |
+| `init_git` | `git init`, erster Commit | `GIT_COMMITTED` | nein |
+| `create_github_repo` | `gh repo create` | `GITHUB_CREATED` | ja (`github.create`) |
+| `push_initial_commit` | Push des ersten Commits | `GIT_PUSHED` | ja (`github.push`) |
+| `push_docker_image` | `docker build`, `docker tag`, `docker push` | `IMAGE_PUSHED` | ja (`docker_push`) |
+| `open_apps` | Programme öffnen | kein Kernzustand | ja |
+
+Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt 6), nicht aus festen Nummern.
+
+## 3. Teil A: MCP (Chat zur Engine)
+
+Transport: `stdio`. Genau zwei Werkzeuge. Es gibt kein `generate`, kein `template_url`, kein Lesewerkzeug.
+
+### 3.1 `get_template_options()`
+
+Antwort:
+
+| Feld | Inhalt |
+|---|---|
+| `contract_version` | `"0.1"` |
+| `template_revision` | Commit-Hash der Vorlage |
+| `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
+| `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
+| `presets` | Rezepte: `id`, `name`, `description`, `settings` |
+| `always_included` | Liste der immer enthaltenen Bausteine mit je einem Satz Klartext |
+| `limits` | Längen- und Mengengrenzen aus Abschnitt 1 |
+
+### 3.2 `open_project_draft(draft, draft_id?, base_revision?)`
+
+Neuer Entwurf: nur `draft`. Die Engine validiert, legt ihn in der Inbox ab und macht die App aufmerksam.
+
+Antwort bei Erfolg: `draft_id`, `revision` (beginnt bei 1), `status`, `warnings` (Liste, zum Beispiel "Paket außerhalb des Katalogs vorgeschlagen, bleibt inaktiv").
+
+Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kann den Entwurf damit korrigieren und erneut senden.
+
+### 3.3 Aktualisieren eines offenen Entwurfs
+
+`open_project_draft` mit `draft_id` und `base_revision` aktualisiert einen offenen Entwurf (zum Beispiel wenn im Chat der README-Text nachgebessert wird).
+
+- **Der Entwurf wird vollständig ersetzt.** Das Modell sendet immer den ganzen Entwurf, nicht nur die Änderung. So gibt es keine Mischformen.
+- Bei Erfolg steigt `revision` um 1. Die Engine behält genau die vorherige Revision, damit die App die geänderten Felder markieren kann (Quelle `chat`, Zeitpunkt, Liste der geänderten Felder).
+- Nur bei `status = open`. Sonst `draft_locked` (läuft, fertig, verworfen oder abgelaufen).
+- Hat die App den Entwurf inzwischen selbst geändert, ist `base_revision` veraltet. Antwort: `revision_conflict` mit `current_revision` und dem **aktuellen Entwurf** im Feld `current_draft`. Das Modell arbeitet seine Änderung in diesen Stand ein und sendet erneut. So braucht es kein drittes Werkzeug.
+- Unbekannte `draft_id`: `draft_not_found`.
+- Die App zeigt nach einem Update in der Kopfleiste den Hinweis "Entwurf aktualisiert (Revision N)" und hebt die geänderten Felder hervor. Eine Änderung aus dem Chat überschreibt nie still eine Änderung aus der App, weil der Konflikt oben greift.
+
+## 4. Namen ableiten (Regel für Engine und Frontend)
+
+Aus `project_name` entstehen drei Namen. Die Engine rechnet sie, das Frontend zeigt sie live an (`derive_names`, Teil B).
+
+1. Umlaute und ß umschreiben (`ä` zu `ae`, `ö` zu `oe`, `ü` zu `ue`, `ß` zu `ss`), alles in Kleinbuchstaben.
+2. Jede Folge von Zeichen außerhalb von `a-z` und `0-9` wird zu einem einzigen `-`. Führende und folgende `-` entfallen.
+3. Ergebnis ist der Slug. Er muss mit einem Buchstaben beginnen und 2 bis 50 Zeichen haben, sonst `invalid_name`.
+
+| Name | Regel | Beispiel für "Mein Tool" |
+|---|---|---|
+| Ordnername | Slug | `mein-tool` |
+| Python-Paketname | Slug mit `-` zu `_` | `mein_tool` |
+| Repo-Name (Standard) | Slug | `mein-tool` |
+
+Reservierte Paketnamen (zum Beispiel `test`, `src`, Namen der Standardbibliothek) werden mit `reserved_name` abgelehnt.
+
+## 5. Teil B: App und Engine
+
+Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Webserver. Jede Zeile hat `v` (Vertragsversion, hier `1`) und `id` (Anfrage-ID, die in Antworten und Ereignissen zurückkommt). Fortschritt und Ergebnis sind getrennte Nachrichten.
+
+### 5.1 Anfragen (App zu Engine)
+
+| `type` | Zweck | Wichtige Felder |
+|---|---|---|
+| `get_options` | Schema, Katalog, Rezepte, `always_included`, Standardwerte | |
+| `get_settings` | `local.yaml` lesen | |
+| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `default_apps`, `python_versions` |
+| `list_inbox` | wartende Entwürfe | |
+| `get_draft` | einen Entwurf lesen | `draft_id` |
+| `update_draft` | Entwurf nach einer Änderung in der App speichern | `draft_id`, `base_revision`, `draft` |
+| `discard_draft` | Entwurf verwerfen | `draft_id` |
+| `derive_names` | Namen aus Abschnitt 4 | `project_name` |
+| `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel) |
+| `check_draft` | Daten der Bestätigungsseite | `draft`, `target_dir` |
+| `generate` | Erzeugung starten | `draft_id`, `target_dir` |
+| `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id` |
+| `list_recipes` | Rezepte mit Revision | |
+| `save_recipe` | Auswahl als Rezept speichern | `name`, `description`, `draft_id` |
+| `rename_recipe` | Rezept umbenennen | `recipe_id`, `name`, `description` |
+| `delete_recipe` | Rezept löschen (nur die Rezeptdatei) | `recipe_id` |
+
+`generate` und `resume` sind die einzigen Nachrichten mit Nebenwirkung. Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
+
+### 5.2 Antworten und Ereignisse (Engine zu App)
+
+| `type` | Inhalt |
+|---|---|
+| `result` | Ergebnis einer Anfrage (`id` der Anfrage, `ok`, Daten) |
+| `error` | `code`, `message` (Klartext), `details` |
+| `progress` | `step`, `state`, `status` (`started`, `done`, `skipped`, `failed`) |
+| `output` | `step`, `stream` (`stdout` oder `stderr`), `text` (eine Zeile, Zugangsdaten-Muster maskiert) |
+
+### 5.3 Bestätigungsseite (Antwort auf `check_draft`)
+
+```json
+{
+  "can_generate": true,
+  "blocking_message": null,
+  "items": [ { "id": "...", "label": "...", "status": "ok|warning|error", "detail": "..." } ]
+}
+```
+
+Drei Status: `ok`, `warning` (gelb, Erzeugen bleibt möglich, zum Beispiel Docker fehlt) und `error` (rot, Knopf gesperrt, zum Beispiel Ordner belegt oder `public` ohne Lizenz). `can_generate` ist `false`, sobald ein Eintrag `error` hat. Dann steht in `blocking_message` in einem Satz, was fehlt.
+
+Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`, `git`, `github`, `docker_image`, `apps`.
+
+| `id` | Inhalt |
+|---|---|
+| `target` | Zielpfad, frei oder belegt |
+| `template` | Commit-Hash der Vorlage; Hinweis, falls ein Rezept von einer älteren Revision stammt |
+| `filetree` | Dateibaum, aufklappbar. Das Frontend fragt mit Verzögerung beim Tippen, die Engine rechnet im Temp-Ordner |
+| `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev` |
+| `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |
+| `git` | `git init`, ein Commit; Prüfung von `user.name` und `user.email` |
+| `github` | Name, Sichtbarkeit, Lizenz, Push. Bei `public` eigene hervorgehobene Zeile |
+| `docker_image` | nur bei `docker_push`; Ziel `ghcr.io` |
+| `apps` | Programme, die danach geöffnet werden; fehlende als `warning` |
+
+### 5.4 Ergebnis der Erzeugung (`result` auf `generate` und `resume`)
+
+| Feld | Inhalt |
+|---|---|
+| `final_state` | `COMPLETED`, `github_pending` oder `image_push_pending` oder `failed` |
+| `project_path` | lokaler Pfad des fertigen Projekts |
+| `repo_url` | GitHub-Adresse, falls angelegt |
+| `image_ref` | Adresse des Images, falls gepusht |
+| `failed_step` | Schrittname bei Teilfehler |
+| `can_resume` | ob `resume` möglich ist |
+| `warnings` | zum Beispiel fehlende Programme |
+
+Ein zweiter Klick setzt beim letzten abgeschlossenen Schritt fort und legt weder ein zweites Repo noch einen zweiten Commit an.
+
+## 6. Schrittliste
+
+Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
+
+## 7. Fehlercodes
+
+| Code | Bedeutung |
+|---|---|
+| `invalid_draft` | Schema- oder Regelverstoß, `details` nennt Feld und Grund |
+| `invalid_text` | Text zu lang oder enthält ein Zugangsdaten-Muster |
+| `invalid_name` | Projektname ergibt keinen gültigen Slug |
+| `reserved_name` | reservierter Paketname |
+| `unknown_package` | ID nicht im Katalog |
+| `unknown_preset` | Rezept nicht gefunden oder nicht mehr zum Schema passend |
+| `draft_not_found` | Entwurf unbekannt oder abgelaufen |
+| `draft_locked` | Entwurf nicht mehr änderbar |
+| `revision_conflict` | `base_revision` veraltet, `current_draft` liegt bei |
+| `target_exists` | Zielordner belegt, wird nie überschrieben |
+| `target_outside_root` | Zielpfad liegt außerhalb der Projektwurzel |
+| `git_identity_missing` | `user.name` oder `user.email` fehlt |
+| `gh_not_authenticated` | `gh` nicht angemeldet |
+| `repo_name_taken` | GitHub-Name schon vergeben |
+| `license_required` | öffentlich ohne Lizenz |
+| `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
+| `resume_not_possible` | nichts fortzusetzen |
+| `internal_error` | unerwarteter Fehler, ohne Zugangsdaten in der Meldung |
+
+## 8. Mock-Modus
+
+Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je Nachrichtentyp mindestens ein Beispiel, bei `check_draft` je eines für `ok`, `warning` und `error`, bei `generate` ein Erfolgslauf und ein Teilfehler mit `resume`. Beispiele sind Platzhalterdaten und als solche gekennzeichnet (`"_mock": true`). Im Browser schaltet `?mock=1` den Modus ein, später steuert das die Brücke.
+
+## 9. Offene Wünsche (Frontend trägt hier ein)
+
+- (noch leer)
