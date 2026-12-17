@@ -1,12 +1,14 @@
 # Rib
 
-**The skeleton for your next coding project.**
+**Frame the hull, ship the code.**
+
+A local project bootstrapper: you or an LLM prepare a draft, you confirm it on a review page, and Rib creates the project with uv, Git and GitHub.
 
 > **Work in progress.** Rib is at the very beginning. Nothing is usable yet, the repository is a construction site. Give us a little time, and feel free to look in again in the coming days.
 
 ## What Rib should become
 
-Rib is a local project bootstrapper. Setting up a new project is always the same chore: folders, `pyproject.toml`, tools, CI, a Git repository, a GitHub repository. Rib does it for you, safely and in one go.
+Setting up a new project is always the same chore: folders, `pyproject.toml`, tools, CI, a Git repository, a GitHub repository. Rib does it for you, safely and in one go.
 
 1. A language model (or you) fills in a **draft**: name, description, template options, packages, folders.
 2. You check the draft on a **review page** that shows exactly what will happen, and you confirm it.

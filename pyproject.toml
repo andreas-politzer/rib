@@ -1,7 +1,7 @@
 [project]
 name = "rib"
 version = "0.1.0"
-description = "The skeleton for your next coding project."
+description = "Local project bootstrapper: from a confirmed draft to a ready-to-code project."
 readme = "README.md"
 authors = [
     { name = "Andreas Politzer", email = "258434047+andreas-politzer@users.noreply.github.com" }
