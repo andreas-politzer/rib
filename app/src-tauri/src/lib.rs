@@ -154,25 +154,54 @@ fn stop_existing_process(proc_handle: &mut EngineProcess) {
     }
 }
 
-fn spawn_engine(app: &AppHandle) -> Result<(), (String, String)> {
-    let (repo_dir, repo_display) = resolve_repo_dir();
-    if !repo_dir.is_dir() {
-        return Err(("engine_not_found".to_string(), repo_display));
-    }
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 
-    let uv_bin = match find_uv_binary() {
-        Ok(p) => p,
-        Err(missing) => return Err(("engine_not_found".to_string(), missing)),
+fn find_bundled_engine(app: &AppHandle) -> Option<PathBuf> {
+    let res_dir = app.path().resource_dir().ok()?;
+    let bin = res_dir.join("engine").join("rib-engine");
+    if bin.is_file() {
+        #[cfg(unix)]
+        if let Ok(meta) = std::fs::metadata(&bin) {
+            if meta.permissions().mode() & 0o111 == 0 {
+                eprintln!(
+                    "[rib-bridge] warning: bundled engine at {} lacks execute permission",
+                    bin.display()
+                );
+            }
+        }
+        return Some(bin);
+    }
+    None
+}
+
+fn spawn_engine(app: &AppHandle) -> Result<(), (String, String)> {
+    // Fixed command — frontend can never specify program or arguments (Contract 11.1)
+    let (mut cmd, display_target) = if let Some(bundled_bin) = find_bundled_engine(app) {
+        let mut c = Command::new(&bundled_bin);
+        c.arg("engine");
+        (c, display_with_tilde(&bundled_bin))
+    } else {
+        let (repo_dir, repo_display) = resolve_repo_dir();
+        if !repo_dir.is_dir() {
+            return Err(("engine_not_found".to_string(), repo_display));
+        }
+
+        let uv_bin = match find_uv_binary() {
+            Ok(p) => p,
+            Err(missing) => return Err(("engine_not_found".to_string(), missing)),
+        };
+
+        let mut c = Command::new(&uv_bin);
+        c.arg("run")
+            .arg("--directory")
+            .arg(&repo_dir)
+            .arg("rib")
+            .arg("engine");
+        (c, display_with_tilde(&uv_bin))
     };
 
-    // Fixed command — frontend can never specify program or arguments (Contract 11.1)
-    let mut cmd = Command::new(&uv_bin);
-    cmd.arg("run")
-        .arg("--directory")
-        .arg(&repo_dir)
-        .arg("rib")
-        .arg("engine")
-        .env("PATH", build_child_path())
+    cmd.env("PATH", build_child_path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -181,7 +210,7 @@ fn spawn_engine(app: &AppHandle) -> Result<(), (String, String)> {
         Ok(c) => c,
         Err(err) => {
             eprintln!("[rib-bridge] failed to spawn engine: {err}");
-            return Err(("engine_not_found".to_string(), display_with_tilde(&uv_bin)));
+            return Err(("engine_not_found".to_string(), display_target));
         }
     };
 
@@ -307,7 +336,7 @@ fn engine_request(
             let err_line = bridge_error_json(
                 &req_id,
                 "engine_not_found",
-                "uv or the Rib repository was not found.",
+                "Bundled engine, uv, or the Rib repository was not found.",
                 json!({ "path": path }),
             );
             let _ = app.emit("engine-event", err_line);

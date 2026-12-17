@@ -158,7 +158,7 @@ export const uiStrings = {
 
     "changed.badge": "Updated by chat",
 
-    "bridge.engine_not_found": "uv or the Rib repository was not found ({path}).",
+    "bridge.engine_not_found": "Bundled engine, uv, or the Rib repository was not found ({path}).",
     "bridge.engine_exited": "The engine has stopped.",
     "bridge.request_too_large": "The message is larger than 1,000,000 bytes and was not sent.",
     "bridge.engine_not_ready": "The engine is still starting. Please try again in a moment.",
@@ -323,7 +323,7 @@ export const uiStrings = {
 
     "changed.badge": "Vom Chat geändert",
 
-    "bridge.engine_not_found": "uv oder der Rib-Ordner wurde nicht gefunden ({path}).",
+    "bridge.engine_not_found": "Gebündelte Engine, uv oder der Rib-Ordner wurde nicht gefunden ({path}).",
     "bridge.engine_exited": "Die Engine wurde beendet.",
     "bridge.request_too_large": "Die Nachricht ist größer als 1.000.000 Byte und wurde nicht gesendet.",
     "bridge.engine_not_ready": "Die Engine startet noch. Bitte gleich noch einmal versuchen.",
