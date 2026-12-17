@@ -136,7 +136,9 @@ export function App() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [recipesModalOpen, setRecipesModalOpen] = useState(false);
   const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
+  const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [conflictNotice, setConflictNotice] = useState<{
     message: string;
     currentRevision: number;
@@ -194,9 +196,15 @@ export function App() {
     return liveTauri ? liveReview : getMockCheckDraft(mockScenario);
   }, [draft.project_name, liveTauri, liveReview, mockScenario]);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, durationMs = 2600) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(msg);
-    window.setTimeout(() => setToastMessage(null), 2600);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, durationMs);
   }, []);
 
   const refreshInboxLive = useCallback(async () => {
@@ -420,6 +428,7 @@ export function App() {
 
       // Clear any previous completed/paused run state before loading the new draft
       setRunResult(null);
+      setSavedPresetName(null);
       setSteps([]);
       setConsoleLines([]);
       setConsoleExpanded(false);
@@ -484,6 +493,7 @@ export function App() {
     setConflictNotice(null);
     setReadmeOpen(false);
     setRunResult(null);
+    setSavedPresetName(null);
     setSteps([]);
     setConsoleLines([]);
     setConsoleExpanded(false);
@@ -729,6 +739,7 @@ export function App() {
   async function handleGenerate() {
     if (isDraftLocked) return;
     setStartError(null);
+    setSavedPresetName(null);
     setConsoleExpanded(true);
     setIsRunning(true);
     setSteps([]);
@@ -893,7 +904,8 @@ export function App() {
       },
     };
     setRecipes((prev) => [...prev, nextRecipe]);
-    showToast(getUiText("modal.recipeSaved", lang, { id: res.recipe_id }));
+    setSavedPresetName(name);
+    showToast(getUiText("modal.recipeSaved", lang, { id: res.recipe_id }), 4000);
     return { ok: true };
   }
 
@@ -2004,6 +2016,7 @@ export function App() {
         steps={steps}
         consoleLines={consoleLines}
         result={runResult}
+        savedPresetName={savedPresetName}
         startError={startError}
         onDismissStartError={() => setStartError(null)}
         onResume={() => void handleResume()}

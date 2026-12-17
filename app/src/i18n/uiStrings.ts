@@ -27,7 +27,7 @@ export const uiStrings = {
     "header.draftChanged": "Updated: {fields}",
     "header.draftSave": "Save draft",
     "header.draftSaved": "Draft saved (Revision {rev}).",
-    "header.draftNew": "Start a new project",
+    "header.draftNew": "Clear form",
     "header.recipeLoad": "Start from preset...",
     "header.lockedNotice": "Draft locked while generating or finished. Click 'Back to review' to edit again.",
 
@@ -116,8 +116,9 @@ export const uiStrings = {
     "run.projectPath": "Folder",
     "run.repoUrl": "GitHub",
     "run.saveRecipeBtn": "Save as preset",
+    "run.savedPresetBtn": "Saved as {name}",
     "run.resumeBtn": "Resume from {step}",
-    "run.newProjectBtn": "Start a new project",
+    "run.newProjectBtn": "New project",
     "run.backToReview": "Back to review",
 
     "step.validate": "Validate",
@@ -191,7 +192,7 @@ export const uiStrings = {
     "header.draftChanged": "Geändert: {fields}",
     "header.draftSave": "Entwurf speichern",
     "header.draftSaved": "Entwurf gespeichert (Revision {rev}).",
-    "header.draftNew": "Neues Projekt beginnen",
+    "header.draftNew": "Formular leeren",
     "header.recipeLoad": "Aus Voreinstellung starten...",
     "header.lockedNotice": "Entwurf während oder nach der Erzeugung gesperrt. Klicke auf 'Zurück zur Prüfung', um weiterzuarbeiten.",
 
@@ -280,8 +281,9 @@ export const uiStrings = {
     "run.projectPath": "Ordner",
     "run.repoUrl": "GitHub",
     "run.saveRecipeBtn": "Als Voreinstellung speichern",
+    "run.savedPresetBtn": "Gespeichert als {name}",
     "run.resumeBtn": "Ab {step} fortsetzen",
-    "run.newProjectBtn": "Neues Projekt beginnen",
+    "run.newProjectBtn": "Neues Projekt",
     "run.backToReview": "Zurück zur Prüfung",
 
     "step.validate": "Prüfen",

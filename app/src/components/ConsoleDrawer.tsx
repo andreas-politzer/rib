@@ -18,6 +18,7 @@ interface ConsoleDrawerProps {
   steps: StepItem[];
   consoleLines: ConsoleLine[];
   result: RunResult | null;
+  savedPresetName: string | null;
   startError: string | null;
   onDismissStartError: () => void;
   onResume: () => void;
@@ -44,6 +45,7 @@ export function ConsoleDrawer({
   steps,
   consoleLines,
   result,
+  savedPresetName,
   startError,
   onDismissStartError,
   onResume,
@@ -133,15 +135,6 @@ export function ConsoleDrawer({
         </div>
 
         <div className="console-drawer-right">
-          {!isRunning && (result || startError) && (
-            <button
-              type="button"
-              className="console-bar-btn"
-              onClick={onReset}
-            >
-              {getUiText("run.newProjectBtn", lang)}
-            </button>
-          )}
           {!isRunning && result && (
             <button
               type="button"
@@ -246,10 +239,19 @@ export function ConsoleDrawer({
                   <>
                     <button
                       type="button"
-                      className="btn-primary btn-sm"
+                      className={
+                        savedPresetName
+                          ? "btn-saved-muted btn-sm"
+                          : "btn-primary btn-sm"
+                      }
+                      disabled={Boolean(savedPresetName)}
                       onClick={onOpenSaveRecipe}
                     >
-                      {getUiText("run.saveRecipeBtn", lang)}
+                      {savedPresetName
+                        ? getUiText("run.savedPresetBtn", lang, {
+                            name: savedPresetName,
+                          })
+                        : getUiText("run.saveRecipeBtn", lang)}
                     </button>
                     <button
                       type="button"
