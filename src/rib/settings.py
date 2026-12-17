@@ -6,9 +6,7 @@ The file is replaced atomically, so a crash never leaves half a file behind.
 
 from __future__ import annotations
 
-import os
 import re
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +14,7 @@ import yaml
 
 from .draft import APPS
 from .errors import RibError
+from .fsutil import atomic_write_text
 from .messages import LANGUAGES
 
 EDITORS = ("codium", "code", "cursor")
@@ -124,15 +123,7 @@ def save_settings(
     if not isinstance(new_values, dict):
         raise _fail("settings", "must be an object")
     settings = validate_settings({**load_settings(path), **new_values})
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temp_name = tempfile.mkstemp(
-        dir=path.parent, prefix=".local-", suffix=".tmp"
+    atomic_write_text(
+        path, yaml.safe_dump(settings, sort_keys=False, allow_unicode=True)
     )
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as file:
-            yaml.safe_dump(settings, file, sort_keys=False, allow_unicode=True)
-        os.replace(temp_name, path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
     return settings

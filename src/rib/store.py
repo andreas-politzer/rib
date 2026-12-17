@@ -1,0 +1,260 @@
+"""The draft inbox: one JSON file per draft (docs/contract.md, sections 2.1 and 3).
+
+The MCP server and the app both use it, possibly at the same time, so every change
+happens under a file lock and files are replaced atomically. Nothing here runs a project.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import re
+import secrets
+from collections.abc import Callable, Collection, Generator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from .draft import TOP_LEVEL_FIELDS, validate_draft
+from .errors import RibError
+from .fsutil import atomic_write_text
+
+OPEN = "open"
+RUNNING = "running"
+FAILED_RESUMABLE = "failed_resumable"
+COMPLETED = "completed"
+DISCARDED = "discarded"
+EXPIRED = "expired"
+
+SOURCES = ("chat", "app")
+DEFAULT_TTL = timedelta(days=7)
+_DRAFT_ID = re.compile(r"^[A-Za-z0-9_-]{8,40}$")
+_ALLOWED_TRANSITIONS = {
+    OPEN: {RUNNING, DISCARDED},
+    RUNNING: {FAILED_RESUMABLE, COMPLETED},
+    FAILED_RESUMABLE: {RUNNING, DISCARDED},
+}
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse(stamp: str) -> datetime:
+    return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+def _changed_fields(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    return sorted(
+        field for field in TOP_LEVEL_FIELDS if old.get(field) != new.get(field)
+    )
+
+
+class DraftStore:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        catalog_ids: Collection[str] | None = None,
+        preset_ids: Collection[str] | None = None,
+        ttl: timedelta = DEFAULT_TTL,
+        now: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self.root = root
+        self.catalog_ids = catalog_ids
+        self.preset_ids = preset_ids
+        self.ttl = ttl
+        self._now = now
+
+    # --- public API -------------------------------------------------------------
+
+    def open_draft(
+        self,
+        draft: Any,
+        *,
+        draft_id: str | None = None,
+        base_revision: int | None = None,
+        source: str = "chat",
+    ) -> dict[str, Any]:
+        """Create a draft, or replace an open one completely (contract 3.2 and 3.3)."""
+        if source not in SOURCES:
+            raise ValueError(f"unknown source: {source}")
+        checked = validate_draft(
+            draft, catalog_ids=self.catalog_ids, preset_ids=self.preset_ids
+        )
+        warnings = [
+            f"Package '{name}' is not in the catalog and stays inactive."
+            for name in checked["suggested_extra_packages"]
+        ]
+        moment = _stamp(self._now())
+        with self._locked():
+            if draft_id is None:
+                if base_revision is not None:
+                    raise RibError(
+                        "invalid_draft",
+                        "base_revision: needs a draft_id",
+                        {"field": "base_revision"},
+                    )
+                record = {
+                    "draft_id": secrets.token_urlsafe(9),
+                    "revision": 1,
+                    "status": OPEN,
+                    "source": source,
+                    "created_at": moment,
+                    "updated_at": moment,
+                    "changed_fields": [],
+                    "previous_draft": None,
+                    "draft": checked,
+                }
+            else:
+                record = self._read(draft_id)
+                if not isinstance(base_revision, int) or isinstance(
+                    base_revision, bool
+                ):
+                    raise RibError(
+                        "invalid_draft",
+                        "base_revision: is required to update",
+                        {"field": "base_revision"},
+                    )
+                if record["status"] != OPEN:
+                    raise self._locked_error(record)
+                if base_revision != record["revision"]:
+                    raise RibError(
+                        "revision_conflict",
+                        "The draft was changed in the meantime.",
+                        {"current_revision": record["revision"]},
+                        {"current_draft": record["draft"]},
+                    )
+                record.update(
+                    revision=record["revision"] + 1,
+                    source=source,
+                    updated_at=moment,
+                    changed_fields=_changed_fields(record["draft"], checked),
+                    previous_draft=record["draft"],
+                    draft=checked,
+                )
+            self._write(record)
+        return {
+            "ok": True,
+            "draft_id": record["draft_id"],
+            "revision": record["revision"],
+            "status": record["status"],
+            "warnings": warnings,
+        }
+
+    def update_from_app(
+        self, draft_id: str, base_revision: int, draft: Any
+    ) -> dict[str, Any]:
+        """The app saves a changed draft. Same rules as an update from the chat."""
+        result = self.open_draft(
+            draft, draft_id=draft_id, base_revision=base_revision, source="app"
+        )
+        return {key: result[key] for key in ("ok", "draft_id", "revision", "status")}
+
+    def get(self, draft_id: str) -> dict[str, Any]:
+        with self._locked():
+            record = self._read(draft_id)
+        return self._view(record)
+
+    def list_inbox(self) -> list[dict[str, Any]]:
+        """Open drafts, newest first."""
+        with self._locked():
+            records = [
+                self._read(path.stem)
+                for path in self.root.glob("*.json")
+                if _DRAFT_ID.match(path.stem)
+            ]
+        open_records = [record for record in records if record["status"] == OPEN]
+        open_records.sort(key=lambda record: record["updated_at"], reverse=True)
+        return [
+            {
+                "draft_id": record["draft_id"],
+                "project_name": record["draft"]["project_name"],
+                "revision": record["revision"],
+                "status": record["status"],
+                "source": record["source"],
+                "updated_at": record["updated_at"],
+                "changed_fields": record["changed_fields"],
+            }
+            for record in open_records
+        ]
+
+    def discard(self, draft_id: str) -> dict[str, Any]:
+        record = self.set_status(draft_id, DISCARDED)
+        return {"ok": True, "draft_id": record["draft_id"], "status": record["status"]}
+
+    def set_status(self, draft_id: str, new_status: str) -> dict[str, Any]:
+        """Move a draft along its life cycle (open, running, failed_resumable, completed, discarded)."""
+        with self._locked():
+            record = self._read(draft_id)
+            if new_status not in _ALLOWED_TRANSITIONS.get(record["status"], set()):
+                raise self._locked_error(record)
+            record["status"] = new_status
+            record["updated_at"] = _stamp(self._now())
+            self._write(record)
+        return self._view(record)
+
+    # --- internals --------------------------------------------------------------
+
+    @contextmanager
+    def _locked(self) -> Generator[None]:
+        self.root.mkdir(parents=True, exist_ok=True)
+        with open(self.root / ".lock", "a", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+    def _path(self, draft_id: Any) -> Path:
+        if not isinstance(draft_id, str) or not _DRAFT_ID.match(draft_id):
+            raise RibError("draft_not_found", "The draft is unknown or has expired.")
+        return self.root / f"{draft_id}.json"
+
+    def _read(self, draft_id: str) -> dict[str, Any]:
+        path = self._path(draft_id)
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            raise RibError(
+                "draft_not_found", "The draft is unknown or has expired."
+            ) from None
+        if not isinstance(record, dict) or record.get("draft_id") != draft_id:
+            raise RibError("draft_not_found", "The draft is unknown or has expired.")
+        if (
+            record["status"] == OPEN
+            and self._now() - _parse(record["updated_at"]) > self.ttl
+        ):
+            record["status"] = EXPIRED
+            self._write(record)
+        return record
+
+    def _write(self, record: dict[str, Any]) -> None:
+        atomic_write_text(
+            self._path(record["draft_id"]),
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+        )
+
+    @staticmethod
+    def _locked_error(record: dict[str, Any]) -> RibError:
+        return RibError(
+            "draft_locked",
+            "The draft can no longer be changed.",
+            {"status": record["status"]},
+        )
+
+    @staticmethod
+    def _view(record: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "draft_id": record["draft_id"],
+            "revision": record["revision"],
+            "status": record["status"],
+            "source": record["source"],
+            "changed_fields": record["changed_fields"],
+            "draft": record["draft"],
+        }

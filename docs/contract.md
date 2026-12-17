@@ -275,4 +275,5 @@ Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je 
 - Fehler: `error.<code>` ist der Text zum Code. `message` im Fehlerobjekt ist ein englischer Rückfallwert. `details.reason` ist ebenfalls englisch und wird in v1 nicht übersetzt (siehe Abschnitt 9).
 - Texte aus Engine-Daten (Katalog: `area` und `reason`, eingebaute Rezepte: `name` und `description`, `always_included`: `label` und `detail`) sind in `get_options` (Teil B) ein `LocalizedText`: ein Objekt `{ "en": "...", "de": "..." }`. Eigene Rezepte des Nutzers haben einfachen Text. Die App behandelt beides (`string | { en, de }`).
 - Der MCP (Teil A) liefert dem Modell dieselben Daten nur auf Englisch als einfache Texte.
+- Der Hauptknopf heißt `Generate` (Englisch) und `Erzeugen` (Deutsch), ein Wort. Er löst sofort die Erzeugung aus, deshalb steht auf der Bestätigungsseite alles Wichtige direkt darüber.
 - Nicht übersetzt werden: Paketnamen, Programmausgaben (`output`), Pfade und alles, was der Nutzer selbst schreibt (Projektname, README-Einschub, Beschreibung).
