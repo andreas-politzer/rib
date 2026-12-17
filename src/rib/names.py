@@ -56,5 +56,9 @@ def derive_names(project_name: str) -> Names:
     slug = derive_slug(project_name)
     package = slug.replace("-", "_")
     if package in RESERVED_PACKAGE_NAMES or keyword.iskeyword(package):
-        raise RibError("reserved_name", f"'{package}' is a reserved package name", {"package": package})
+        raise RibError(
+            "reserved_name",
+            f"'{package}' is a reserved package name",
+            {"package": package},
+        )
     return Names(slug=slug, folder=slug, package=package, repo=slug)

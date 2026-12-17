@@ -13,6 +13,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 - Das Frontend pflegt keine eigene Optionsliste. Alles kommt aus `get_options` (Teil B) beziehungsweise `get_template_options` (Teil A).
 - `ecosystem` ist in v1 immer `python`.
 - Der Zielpfad (`target_dir`) kommt nie aus einem Chat-Entwurf, nur aus der App (Teil B).
+- Die App ist zweisprachig (Englisch und Deutsch), Standard ist Englisch. Die Engine liefert Schlüssel, die App übersetzt (Abschnitt 10).
 
 ## 1. Der Entwurf (Draft)
 
@@ -158,7 +159,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 |---|---|---|
 | `get_options` | Schema, Katalog, Rezepte, `always_included`, Standardwerte | |
 | `get_settings` | `local.yaml` lesen | |
-| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `default_apps`, `python_versions` |
+| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
 | `update_draft` | Entwurf nach einer Änderung in der App speichern | `draft_id`, `base_revision`, `draft` |
@@ -195,6 +196,12 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 ```
 
 Drei Status: `ok`, `warning` (gelb, Erzeugen bleibt möglich, zum Beispiel Docker fehlt) und `error` (rot, Knopf gesperrt, zum Beispiel Ordner belegt oder `public` ohne Lizenz). `can_generate` ist `false`, sobald ein Eintrag `error` hat. Dann steht in `blocking_message` in einem Satz, was fehlt.
+
+Zusätzlich zu `can_generate` und `blocking_message` liefert die Antwort `blocking_item`: die `id` des ersten Eintrags mit `error` (sonst `null`). Die App zeigt dessen übersetzten Text, nicht `blocking_message`.
+
+Jeder Eintrag hat `id`, `status`, `key`, `params`, dazu `label` und `detail` als englische Rückfallwerte. Die App übersetzt nach `key` (Text aus `messages.json`, Platzhalter aus `params`) und das Label nach `id` (`label.<id>`). Einträge mit einem öffentlichen Repo haben zusätzlich `highlight: true`.
+
+`public` ohne Lizenz ist ein roter Eintrag `github` mit `key = github.license_required`, kein Fehler der Anfrage, weil die App erst `public` und dann die Lizenz wählt.
 
 Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`, `git`, `github`, `docker_image`, `apps`.
 
@@ -257,4 +264,14 @@ Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je 
 
 ## 9. Offene Wünsche (Frontend trägt hier ein)
 
-- (noch leer)
+- Engine: `details.reason` bei Entwurfsfehlern bekommt später einen Schlüssel, damit auch diese Texte übersetzt werden können. In v1 bleibt es englisch.
+
+## 10. Sprache (Englisch und Deutsch)
+
+- Standard ist Englisch. Die Einstellung `language` (`en` oder `de`) liegt in `local.yaml` und kommt über `get_settings` und `save_settings`. Ein Sprachumschalter in der Kopfleiste setzt sie.
+- Die Engine liefert nie übersetzte Sätze, sondern **Schlüssel**. Meldungen der Bestätigungsseite haben `key` und `params`, Fehler haben `code` (und `details`). Die App übersetzt.
+- Alle Texte der Engine stehen in `src/rib/messages.json` (Abschnitte `en` und `de`, gleiche Schlüssel, gleiche Platzhalter, per Test erzwungen). Die App kopiert diese Datei in `app/` und pflegt eigene Texte für ihre Oberfläche in denselben beiden Sprachen.
+- Fehler: `error.<code>` ist der Text zum Code. `message` im Fehlerobjekt ist ein englischer Rückfallwert. `details.reason` ist ebenfalls englisch und wird in v1 nicht übersetzt (siehe Abschnitt 9).
+- Texte aus Engine-Daten (Katalog: `area` und `reason`, eingebaute Rezepte: `name` und `description`, `always_included`: `label` und `detail`) sind in `get_options` (Teil B) ein `LocalizedText`: ein Objekt `{ "en": "...", "de": "..." }`. Eigene Rezepte des Nutzers haben einfachen Text. Die App behandelt beides (`string | { en, de }`).
+- Der MCP (Teil A) liefert dem Modell dieselben Daten nur auf Englisch als einfache Texte.
+- Nicht übersetzt werden: Paketnamen, Programmausgaben (`output`), Pfade und alles, was der Nutzer selbst schreibt (Projektname, README-Einschub, Beschreibung).

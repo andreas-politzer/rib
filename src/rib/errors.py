@@ -11,7 +11,9 @@ from typing import Any
 class RibError(Exception):
     """An error with a stable machine-readable code and optional details."""
 
-    def __init__(self, code: str, message: str, details: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, details: dict[str, Any] | None = None
+    ) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message

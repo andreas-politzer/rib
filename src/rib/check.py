@@ -14,9 +14,15 @@ from typing import Any, Literal, Protocol
 
 from .draft import validate_draft
 from .errors import RibError
+from .messages import text
 from .names import Names, derive_names
 
-APP_LABELS = {"warp": "Warp", "editor": "Editor", "finder": "Finder", "docker": "Docker Desktop"}
+APP_LABELS = {
+    "warp": "Warp",
+    "editor": "Editor",
+    "finder": "Finder",
+    "docker": "Docker Desktop",
+}
 
 TargetState = Literal["free", "exists", "outside_root"]
 
@@ -39,7 +45,9 @@ class Environment(Protocol):
 
     def app_available(self, app: str) -> bool: ...
 
-    def preview_tree(self, draft: dict[str, Any], names: Names) -> dict[str, Any] | None: ...
+    def preview_tree(
+        self, draft: dict[str, Any], names: Names
+    ) -> dict[str, Any] | None: ...
 
 
 @dataclass(frozen=True)
@@ -68,17 +76,32 @@ def check_target(target_dir: str, project_root: Path) -> TargetCheck:
     return TargetCheck("free", path)
 
 
-def _item(item_id: str, label: str, status: str, detail: str, **extra: Any) -> dict[str, Any]:
-    return {"id": item_id, "label": label, "status": status, "detail": detail, **extra}
+def _item(
+    item_id: str,
+    status: str,
+    key: str,
+    extra: dict[str, Any] | None = None,
+    **params: Any,
+) -> dict[str, Any]:
+    """One entry of the review page. `key` and `params` are for the app, `label` and `detail` are English."""
+    return {
+        "id": item_id,
+        "label": text(f"label.{item_id}"),
+        "status": status,
+        "key": key,
+        "params": params,
+        "detail": text(key, **params),
+        **(extra or {}),
+    }
 
 
 def _target_item(target: TargetCheck) -> dict[str, Any]:
     shown = display_path(target.path)
     if target.state == "outside_root":
-        return _item("target", "Zielpfad", "error", f"{shown} liegt außerhalb der Projektwurzel.")
+        return _item("target", "error", "target.outside_root", path=shown)
     if target.state == "exists":
-        return _item("target", "Zielpfad", "error", f"{shown} existiert bereits und wird nie überschrieben.")
-    return _item("target", "Zielpfad", "ok", f"{shown} (frei)")
+        return _item("target", "error", "target.exists", path=shown)
+    return _item("target", "ok", "target.free", path=shown)
 
 
 def _template_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
@@ -87,22 +110,27 @@ def _template_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     if preset is not None:
         recipe_revision = env.preset_revision(preset)
         if recipe_revision != current:
-            known = recipe_revision or "unbekannt"
+            known = recipe_revision or "unknown"
             return _item(
                 "template",
-                "Vorlage",
                 "warning",
-                f"Das geladene Rezept stammt von Revision {known}, aktuell ist {current}.",
+                "template.old_recipe",
+                recipe_revision=known,
+                current=current,
             )
-    return _item("template", "Vorlage", "ok", f"Revision {current}")
+    return _item("template", "ok", "template.ok", revision=current)
 
 
-def _filetree_item(draft: dict[str, Any], names: Names, env: Environment) -> dict[str, Any]:
+def _filetree_item(
+    draft: dict[str, Any], names: Names, env: Environment
+) -> dict[str, Any]:
     tree = env.preview_tree(draft, names)
     if tree is None:
-        return _item("filetree", "Dateibaum", "warning", "Die Vorschau ist noch nicht verfügbar.")
+        return _item("filetree", "warning", "filetree.unavailable")
     files, folders = _count(tree)
-    return _item("filetree", "Dateibaum", "ok", f"{files} Dateien, {folders} Ordner", tree=tree)
+    return _item(
+        "filetree", "ok", "filetree.ok", {"tree": tree}, files=files, folders=folders
+    )
 
 
 def _count(node: dict[str, Any]) -> tuple[int, int]:
@@ -122,59 +150,96 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     chosen = draft["catalog_packages"]
     runtime = [name for name in chosen if env.catalog.get(name) == "runtime"]
     dev = [name for name in chosen if env.catalog.get(name) == "dev"]
-    return _item(
-        "packages",
-        "Pakete",
-        "ok",
-        f"{len(chosen)} Pakete",
-        runtime=runtime,
-        dev=dev,
-        inactive_suggestions=list(draft["suggested_extra_packages"]),
-    )
+    extra = {
+        "runtime": runtime,
+        "dev": dev,
+        "inactive_suggestions": list(draft["suggested_extra_packages"]),
+    }
+    return _item("packages", "ok", "packages.count", extra, count=len(chosen))
 
 
 def _folders_item(draft: dict[str, Any]) -> dict[str, Any]:
     folders = list(draft["folders"])
-    detail = ", ".join(folders) if folders else "keine"
-    return _item("folders", "Zusatzordner", "ok", detail, folders=folders)
+    if not folders:
+        return _item("folders", "ok", "folders.none", {"folders": folders})
+    return _item(
+        "folders",
+        "ok",
+        "folders.list",
+        {"folders": folders},
+        folders=", ".join(folders),
+    )
 
 
 def _git_item(env: Environment) -> dict[str, Any]:
     if env.git_identity_ok():
-        return _item("git", "Git", "ok", "git init und ein Commit (user.name und user.email vorhanden)")
-    return _item("git", "Git", "error", "Git-Name oder E-Mail fehlt (user.name, user.email).")
+        return _item("git", "ok", "git.ok")
+    return _item("git", "error", "git.identity_missing")
 
 
-def _github_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
+def _github_item(
+    draft: dict[str, Any], env: Environment, license_missing: bool
+) -> dict[str, Any]:
     github = draft["github"]
     if not github["create"]:
-        return _item("github", "GitHub", "ok", "Kein GitHub-Repo, nur lokal.")
-    visibility = "öffentlich" if github["visibility"] == "public" else "privat"
-    push = "ersten Commit pushen" if github["push"] else "nicht pushen"
-    detail = f"Repo {github['repo_name']}, {visibility}, {push}"
+        return _item("github", "ok", "github.local_only")
+    if license_missing:
+        return _item("github", "error", "github.license_required")
     if not env.gh_authenticated():
-        return _item("github", "GitHub", "error", "GitHub ist nicht angemeldet (gh auth login).")
-    return _item("github", "GitHub", "ok", detail, highlight=github["visibility"] == "public")
+        return _item("github", "error", "github.not_authenticated")
+    public = github["visibility"] == "public"
+    key = f"github.{'public' if public else 'private'}_{'push' if github['push'] else 'nopush'}"
+    return _item("github", "ok", key, {"highlight": public}, repo=github["repo_name"])
 
 
 def _docker_item() -> dict[str, Any]:
-    return _item("docker_image", "Docker-Image", "ok", "Ziel ghcr.io, nur mit deiner vorhandenen Anmeldung")
+    return _item("docker_image", "ok", "docker_image.ok")
 
 
 def _apps_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
-    wanted = draft["apps_to_open"] if draft["apps_to_open"] is not None else list(env.default_apps)
+    wanted = (
+        draft["apps_to_open"]
+        if draft["apps_to_open"] is not None
+        else list(env.default_apps)
+    )
     missing = [app for app in wanted if not env.app_available(app)]
-    present = [app for app in wanted if app not in missing]
-    shown = ", ".join(APP_LABELS[app] for app in present) or "nichts"
     if missing:
-        names = ", ".join(APP_LABELS[app] for app in missing)
-        return _item("apps", "Danach öffnen", "warning", f"{names} wurde nicht gefunden und wird nicht geöffnet.")
-    return _item("apps", "Danach öffnen", "ok", shown)
+        return _item(
+            "apps",
+            "warning",
+            "apps.missing",
+            apps=", ".join(APP_LABELS[app] for app in missing),
+        )
+    if not wanted:
+        return _item("apps", "ok", "apps.none")
+    return _item(
+        "apps", "ok", "apps.ok", apps=", ".join(APP_LABELS[app] for app in wanted)
+    )
+
+
+def _allow_missing_license(raw: Any) -> tuple[Any, bool]:
+    """A public repository without a license is a red item on the review page, not a crash.
+
+    The app lets people switch to "public" before they pick a license. For validation we
+    fill in a placeholder and remember to show the problem.
+    """
+    github = raw.get("github") if isinstance(raw, dict) else None
+    if (
+        isinstance(github, dict)
+        and github.get("create") is True
+        and github.get("visibility") == "public"
+        and github.get("license") is None
+    ):
+        return {**raw, "github": {**github, "license": "none"}}, True
+    return raw, False
 
 
 def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, Any]:
     """Return the review page data. Raises `RibError` if the draft itself is invalid."""
-    draft = validate_draft(raw_draft, catalog_ids=set(env.catalog), preset_ids=set(env.preset_ids))
+    checked, license_missing = _allow_missing_license(raw_draft)
+    draft = validate_draft(
+        checked, catalog_ids=set(env.catalog), preset_ids=set(env.preset_ids)
+    )
     names = derive_names(draft["project_name"])
     target = check_target(target_dir, env.project_root)
 
@@ -185,7 +250,7 @@ def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, 
         _packages_item(draft, env),
         _folders_item(draft),
         _git_item(env),
-        _github_item(draft, env),
+        _github_item(draft, env, license_missing),
     ]
     if draft["docker_push"]:
         items.append(_docker_item())
@@ -195,8 +260,16 @@ def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, 
     return {
         "can_generate": blocking is None,
         "blocking_message": blocking["detail"] if blocking else None,
+        "blocking_item": blocking["id"] if blocking else None,
         "items": items,
     }
 
 
-__all__ = ["Environment", "RibError", "TargetCheck", "check_draft", "check_target", "display_path"]
+__all__ = [
+    "Environment",
+    "RibError",
+    "TargetCheck",
+    "check_draft",
+    "check_target",
+    "display_path",
+]

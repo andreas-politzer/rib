@@ -2,7 +2,6 @@
   "_mock": true,
   "_note": "Platzhalterdaten fuer das Frontend. Katalog, Texte, Hashes und Pfade sind erfunden und kommen spaeter aus der Engine. Vertrag: docs/contract.md, Version 0.1.",
   "contract_version": "0.1",
-
   "mcp": {
     "get_template_options": {
       "_mock": true,
@@ -12,97 +11,362 @@
         "_note": "Platzhalter. Die Engine erzeugt das echte JSON-Schema aus copier.yml und manifest.yml.",
         "type": "object",
         "additionalProperties": false,
-        "required": ["ecosystem", "project_name", "template_options", "github"],
+        "required": [
+          "ecosystem",
+          "project_name",
+          "template_options",
+          "github"
+        ],
         "properties": {
-          "ecosystem": { "enum": ["python"], "default": "python" },
-          "based_on_preset": { "type": ["string", "null"], "default": null },
-          "project_name": { "type": "string", "minLength": 2, "maxLength": 50 },
-          "readme_intro": { "type": "string", "maxLength": 2000, "default": "" },
+          "ecosystem": {
+            "enum": [
+              "python"
+            ],
+            "default": "python"
+          },
+          "based_on_preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "readme_intro": {
+            "type": "string",
+            "maxLength": 2000,
+            "default": ""
+          },
           "template_options": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "python_version": { "type": "string", "default": "3.12" },
-              "ci": { "type": "boolean", "default": false },
-              "dockerfile": { "type": "boolean", "default": false },
-              "agents_md": { "type": "boolean", "default": false }
+              "python_version": {
+                "type": "string",
+                "default": "3.12"
+              },
+              "ci": {
+                "type": "boolean",
+                "default": false
+              },
+              "dockerfile": {
+                "type": "boolean",
+                "default": false
+              },
+              "agents_md": {
+                "type": "boolean",
+                "default": false
+              }
             }
           },
-          "catalog_packages": { "type": "array", "maxItems": 50, "items": { "type": "string" }, "default": [] },
-          "suggested_extra_packages": { "type": "array", "maxItems": 10, "items": { "type": "string" }, "default": [] },
-          "folders": { "type": "array", "maxItems": 20, "items": { "type": "string" }, "default": [] },
+          "catalog_packages": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "suggested_extra_packages": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "folders": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
           "github": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "create": { "type": "boolean", "default": false },
-              "repo_name": { "type": "string" },
-              "visibility": { "enum": ["private", "public"], "default": "private" },
-              "license": { "enum": ["MIT", "Apache-2.0", "GPL-3.0", "none", null], "default": null },
-              "description": { "type": "string", "maxLength": 200, "default": "" },
-              "push": { "type": "boolean" }
+              "create": {
+                "type": "boolean",
+                "default": false
+              },
+              "repo_name": {
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private",
+                  "public"
+                ],
+                "default": "private"
+              },
+              "license": {
+                "enum": [
+                  "MIT",
+                  "Apache-2.0",
+                  "GPL-3.0",
+                  "none",
+                  null
+                ],
+                "default": null
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
+              "push": {
+                "type": "boolean"
+              }
             }
           },
-          "docker_push": { "type": "boolean", "default": false },
-          "apps_to_open": { "type": "array", "items": { "enum": ["warp", "editor", "finder", "docker"] } }
+          "docker_push": {
+            "type": "boolean",
+            "default": false
+          },
+          "apps_to_open": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "warp",
+                "editor",
+                "finder",
+                "docker"
+              ]
+            }
+          }
         }
       },
       "catalog": [
-        { "id": "pandas", "name": "pandas", "area": "Daten und ML", "kind": "runtime", "reason": "Tabellen laden und auswerten." },
-        { "id": "numpy", "name": "NumPy", "area": "Daten und ML", "kind": "runtime", "reason": "Schnelle Rechnungen mit Zahlenfeldern." },
-        { "id": "duckdb", "name": "DuckDB", "area": "Daten und ML", "kind": "runtime", "reason": "SQL direkt auf Dateien, ohne Server." },
-        { "id": "scikit-learn", "name": "scikit-learn", "area": "Daten und ML", "kind": "runtime", "reason": "Klassische Machine-Learning-Modelle." },
-        { "id": "matplotlib", "name": "Matplotlib", "area": "Grafik", "kind": "runtime", "reason": "Grundlegende Diagramme." },
-        { "id": "seaborn", "name": "seaborn", "area": "Grafik", "kind": "runtime", "reason": "Statistische Diagramme mit schoenen Vorgaben." },
-        { "id": "altair", "name": "Altair", "area": "Grafik", "kind": "runtime", "reason": "Diagramme aus einer Beschreibung." },
-        { "id": "plotly", "name": "Plotly", "area": "Grafik", "kind": "runtime", "reason": "Interaktive Diagramme im Browser." },
-        { "id": "fastapi", "name": "FastAPI", "area": "Web und Python-Oberflaeche", "kind": "runtime", "reason": "Schnittstelle (API) fuer eine Anwendung." },
-        { "id": "uvicorn", "name": "Uvicorn", "area": "Web und Python-Oberflaeche", "kind": "runtime", "reason": "Server, der FastAPI ausfuehrt." },
-        { "id": "streamlit", "name": "Streamlit", "area": "Web und Python-Oberflaeche", "kind": "runtime", "reason": "Schnelle Oberflaeche rein in Python." },
-        { "id": "httpx", "name": "httpx", "area": "Netzwerk und Daten", "kind": "runtime", "reason": "Webanfragen, auch asynchron." },
-        { "id": "requests", "name": "requests", "area": "Netzwerk und Daten", "kind": "runtime", "reason": "Einfache Webanfragen." },
-        { "id": "pydantic", "name": "Pydantic", "area": "Netzwerk und Daten", "kind": "runtime", "reason": "Daten pruefen und typisieren." },
-        { "id": "python-dotenv", "name": "python-dotenv", "area": "Alltag und Medien", "kind": "runtime", "reason": "Einstellungen aus einer .env-Datei lesen." },
-        { "id": "ipykernel", "name": "ipykernel", "area": "Alltag und Medien", "kind": "dev", "reason": "Notebooks im Editor ausfuehren." },
-        { "id": "beautifulsoup4", "name": "Beautiful Soup", "area": "Alltag und Medien", "kind": "runtime", "reason": "Inhalte aus HTML-Seiten lesen." },
-        { "id": "pillow", "name": "Pillow", "area": "Alltag und Medien", "kind": "runtime", "reason": "Bilder oeffnen und bearbeiten." }
+        {
+          "id": "pandas",
+          "name": "pandas",
+          "area": "Data and ML",
+          "kind": "runtime",
+          "reason": "Load and analyse tables."
+        },
+        {
+          "id": "numpy",
+          "name": "NumPy",
+          "area": "Data and ML",
+          "kind": "runtime",
+          "reason": "Fast maths on arrays of numbers."
+        },
+        {
+          "id": "duckdb",
+          "name": "DuckDB",
+          "area": "Data and ML",
+          "kind": "runtime",
+          "reason": "SQL directly on files, no server."
+        },
+        {
+          "id": "scikit-learn",
+          "name": "scikit-learn",
+          "area": "Data and ML",
+          "kind": "runtime",
+          "reason": "Classic machine learning models."
+        },
+        {
+          "id": "matplotlib",
+          "name": "Matplotlib",
+          "area": "Graphics",
+          "kind": "runtime",
+          "reason": "Basic charts."
+        },
+        {
+          "id": "seaborn",
+          "name": "seaborn",
+          "area": "Graphics",
+          "kind": "runtime",
+          "reason": "Statistical charts with good defaults."
+        },
+        {
+          "id": "altair",
+          "name": "Altair",
+          "area": "Graphics",
+          "kind": "runtime",
+          "reason": "Charts from a description."
+        },
+        {
+          "id": "plotly",
+          "name": "Plotly",
+          "area": "Graphics",
+          "kind": "runtime",
+          "reason": "Interactive charts in the browser."
+        },
+        {
+          "id": "fastapi",
+          "name": "FastAPI",
+          "area": "Web and Python UI",
+          "kind": "runtime",
+          "reason": "An interface (API) for an application."
+        },
+        {
+          "id": "uvicorn",
+          "name": "Uvicorn",
+          "area": "Web and Python UI",
+          "kind": "runtime",
+          "reason": "Server that runs FastAPI."
+        },
+        {
+          "id": "streamlit",
+          "name": "Streamlit",
+          "area": "Web and Python UI",
+          "kind": "runtime",
+          "reason": "Quick user interface in pure Python."
+        },
+        {
+          "id": "httpx",
+          "name": "httpx",
+          "area": "Networking and data",
+          "kind": "runtime",
+          "reason": "Web requests, also asynchronous."
+        },
+        {
+          "id": "requests",
+          "name": "requests",
+          "area": "Networking and data",
+          "kind": "runtime",
+          "reason": "Simple web requests."
+        },
+        {
+          "id": "pydantic",
+          "name": "Pydantic",
+          "area": "Networking and data",
+          "kind": "runtime",
+          "reason": "Check and type data."
+        },
+        {
+          "id": "python-dotenv",
+          "name": "python-dotenv",
+          "area": "Everyday and media",
+          "kind": "runtime",
+          "reason": "Read settings from a .env file."
+        },
+        {
+          "id": "ipykernel",
+          "name": "ipykernel",
+          "area": "Everyday and media",
+          "kind": "dev",
+          "reason": "Run notebooks in the editor."
+        },
+        {
+          "id": "beautifulsoup4",
+          "name": "Beautiful Soup",
+          "area": "Everyday and media",
+          "kind": "runtime",
+          "reason": "Read content from HTML pages."
+        },
+        {
+          "id": "pillow",
+          "name": "Pillow",
+          "area": "Everyday and media",
+          "kind": "runtime",
+          "reason": "Open and edit images."
+        }
       ],
       "presets": [
         {
           "id": "data-analysis",
-          "name": "Datenanalyse",
-          "description": "Daten laden, auswerten, Diagramme zeichnen.",
+          "name": "Data analysis",
+          "description": "Load data, analyse it, draw charts.",
           "revision": "mock-a1b2c3d",
           "settings": {
-            "template_options": { "python_version": "3.12", "ci": true, "dockerfile": false, "agents_md": false },
-            "catalog_packages": ["pandas", "numpy", "duckdb", "matplotlib", "ipykernel"],
-            "folders": ["data", "notebooks"]
+            "template_options": {
+              "python_version": "3.12",
+              "ci": true,
+              "dockerfile": false,
+              "agents_md": false
+            },
+            "catalog_packages": [
+              "pandas",
+              "numpy",
+              "duckdb",
+              "matplotlib",
+              "ipykernel"
+            ],
+            "folders": [
+              "data",
+              "notebooks"
+            ]
           }
         },
         {
           "id": "web-api",
-          "name": "Web-API",
-          "description": "Kleine Schnittstelle mit Docker-Image.",
+          "name": "Web API",
+          "description": "Small API with a Docker image.",
           "revision": "mock-a1b2c3d",
           "settings": {
-            "template_options": { "python_version": "3.12", "ci": true, "dockerfile": true, "agents_md": true },
-            "catalog_packages": ["fastapi", "uvicorn", "pydantic", "httpx"],
-            "folders": ["docs"]
+            "template_options": {
+              "python_version": "3.12",
+              "ci": true,
+              "dockerfile": true,
+              "agents_md": true
+            },
+            "catalog_packages": [
+              "fastapi",
+              "uvicorn",
+              "pydantic",
+              "httpx"
+            ],
+            "folders": [
+              "docs"
+            ]
           }
         }
       ],
       "always_included": [
-        { "id": "uv", "label": "uv-Projekt", "detail": "Pakete und Umgebung mit uv, Sperrdatei uv.lock." },
-        { "id": "src", "label": "src-Layout", "detail": "Code liegt in src/<paketname>/." },
-        { "id": "pytest", "label": "pytest mit einem Test", "detail": "Ein Beispieltest ist dabei." },
-        { "id": "ruff", "label": "Ruff", "detail": "Prueft und formatiert den Code." },
-        { "id": "ty", "label": "ty", "detail": "Typpruefer." },
-        { "id": "gitignore", "label": ".gitignore mit .env", "detail": "Geheimnisse und Caches landen nicht im Git." },
-        { "id": "env_example", "label": ".env.example", "detail": "Vorlage fuer Einstellungen." },
-        { "id": "readme", "label": "README.md", "detail": "Mit deinem Einschub." }
+        {
+          "id": "uv",
+          "label": "uv project",
+          "detail": "Packages and environment with uv, lock file uv.lock."
+        },
+        {
+          "id": "src",
+          "label": "src layout",
+          "detail": "Code lives in src/<package_name>/."
+        },
+        {
+          "id": "pytest",
+          "label": "pytest with one test",
+          "detail": "An example test is included."
+        },
+        {
+          "id": "ruff",
+          "label": "Ruff",
+          "detail": "Checks and formats the code."
+        },
+        {
+          "id": "ty",
+          "label": "ty",
+          "detail": "Type checker."
+        },
+        {
+          "id": "gitignore",
+          "label": ".gitignore with .env",
+          "detail": "Secrets and caches stay out of Git."
+        },
+        {
+          "id": "env_example",
+          "label": ".env.example",
+          "detail": "Template for settings."
+        },
+        {
+          "id": "readme",
+          "label": "README.md",
+          "detail": "With your intro."
+        }
       ],
       "limits": {
-        "project_name": { "min": 2, "max": 50 },
+        "project_name": {
+          "min": 2,
+          "max": 50
+        },
         "readme_intro_max": 2000,
         "description_max": 200,
         "catalog_packages_max": 50,
@@ -111,14 +375,15 @@
         "folders_depth_max": 3
       }
     },
-
     "open_project_draft_ok": {
       "_mock": true,
       "ok": true,
       "draft_id": "mock-Zk3p9QxT_u1",
       "revision": 1,
       "status": "open",
-      "warnings": ["Paket 'rich' liegt nicht im Katalog und bleibt inaktiv."]
+      "warnings": [
+        "Package 'rich' is not in the catalog and stays inactive."
+      ]
     },
     "open_project_draft_update_ok": {
       "_mock": true,
@@ -133,80 +398,711 @@
       "ok": false,
       "error": {
         "code": "revision_conflict",
-        "message": "Der Entwurf wurde in der App geaendert. Bitte Aenderung in den aktuellen Stand einarbeiten und erneut senden.",
-        "details": { "current_revision": 3 },
+        "message": "The draft was changed in the app. Please merge the change into the current state and send it again.",
+        "details": {
+          "current_revision": 3
+        },
         "current_draft": {
           "ecosystem": "python",
           "based_on_preset": null,
           "project_name": "Mein Tool",
           "readme_intro": "Ein kleines Werkzeug zum Ausprobieren.",
-          "template_options": { "python_version": "3.12", "ci": true, "dockerfile": false, "agents_md": false },
-          "catalog_packages": ["pandas", "duckdb"],
-          "suggested_extra_packages": ["rich"],
-          "folders": ["data", "notebooks"],
-          "github": { "create": true, "repo_name": "mein-tool", "visibility": "private", "license": null, "description": "Ein kleines Werkzeug zum Ausprobieren.", "push": true },
+          "template_options": {
+            "python_version": "3.12",
+            "ci": true,
+            "dockerfile": false,
+            "agents_md": false
+          },
+          "catalog_packages": [
+            "pandas",
+            "duckdb"
+          ],
+          "suggested_extra_packages": [
+            "rich"
+          ],
+          "folders": [
+            "data",
+            "notebooks"
+          ],
+          "github": {
+            "create": true,
+            "repo_name": "mein-tool",
+            "visibility": "private",
+            "license": null,
+            "description": "Ein kleines Werkzeug zum Ausprobieren.",
+            "push": true
+          },
           "docker_push": false,
-          "apps_to_open": ["warp", "editor"]
+          "apps_to_open": [
+            "warp",
+            "editor"
+          ]
         }
       }
     },
     "open_project_draft_locked": {
       "_mock": true,
       "ok": false,
-      "error": { "code": "draft_locked", "message": "Die Erzeugung laeuft oder ist abgeschlossen. Der Entwurf ist nicht mehr aenderbar.", "details": { "status": "running" } }
+      "error": {
+        "code": "draft_locked",
+        "message": "Generation is running or finished. The draft can no longer be changed.",
+        "details": {
+          "status": "running"
+        }
+      }
     },
     "open_project_draft_invalid": {
       "_mock": true,
       "ok": false,
       "error": {
         "code": "invalid_draft",
-        "message": "Der Entwurf ist nicht gueltig.",
-        "details": [ { "field": "github.license", "reason": "Pflicht bei visibility = public." } ]
+        "message": "The draft breaks a rule.",
+        "details": [
+          {
+            "field": "github.license",
+            "reason": "Pflicht bei visibility = public."
+          }
+        ]
       }
     }
   },
-
   "app": {
-    "get_options": { "_mock": true, "see": "mcp.get_template_options", "defaults": { "target_parent": "~/Developer", "python_version": "3.12" } },
-
+    "get_options": {
+      "_mock": true,
+      "defaults": {
+        "target_parent": "~/Developer",
+        "python_version": "3.12"
+      },
+      "languages": [
+        "en",
+        "de"
+      ],
+      "default_language": "en",
+      "catalog": [
+        {
+          "id": "pandas",
+          "name": "pandas",
+          "area": {
+            "en": "Data and ML",
+            "de": "Daten und ML"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Load and analyse tables.",
+            "de": "Tabellen laden und auswerten."
+          }
+        },
+        {
+          "id": "numpy",
+          "name": "NumPy",
+          "area": {
+            "en": "Data and ML",
+            "de": "Daten und ML"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Fast maths on arrays of numbers.",
+            "de": "Schnelle Rechnungen mit Zahlenfeldern."
+          }
+        },
+        {
+          "id": "duckdb",
+          "name": "DuckDB",
+          "area": {
+            "en": "Data and ML",
+            "de": "Daten und ML"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "SQL directly on files, no server.",
+            "de": "SQL direkt auf Dateien, ohne Server."
+          }
+        },
+        {
+          "id": "scikit-learn",
+          "name": "scikit-learn",
+          "area": {
+            "en": "Data and ML",
+            "de": "Daten und ML"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Classic machine learning models.",
+            "de": "Klassische Machine-Learning-Modelle."
+          }
+        },
+        {
+          "id": "matplotlib",
+          "name": "Matplotlib",
+          "area": {
+            "en": "Graphics",
+            "de": "Grafik"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Basic charts.",
+            "de": "Grundlegende Diagramme."
+          }
+        },
+        {
+          "id": "seaborn",
+          "name": "seaborn",
+          "area": {
+            "en": "Graphics",
+            "de": "Grafik"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Statistical charts with good defaults.",
+            "de": "Statistische Diagramme mit schönen Vorgaben."
+          }
+        },
+        {
+          "id": "altair",
+          "name": "Altair",
+          "area": {
+            "en": "Graphics",
+            "de": "Grafik"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Charts from a description.",
+            "de": "Diagramme aus einer Beschreibung."
+          }
+        },
+        {
+          "id": "plotly",
+          "name": "Plotly",
+          "area": {
+            "en": "Graphics",
+            "de": "Grafik"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Interactive charts in the browser.",
+            "de": "Interaktive Diagramme im Browser."
+          }
+        },
+        {
+          "id": "fastapi",
+          "name": "FastAPI",
+          "area": {
+            "en": "Web and Python UI",
+            "de": "Web und Python-Oberfläche"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "An interface (API) for an application.",
+            "de": "Schnittstelle (API) für eine Anwendung."
+          }
+        },
+        {
+          "id": "uvicorn",
+          "name": "Uvicorn",
+          "area": {
+            "en": "Web and Python UI",
+            "de": "Web und Python-Oberfläche"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Server that runs FastAPI.",
+            "de": "Server, der FastAPI ausführt."
+          }
+        },
+        {
+          "id": "streamlit",
+          "name": "Streamlit",
+          "area": {
+            "en": "Web and Python UI",
+            "de": "Web und Python-Oberfläche"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Quick user interface in pure Python.",
+            "de": "Schnelle Oberfläche rein in Python."
+          }
+        },
+        {
+          "id": "httpx",
+          "name": "httpx",
+          "area": {
+            "en": "Networking and data",
+            "de": "Netzwerk und Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Web requests, also asynchronous.",
+            "de": "Webanfragen, auch asynchron."
+          }
+        },
+        {
+          "id": "requests",
+          "name": "requests",
+          "area": {
+            "en": "Networking and data",
+            "de": "Netzwerk und Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Simple web requests.",
+            "de": "Einfache Webanfragen."
+          }
+        },
+        {
+          "id": "pydantic",
+          "name": "Pydantic",
+          "area": {
+            "en": "Networking and data",
+            "de": "Netzwerk und Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Check and type data.",
+            "de": "Daten prüfen und typisieren."
+          }
+        },
+        {
+          "id": "python-dotenv",
+          "name": "python-dotenv",
+          "area": {
+            "en": "Everyday and media",
+            "de": "Alltag und Medien"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Read settings from a .env file.",
+            "de": "Einstellungen aus einer .env-Datei lesen."
+          }
+        },
+        {
+          "id": "ipykernel",
+          "name": "ipykernel",
+          "area": {
+            "en": "Everyday and media",
+            "de": "Alltag und Medien"
+          },
+          "kind": "dev",
+          "reason": {
+            "en": "Run notebooks in the editor.",
+            "de": "Notebooks im Editor ausführen."
+          }
+        },
+        {
+          "id": "beautifulsoup4",
+          "name": "Beautiful Soup",
+          "area": {
+            "en": "Everyday and media",
+            "de": "Alltag und Medien"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Read content from HTML pages.",
+            "de": "Inhalte aus HTML-Seiten lesen."
+          }
+        },
+        {
+          "id": "pillow",
+          "name": "Pillow",
+          "area": {
+            "en": "Everyday and media",
+            "de": "Alltag und Medien"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Open and edit images.",
+            "de": "Bilder öffnen und bearbeiten."
+          }
+        }
+      ],
+      "presets": [
+        {
+          "id": "data-analysis",
+          "name": {
+            "en": "Data analysis",
+            "de": "Datenanalyse"
+          },
+          "description": {
+            "en": "Load data, analyse it, draw charts.",
+            "de": "Daten laden, auswerten, Diagramme zeichnen."
+          },
+          "revision": "mock-a1b2c3d",
+          "settings": {
+            "template_options": {
+              "python_version": "3.12",
+              "ci": true,
+              "dockerfile": false,
+              "agents_md": false
+            },
+            "catalog_packages": [
+              "pandas",
+              "numpy",
+              "duckdb",
+              "matplotlib",
+              "ipykernel"
+            ],
+            "folders": [
+              "data",
+              "notebooks"
+            ]
+          }
+        },
+        {
+          "id": "web-api",
+          "name": {
+            "en": "Web API",
+            "de": "Web-API"
+          },
+          "description": {
+            "en": "Small API with a Docker image.",
+            "de": "Kleine Schnittstelle mit Docker-Image."
+          },
+          "revision": "mock-a1b2c3d",
+          "settings": {
+            "template_options": {
+              "python_version": "3.12",
+              "ci": true,
+              "dockerfile": true,
+              "agents_md": true
+            },
+            "catalog_packages": [
+              "fastapi",
+              "uvicorn",
+              "pydantic",
+              "httpx"
+            ],
+            "folders": [
+              "docs"
+            ]
+          }
+        }
+      ],
+      "always_included": [
+        {
+          "id": "uv",
+          "label": {
+            "en": "uv project",
+            "de": "uv-Projekt"
+          },
+          "detail": {
+            "en": "Packages and environment with uv, lock file uv.lock.",
+            "de": "Pakete und Umgebung mit uv, Sperrdatei uv.lock."
+          }
+        },
+        {
+          "id": "src",
+          "label": {
+            "en": "src layout",
+            "de": "src-Layout"
+          },
+          "detail": {
+            "en": "Code lives in src/<package_name>/.",
+            "de": "Code liegt in src/<paketname>/."
+          }
+        },
+        {
+          "id": "pytest",
+          "label": {
+            "en": "pytest with one test",
+            "de": "pytest mit einem Test"
+          },
+          "detail": {
+            "en": "An example test is included.",
+            "de": "Ein Beispieltest ist dabei."
+          }
+        },
+        {
+          "id": "ruff",
+          "label": {
+            "en": "Ruff",
+            "de": "Ruff"
+          },
+          "detail": {
+            "en": "Checks and formats the code.",
+            "de": "Prüft und formatiert den Code."
+          }
+        },
+        {
+          "id": "ty",
+          "label": {
+            "en": "ty",
+            "de": "ty"
+          },
+          "detail": {
+            "en": "Type checker.",
+            "de": "Typprüfer."
+          }
+        },
+        {
+          "id": "gitignore",
+          "label": {
+            "en": ".gitignore with .env",
+            "de": ".gitignore mit .env"
+          },
+          "detail": {
+            "en": "Secrets and caches stay out of Git.",
+            "de": "Geheimnisse und Caches landen nicht im Git."
+          }
+        },
+        {
+          "id": "env_example",
+          "label": {
+            "en": ".env.example",
+            "de": ".env.example"
+          },
+          "detail": {
+            "en": "Template for settings.",
+            "de": "Vorlage für Einstellungen."
+          }
+        },
+        {
+          "id": "readme",
+          "label": {
+            "en": "README.md",
+            "de": "README.md"
+          },
+          "detail": {
+            "en": "With your intro.",
+            "de": "Mit deinem Einschub."
+          }
+        }
+      ],
+      "schema": {
+        "_note": "Platzhalter. Die Engine erzeugt das echte JSON-Schema aus copier.yml und manifest.yml.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ecosystem",
+          "project_name",
+          "template_options",
+          "github"
+        ],
+        "properties": {
+          "ecosystem": {
+            "enum": [
+              "python"
+            ],
+            "default": "python"
+          },
+          "based_on_preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "readme_intro": {
+            "type": "string",
+            "maxLength": 2000,
+            "default": ""
+          },
+          "template_options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "python_version": {
+                "type": "string",
+                "default": "3.12"
+              },
+              "ci": {
+                "type": "boolean",
+                "default": false
+              },
+              "dockerfile": {
+                "type": "boolean",
+                "default": false
+              },
+              "agents_md": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          },
+          "catalog_packages": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "suggested_extra_packages": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "folders": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "github": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "create": {
+                "type": "boolean",
+                "default": false
+              },
+              "repo_name": {
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private",
+                  "public"
+                ],
+                "default": "private"
+              },
+              "license": {
+                "enum": [
+                  "MIT",
+                  "Apache-2.0",
+                  "GPL-3.0",
+                  "none",
+                  null
+                ],
+                "default": null
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
+              "push": {
+                "type": "boolean"
+              }
+            }
+          },
+          "docker_push": {
+            "type": "boolean",
+            "default": false
+          },
+          "apps_to_open": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "warp",
+                "editor",
+                "finder",
+                "docker"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "project_name": {
+          "min": 2,
+          "max": 50
+        },
+        "readme_intro_max": 2000,
+        "description_max": 200,
+        "catalog_packages_max": 50,
+        "suggested_extra_packages_max": 10,
+        "folders_max": 20,
+        "folders_depth_max": 3
+      },
+      "template_revision": "mock-a1b2c3d"
+    },
     "get_settings": {
       "_mock": true,
       "project_root": "~/Developer",
       "editor": "codium",
-      "default_apps": ["warp", "editor", "finder"],
-      "python_versions": ["3.12", "3.13"]
+      "default_apps": [
+        "warp",
+        "editor",
+        "finder"
+      ],
+      "python_versions": [
+        "3.12",
+        "3.13"
+      ],
+      "language": "en"
     },
-
     "list_inbox": {
       "_mock": true,
       "drafts": [
-        { "draft_id": "mock-Zk3p9QxT_u1", "project_name": "Mein Tool", "revision": 2, "status": "open", "source": "chat", "updated_at": "2026-12-17T14:05:00Z", "changed_fields": ["readme_intro"] },
-        { "draft_id": "mock-Q8m2LwAa_b7", "project_name": "Daten Labor", "revision": 1, "status": "open", "source": "chat", "updated_at": "2026-12-17T13:40:00Z", "changed_fields": [] }
+        {
+          "draft_id": "mock-Zk3p9QxT_u1",
+          "project_name": "Mein Tool",
+          "revision": 2,
+          "status": "open",
+          "source": "chat",
+          "updated_at": "2026-12-17T14:05:00Z",
+          "changed_fields": [
+            "readme_intro"
+          ]
+        },
+        {
+          "draft_id": "mock-Q8m2LwAa_b7",
+          "project_name": "Daten Labor",
+          "revision": 1,
+          "status": "open",
+          "source": "chat",
+          "updated_at": "2026-12-17T13:40:00Z",
+          "changed_fields": []
+        }
       ]
     },
-
     "get_draft": {
       "_mock": true,
       "draft_id": "mock-Zk3p9QxT_u1",
       "revision": 2,
       "status": "open",
       "source": "chat",
-      "changed_fields": ["readme_intro"],
+      "changed_fields": [
+        "readme_intro"
+      ],
       "draft": {
         "ecosystem": "python",
         "based_on_preset": "data-analysis",
         "project_name": "Mein Tool",
         "readme_intro": "Ein kleines Werkzeug zum Ausprobieren. Es liest CSV-Dateien und zeigt eine Auswertung.",
-        "template_options": { "python_version": "3.12", "ci": true, "dockerfile": false, "agents_md": false },
-        "catalog_packages": ["pandas", "duckdb", "matplotlib", "ipykernel"],
-        "suggested_extra_packages": ["rich"],
-        "folders": ["data", "notebooks"],
-        "github": { "create": true, "repo_name": "mein-tool", "visibility": "private", "license": null, "description": "Ein kleines Werkzeug zum Ausprobieren.", "push": true },
+        "template_options": {
+          "python_version": "3.12",
+          "ci": true,
+          "dockerfile": false,
+          "agents_md": false
+        },
+        "catalog_packages": [
+          "pandas",
+          "duckdb",
+          "matplotlib",
+          "ipykernel"
+        ],
+        "suggested_extra_packages": [
+          "rich"
+        ],
+        "folders": [
+          "data",
+          "notebooks"
+        ],
+        "github": {
+          "create": true,
+          "repo_name": "mein-tool",
+          "visibility": "private",
+          "license": null,
+          "description": "Ein kleines Werkzeug zum Ausprobieren.",
+          "push": true
+        },
         "docker_push": false,
-        "apps_to_open": ["warp", "editor"]
+        "apps_to_open": [
+          "warp",
+          "editor"
+        ]
       }
     },
-
     "derive_names": {
       "_mock": true,
       "project_name": "Mein Tool",
@@ -214,88 +1110,754 @@
       "package_name": "mein_tool",
       "repo_name": "mein-tool"
     },
-
-    "check_target_free": { "_mock": true, "target_dir": "~/Developer/mein-tool", "status": "free" },
-    "check_target_taken": { "_mock": true, "target_dir": "~/Developer/mein-tool", "status": "exists" },
-
+    "check_target_free": {
+      "_mock": true,
+      "target_dir": "~/Developer/mein-tool",
+      "status": "free"
+    },
+    "check_target_taken": {
+      "_mock": true,
+      "target_dir": "~/Developer/mein-tool",
+      "status": "exists"
+    },
     "check_draft_ok": {
       "_mock": true,
       "can_generate": true,
       "blocking_message": null,
+      "blocking_item": null,
       "items": [
-        { "id": "target", "label": "Zielpfad", "status": "ok", "detail": "~/Developer/mein-tool (frei)" },
-        { "id": "template", "label": "Vorlage", "status": "ok", "detail": "Revision mock-a1b2c3d" },
+        {
+          "id": "target",
+          "label": "Target folder",
+          "status": "ok",
+          "key": "target.free",
+          "params": {
+            "path": "~/Developer/mein-tool"
+          },
+          "detail": "~/Developer/mein-tool (free)"
+        },
+        {
+          "id": "template",
+          "label": "Template",
+          "status": "ok",
+          "key": "template.ok",
+          "params": {
+            "revision": "mock-a1b2c3d"
+          },
+          "detail": "Revision mock-a1b2c3d"
+        },
         {
           "id": "filetree",
-          "label": "Dateibaum",
+          "label": "File tree",
           "status": "ok",
-          "detail": "14 Dateien, 5 Ordner",
+          "key": "filetree.ok",
+          "params": {
+            "files": 10,
+            "folders": 7
+          },
+          "detail": "10 files, 7 folders",
           "tree": {
-            "name": "mein-tool", "type": "dir", "children": [
-              { "name": ".github", "type": "dir", "children": [ { "name": "workflows", "type": "dir", "children": [ { "name": "ci.yml", "type": "file" } ] } ] },
-              { "name": "data", "type": "dir", "children": [ { "name": ".gitkeep", "type": "file" } ] },
-              { "name": "notebooks", "type": "dir", "children": [ { "name": ".gitkeep", "type": "file" } ] },
-              { "name": "src", "type": "dir", "children": [ { "name": "mein_tool", "type": "dir", "children": [ { "name": "__init__.py", "type": "file" } ] } ] },
-              { "name": "tests", "type": "dir", "children": [ { "name": "test_basic.py", "type": "file" } ] },
-              { "name": ".env.example", "type": "file" },
-              { "name": ".gitignore", "type": "file" },
-              { "name": ".python-version", "type": "file" },
-              { "name": "README.md", "type": "file" },
-              { "name": "pyproject.toml", "type": "file" }
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [
+              {
+                "name": ".github",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "workflows",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "ci.yml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "data",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "notebooks",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "src",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "mein_tool",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "__init__.py",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "tests",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "test_basic.py",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
+              },
+              {
+                "name": ".gitignore",
+                "type": "file"
+              },
+              {
+                "name": ".python-version",
+                "type": "file"
+              },
+              {
+                "name": "README.md",
+                "type": "file"
+              },
+              {
+                "name": "pyproject.toml",
+                "type": "file"
+              }
             ]
           }
         },
-        { "id": "packages", "label": "Pakete", "status": "ok", "detail": "4 Pakete", "runtime": ["pandas", "duckdb", "matplotlib"], "dev": ["ipykernel"], "inactive_suggestions": ["rich"] },
-        { "id": "folders", "label": "Zusatzordner", "status": "ok", "detail": "data, notebooks", "folders": ["data", "notebooks"] },
-        { "id": "git", "label": "Git", "status": "ok", "detail": "git init und ein Commit (user.name und user.email vorhanden)" },
-        { "id": "github", "label": "GitHub", "status": "ok", "detail": "Repo mein-tool, privat, ersten Commit pushen" },
-        { "id": "apps", "label": "Danach oeffnen", "status": "ok", "detail": "Warp, Editor" }
+        {
+          "id": "packages",
+          "label": "Packages",
+          "status": "ok",
+          "key": "packages.count",
+          "params": {
+            "count": 4
+          },
+          "detail": "4 packages",
+          "runtime": [
+            "pandas",
+            "duckdb",
+            "matplotlib"
+          ],
+          "dev": [
+            "ipykernel"
+          ],
+          "inactive_suggestions": [
+            "rich"
+          ]
+        },
+        {
+          "id": "folders",
+          "label": "Extra folders",
+          "status": "ok",
+          "key": "folders.list",
+          "params": {
+            "folders": "data, notebooks"
+          },
+          "detail": "data, notebooks",
+          "folders": [
+            "data",
+            "notebooks"
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "status": "ok",
+          "key": "git.ok",
+          "params": {},
+          "detail": "git init and one commit (user.name and user.email found)"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "status": "ok",
+          "key": "github.private_push",
+          "params": {
+            "repo": "mein-tool"
+          },
+          "detail": "Repository mein-tool, private, push the first commit",
+          "highlight": false
+        },
+        {
+          "id": "apps",
+          "label": "Open afterwards",
+          "status": "ok",
+          "key": "apps.ok",
+          "params": {
+            "apps": "Warp, Editor"
+          },
+          "detail": "Warp, Editor"
+        }
       ]
     },
-
     "check_draft_warning": {
       "_mock": true,
       "can_generate": true,
       "blocking_message": null,
+      "blocking_item": null,
       "items": [
-        { "id": "target", "label": "Zielpfad", "status": "ok", "detail": "~/Developer/mein-tool (frei)" },
-        { "id": "template", "label": "Vorlage", "status": "warning", "detail": "Das geladene Rezept stammt von Revision mock-0000000, aktuell ist mock-a1b2c3d." },
-        { "id": "docker_image", "label": "Docker-Image", "status": "ok", "detail": "Ziel ghcr.io, nur mit deiner vorhandenen Anmeldung" },
-        { "id": "apps", "label": "Danach oeffnen", "status": "warning", "detail": "Docker Desktop wurde nicht gefunden und wird nicht geoeffnet." }
+        {
+          "id": "target",
+          "label": "Target folder",
+          "status": "ok",
+          "key": "target.free",
+          "params": {
+            "path": "~/Developer/mein-tool"
+          },
+          "detail": "~/Developer/mein-tool (free)"
+        },
+        {
+          "id": "template",
+          "label": "Template",
+          "status": "warning",
+          "key": "template.old_recipe",
+          "params": {
+            "recipe_revision": "mock-0000000",
+            "current": "mock-a1b2c3d"
+          },
+          "detail": "The loaded recipe is from revision mock-0000000, the current one is mock-a1b2c3d."
+        },
+        {
+          "id": "filetree",
+          "label": "File tree",
+          "status": "ok",
+          "key": "filetree.ok",
+          "params": {
+            "files": 10,
+            "folders": 7
+          },
+          "detail": "10 files, 7 folders",
+          "tree": {
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [
+              {
+                "name": ".github",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "workflows",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "ci.yml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "data",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "notebooks",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "src",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "mein_tool",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "__init__.py",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "tests",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "test_basic.py",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
+              },
+              {
+                "name": ".gitignore",
+                "type": "file"
+              },
+              {
+                "name": ".python-version",
+                "type": "file"
+              },
+              {
+                "name": "README.md",
+                "type": "file"
+              },
+              {
+                "name": "pyproject.toml",
+                "type": "file"
+              }
+            ]
+          }
+        },
+        {
+          "id": "packages",
+          "label": "Packages",
+          "status": "ok",
+          "key": "packages.count",
+          "params": {
+            "count": 4
+          },
+          "detail": "4 packages",
+          "runtime": [
+            "pandas",
+            "duckdb",
+            "matplotlib"
+          ],
+          "dev": [
+            "ipykernel"
+          ],
+          "inactive_suggestions": [
+            "rich"
+          ]
+        },
+        {
+          "id": "folders",
+          "label": "Extra folders",
+          "status": "ok",
+          "key": "folders.list",
+          "params": {
+            "folders": "data, notebooks"
+          },
+          "detail": "data, notebooks",
+          "folders": [
+            "data",
+            "notebooks"
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "status": "ok",
+          "key": "git.ok",
+          "params": {},
+          "detail": "git init and one commit (user.name and user.email found)"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "status": "ok",
+          "key": "github.private_push",
+          "params": {
+            "repo": "mein-tool"
+          },
+          "detail": "Repository mein-tool, private, push the first commit",
+          "highlight": false
+        },
+        {
+          "id": "docker_image",
+          "label": "Docker image",
+          "status": "ok",
+          "key": "docker_image.ok",
+          "params": {},
+          "detail": "Target ghcr.io, only with your existing sign-in"
+        },
+        {
+          "id": "apps",
+          "label": "Open afterwards",
+          "status": "warning",
+          "key": "apps.missing",
+          "params": {
+            "apps": "Docker Desktop"
+          },
+          "detail": "Docker Desktop not found and will not be opened."
+        }
       ]
     },
-
     "check_draft_error": {
       "_mock": true,
       "can_generate": false,
-      "blocking_message": "Der Zielordner existiert bereits und wird nie ueberschrieben.",
+      "blocking_message": "~/Developer/mein-tool already exists and is never overwritten.",
+      "blocking_item": "target",
       "items": [
-        { "id": "target", "label": "Zielpfad", "status": "error", "detail": "~/Developer/mein-tool existiert bereits." },
-        { "id": "github", "label": "GitHub", "status": "error", "detail": "Oeffentlich ohne Lizenz. Bitte eine Lizenz waehlen." }
+        {
+          "id": "target",
+          "label": "Target folder",
+          "status": "error",
+          "key": "target.exists",
+          "params": {
+            "path": "~/Developer/mein-tool"
+          },
+          "detail": "~/Developer/mein-tool already exists and is never overwritten."
+        },
+        {
+          "id": "template",
+          "label": "Template",
+          "status": "ok",
+          "key": "template.ok",
+          "params": {
+            "revision": "mock-a1b2c3d"
+          },
+          "detail": "Revision mock-a1b2c3d"
+        },
+        {
+          "id": "filetree",
+          "label": "File tree",
+          "status": "ok",
+          "key": "filetree.ok",
+          "params": {
+            "files": 10,
+            "folders": 7
+          },
+          "detail": "10 files, 7 folders",
+          "tree": {
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [
+              {
+                "name": ".github",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "workflows",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "ci.yml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "data",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "notebooks",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "src",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "mein_tool",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "__init__.py",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "tests",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "test_basic.py",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
+              },
+              {
+                "name": ".gitignore",
+                "type": "file"
+              },
+              {
+                "name": ".python-version",
+                "type": "file"
+              },
+              {
+                "name": "README.md",
+                "type": "file"
+              },
+              {
+                "name": "pyproject.toml",
+                "type": "file"
+              }
+            ]
+          }
+        },
+        {
+          "id": "packages",
+          "label": "Packages",
+          "status": "ok",
+          "key": "packages.count",
+          "params": {
+            "count": 4
+          },
+          "detail": "4 packages",
+          "runtime": [
+            "pandas",
+            "duckdb",
+            "matplotlib"
+          ],
+          "dev": [
+            "ipykernel"
+          ],
+          "inactive_suggestions": [
+            "rich"
+          ]
+        },
+        {
+          "id": "folders",
+          "label": "Extra folders",
+          "status": "ok",
+          "key": "folders.list",
+          "params": {
+            "folders": "data, notebooks"
+          },
+          "detail": "data, notebooks",
+          "folders": [
+            "data",
+            "notebooks"
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "status": "ok",
+          "key": "git.ok",
+          "params": {},
+          "detail": "git init and one commit (user.name and user.email found)"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "status": "error",
+          "key": "github.license_required",
+          "params": {},
+          "detail": "A public repository needs a license. Please choose one."
+        },
+        {
+          "id": "apps",
+          "label": "Open afterwards",
+          "status": "ok",
+          "key": "apps.ok",
+          "params": {
+            "apps": "Warp, Editor"
+          },
+          "detail": "Warp, Editor"
+        }
       ]
     },
-
     "generate_events_success": {
       "_mock": true,
       "lines": [
-        { "v": 1, "id": "g1", "type": "progress", "steps": [ { "step": "validate", "status": "pending" }, { "step": "create_project", "status": "pending" }, { "step": "install_packages", "status": "pending" }, { "step": "verify_project", "status": "pending" }, { "step": "init_git", "status": "pending" }, { "step": "create_github_repo", "status": "pending" }, { "step": "push_initial_commit", "status": "pending" }, { "step": "push_docker_image", "status": "skipped" }, { "step": "open_apps", "status": "pending" } ] },
-        { "v": 1, "id": "g1", "type": "progress", "step": "validate", "state": "VALIDATED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "create_project", "state": "LOCAL_CREATED", "status": "started" },
-        { "v": 1, "id": "g1", "type": "output", "step": "create_project", "stream": "stdout", "text": "Copying from template" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "create_project", "state": "LOCAL_CREATED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "install_packages", "state": "PACKAGES_INSTALLED", "status": "started" },
-        { "v": 1, "id": "g1", "type": "output", "step": "install_packages", "stream": "stdout", "text": "Resolved 42 packages in 0.8s" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "install_packages", "state": "PACKAGES_INSTALLED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "verify_project", "state": "VERIFIED", "status": "started" },
-        { "v": 1, "id": "g1", "type": "output", "step": "verify_project", "stream": "stdout", "text": "1 passed in 0.02s" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "verify_project", "state": "VERIFIED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "init_git", "state": "GIT_COMMITTED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "create_github_repo", "state": "GITHUB_CREATED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "push_initial_commit", "state": "GIT_PUSHED", "status": "done" },
-        { "v": 1, "id": "g1", "type": "progress", "step": "open_apps", "status": "done" }
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "steps": [
+            {
+              "step": "validate",
+              "status": "pending"
+            },
+            {
+              "step": "create_project",
+              "status": "pending"
+            },
+            {
+              "step": "install_packages",
+              "status": "pending"
+            },
+            {
+              "step": "verify_project",
+              "status": "pending"
+            },
+            {
+              "step": "init_git",
+              "status": "pending"
+            },
+            {
+              "step": "create_github_repo",
+              "status": "pending"
+            },
+            {
+              "step": "push_initial_commit",
+              "status": "pending"
+            },
+            {
+              "step": "push_docker_image",
+              "status": "skipped"
+            },
+            {
+              "step": "open_apps",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "validate",
+          "state": "VALIDATED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "create_project",
+          "state": "LOCAL_CREATED",
+          "status": "started"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "output",
+          "step": "create_project",
+          "stream": "stdout",
+          "text": "Copying from template"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "create_project",
+          "state": "LOCAL_CREATED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "install_packages",
+          "state": "PACKAGES_INSTALLED",
+          "status": "started"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "output",
+          "step": "install_packages",
+          "stream": "stdout",
+          "text": "Resolved 42 packages in 0.8s"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "install_packages",
+          "state": "PACKAGES_INSTALLED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "verify_project",
+          "state": "VERIFIED",
+          "status": "started"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "output",
+          "step": "verify_project",
+          "stream": "stdout",
+          "text": "1 passed in 0.02s"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "verify_project",
+          "state": "VERIFIED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "init_git",
+          "state": "GIT_COMMITTED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "create_github_repo",
+          "state": "GITHUB_CREATED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "push_initial_commit",
+          "state": "GIT_PUSHED",
+          "status": "done"
+        },
+        {
+          "v": 1,
+          "id": "g1",
+          "type": "progress",
+          "step": "open_apps",
+          "status": "done"
+        }
       ]
     },
-
     "generate_result_success": {
       "_mock": true,
       "ok": true,
@@ -307,7 +1869,6 @@
       "can_resume": false,
       "warnings": []
     },
-
     "generate_result_partial_failure": {
       "_mock": true,
       "ok": false,
@@ -318,9 +1879,14 @@
       "failed_step": "create_github_repo",
       "can_resume": true,
       "warnings": [],
-      "error": { "code": "repo_name_taken", "message": "Der GitHub-Name ist schon vergeben. Lokal ist alles fertig.", "details": { "step": "create_github_repo" } }
+      "error": {
+        "code": "repo_name_taken",
+        "message": "The GitHub name is already taken. Everything local is done.",
+        "details": {
+          "step": "create_github_repo"
+        }
+      }
     },
-
     "resume_result_success": {
       "_mock": true,
       "ok": true,
@@ -332,26 +1898,103 @@
       "can_resume": false,
       "warnings": []
     },
-
     "list_recipes": {
       "_mock": true,
       "recipes": [
-        { "id": "data-analysis", "name": "Datenanalyse", "description": "Daten laden, auswerten, Diagramme zeichnen.", "revision": "mock-a1b2c3d", "built_in": true },
-        { "id": "web-api", "name": "Web-API", "description": "Kleine Schnittstelle mit Docker-Image.", "revision": "mock-a1b2c3d", "built_in": true },
-        { "id": "mein-standard", "name": "Mein Standard", "description": "Meine Lieblingskombination.", "revision": "mock-0000000", "built_in": false }
+        {
+          "id": "data-analysis",
+          "name": {
+            "en": "Data analysis",
+            "de": "Datenanalyse"
+          },
+          "description": {
+            "en": "Load data, analyse it, draw charts.",
+            "de": "Daten laden, auswerten, Diagramme zeichnen."
+          },
+          "revision": "mock-a1b2c3d",
+          "built_in": true
+        },
+        {
+          "id": "web-api",
+          "name": {
+            "en": "Web API",
+            "de": "Web-API"
+          },
+          "description": {
+            "en": "Small API with a Docker image.",
+            "de": "Kleine Schnittstelle mit Docker-Image."
+          },
+          "revision": "mock-a1b2c3d",
+          "built_in": true
+        },
+        {
+          "id": "mein-standard",
+          "name": "Mein Standard",
+          "description": "Meine Lieblingskombination.",
+          "revision": "mock-0000000",
+          "built_in": false
+        }
       ]
     },
-
-    "save_recipe": { "_mock": true, "ok": true, "recipe_id": "mein-standard", "revision": "mock-a1b2c3d" },
-    "rename_recipe": { "_mock": true, "ok": true, "recipe_id": "mein-standard" },
-    "delete_recipe": { "_mock": true, "ok": true, "recipe_id": "mein-standard" },
-    "discard_draft": { "_mock": true, "ok": true, "draft_id": "mock-Q8m2LwAa_b7", "status": "discarded" },
-    "update_draft_ok": { "_mock": true, "ok": true, "draft_id": "mock-Zk3p9QxT_u1", "revision": 3, "status": "open" },
-
+    "save_recipe": {
+      "_mock": true,
+      "ok": true,
+      "recipe_id": "mein-standard",
+      "revision": "mock-a1b2c3d"
+    },
+    "rename_recipe": {
+      "_mock": true,
+      "ok": true,
+      "recipe_id": "mein-standard"
+    },
+    "delete_recipe": {
+      "_mock": true,
+      "ok": true,
+      "recipe_id": "mein-standard"
+    },
+    "discard_draft": {
+      "_mock": true,
+      "ok": true,
+      "draft_id": "mock-Q8m2LwAa_b7",
+      "status": "discarded"
+    },
+    "update_draft_ok": {
+      "_mock": true,
+      "ok": true,
+      "draft_id": "mock-Zk3p9QxT_u1",
+      "revision": 3,
+      "status": "open"
+    },
     "error_examples": [
-      { "_mock": true, "v": 1, "id": "e1", "type": "error", "code": "target_exists", "message": "Der Zielordner existiert bereits und wird nie ueberschrieben.", "details": { "target_dir": "~/Developer/mein-tool" } },
-      { "_mock": true, "v": 1, "id": "e2", "type": "error", "code": "gh_not_authenticated", "message": "gh ist nicht angemeldet.", "details": {} },
-      { "_mock": true, "v": 1, "id": "e3", "type": "error", "code": "git_identity_missing", "message": "Git-Name oder E-Mail fehlt.", "details": {} }
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e1",
+        "type": "error",
+        "code": "target_exists",
+        "message": "The target folder already exists and is never overwritten.",
+        "details": {
+          "target_dir": "~/Developer/mein-tool"
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e2",
+        "type": "error",
+        "code": "gh_not_authenticated",
+        "message": "GitHub is not signed in.",
+        "details": {}
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e3",
+        "type": "error",
+        "code": "git_identity_missing",
+        "message": "Git name or email is missing.",
+        "details": {}
+      }
     ]
   }
 }

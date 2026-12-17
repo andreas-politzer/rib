@@ -17,7 +17,11 @@ class FakeEnv:
         self.git_ok = True
         self.gh_ok = True
         self.missing_apps: set[str] = set()
-        self.tree = {"name": "mein-tool", "type": "dir", "children": [{"name": "README.md", "type": "file"}]}
+        self.tree = {
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [{"name": "README.md", "type": "file"}],
+        }
         self.__dict__.update(overrides)
 
     def template_revision(self):
@@ -93,28 +97,35 @@ def test_everything_ok(env, root):
     assert result["can_generate"] is True
     assert result["blocking_message"] is None
     assert [item["id"] for item in result["items"]] == [
-        "target", "template", "filetree", "packages", "folders", "git", "github", "apps",
+        "target",
+        "template",
+        "filetree",
+        "packages",
+        "folders",
+        "git",
+        "github",
+        "apps",
     ]
     assert all(item["status"] == "ok" for item in result["items"])
     packages = items_by_id(result)["packages"]
     assert packages["runtime"] == ["pandas"]
     assert packages["dev"] == ["ipykernel"]
     assert packages["inactive_suggestions"] == ["rich"]
-    assert items_by_id(result)["filetree"]["detail"] == "1 Dateien, 0 Ordner"
+    assert items_by_id(result)["filetree"]["detail"] == "1 files, 0 folders"
 
 
 def test_existing_target_blocks(env, root):
     (root / "mein-tool").mkdir()
     result = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
     assert result["can_generate"] is False
-    assert "existiert bereits" in result["blocking_message"]
+    assert "already exists" in result["blocking_message"]
     assert items_by_id(result)["target"]["status"] == "error"
 
 
 def test_target_outside_root_blocks(env, root):
     result = check_draft({"project_name": "Mein Tool"}, str(root.parent / "x"), env)
     assert result["can_generate"] is False
-    assert "außerhalb" in result["blocking_message"]
+    assert "outside" in result["blocking_message"]
 
 
 def test_missing_git_identity_blocks(env, root):
@@ -128,23 +139,46 @@ def test_github_not_logged_in_blocks_only_when_creating(env, root):
     env.gh_ok = False
     local = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
     assert local["can_generate"] is True
-    remote = check_draft({"project_name": "Mein Tool", "github": {"create": True}}, str(root / "mein-tool"), env)
+    remote = check_draft(
+        {"project_name": "Mein Tool", "github": {"create": True}},
+        str(root / "mein-tool"),
+        env,
+    )
     assert remote["can_generate"] is False
     assert items_by_id(remote)["github"]["status"] == "error"
 
 
 def test_public_repo_is_highlighted(env, root):
-    draft = {"project_name": "Mein Tool", "github": {"create": True, "visibility": "public", "license": "MIT"}}
+    draft = {
+        "project_name": "Mein Tool",
+        "github": {"create": True, "visibility": "public", "license": "MIT"},
+    }
     github = items_by_id(check_draft(draft, str(root / "mein-tool"), env))["github"]
     assert github["highlight"] is True
-    assert "öffentlich" in github["detail"]
+    assert "PUBLIC" in github["detail"]
 
 
-def test_public_without_license_is_an_error_of_the_draft(env, root):
-    draft = {"project_name": "Mein Tool", "github": {"create": True, "visibility": "public"}}
-    with pytest.raises(RibError) as error:
-        check_draft(draft, str(root / "mein-tool"), env)
-    assert error.value.code == "license_required"
+def test_public_without_license_is_a_red_item_not_a_crash(env, root):
+    draft = {
+        "project_name": "Mein Tool",
+        "github": {"create": True, "visibility": "public"},
+    }
+    result = check_draft(draft, str(root / "mein-tool"), env)
+    assert result["can_generate"] is False
+    github = items_by_id(result)["github"]
+    assert github["status"] == "error"
+    assert github["key"] == "github.license_required"
+    assert result["blocking_message"] == github["detail"]
+    assert result["blocking_item"] == "github"
+
+
+def test_items_carry_key_params_and_english_fallback(env, root):
+    result = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
+    target = items_by_id(result)["target"]
+    assert target["key"] == "target.free"
+    assert set(target["params"]) == {"path"}
+    assert target["label"] == "Target folder"
+    assert target["detail"].endswith("(free)")
 
 
 def test_docker_item_only_with_docker_push(env, root):
@@ -162,7 +196,11 @@ def test_docker_item_only_with_docker_push(env, root):
 
 def test_old_recipe_revision_warns_but_does_not_block(env, root):
     env.preset_revisions["data-analysis"] = "rev-old"
-    result = check_draft({"project_name": "Mein Tool", "based_on_preset": "data-analysis"}, str(root / "mein-tool"), env)
+    result = check_draft(
+        {"project_name": "Mein Tool", "based_on_preset": "data-analysis"},
+        str(root / "mein-tool"),
+        env,
+    )
     assert result["can_generate"] is True
     assert items_by_id(result)["template"]["status"] == "warning"
 
@@ -177,7 +215,11 @@ def test_missing_app_warns_but_does_not_block(env, root):
 
 
 def test_draft_apps_override_defaults(env, root):
-    result = check_draft({"project_name": "Mein Tool", "apps_to_open": ["finder"]}, str(root / "mein-tool"), env)
+    result = check_draft(
+        {"project_name": "Mein Tool", "apps_to_open": ["finder"]},
+        str(root / "mein-tool"),
+        env,
+    )
     assert items_by_id(result)["apps"]["detail"] == "Finder"
 
 
@@ -190,11 +232,19 @@ def test_missing_preview_is_a_warning(env, root):
 
 def test_unknown_catalog_package_is_rejected(env, root):
     with pytest.raises(RibError) as error:
-        check_draft({"project_name": "Mein Tool", "catalog_packages": ["evil"]}, str(root / "mein-tool"), env)
+        check_draft(
+            {"project_name": "Mein Tool", "catalog_packages": ["evil"]},
+            str(root / "mein-tool"),
+            env,
+        )
     assert error.value.code == "unknown_package"
 
 
 def test_unknown_preset_is_rejected(env, root):
     with pytest.raises(RibError) as error:
-        check_draft({"project_name": "Mein Tool", "based_on_preset": "nope"}, str(root / "mein-tool"), env)
+        check_draft(
+            {"project_name": "Mein Tool", "based_on_preset": "nope"},
+            str(root / "mein-tool"),
+            env,
+        )
     assert error.value.code == "unknown_preset"
