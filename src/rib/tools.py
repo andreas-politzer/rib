@@ -66,6 +66,9 @@ def command_environment() -> dict[str, str]:
     Programs must never wait for a prompt.
     """
     env = dict(os.environ)
+    # Rib itself runs inside its own virtual environment. The new project has its
+    # own, so the variable would only make uv print a warning for every command.
+    env.pop("VIRTUAL_ENV", None)
     path = [p for p in env.get("PATH", "").split(os.pathsep) if p]
     path += [p for p in EXTRA_PATH if p not in path]
     env.update(
