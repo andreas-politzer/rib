@@ -179,6 +179,11 @@ class DraftStore:
             "warnings": warnings,
         }
 
+    def create_from_app(self, draft: Any) -> dict[str, Any]:
+        """The app saves a draft that has no id yet (revision 1)."""
+        result = self.open_draft(draft, source="app")
+        return {key: result[key] for key in ("ok", "draft_id", "revision", "status")}
+
     def update_from_app(
         self, draft_id: str, base_revision: int, draft: Any
     ) -> dict[str, Any]:

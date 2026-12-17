@@ -225,6 +225,10 @@ class Engine:
         return self.store.get(self._field(message, "draft_id", str))
 
     def _update_draft(self, message: dict[str, Any]) -> dict[str, Any]:
+        if "draft_id" not in message:  # a new draft made in the app
+            if "base_revision" in message:
+                raise _invalid("base_revision needs a draft_id", field="base_revision")
+            return self.store.create_from_app(message.get("draft"))
         draft_id = self._field(message, "draft_id", str)
         base_revision = self._field(message, "base_revision", int)
         return self.store.update_from_app(draft_id, base_revision, message.get("draft"))

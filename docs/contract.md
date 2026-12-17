@@ -164,7 +164,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
-| `update_draft` | Entwurf nach einer Änderung in der App speichern | `draft_id`, `base_revision`, `draft` |
+| `update_draft` | Entwurf nach einer Änderung in der App speichern. Ohne `draft_id` (und ohne `base_revision`) legt die Engine einen neuen Entwurf an (`source = "app"`, Revision 1) und antwortet mit `draft_id`, `revision`, `status` | `draft_id`, `base_revision`, `draft` |
 | `discard_draft` | Entwurf verwerfen | `draft_id` |
 | `derive_names` | Namen aus Abschnitt 4 | `project_name` |
 | `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel) |

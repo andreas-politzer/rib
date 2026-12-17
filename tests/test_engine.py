@@ -267,3 +267,20 @@ def test_cli_engine_command(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.stdout", out)
     assert main(["engine"]) == 0
     assert json.loads(out.getvalue())["package_name"] == "mein_tool"
+
+
+def test_update_draft_without_id_creates_app_draft(engine):
+    draft = {"ecosystem": "python", "project_name": "App Made"}
+    reply = engine.handle({"v": 1, "id": "c1", "type": "update_draft", "draft": draft})[
+        -1
+    ]
+    assert reply["type"] == "result"
+    assert reply["revision"] == 1 and reply["status"] == "open"
+    stored = engine.handle(
+        {"v": 1, "id": "c2", "type": "get_draft", "draft_id": reply["draft_id"]}
+    )[-1]
+    assert stored["source"] == "app"
+    bad = engine.handle(
+        {"v": 1, "id": "c3", "type": "update_draft", "base_revision": 1, "draft": draft}
+    )[-1]
+    assert bad["code"] == "invalid_request"
