@@ -14,3 +14,9 @@ wheels/
 
 # macOS
 .DS_Store
+
+# Frontend (app/)
+node_modules/
+dist/
+.vite/
+*.local
