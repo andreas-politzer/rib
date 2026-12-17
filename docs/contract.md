@@ -62,6 +62,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 
 - `docker_push = true` verlangt `template_options.dockerfile = true` und `github.create = true`, sonst `invalid_draft`.
 - `github.visibility = "public"` verlangt `github.license`.
+- Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
 - Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, Pfade oder Befehle.
 

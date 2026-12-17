@@ -113,10 +113,21 @@ class DraftStore:
                     "reason": "can only be set in the app; use suggested_extra_packages",
                 },
             )
-        warnings = [
-            f"Package '{name}' is not in the catalog and stays inactive."
-            for name in checked["suggested_extra_packages"]
-        ]
+        warnings = []
+        outside = []
+        for name in checked["suggested_extra_packages"]:
+            base = re.split(r"[\[<>=!~]", name, maxsplit=1)[0].lower().replace("_", "-")
+            if self.catalog_ids is not None and base in self.catalog_ids:
+                warnings.append(
+                    f"Package '{name}' is in the catalog. Put '{base}' into "
+                    "catalog_packages instead; it was removed from the suggestions."
+                )
+            else:
+                outside.append(name)
+                warnings.append(
+                    f"Package '{name}' is not in the catalog and stays inactive."
+                )
+        checked = {**checked, "suggested_extra_packages": outside}
         moment = _stamp(self._now())
         with self._locked():
             if draft_id is None:

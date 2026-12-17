@@ -198,3 +198,16 @@ def test_files_hold_plain_json_and_leave_no_temp_files(store, tmp_path):
         )["revision"]
         == 1
     )
+
+
+def test_suggested_package_that_is_in_the_catalog_is_removed_with_a_hint(store):
+    result = store.open_draft(draft(suggested_extra_packages=["Pandas>=2", "rich"]))
+    assert result["warnings"] == [
+        (
+            "Package 'Pandas>=2' is in the catalog. Put 'pandas' into "
+            "catalog_packages instead; it was removed from the suggestions."
+        ),
+        "Package 'rich' is not in the catalog and stays inactive.",
+    ]
+    stored = store.get(result["draft_id"])
+    assert stored["draft"]["suggested_extra_packages"] == ["rich"]
