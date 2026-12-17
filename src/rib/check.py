@@ -30,10 +30,17 @@ TargetState = Literal["free", "exists", "outside_root"]
 class Environment(Protocol):
     """Everything `check_draft` needs to know about the machine and the template."""
 
-    project_root: Path
-    default_apps: Collection[str]
-    catalog: Mapping[str, str]  # catalog id -> "runtime" or "dev"
-    preset_ids: Collection[str]
+    @property
+    def project_root(self) -> Path: ...
+
+    @property
+    def default_apps(self) -> Collection[str]: ...
+
+    @property
+    def catalog(self) -> Mapping[str, str]: ...  # catalog id -> "runtime" or "dev"
+
+    @property
+    def preset_ids(self) -> Collection[str]: ...
 
     def template_revision(self) -> str: ...
 

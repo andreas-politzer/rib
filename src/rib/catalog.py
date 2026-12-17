@@ -1,0 +1,87 @@
+"""The package catalog, built-in recipes and the list of always-included parts.
+
+The data lives in `catalog.json` (texts in English and German). The app gets it as is,
+the model gets the English texts only.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from . import draft as draft_rules
+from .messages import DEFAULT_LANGUAGE, LANGUAGES
+
+
+@cache
+def _data() -> dict[str, Any]:
+    return json.loads(
+        Path(__file__).with_name("catalog.json").read_text(encoding="utf-8")
+    )
+
+
+def catalog_kinds() -> dict[str, str]:
+    """Catalog id -> "runtime" or "dev"."""
+    return {entry["id"]: entry["kind"] for entry in _data()["catalog"]}
+
+
+def preset_ids() -> set[str]:
+    return {preset["id"] for preset in _data()["presets"]}
+
+
+def limits() -> dict[str, Any]:
+    return {
+        "project_name": {"min": 2, "max": 50},
+        "readme_intro_max": draft_rules.MAX_TEXT,
+        "description_max": draft_rules.MAX_DESCRIPTION,
+        "catalog_packages_max": draft_rules.MAX_CATALOG_PACKAGES,
+        "suggested_extra_packages_max": draft_rules.MAX_EXTRA_PACKAGES,
+        "folders_max": draft_rules.MAX_FOLDERS,
+        "folders_depth_max": draft_rules.MAX_FOLDER_DEPTH,
+    }
+
+
+def _english(value: Any) -> Any:
+    """Replace every `{en, de}` text by its English string."""
+    if isinstance(value, dict):
+        if set(value) == set(LANGUAGES):
+            return value[DEFAULT_LANGUAGE]
+        return {key: _english(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_english(item) for item in value]
+    return value
+
+
+def _with_revision(
+    presets: list[dict[str, Any]], template_revision: str
+) -> list[dict[str, Any]]:
+    # Built-in recipes are always current: they carry the revision of the template itself.
+    return [{**preset, "revision": template_revision} for preset in presets]
+
+
+def options_for_app(settings: dict[str, Any], template_revision: str) -> dict[str, Any]:
+    """Answer to `get_options` (contract part B). Texts are `{en, de}`."""
+    data = copy.deepcopy(_data())
+    return {
+        "defaults": {
+            "target_parent": settings["project_root"],
+            "python_version": settings["python_versions"][0],
+        },
+        "languages": list(LANGUAGES),
+        "default_language": DEFAULT_LANGUAGE,
+        "catalog": data["catalog"],
+        "presets": _with_revision(data["presets"], template_revision),
+        "always_included": data["always_included"],
+        "limits": limits(),
+        "template_revision": template_revision,
+    }
+
+
+def options_for_model(
+    settings: dict[str, Any], template_revision: str
+) -> dict[str, Any]:
+    """Answer to `get_template_options` (contract part A). Plain English texts."""
+    return _english(options_for_app(settings, template_revision))

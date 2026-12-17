@@ -1,0 +1,280 @@
+import io
+import json
+
+import pytest
+
+from rib.cli import main
+from rib.engine import MAX_LINE_BYTES, Engine, serve
+from rib.store import DraftStore
+
+
+class FakeEnv:
+    def __init__(self, root):
+        self.project_root = root
+        self.default_apps = ["finder"]
+        self.catalog = {"pandas": "runtime"}
+        self.preset_ids = {"data-analysis"}
+
+    def template_revision(self):
+        return "rev-1"
+
+    def preset_revision(self, preset_id):
+        return "rev-1"
+
+    def git_identity_ok(self):
+        return True
+
+    def gh_authenticated(self):
+        return True
+
+    def app_available(self, app):
+        return True
+
+    def preview_tree(self, draft, names):
+        return None
+
+
+@pytest.fixture
+def root(tmp_path):
+    path = tmp_path / "Developer"
+    path.mkdir()
+    return path
+
+
+@pytest.fixture
+def engine(tmp_path, root):
+    engine = Engine(
+        settings_path=tmp_path / "data" / "local.yaml",
+        store=DraftStore(
+            tmp_path / "data" / "drafts",
+            catalog_ids={"pandas"},
+            preset_ids={"data-analysis"},
+        ),
+        env_factory=lambda settings: FakeEnv(root),
+    )
+    engine.handle(
+        {"v": 1, "id": "setup", "type": "save_settings", "project_root": str(root)}
+    )
+    return engine
+
+
+def call(engine, message_type, **fields):
+    replies = engine.handle({"v": 1, "id": "r1", "type": message_type, **fields})
+    assert len(replies) == 1
+    return replies[0]
+
+
+def test_result_envelope_echoes_the_id(engine):
+    reply = call(engine, "derive_names", project_name="Mein Tool")
+    assert reply == {
+        "v": 1,
+        "id": "r1",
+        "type": "result",
+        "ok": True,
+        "project_name": "Mein Tool",
+        "folder_name": "mein-tool",
+        "package_name": "mein_tool",
+        "repo_name": "mein-tool",
+    }
+
+
+def test_numeric_ids_work(engine):
+    reply = engine.handle({"v": 1, "id": 7, "type": "get_settings"})[0]
+    assert reply["id"] == 7 and reply["ok"] is True
+
+
+def test_derive_names_errors_are_error_messages(engine):
+    reply = call(engine, "derive_names", project_name="x")
+    assert (
+        reply["type"] == "error"
+        and reply["code"] == "invalid_name"
+        and reply["id"] == "r1"
+    )
+    assert call(engine, "derive_names", project_name="test")["code"] == "reserved_name"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"id": "a", "type": "get_settings"},
+        {"v": 2, "id": "a", "type": "get_settings"},
+        {"v": 1, "type": "get_settings"},
+        {"v": 1, "id": None, "type": "get_settings"},
+        {"v": 1, "id": True, "type": "get_settings"},
+        {"v": 1, "id": "a"},
+        {"v": 1, "id": "a", "type": 5},
+        {"v": 1, "id": "a", "type": "drop_everything"},
+        ["not", "an", "object"],
+    ],
+)
+def test_malformed_requests(engine, message):
+    reply = engine.handle(message)[0]
+    assert reply["type"] == "error" and reply["code"] == "invalid_request"
+
+
+def test_bad_json_line(engine):
+    reply = engine.handle_line("{nope")[0]
+    assert reply["code"] == "invalid_request" and reply["id"] is None
+
+
+def test_missing_or_wrong_fields(engine):
+    assert call(engine, "derive_names")["code"] == "invalid_request"
+    assert call(engine, "derive_names", project_name=5)["code"] == "invalid_request"
+    assert call(engine, "get_draft")["code"] == "invalid_request"
+    assert (
+        call(engine, "update_draft", draft_id="abcdefgh1", base_revision="1", draft={})[
+            "code"
+        ]
+        == "invalid_request"
+    )
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "generate",
+        "resume",
+        "list_recipes",
+        "save_recipe",
+        "rename_recipe",
+        "delete_recipe",
+    ],
+)
+def test_functions_not_built_yet(engine, kind):
+    reply = call(engine, kind)
+    assert reply["code"] == "not_available" and reply["details"] == {"type": kind}
+
+
+def test_settings_round_trip(engine):
+    assert call(engine, "get_settings")["language"] == "en"
+    saved = call(engine, "save_settings", language="de")
+    assert saved["ok"] is True and saved["language"] == "de"
+    assert call(engine, "get_settings")["language"] == "de"
+    assert call(engine, "save_settings", language="fr")["code"] == "invalid_settings"
+    assert call(engine, "save_settings", surprise=1)["code"] == "invalid_settings"
+
+
+def test_check_target(engine, root):
+    free = call(engine, "check_target", target_dir=str(root / "neu"))
+    assert free["status"] == "free"
+    (root / "da").mkdir()
+    assert (
+        call(engine, "check_target", target_dir=str(root / "da"))["status"] == "exists"
+    )
+    assert call(engine, "check_target", target_dir="/")["status"] == "outside_root"
+
+
+def test_draft_flow_through_the_app_messages(engine):
+    created = engine.store.open_draft({"project_name": "Mein Tool"})
+    draft_id = created["draft_id"]
+    inbox = call(engine, "list_inbox")
+    assert [entry["draft_id"] for entry in inbox["drafts"]] == [draft_id]
+    got = call(engine, "get_draft", draft_id=draft_id)
+    assert got["revision"] == 1 and got["draft"]["project_name"] == "Mein Tool"
+    updated = call(
+        engine,
+        "update_draft",
+        draft_id=draft_id,
+        base_revision=1,
+        draft={"project_name": "Mein Tool 2"},
+    )
+    assert updated["revision"] == 2 and updated["status"] == "open"
+    stale = call(
+        engine,
+        "update_draft",
+        draft_id=draft_id,
+        base_revision=1,
+        draft={"project_name": "Mein Tool 3"},
+    )
+    assert stale["code"] == "revision_conflict"
+    assert stale["current_draft"]["project_name"] == "Mein Tool 2"
+    assert stale["details"] == {"current_revision": 2}
+    assert call(engine, "discard_draft", draft_id=draft_id)["status"] == "discarded"
+    assert call(engine, "list_inbox")["drafts"] == []
+
+
+def test_check_draft(engine, root):
+    reply = call(
+        engine,
+        "check_draft",
+        draft={"project_name": "Mein Tool"},
+        target_dir=str(root / "mein-tool"),
+    )
+    assert reply["ok"] is True and reply["can_generate"] is True
+    assert reply["items"][0]["key"] == "target.free"
+    broken = call(
+        engine,
+        "check_draft",
+        draft={"project_name": "Mein Tool", "x": 1},
+        target_dir=str(root / "a"),
+    )
+    assert broken["code"] == "invalid_draft"
+
+
+def test_get_options_is_bilingual_and_complete(engine):
+    reply = call(engine, "get_options")
+    assert reply["default_language"] == "en" and reply["languages"] == ["en", "de"]
+    assert reply["template_revision"] == "rev-1"
+    assert len(reply["catalog"]) == 18 and len(reply["always_included"]) == 8
+    assert set(reply["catalog"][0]["reason"]) == {"en", "de"}
+    assert all(preset["revision"] == "rev-1" for preset in reply["presets"])
+    assert reply["limits"]["project_name"] == {"min": 2, "max": 50}
+    assert reply["defaults"]["python_version"] == "3.12"
+
+
+def test_unexpected_errors_do_not_leak(engine, capsys):
+    def boom(message):
+        raise ValueError("secret-token-123")
+
+    engine._handlers["get_settings"] = boom
+    reply = call(engine, "get_settings")
+    assert reply["code"] == "internal_error"
+    assert "secret-token-123" not in json.dumps(reply)
+    assert "secret-token-123" not in capsys.readouterr().err
+
+
+def test_serve_answers_line_by_line_and_skips_blank_lines(engine):
+    lines = [
+        json.dumps(
+            {"v": 1, "id": "a", "type": "derive_names", "project_name": "Größe"}
+        ),
+        "",
+        "{broken",
+        json.dumps({"v": 1, "id": "b", "type": "get_settings"}),
+    ]
+    out = io.StringIO()
+    serve(io.StringIO("\n".join(lines) + "\n"), out, engine)
+    replies = [json.loads(line) for line in out.getvalue().splitlines()]
+    assert [reply["type"] for reply in replies] == ["result", "error", "result"]
+    assert replies[0]["folder_name"] == "groesse"
+    assert replies[1]["id"] is None
+    assert replies[2]["id"] == "b"
+
+
+def test_umlauts_are_written_as_utf8(engine):
+    out = io.StringIO()
+    request = {"v": 1, "id": "u", "type": "derive_names", "project_name": "Ärger"}
+    serve(io.StringIO(json.dumps(request) + "\n"), out, engine)
+    assert "Ärger" in out.getvalue()
+
+
+def test_too_long_line_is_refused_and_the_next_one_still_works(engine):
+    huge = "x" * (MAX_LINE_BYTES + 10)
+    good = json.dumps({"v": 1, "id": "ok", "type": "get_settings"})
+    out = io.StringIO()
+    serve(io.StringIO(huge + "\n" + good + "\n"), out, engine)
+    replies = [json.loads(line) for line in out.getvalue().splitlines()]
+    assert replies[0]["code"] == "invalid_request"
+    assert replies[1]["id"] == "ok" and replies[1]["ok"] is True
+
+
+def test_cli_engine_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    request = json.dumps(
+        {"v": 1, "id": "c", "type": "derive_names", "project_name": "Mein Tool"}
+    )
+    out = io.StringIO()
+    monkeypatch.setattr("sys.stdin", io.StringIO(request + "\n"))
+    monkeypatch.setattr("sys.stdout", out)
+    assert main(["engine"]) == 0
+    assert json.loads(out.getvalue())["package_name"] == "mein_tool"

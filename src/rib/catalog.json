@@ -1,0 +1,388 @@
+{
+  "catalog": [
+    {
+      "id": "pandas",
+      "name": "pandas",
+      "area": {
+        "en": "Data and ML",
+        "de": "Daten und ML"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Load and analyse tables.",
+        "de": "Tabellen laden und auswerten."
+      }
+    },
+    {
+      "id": "numpy",
+      "name": "NumPy",
+      "area": {
+        "en": "Data and ML",
+        "de": "Daten und ML"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Fast maths on arrays of numbers.",
+        "de": "Schnelle Rechnungen mit Zahlenfeldern."
+      }
+    },
+    {
+      "id": "duckdb",
+      "name": "DuckDB",
+      "area": {
+        "en": "Data and ML",
+        "de": "Daten und ML"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "SQL directly on files, no server.",
+        "de": "SQL direkt auf Dateien, ohne Server."
+      }
+    },
+    {
+      "id": "scikit-learn",
+      "name": "scikit-learn",
+      "area": {
+        "en": "Data and ML",
+        "de": "Daten und ML"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Classic machine learning models.",
+        "de": "Klassische Machine-Learning-Modelle."
+      }
+    },
+    {
+      "id": "matplotlib",
+      "name": "Matplotlib",
+      "area": {
+        "en": "Graphics",
+        "de": "Grafik"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Basic charts.",
+        "de": "Grundlegende Diagramme."
+      }
+    },
+    {
+      "id": "seaborn",
+      "name": "seaborn",
+      "area": {
+        "en": "Graphics",
+        "de": "Grafik"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Statistical charts with good defaults.",
+        "de": "Statistische Diagramme mit schönen Vorgaben."
+      }
+    },
+    {
+      "id": "altair",
+      "name": "Altair",
+      "area": {
+        "en": "Graphics",
+        "de": "Grafik"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Charts from a description.",
+        "de": "Diagramme aus einer Beschreibung."
+      }
+    },
+    {
+      "id": "plotly",
+      "name": "Plotly",
+      "area": {
+        "en": "Graphics",
+        "de": "Grafik"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Interactive charts in the browser.",
+        "de": "Interaktive Diagramme im Browser."
+      }
+    },
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "area": {
+        "en": "Web and Python UI",
+        "de": "Web und Python-Oberfläche"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "An interface (API) for an application.",
+        "de": "Schnittstelle (API) für eine Anwendung."
+      }
+    },
+    {
+      "id": "uvicorn",
+      "name": "Uvicorn",
+      "area": {
+        "en": "Web and Python UI",
+        "de": "Web und Python-Oberfläche"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Server that runs FastAPI.",
+        "de": "Server, der FastAPI ausführt."
+      }
+    },
+    {
+      "id": "streamlit",
+      "name": "Streamlit",
+      "area": {
+        "en": "Web and Python UI",
+        "de": "Web und Python-Oberfläche"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Quick user interface in pure Python.",
+        "de": "Schnelle Oberfläche rein in Python."
+      }
+    },
+    {
+      "id": "httpx",
+      "name": "httpx",
+      "area": {
+        "en": "Networking and data",
+        "de": "Netzwerk und Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Web requests, also asynchronous.",
+        "de": "Webanfragen, auch asynchron."
+      }
+    },
+    {
+      "id": "requests",
+      "name": "requests",
+      "area": {
+        "en": "Networking and data",
+        "de": "Netzwerk und Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Simple web requests.",
+        "de": "Einfache Webanfragen."
+      }
+    },
+    {
+      "id": "pydantic",
+      "name": "Pydantic",
+      "area": {
+        "en": "Networking and data",
+        "de": "Netzwerk und Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Check and type data.",
+        "de": "Daten prüfen und typisieren."
+      }
+    },
+    {
+      "id": "python-dotenv",
+      "name": "python-dotenv",
+      "area": {
+        "en": "Everyday and media",
+        "de": "Alltag und Medien"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read settings from a .env file.",
+        "de": "Einstellungen aus einer .env-Datei lesen."
+      }
+    },
+    {
+      "id": "ipykernel",
+      "name": "ipykernel",
+      "area": {
+        "en": "Everyday and media",
+        "de": "Alltag und Medien"
+      },
+      "kind": "dev",
+      "reason": {
+        "en": "Run notebooks in the editor.",
+        "de": "Notebooks im Editor ausführen."
+      }
+    },
+    {
+      "id": "beautifulsoup4",
+      "name": "Beautiful Soup",
+      "area": {
+        "en": "Everyday and media",
+        "de": "Alltag und Medien"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read content from HTML pages.",
+        "de": "Inhalte aus HTML-Seiten lesen."
+      }
+    },
+    {
+      "id": "pillow",
+      "name": "Pillow",
+      "area": {
+        "en": "Everyday and media",
+        "de": "Alltag und Medien"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Open and edit images.",
+        "de": "Bilder öffnen und bearbeiten."
+      }
+    }
+  ],
+  "presets": [
+    {
+      "id": "data-analysis",
+      "name": {
+        "en": "Data analysis",
+        "de": "Datenanalyse"
+      },
+      "description": {
+        "en": "Load data, analyse it, draw charts.",
+        "de": "Daten laden, auswerten, Diagramme zeichnen."
+      },
+      "settings": {
+        "template_options": {
+          "python_version": "3.12",
+          "ci": true,
+          "dockerfile": false,
+          "agents_md": false
+        },
+        "catalog_packages": [
+          "pandas",
+          "numpy",
+          "duckdb",
+          "matplotlib",
+          "ipykernel"
+        ],
+        "folders": [
+          "data",
+          "notebooks"
+        ]
+      }
+    },
+    {
+      "id": "web-api",
+      "name": {
+        "en": "Web API",
+        "de": "Web-API"
+      },
+      "description": {
+        "en": "Small API with a Docker image.",
+        "de": "Kleine Schnittstelle mit Docker-Image."
+      },
+      "settings": {
+        "template_options": {
+          "python_version": "3.12",
+          "ci": true,
+          "dockerfile": true,
+          "agents_md": true
+        },
+        "catalog_packages": [
+          "fastapi",
+          "uvicorn",
+          "pydantic",
+          "httpx"
+        ],
+        "folders": [
+          "docs"
+        ]
+      }
+    }
+  ],
+  "always_included": [
+    {
+      "id": "uv",
+      "label": {
+        "en": "uv project",
+        "de": "uv-Projekt"
+      },
+      "detail": {
+        "en": "Packages and environment with uv, lock file uv.lock.",
+        "de": "Pakete und Umgebung mit uv, Sperrdatei uv.lock."
+      }
+    },
+    {
+      "id": "src",
+      "label": {
+        "en": "src layout",
+        "de": "src-Layout"
+      },
+      "detail": {
+        "en": "Code lives in src/<package_name>/.",
+        "de": "Code liegt in src/<paketname>/."
+      }
+    },
+    {
+      "id": "pytest",
+      "label": {
+        "en": "pytest with one test",
+        "de": "pytest mit einem Test"
+      },
+      "detail": {
+        "en": "An example test is included.",
+        "de": "Ein Beispieltest ist dabei."
+      }
+    },
+    {
+      "id": "ruff",
+      "label": {
+        "en": "Ruff",
+        "de": "Ruff"
+      },
+      "detail": {
+        "en": "Checks and formats the code.",
+        "de": "Prüft und formatiert den Code."
+      }
+    },
+    {
+      "id": "ty",
+      "label": {
+        "en": "ty",
+        "de": "ty"
+      },
+      "detail": {
+        "en": "Type checker.",
+        "de": "Typprüfer."
+      }
+    },
+    {
+      "id": "gitignore",
+      "label": {
+        "en": ".gitignore with .env",
+        "de": ".gitignore mit .env"
+      },
+      "detail": {
+        "en": "Secrets and caches stay out of Git.",
+        "de": "Geheimnisse und Caches landen nicht im Git."
+      }
+    },
+    {
+      "id": "env_example",
+      "label": {
+        "en": ".env.example",
+        "de": ".env.example"
+      },
+      "detail": {
+        "en": "Template for settings.",
+        "de": "Vorlage für Einstellungen."
+      }
+    },
+    {
+      "id": "readme",
+      "label": {
+        "en": "README.md",
+        "de": "README.md"
+      },
+      "detail": {
+        "en": "With your intro.",
+        "de": "Mit deinem Einschub."
+      }
+    }
+  ]
+}

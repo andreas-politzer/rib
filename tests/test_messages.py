@@ -30,6 +30,8 @@ def test_every_error_code_has_a_text():
     codes = {
         "invalid_draft",
         "invalid_settings",
+        "invalid_request",
+        "not_available",
         "invalid_text",
         "invalid_name",
         "reserved_name",

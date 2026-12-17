@@ -38,14 +38,16 @@ def default_settings() -> dict[str, Any]:
     }
 
 
+def default_data_dir() -> Path:
+    return Path.home() / "Library" / "Application Support" / "project-generator"
+
+
 def default_settings_path() -> Path:
-    return (
-        Path.home()
-        / "Library"
-        / "Application Support"
-        / "project-generator"
-        / "local.yaml"
-    )
+    return default_data_dir() / "local.yaml"
+
+
+def default_drafts_dir() -> Path:
+    return default_data_dir() / "drafts"
 
 
 def _fail(field: str, reason: str) -> RibError:
