@@ -231,7 +231,7 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 
 Ein zweiter Klick setzt beim letzten abgeschlossenen Schritt fort und legt weder ein zweites Repo noch einen zweiten Commit an.
 
-Bei einem Teilfehler ist `ok` `false`, und das Ergebnis trägt zusätzlich `error` (`code`, `message`, `details`). Bei `step_failed` hat `details` die Felder `step`, `exit_code` und `output` (die letzten Zeilen der Programmausgabe, Zugangsdaten maskiert). `final_state` ist `github_pending`, wenn `create_github_repo` oder `push_initial_commit` fehlschlug, `image_push_pending` bei `push_docker_image` und sonst `failed`. Ein Fehler vor dem ersten Schritt (`validate`) ist kein `result`, sondern ein `error` mit dem Code aus Abschnitt 7, der Entwurf bleibt dann `open`.
+Bei einem Teilfehler ist `ok` `false`, und das Ergebnis trägt zusätzlich `error` (`code`, `message`, `details`). Bei `step_failed` hat `details` die Felder `step`, `exit_code` und `output` (Liste von Textzeilen, die letzten Zeilen der Programmausgabe, Zugangsdaten maskiert). `final_state` ist `github_pending`, wenn `create_github_repo` oder `push_initial_commit` fehlschlug, `image_push_pending` bei `push_docker_image` und sonst `failed`. Ein Fehler vor dem ersten Schritt (`validate`) ist kein `result`, sondern ein `error` mit dem Code aus Abschnitt 7, der Entwurf bleibt dann `open`.
 
 `warnings` ist vorläufig eine Liste englischer Sätze (zum Beispiel "The app 'editor' was not found and stays closed."). Sie bekommt später Schlüssel wie die Bestätigungsseite.
 
@@ -276,6 +276,8 @@ Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je 
 ## 9. Offene Wünsche (Frontend trägt hier ein)
 
 - Engine: `details.reason` bei Entwurfsfehlern bekommt später einen Schlüssel, damit auch diese Texte übersetzt werden können. In v1 bleibt es englisch.
+- Engine: `warnings` im Ergebnis (`generate` / `resume`) bekommen später Schlüssel wie die Bestätigungsseite, damit auch Warnungen übersetzt werden können. In v1 zeigt das Frontend die englischen Sätze unverändert an.
+- Klarstellung: `python_versions` steht aktuell in `get_settings`, während `defaults.python_version` in `get_options` steht. Falls `python_versions` künftig auch direkt in `get_options` geliefert werden soll, kurz ergänzen.
 
 ## 10. Sprache (Englisch und Deutsch)
 

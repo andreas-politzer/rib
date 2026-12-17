@@ -457,12 +457,10 @@
       "error": {
         "code": "invalid_draft",
         "message": "The draft breaks a rule.",
-        "details": [
-          {
-            "field": "github.license",
-            "reason": "Pflicht bei visibility = public."
-          }
-        ]
+        "details": {
+          "field": "github.license",
+          "reason": "required when visibility is public"
+        }
       }
     }
   },
