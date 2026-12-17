@@ -30,7 +30,7 @@ from .settings import (
     save_settings,
 )
 from .store import DraftStore
-from .system import SystemEnvironment, git_template_revision
+from .system import SystemEnvironment, template_revision
 from .tools import SubprocessTools, Tools
 
 PROTOCOL_VERSION = 1
@@ -45,7 +45,7 @@ def system_environment(
     settings: dict[str, Any], recipes: RecipeBook | None = None
 ) -> Environment:
     recipes = recipes or RecipeBook(default_recipes_dir())
-    revision = git_template_revision(DEFAULT_TEMPLATE_DIR)
+    revision = template_revision(DEFAULT_TEMPLATE_DIR)
     return SystemEnvironment(
         project_root=Path(settings["project_root"]).expanduser(),
         catalog=catalog.catalog_kinds(),

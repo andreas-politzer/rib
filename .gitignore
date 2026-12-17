@@ -24,3 +24,6 @@ dist/
 # Rust / Tauri build output
 target/
 app/src-tauri/gen/
+
+# Bundled engine (built by packaging/build_engine.sh)
+app/src-tauri/engine/

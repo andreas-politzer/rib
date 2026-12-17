@@ -6,6 +6,7 @@ arguments without a shell, with a time limit, and never keeps or returns what th
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from collections.abc import Callable, Collection, Mapping
@@ -31,35 +32,22 @@ EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
-def git_template_revision(template_dir: Path, run: Runner = subprocess.run) -> str:
-    """Short hash of the last commit that touched the template, or "none"."""
-    try:
-        result = run(
-            [
-                "git",
-                "-C",
-                str(template_dir),
-                "log",
-                "-1",
-                "--format=%h",
-                "--",
-                str(template_dir),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=COMMAND_TIMEOUT_SECONDS,
-            check=False,
-            shell=False,
-            env={
-                **os.environ,
-                "PATH": os.pathsep.join([*EXTRA_PATH, os.environ.get("PATH", "")]),
-                "GIT_TERMINAL_PROMPT": "0",
-            },
-        )
-    except (OSError, subprocess.SubprocessError):
+def template_revision(template_dir: Path) -> str:
+    """Short hash of the template's files, or "none" if there are none.
+
+    It depends only on names and contents, so it is the same in a clone, in an
+    installed package and in a bundled app (no Git needed).
+    """
+    if not template_dir.is_dir():
         return "none"
-    revision = result.stdout.strip()
-    return revision if result.returncode == 0 and revision else "none"
+    digest = hashlib.sha256()
+    files = sorted(path for path in template_dir.rglob("*") if path.is_file())
+    for path in files:
+        digest.update(path.relative_to(template_dir).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()[:7] if files else "none"
 
 
 class SystemEnvironment:

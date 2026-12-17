@@ -92,18 +92,16 @@ def test_revisions_and_preview(tmp_path):
     assert env.preview_tree({}, None) is None  # A broken draft gives no preview.
 
 
-def test_template_revision_from_git(tmp_path):
-    import subprocess
-
-    from rib.system import git_template_revision
+def test_template_revision_depends_on_the_files_only(tmp_path):
+    from rib.system import template_revision
 
     template = tmp_path / "template"
+    assert template_revision(template) == "none"  # no folder
     template.mkdir()
-    assert git_template_revision(template) == "none"  # not a git repository
+    assert template_revision(template) == "none"  # no files
     (template / "copier.yml").write_text("x: 1\n")
-    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t"]
-    subprocess.run([*git, "init", "-q"], check=True)
-    subprocess.run([*git, "add", "-A"], check=True)
-    subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
-    revision = git_template_revision(template)
-    assert 4 <= len(revision) <= 12 and revision != "none"
+    first = template_revision(template)
+    assert len(first) == 7 and first != "none"
+    assert template_revision(template) == first
+    (template / "copier.yml").write_text("x: 2\n")
+    assert template_revision(template) != first

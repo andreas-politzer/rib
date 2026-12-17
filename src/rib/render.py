@@ -21,7 +21,7 @@ from rib.names import Names
 
 # The template lives next to the source tree. Packaging (Tauri sidecar) will
 # need another lookup; until then `Engine` takes the directory as a parameter.
-DEFAULT_TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "template"
+DEFAULT_TEMPLATE_DIR = Path(__file__).resolve().parent / "template"
 
 # Licenses whose text the template itself carries. The others are written by
 # the engine from GitHub's license texts (see the runner).
