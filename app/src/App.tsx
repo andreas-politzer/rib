@@ -249,33 +249,48 @@ export function App() {
     }
   }, [liveTauri, lang]);
 
-  // Initialize Tauri bridge + close confirmation guard
+  // Initialize Tauri bridge + close confirmation guard (StrictMode cancellation-safe)
   useEffect(() => {
     if (!liveTauri) return;
+    let cancelled = false;
     let cleanupBridge = () => {};
     let cleanupClose = () => {};
 
-    initTauriBridge({
-      onEngineExited: () => {
-        setEngineStopped(true);
-        setIsRunning(false);
-        setBridgeBanner(getUiText("bridge.engine_exited", lang));
+    initTauriBridge(
+      {
+        onEngineExited: () => {
+          setEngineStopped(true);
+          setIsRunning(false);
+          setBridgeBanner(getUiText("bridge.engine_exited", lang));
+        },
+        onInboxChanged: () => {
+          void refreshInboxLive();
+        },
       },
-      onInboxChanged: () => {
-        void refreshInboxLive();
-      },
-    }).then((fn) => {
+      () => cancelled
+    ).then((fn) => {
+      if (cancelled) {
+        fn();
+        return;
+      }
       cleanupBridge = fn;
       void bootstrapLiveEngine();
     });
 
-    attachCloseGuard(isRunningRef, () =>
-      getUiText("bridge.confirmCloseRunning", lang)
+    attachCloseGuard(
+      isRunningRef,
+      () => getUiText("bridge.confirmCloseRunning", lang),
+      () => cancelled
     ).then((fn) => {
+      if (cancelled) {
+        fn();
+        return;
+      }
       cleanupClose = fn;
     });
 
     return () => {
+      cancelled = true;
       cleanupBridge();
       cleanupClose();
     };
@@ -381,33 +396,58 @@ export function App() {
   }
 
   async function handleLoadInboxDraft(draftId: string) {
-    if (isDraftLocked) return;
+    if (isRunning) {
+      showToast(tError("draft_locked", lang));
+      return;
+    }
     try {
       const loaded = liveTauri
         ? await sendEngineRequest<LoadedDraft>("get_draft", {
             draft_id: draftId,
           })
         : getMockDraft(draftId);
+
+      // Clear any previous completed/paused run state before loading the new draft
+      setRunResult(null);
+      setSteps([]);
+      setConsoleLines([]);
+      setConsoleExpanded(false);
+      setStartError(null);
+      setConflictNotice(null);
+
+      const defaultPy = options.defaults.python_version;
+      const loadedPy = loaded.draft.template_options?.python_version;
+
       setActiveDraftId(loaded.draft_id);
       setActiveRevision(loaded.revision);
       setChangedFields(loaded.changed_fields ?? []);
       setDraft({
         ...loaded.draft,
+        template_options: {
+          ...loaded.draft.template_options,
+          python_version:
+            typeof loadedPy === "string" && loadedPy.trim().length > 0
+              ? loadedPy
+              : defaultPy,
+        },
         extra_packages: Array.isArray(loaded.draft.extra_packages)
           ? loaded.draft.extra_packages
           : [],
       });
       setExtraPkgError(null);
-      setStartError(null);
       setReadmeOpen(Boolean(loaded.changed_fields?.includes("readme_intro")));
       setInboxOpen(false);
+      setReviewRefreshNonce((n) => n + 1);
     } catch (err) {
       showToast(translateBridgeOrEngineError(err as BridgeError, lang));
     }
   }
 
   async function handleDiscardInboxDraft(draftId: string) {
-    if (isDraftLocked) return;
+    if (isRunning) {
+      showToast(tError("draft_locked", lang));
+      return;
+    }
     if (liveTauri) {
       try {
         await sendEngineRequest("discard_draft", { draft_id: draftId });
@@ -894,7 +934,7 @@ export function App() {
               <button
                 type="button"
                 className="btn-header"
-                disabled={isDraftLocked}
+                disabled={isRunning}
                 onClick={() => setInboxOpen((v) => !v)}
               >
                 <span>{getUiText("header.inbox", lang)}</span>
@@ -1203,7 +1243,10 @@ export function App() {
                     </span>
                     <select
                       className="input"
-                      value={draft.template_options.python_version}
+                      value={
+                        draft.template_options.python_version ||
+                        options.defaults.python_version
+                      }
                       onChange={(e) =>
                         setDraft((prev) => ({
                           ...prev,

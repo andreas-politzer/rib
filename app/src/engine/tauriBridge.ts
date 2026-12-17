@@ -30,11 +30,21 @@ export function isLiveTauriMode(): boolean {
   return params.get("mock") !== "1";
 }
 
-export async function initTauriBridge(handlers: {
-  onEngineExited: (exitCode: number | null) => void;
-  onInboxChanged: () => void;
-}): Promise<() => void> {
+export async function initTauriBridge(
+  handlers: {
+    onEngineExited: (exitCode: number | null) => void;
+    onInboxChanged: () => void;
+  },
+  isCancelled: () => boolean
+): Promise<() => void> {
   const unlisteners: UnlistenFn[] = [];
+
+  function cleanupAll() {
+    while (unlisteners.length > 0) {
+      const fn = unlisteners.pop();
+      fn?.();
+    }
+  }
 
   const unlistenEvent = await listen<string>("engine-event", (event) => {
     let parsed: Record<string, unknown>;
@@ -74,6 +84,10 @@ export async function initTauriBridge(handlers: {
       });
     }
   });
+  if (isCancelled()) {
+    unlistenEvent();
+    return () => {};
+  }
   unlisteners.push(unlistenEvent);
 
   const unlistenExit = await listen<{ code: number | null }>(
@@ -92,18 +106,24 @@ export async function initTauriBridge(handlers: {
       handlers.onEngineExited(exitCode);
     }
   );
+  if (isCancelled()) {
+    unlistenExit();
+    cleanupAll();
+    return () => {};
+  }
   unlisteners.push(unlistenExit);
 
   const unlistenInbox = await listen("inbox-changed", () => {
     handlers.onInboxChanged();
   });
+  if (isCancelled()) {
+    unlistenInbox();
+    cleanupAll();
+    return () => {};
+  }
   unlisteners.push(unlistenInbox);
 
-  return () => {
-    for (const fn of unlisteners) {
-      fn();
-    }
-  };
+  return cleanupAll;
 }
 
 export async function sendEngineRequest<T>(
@@ -151,7 +171,8 @@ export async function pickFolderNative(
 
 export async function attachCloseGuard(
   isRunningRef: { current: boolean },
-  getConfirmMessage: () => string
+  getConfirmMessage: () => string,
+  isCancelled: () => boolean
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
   const win = getCurrentWindow();
@@ -163,5 +184,9 @@ export async function attachCloseGuard(
       }
     }
   });
+  if (isCancelled()) {
+    unlisten();
+    return () => {};
+  }
   return unlisten;
 }
