@@ -241,6 +241,7 @@ Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `
 |---|---|
 | `invalid_draft` | Schema- oder Regelverstoß, `details` nennt Feld und Grund |
 | `invalid_text` | Text zu lang oder enthält ein Zugangsdaten-Muster |
+| `invalid_settings` | Einstellungen ungültig oder `local.yaml` nicht lesbar, `details` nennt Feld und Grund |
 | `invalid_name` | Projektname ergibt keinen gültigen Slug |
 | `reserved_name` | reservierter Paketname |
 | `unknown_package` | ID nicht im Katalog |
