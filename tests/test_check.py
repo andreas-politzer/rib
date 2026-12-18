@@ -216,8 +216,10 @@ def test_docker_item_names_the_targets(env, root):
     for key, extra in wanted.items():
         result = check_draft({**base, **extra}, str(root / "mein-tool"), env)
         item = items_by_id(result)["docker_image"]
-        assert item["status"] == "ok" and item["key"] == key, key
-        if "hub" in key or key == "docker_image.both":
+        hub_target = "hub" in key or key == "docker_image.both"
+        assert item["status"] == ("warning" if hub_target else "ok"), key
+        assert item["key"] == key, key
+        if hub_target:
             assert item["params"] == {"hub_image": "hub4name/mein-tool:latest"}
             assert "hub4name/mein-tool:latest" in item["detail"]
         else:

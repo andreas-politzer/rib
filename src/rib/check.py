@@ -228,7 +228,8 @@ def _docker_item(
     if "dockerhub" in draft["docker_push"]:
         # Show the full name, so a wrong Docker Hub account name is seen before the push.
         hub_image = hub_reference(draft["docker_hub_user"], names.slug)
-        return _item("docker_image", "ok", key, hub_image=hub_image)
+        # A new Docker Hub repository may be public, and the image holds the project files.
+        return _item("docker_image", "warning", key, hub_image=hub_image)
     return _item("docker_image", "ok", key)
 
 
