@@ -10,9 +10,11 @@ interface ReviewPanelProps {
   lang: Language;
   isLocked: boolean;
   isCompleted?: boolean;
+  isResumeMode?: boolean;
   onRemoveFolder: (folder: string) => void;
   onGenerate: () => void;
   onBackToReview: () => void;
+  onResumeSubmit?: () => void;
 }
 
 export function ReviewPanel({
@@ -21,9 +23,11 @@ export function ReviewPanel({
   lang,
   isLocked,
   isCompleted = false,
+  isResumeMode = false,
   onRemoveFolder,
   onGenerate,
   onBackToReview,
+  onResumeSubmit,
 }: ReviewPanelProps) {
   const [treeExpanded, setTreeExpanded] = useState(false);
 
@@ -154,7 +158,7 @@ export function ReviewPanel({
                       {item.folders.map((folder) => (
                         <span key={folder} className="review-folder-chip">
                           <span className="mono-inline">{folder}/</span>
-                          {!isLocked && (
+                          {!isLocked && !isResumeMode && (
                             <button
                               type="button"
                               className="chip-remove"
@@ -176,13 +180,21 @@ export function ReviewPanel({
       </div>
 
       <div className="review-footer">
-        {review && !review.can_generate && blockingText && (
+        {!isResumeMode && review && !review.can_generate && blockingText && (
           <div className="blocking-banner" role="alert">
             <strong>{getUiText("review.blockedPrefix", lang)}</strong>{" "}
             {blockingText}
           </div>
         )}
-        {isLocked ? (
+        {isResumeMode ? (
+          <button
+            type="button"
+            className="btn-primary generate-btn"
+            onClick={onResumeSubmit}
+          >
+            {getUiText("run.resumeSimpleBtn", lang)}
+          </button>
+        ) : isLocked ? (
           <button
             type="button"
             className="btn-secondary generate-btn"

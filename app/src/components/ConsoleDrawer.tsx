@@ -22,6 +22,7 @@ interface ConsoleDrawerProps {
   startError: string | null;
   onDismissStartError: () => void;
   onResume: () => void;
+  onEnterResumeMode?: () => void;
   onOpenSaveRecipe: () => void;
   onReset: () => void;
   onBackToReview: () => void;
@@ -49,6 +50,7 @@ export function ConsoleDrawer({
   startError,
   onDismissStartError,
   onResume,
+  onEnterResumeMode,
   onOpenSaveRecipe,
   onReset,
   onBackToReview,
@@ -313,6 +315,17 @@ export function ConsoleDrawer({
                         })}
                       </button>
                     )}
+                    {result.can_resume &&
+                      result.failed_step === "push_docker_image" &&
+                      onEnterResumeMode && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={onEnterResumeMode}
+                        >
+                          {getUiText("run.viewChangeInputsBtn", lang)}
+                        </button>
+                      )}
                     <button
                       type="button"
                       className="btn-secondary btn-sm"

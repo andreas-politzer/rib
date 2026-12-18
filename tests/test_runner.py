@@ -549,3 +549,50 @@ def test_ghcr_needs_a_repository_when_added_on_resume(engine, tools, root):
     bad = run(engine, "resume", draft_id, root, request_id="r2", docker_push=["ghcr"])
     assert bad[-1]["code"] == "invalid_draft"
     assert bad[-1]["details"]["field"] == "docker_push"
+
+
+def test_an_empty_hub_name_is_fine_when_only_ghcr_is_chosen(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    tools.fail.clear()
+    done = result_of(
+        run(
+            engine,
+            "resume",
+            draft_id,
+            root,
+            request_id="r2",
+            docker_push=["ghcr"],
+            docker_hub_user="",
+        )
+    )
+    assert done["final_state"] == "COMPLETED"
+    assert done["image_ref"].startswith("ghcr.io/")
+
+
+def test_an_empty_hub_name_is_refused_when_docker_hub_is_chosen(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    bad = run(
+        engine,
+        "resume",
+        draft_id,
+        root,
+        request_id="r2",
+        docker_push=["dockerhub"],
+        docker_hub_user="",
+    )
+    assert bad[-1]["code"] == "invalid_draft"
+    assert bad[-1]["details"]["field"] == "docker_hub_user"

@@ -260,6 +260,26 @@ assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_hub), fals
   assert.equal(callCount, 1);
 }
 
+// 10. Resume mode UI strings (EN & DE) and validation flow check
+const uiStringsSrc = readFileSync(
+  resolve(appRoot, "src/i18n/uiStrings.ts"),
+  "utf8"
+);
+for (const key of [
+  "header.resumeModeNotice",
+  "header.alreadyCreated",
+  "run.resumeSimpleBtn",
+  "run.viewChangeInputsBtn",
+  "header.runOutcome.docker_push_denied",
+]) {
+  const occurrences = uiStringsSrc.split(`"${key}"`).length - 1;
+  assert.equal(
+    occurrences,
+    2,
+    `Expected EN and DE entries for uiStrings key ${key}, found ${occurrences}`
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running auto-recheck, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running auto-recheck, resume mode strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
 );

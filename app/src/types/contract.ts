@@ -205,7 +205,16 @@ export type MockScenario =
   | "error"
   | "docker_hub"
   | "docker_not_running";
-export type MockRunMode = "success" | "docker" | "partial_failure";
+export type MockRunMode =
+  | "success"
+  | "docker"
+  | "partial_failure"
+  | "docker_push_denied";
+
+export interface ResumeDockerOverrides {
+  docker_hub_user: string;
+  docker_push: DockerPushTarget[];
+}
 
 export type ChatClientKind = "config_file" | "cli";
 

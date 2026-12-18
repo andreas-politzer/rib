@@ -13,6 +13,7 @@ import type {
   MockScenario,
   OptionsResponse,
   Preset,
+  ResumeDockerOverrides,
   ReviewResponse,
   RunEvent,
   RunResult,
@@ -405,14 +406,224 @@ export async function runMockGenerate(
     );
   }
 
+  if (mode === "docker_push_denied") {
+    const deniedEvents: RunEvent[] = [
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "build_docker_image",
+        state: "IMAGE_BUILT",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "build_docker_image",
+        stream: "stdout",
+        text: "docker build -t mein-tool:latest .",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "build_docker_image",
+        state: "IMAGE_BUILT",
+        status: "done",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "push_docker_image",
+        state: "image_push_pending",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "push_docker_image",
+        stream: "stderr",
+        text: "denied: requested access to the resource is denied",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "push_docker_image",
+        state: "image_push_pending",
+        status: "failed",
+      },
+    ];
+    for (const ev of deniedEvents) {
+      onEvent(ev);
+      await delay(190);
+    }
+    return {
+      ok: false,
+      final_state: "image_push_pending",
+      project_path: "~/Developer/mein-tool",
+      repo_url: "https://github.com/mock-user/mein-tool",
+      image_ref: null,
+      image_refs: [],
+      local_image: "mein-tool:latest",
+      failed_step: "push_docker_image",
+      can_resume: true,
+      warnings: [],
+      error: {
+        code: "docker_push_denied",
+        message: "Docker rejected the upload.",
+        details: {
+          step: "push_docker_image",
+          exit_code: 1,
+          output: ["denied: requested access to the resource is denied"],
+        },
+      },
+    };
+  }
+
   return structuredClone(
     appMocks.generate_result_success as unknown as RunResult
   );
 }
 
 export async function runMockResume(
-  onEvent: (event: RunEvent) => void
+  onEvent: (event: RunEvent) => void,
+  overrides?: ResumeDockerOverrides,
+  prevResult?: RunResult | null
 ): Promise<RunResult> {
+  if (overrides) {
+    if (prevResult && prevResult.failed_step !== "push_docker_image") {
+      throw {
+        code: "resume_not_possible",
+        message: "Nothing to resume.",
+        details: {},
+      };
+    }
+    const pushTargets = normalizeDockerPush(overrides.docker_push);
+    if (pushTargets.includes("ghcr") && prevResult && !prevResult.repo_url) {
+      throw {
+        code: "invalid_draft",
+        message: "Draft is not valid.",
+        details: {
+          field: "docker_push",
+          reason: "ghcr.io needs a GitHub repository.",
+          reason_key: "draft.docker_ghcr_needs_github",
+        },
+      };
+    }
+    const hubUser = overrides.docker_hub_user.trim().toLowerCase();
+    if (pushTargets.includes("dockerhub")) {
+      if (!hubUser) {
+        throw {
+          code: "invalid_draft",
+          message: "Draft is not valid.",
+          details: {
+            field: "docker_hub_user",
+            reason: "Enter your Docker Hub username.",
+            reason_key: "draft.docker_hub_user_required",
+          },
+        };
+      }
+      if (!/^[a-z0-9]{4,30}$/.test(hubUser)) {
+        throw {
+          code: "invalid_draft",
+          message: "Draft is not valid.",
+          details: {
+            field: "docker_hub_user",
+            reason:
+              "The Docker Hub username has 4 to 30 lowercase letters and digits.",
+            reason_key: "draft.docker_hub_user_invalid",
+          },
+        };
+      }
+    }
+
+    const imageRefs: string[] = [];
+    if (pushTargets.includes("ghcr")) {
+      imageRefs.push("ghcr.io/mock-user/mein-tool:latest");
+    }
+    if (pushTargets.includes("dockerhub")) {
+      imageRefs.push(`${hubUser}/mein-tool:latest`);
+    }
+
+    const pushStatus = pushTargets.length > 0 ? "pending" : "skipped";
+    const dockerResumeEvents: RunEvent[] = [
+      {
+        v: 1,
+        id: "r2",
+        type: "progress",
+        steps: [
+          { step: "validate", status: "done" },
+          { step: "create_project", status: "done" },
+          { step: "install_packages", status: "done" },
+          { step: "verify_project", status: "done" },
+          { step: "init_git", status: "done" },
+          { step: "create_github_repo", status: "done" },
+          { step: "push_initial_commit", status: "done" },
+          { step: "build_docker_image", status: "done" },
+          { step: "push_docker_image", status: pushStatus },
+          { step: "open_apps", status: "pending" },
+        ],
+      },
+    ];
+    if (pushTargets.length > 0) {
+      dockerResumeEvents.push(
+        {
+          v: 1,
+          id: "r2",
+          type: "progress",
+          step: "push_docker_image",
+          state: "IMAGE_PUSHED",
+          status: "started",
+        },
+        {
+          v: 1,
+          id: "r2",
+          type: "output",
+          step: "push_docker_image",
+          stream: "stdout",
+          text: `Pushed ${imageRefs.join(" and ")}`,
+        },
+        {
+          v: 1,
+          id: "r2",
+          type: "progress",
+          step: "push_docker_image",
+          state: "IMAGE_PUSHED",
+          status: "done",
+        }
+      );
+    }
+    dockerResumeEvents.push({
+      v: 1,
+      id: "r2",
+      type: "progress",
+      step: "open_apps",
+      status: "done",
+    });
+
+    for (const ev of dockerResumeEvents) {
+      onEvent(ev);
+      await delay(200);
+    }
+
+    return {
+      ok: true,
+      final_state: "COMPLETED",
+      project_path: prevResult?.project_path ?? "~/Developer/mein-tool",
+      repo_url: prevResult?.repo_url ?? "https://github.com/mock-user/mein-tool",
+      image_ref: imageRefs[0] ?? null,
+      image_refs: imageRefs,
+      local_image: prevResult?.local_image ?? "mein-tool:latest",
+      failed_step: null,
+      can_resume: false,
+      warnings: [],
+    };
+  }
+
   const resumeEvents: RunEvent[] = [
     {
       v: 1,

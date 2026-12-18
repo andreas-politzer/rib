@@ -294,16 +294,9 @@ def docker_targets(value: Any) -> list[str]:
 
 
 def hub_user_name(value: Any) -> str:
-    """A Docker Hub name that is allowed and not empty (for correcting it later)."""
-    name = _hub_user(value)
-    if not name:
-        _fail(
-            "invalid_draft",
-            "docker_hub_user",
-            "must be 4 to 30 lowercase letters and digits",
-            "draft.docker_hub_user_required",
-        )
-    return name
+    """A Docker Hub name that is allowed. Empty stays empty: whether it is needed
+    depends on the targets (the store checks that)."""
+    return _hub_user(value)
 
 
 def validate_draft(
