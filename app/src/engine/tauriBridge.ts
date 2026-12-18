@@ -203,3 +203,25 @@ export async function attachCloseGuard(
   }
   return unlisten;
 }
+
+export async function attachWindowFocusListener(
+  onFocused: () => void,
+  isCancelled: () => boolean
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  try {
+    const win = getCurrentWindow();
+    const unlisten = await win.onFocusChanged(({ payload: focused }) => {
+      if (focused) {
+        onFocused();
+      }
+    });
+    if (isCancelled()) {
+      unlisten();
+      return () => {};
+    }
+    return unlisten;
+  } catch {
+    return () => {};
+  }
+}

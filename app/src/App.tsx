@@ -5,6 +5,7 @@ import {
   type ClientErrorInfo,
 } from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
+import { isBlockedByDockerNotRunning } from "./engine/dockerPoll";
 import {
   RecipesModal,
   SaveRecipeModal,
@@ -32,6 +33,7 @@ import {
 } from "./engine/mockBridge";
 import {
   attachCloseGuard,
+  attachWindowFocusListener,
   initTauriBridge,
   isLiveTauriMode,
   isTauriRuntime,
@@ -184,6 +186,7 @@ export function App() {
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
+  const checkDraftInFlightRef = useRef(false);
   const langRef = useRef<Language>(lang);
   langRef.current = lang;
 
@@ -494,12 +497,15 @@ export function App() {
       setLiveReviewError(null);
       return;
     }
+    let cancelled = false;
     const timer = window.setTimeout(() => {
+      checkDraftInFlightRef.current = true;
       sendEngineRequest<ReviewResponse>("check_draft", {
         draft,
         target_dir: targetDir,
       })
         .then((res) => {
+          if (cancelled) return;
           if (res && Array.isArray(res.items)) {
             setLiveReview(res);
             setLiveReviewError(null);
@@ -507,14 +513,21 @@ export function App() {
           }
         })
         .catch((err) => {
+          if (cancelled) return;
           // Never keep stale review items from a previous project when check_draft errors
           setLiveReview(null);
           const bErr = err as BridgeError;
           setLiveReviewError(translateBridgeOrEngineError(bErr, lang));
           applyDockerFieldError(bErr);
+        })
+        .finally(() => {
+          checkDraftInFlightRef.current = false;
         });
     }, 260);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     liveTauri,
     engineStopped,
@@ -525,6 +538,80 @@ export function App() {
     lang,
     applyDockerFieldError,
   ]);
+
+  // Auto-recheck while blocked by docker_image.not_running: on window focus + every 3s
+  // Stops as soon as it no longer blocks, draft changes, or user leaves the review view.
+  const anyModalOpen =
+    settingsModalOpen ||
+    recipesModalOpen ||
+    connectModalOpen ||
+    saveRecipeModalOpen;
+  const dockerNotRunningBlocked =
+    !isDraftLocked && !anyModalOpen && isBlockedByDockerNotRunning(review);
+
+  useEffect(() => {
+    if (
+      !liveTauri ||
+      engineStopped ||
+      !dockerNotRunningBlocked ||
+      !draft.project_name.trim()
+    ) {
+      return;
+    }
+    let cancelled = false;
+
+    const recheck = () => {
+      if (cancelled || checkDraftInFlightRef.current || isRunningRef.current) {
+        return;
+      }
+      checkDraftInFlightRef.current = true;
+      sendEngineRequest<ReviewResponse>("check_draft", {
+        draft,
+        target_dir: targetDir,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          if (res && Array.isArray(res.items)) {
+            setLiveReview(res);
+            setLiveReviewError(null);
+            setDockerFieldErrors({});
+          }
+        })
+        .catch(() => {
+          // Keep current report on screen (no flicker) until next tick or user edit
+        })
+        .finally(() => {
+          checkDraftInFlightRef.current = false;
+        });
+    };
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        recheck();
+      }
+    }, 3000);
+
+    const onFocus = () => {
+      recheck();
+    };
+    window.addEventListener("focus", onFocus);
+
+    let cleanupTauriFocus: () => void = () => {};
+    void attachWindowFocusListener(onFocus, () => cancelled).then((fn) => {
+      if (cancelled) {
+        fn();
+        return;
+      }
+      cleanupTauriFocus = fn;
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      cleanupTauriFocus();
+    };
+  }, [liveTauri, engineStopped, dockerNotRunningBlocked, draft, targetDir]);
 
   const groupedPackages = useMemo(() => {
     const query = pkgSearch.trim().toLowerCase();

@@ -190,6 +190,64 @@ assert.ok(
   "ConnectChatModal must never use dangerouslySetInnerHTML"
 );
 
+// 9. Auto-recheck when blocked by docker_image.not_running (mock sequence: not_running -> ok, no overlap, no flicker)
+function isBlockedByDockerNotRunning(review) {
+  if (!review || review.can_generate) return false;
+  return review.items.some(
+    (item) =>
+      item.id === "docker_image" &&
+      item.status === "error" &&
+      item.key === "docker_image.not_running"
+  );
+}
+
+assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_not_running), true);
+assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_ok), false);
+assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_warning), false);
+assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_hub), false);
+
+{
+  const sequence = [
+    mocks.app.check_draft_docker_not_running,
+    mocks.app.check_draft_ok,
+  ];
+  let callCount = 0;
+  let inFlight = false;
+  let currentReport = sequence[0];
+  let resolveSecond;
+
+  const triggerCheck = () => {
+    if (!isBlockedByDockerNotRunning(currentReport) || inFlight) return false;
+    inFlight = true;
+    callCount += 1;
+    const idx = Math.min(callCount, sequence.length - 1);
+    new Promise((resolve) => {
+      resolveSecond = () => resolve(sequence[idx]);
+    }).then((nextReport) => {
+      currentReport = nextReport;
+      inFlight = false;
+    });
+    return true;
+  };
+
+  // First poll starts while blocked; old report remains visible (no flicker)
+  assert.equal(triggerCheck(), true);
+  assert.equal(callCount, 1);
+  assert.equal(currentReport.blocking_item, "docker_image");
+
+  // Overlapping tick while in-flight is skipped
+  assert.equal(triggerCheck(), false);
+  assert.equal(callCount, 1);
+
+  // Second call resolves to ok -> unblocks and stops further polling
+  resolveSecond();
+  await Promise.resolve();
+  assert.equal(currentReport.can_generate, true);
+  assert.equal(isBlockedByDockerNotRunning(currentReport), false);
+  assert.equal(triggerCheck(), false);
+  assert.equal(callCount, 1);
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running auto-recheck, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
 );
