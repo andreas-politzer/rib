@@ -171,6 +171,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
+| `reopen_draft` | Entwurf nach einem Fehler vor dem Anlegen des Projektordners wieder zum Bearbeiten öffnen. Nur wenn `failed_step` = `validate` oder `create_project`; es wurde nichts angelegt, ein neuer Lauf ist danach mit `generate` möglich. Antwort wie `get_draft`. Sonst `resume_not_possible` | `draft_id` |
 | `update_draft` | Entwurf nach einer Änderung in der App speichern. Ohne `draft_id` (und ohne `base_revision`) legt die Engine einen neuen Entwurf an (`source = "app"`, Revision 1) und antwortet mit `draft_id`, `revision`, `status` | `draft_id`, `base_revision`, `draft` |
 | `discard_draft` | Entwurf verwerfen | `draft_id` |
 | `derive_names` | Namen aus Abschnitt 4 | `project_name` |

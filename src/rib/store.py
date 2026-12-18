@@ -35,7 +35,7 @@ _DRAFT_ID = re.compile(r"^[A-Za-z0-9_-]{8,40}$")
 _ALLOWED_TRANSITIONS = {
     OPEN: {RUNNING, DISCARDED},
     RUNNING: {FAILED_RESUMABLE, COMPLETED},
-    FAILED_RESUMABLE: {RUNNING, DISCARDED},
+    FAILED_RESUMABLE: {RUNNING, OPEN, DISCARDED},
 }
 
 
@@ -264,6 +264,26 @@ class DraftStore:
             }
             self._write(record)
         return record
+
+    def reopen(self, draft_id: str) -> dict[str, Any]:
+        """failed_resumable -> open, only when the run stopped before the project folder
+        existed (step validate or create_project): nothing was created, so the inputs can
+        be changed and a new run started. Returns the draft like `get`."""
+        with self._locked():
+            record = self._read(draft_id)
+            run = record.get("run")
+            if not (
+                record["status"] == FAILED_RESUMABLE
+                and isinstance(run, dict)
+                and run.get("failed_step") in ("validate", "create_project")
+                and "create_project" not in run.get("done", [])
+            ):
+                raise RibError("resume_not_possible", text("error.resume_not_possible"))
+            record["status"] = OPEN
+            record["run"] = None
+            record["updated_at"] = _stamp(self._now())
+            self._write(record)
+            return self._view(record)
 
     def correct_image_push(
         self,

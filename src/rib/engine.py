@@ -117,6 +117,7 @@ class Engine:
             "list_clients": self._list_clients,
             "connect_client": self._connect_client,
             "disconnect_client": self._disconnect_client,
+            "reopen_draft": self._reopen_draft,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -239,6 +240,9 @@ class Engine:
 
     def _get_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         return self.store.get(self._field(message, "draft_id", str))
+
+    def _reopen_draft(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self.store.reopen(self._field(message, "draft_id", str))
 
     def _update_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         if "draft_id" not in message:  # a new draft made in the app

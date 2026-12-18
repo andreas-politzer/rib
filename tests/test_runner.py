@@ -596,3 +596,48 @@ def test_an_empty_hub_name_is_refused_when_docker_hub_is_chosen(engine, tools, r
     )
     assert bad[-1]["code"] == "invalid_draft"
     assert bad[-1]["details"]["field"] == "docker_hub_user"
+
+
+def test_a_draft_can_be_reopened_after_a_failure_before_the_folder_existed(
+    engine, tools, root, monkeypatch
+):
+    draft_id = open_draft(engine)
+
+    def broken(*args, **kwargs):
+        raise OSError("not a directory")
+
+    monkeypatch.setattr("rib.runner.create_project_dir", broken)
+    failed = result_of(run(engine, "generate", draft_id, root))
+    assert failed["failed_step"] == "create_project"
+    assert not (root / "mein-tool").exists()
+    monkeypatch.undo()
+
+    reopened = run(engine, "reopen_draft", draft_id, root, request_id="r2")[-1]
+    assert reopened["type"] == "result"
+    assert reopened["draft"]["project_name"]
+
+    again = result_of(
+        run(
+            engine,
+            "generate",
+            draft_id,
+            root,
+            request_id="g2",
+            target_dir=str(root / "anderer-ordner"),
+        )
+    )
+    assert again["final_state"] == "COMPLETED"
+
+
+def test_a_draft_cannot_be_reopened_once_the_project_exists(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    reply = run(engine, "reopen_draft", draft_id, root, request_id="r2")[-1]
+    assert reply["code"] == "resume_not_possible"
