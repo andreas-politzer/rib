@@ -6,7 +6,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.2.0, early and rough.** Tested on one Mac so far. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.2.1, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac and Linux builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -16,17 +16,25 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
 
-## Download (Apple Silicon Mac)
+## Download
 
-Get `Rib_0.2.0_aarch64.dmg` from the [Releases](../../releases) page, open it and drag Rib into your Applications folder. The engine is built in; you need no Python and no clone.
+Get the file for your system from the [Releases](../../releases) page. The engine is built in; you need no Python and no clone.
+
+| System | File |
+| --- | --- |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.2.1_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.2.1_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.2.1_amd64.deb` |
+| Linux, other distributions | `Rib_0.2.1_amd64.AppImage` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
-- The app is **not signed**. The first time, macOS says it cannot verify the developer: right-click Rib, choose **Open**, and confirm once.
-- Beta. Intel Macs, Windows and Linux are not covered yet; build from source (below) instead.
+- **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**. The first time, macOS says it cannot verify the developer: right-click Rib, choose **Open**, and confirm once.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.2.1_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.2.1_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- Beta. Windows is not covered yet; build from source (below) instead.
 
 ## Run from source
 
-Requirements: macOS, [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js and a Rust toolchain (Tauri).
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js and a Rust toolchain (Tauri).
 
 Clone this repository to `~/Developer/rib`. The app looks for the engine in exactly that folder (or in the folder named by the environment variable `RIB_REPO`).
 
@@ -85,7 +93,8 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 ## Good to know
 
 - **VS Code and VSCodium show a Welcome tab** in the window Rib opens. The first `Cmd+W` closes only that tab and the second closes the window, which can look like two windows. It is one window. To get rid of the tab, untick "Show welcome page on startup" on the Welcome page.
-- Rib opens your apps in a fixed order: Finder, editor, terminal last, so the terminal ends up in front. On a single screen the windows lie on top of each other; macOS decides where they go.
+- Rib opens your apps in a fixed order: file manager, editor, terminal last, so the terminal ends up in front. On a single screen the windows lie on top of each other; the system decides where they go.
+- **Terminal and editor are settings** (default `auto`: the first one that is installed). On a Mac that is Warp, then iTerm2, then Apple's Terminal; for the editor VSCodium, then VS Code, then Cursor. You can pick one in the settings. A program you picked but have not installed is not replaced; you get a warning.
 
 ## Safety rules
 
@@ -98,7 +107,8 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 
 - Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
 - Done: a downloadable app for Apple Silicon Macs with the engine built in; Docker build and push to ghcr.io and Docker Hub.
-- Next: builds for Windows, Linux and Intel Macs (GitHub Actions), signed releases, Node and React projects.
+- Done: builds for Intel Macs and Linux, made on GitHub (Actions) together with the Apple Silicon build.
+- Next: Windows, signed releases, Node and React projects.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 
