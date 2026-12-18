@@ -1,0 +1,69 @@
+name: Build app
+
+# Builds the downloadable Rib app on the system it is for (the engine is built with
+# PyInstaller and cannot be cross-compiled). Started by hand from the Actions tab or
+# with `gh workflow run build-app.yml`. Give a release tag to attach the result to
+# that release; leave it empty to only keep the file as a run artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the file to (for example v0.2.0). Empty = artifact only."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  macos-intel:
+    name: macOS Intel (x86_64)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Check contract files and types
+        working-directory: app
+        run: |
+          npm run check-sync
+          npm test
+          npx tsc --noEmit
+
+      - name: Build engine and app
+        working-directory: app
+        run: npm run build:app
+
+      - name: List result
+        run: ls -la app/src-tauri/target/release/bundle/dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rib-macos-intel
+          path: app/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: ${{ inputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ inputs.tag }}" app/src-tauri/target/release/bundle/dmg/*.dmg --clobber
