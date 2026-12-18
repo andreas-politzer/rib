@@ -32,7 +32,8 @@
       "../public/icons/icon-32.png",
       "../public/icons/icon-128.png",
       "../public/icons/icon-256.png",
-      "../public/icons/icon-512.png"
+      "../public/icons/icon-512.png",
+      "../public/icons/icon.ico"
     ]
   }
 }
