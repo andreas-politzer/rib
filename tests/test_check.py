@@ -319,3 +319,18 @@ def test_a_missing_parent_folder_is_reported_but_not_created(root):
     assert not (root / "neuer-ordner").exists()
     root.mkdir(exist_ok=True)
     assert check_target(str(root / "projekt"), root).creates_parent is False
+
+
+def test_a_path_through_a_file_is_blocked(root):
+    root.mkdir(exist_ok=True)
+    (root / "datei.txt").write_text("x", encoding="utf-8")
+    result = check_target(str(root / "datei.txt" / "projekt"), root)
+    assert result.state == "blocked"
+    assert result.reason == "parent_is_file"
+
+
+def test_a_too_long_name_is_blocked_not_a_crash(root):
+    root.mkdir(exist_ok=True)
+    result = check_target(str(root / ("x" * 300) / "projekt"), root)
+    assert result.state == "blocked"
+    assert result.reason == "name_too_long"

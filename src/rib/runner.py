@@ -64,6 +64,8 @@ OPEN_ORDER = ["docker", "finder", "editor", "warp"]
 _BLOCKING_CODES = {
     "target.exists": "target_exists",
     "target.outside_root": "target_outside_root",
+    "target.parent_is_file": "target_unusable",
+    "target.name_too_long": "target_unusable",
     "git.identity_missing": "git_identity_missing",
     "github.license_required": "license_required",
     "github.not_authenticated": "gh_not_authenticated",

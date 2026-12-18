@@ -42,6 +42,7 @@ def test_every_error_code_has_a_text():
         "revision_conflict",
         "target_exists",
         "target_outside_root",
+        "target_unusable",
         "git_identity_missing",
         "gh_not_authenticated",
         "docker_not_running",

@@ -174,7 +174,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `update_draft` | Entwurf nach einer Änderung in der App speichern. Ohne `draft_id` (und ohne `base_revision`) legt die Engine einen neuen Entwurf an (`source = "app"`, Revision 1) und antwortet mit `draft_id`, `revision`, `status` | `draft_id`, `base_revision`, `draft` |
 | `discard_draft` | Entwurf verwerfen | `draft_id` |
 | `derive_names` | Namen aus Abschnitt 4 | `project_name` |
-| `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel). Die Antwort hat zusätzlich `creates_parent` (`true`, wenn der Ordner über dem Ziel noch nicht existiert und beim Erzeugen angelegt wird; es wird nie vorher etwas angelegt). In `check_draft` steht dann der Schlüssel `target.free_new_parent` mit `path` und `parent` statt `target.free` (Status bleibt `ok`) |
+| `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel). Der Status kann auch `blocked` sein, dann nennt `reason` den Grund (`parent_is_file`, `name_too_long`); in `check_draft` stehen dann die Schlüssel `target.parent_is_file` / `target.name_too_long` (Status `error`), und `generate` bricht mit `target_unusable` ab. Die Antwort hat zusätzlich `reason` und `creates_parent` (`true`, wenn der Ordner über dem Ziel noch nicht existiert und beim Erzeugen angelegt wird; es wird nie vorher etwas angelegt). In `check_draft` steht dann der Schlüssel `target.free_new_parent` mit `path` und `parent` statt `target.free` (Status bleibt `ok`) |
 | `check_draft` | Daten der Bestätigungsseite | `draft`, `target_dir` |
 | `generate` | Erzeugung starten | `draft_id`, `target_dir` |
 | `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id`; optional `docker_hub_user` und `docker_push` (Liste `ghcr`/`dockerhub`, leer = nicht hochladen). Nur wenn der Lauf beim Hochladen des Images stehen geblieben ist (`failed_step` = `push_docker_image`, zum Beispiel nach `docker_push_denied`); die Engine prüft wie bei der Bestätigungsseite und übernimmt die Werte, bevor es weitergeht. Sonst `resume_not_possible`, bei falschen Werten `invalid_draft` (mit `details.field` und `reason_key`), und es ändert sich nichts |
@@ -317,6 +317,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `revision_conflict` | `base_revision` veraltet, `current_draft` liegt bei |
 | `target_exists` | Zielordner belegt, wird nie überschrieben |
 | `target_outside_root` | Zielpfad liegt außerhalb der Projektwurzel |
+| `target_unusable` | Zielpfad lässt sich nicht anlegen: ein Teil ist eine Datei (`parent_is_file`) oder ein Ordnername ist länger als 255 Zeichen (`name_too_long`) |
 | `git_identity_missing` | `user.name` oder `user.email` fehlt |
 | `gh_not_authenticated` | `gh` nicht angemeldet |
 | `docker_push_denied` | die Registry hat den Upload abgelehnt (Ausgabe enthält `denied`, `unauthorized`, `insufficient_scope` oder `authentication required`): Anmeldung (Docker Desktop oder `docker login`) oder Hub-Benutzername prüfen. Der Lauf bleibt fortsetzbar (`image_push_pending`), `details` wie bei `step_failed` |

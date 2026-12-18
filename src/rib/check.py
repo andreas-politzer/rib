@@ -18,7 +18,8 @@ from .messages import text
 from .names import Names, derive_names, hub_reference
 from .osenv import MACOS, app_labels
 
-TargetState = Literal["free", "exists", "outside_root"]
+MAX_NAME_BYTES = 255  # the longest name of one folder on the common file systems
+TargetState = Literal["free", "exists", "outside_root", "blocked"]
 
 
 class Environment(Protocol):
@@ -61,6 +62,8 @@ class TargetCheck:
     path: Path
     # The folder above the target does not exist yet: generating creates it.
     creates_parent: bool = False
+    # Only for "blocked": "parent_is_file" or "name_too_long".
+    reason: str | None = None
 
 
 def display_path(path: Path) -> str:
@@ -72,14 +75,25 @@ def display_path(path: Path) -> str:
 
 
 def check_target(target_dir: str, project_root: Path) -> TargetCheck:
-    """Say whether a target folder is free, taken or outside the project root. Never writes."""
+    """Say whether a target folder is free, taken, outside the project root or cannot be
+    used (a part of the path is a file, or a name is too long). Never writes."""
     raw = Path(target_dir).expanduser()
-    path = raw.resolve(strict=False)
-    root = project_root.expanduser().resolve(strict=False)
+    if any(len(part.encode("utf-8")) > MAX_NAME_BYTES for part in raw.parts):
+        return TargetCheck("blocked", raw, reason="name_too_long")
+    try:
+        path = raw.resolve(strict=False)
+        root = project_root.expanduser().resolve(strict=False)
+    except OSError:
+        return TargetCheck("blocked", raw, reason="name_too_long")
     if path == root or not path.is_relative_to(root):
         return TargetCheck("outside_root", path)
     if path.exists() or raw.is_symlink():
         return TargetCheck("exists", path)
+    nearest = path.parent
+    while not nearest.exists() and nearest != nearest.parent:
+        nearest = nearest.parent
+    if nearest.exists() and not nearest.is_dir():
+        return TargetCheck("blocked", path, reason="parent_is_file")
     return TargetCheck("free", path, creates_parent=not path.parent.exists())
 
 
@@ -108,6 +122,8 @@ def _target_item(target: TargetCheck) -> dict[str, Any]:
         return _item("target", "error", "target.outside_root", path=shown)
     if target.state == "exists":
         return _item("target", "error", "target.exists", path=shown)
+    if target.state == "blocked":
+        return _item("target", "error", f"target.{target.reason}", path=shown)
     if target.creates_parent:
         return _item(
             "target",

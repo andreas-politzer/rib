@@ -270,6 +270,7 @@ class Engine:
             "target_dir": display_path(result.path),
             "status": result.state,
             "creates_parent": result.creates_parent,
+            "reason": result.reason,
         }
 
     def _list_recipes(self, message: dict[str, Any]) -> dict[str, Any]:
