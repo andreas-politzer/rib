@@ -28,7 +28,7 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 | Linux, other distributions | `Rib_0.2.1_amd64.AppImage` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
-- **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**. The first time, macOS says it cannot verify the developer: right-click Rib, choose **Open**, and confirm once.
+- **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
 - **Linux:** install the `.deb` with `sudo apt install ./Rib_0.2.1_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.2.1_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - Beta. Windows is not covered yet; build from source (below) instead.
 
