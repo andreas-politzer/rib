@@ -120,11 +120,39 @@ def test_missing_program_is_reported(tmp_path):
     assert caught.value.code == "client_not_found"
 
 
-def test_gemini_cli_file_is_created_when_the_folder_exists(tmp_path):
+def test_gemini_cli_file_is_created_when_the_program_exists(tmp_path):
     (tmp_path / ".gemini").mkdir()
-    book(tmp_path).connect("gemini_cli")
+    book(tmp_path, which={"gemini": "/bin/gemini"}).connect("gemini_cli")
     data = json.loads((tmp_path / ".gemini" / "settings.json").read_text())
     assert data == {"mcpServers": {SERVER_NAME: ENTRY}}
+
+
+def test_the_gemini_folder_alone_does_not_count_as_installed(tmp_path):
+    (tmp_path / ".gemini").mkdir()
+    listing = book(tmp_path).listing()
+    gemini = next(c for c in listing["clients"] if c["id"] == "gemini_cli")
+    assert gemini["detected"] is False
+    with pytest.raises(RibError) as caught:
+        book(tmp_path).connect("gemini_cli")
+    assert caught.value.code == "client_not_found"
+    (tmp_path / ".gemini" / "settings.json").write_text("{}")
+    again = next(
+        c for c in book(tmp_path).listing()["clients"] if c["id"] == "gemini_cli"
+    )
+    assert again["detected"] is True
+
+
+def test_programs_are_found_even_with_a_short_path(tmp_path):
+    folder = tmp_path / ".local" / "bin"
+    folder.mkdir(parents=True)
+    program = folder / "rib-probe-program"
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    found = ClientBook(
+        FakeTools(), home=tmp_path, platform="darwin", environ={"PATH": "/usr/bin"}
+    )
+    assert found.which("rib-probe-program") == str(program)
+    assert found.which("no-such-program-xyz") is None
 
 
 def test_unknown_client_is_an_error(tmp_path):
@@ -196,7 +224,10 @@ def test_server_entry_variants(tmp_path):
 
 def test_engine_answers_the_three_requests(tmp_path):
     (tmp_path / ".gemini").mkdir()
-    engine = Engine(settings_path=tmp_path / "local.yaml", clients=book(tmp_path))
+    engine = Engine(
+        settings_path=tmp_path / "local.yaml",
+        clients=book(tmp_path, which={"gemini": "/bin/gemini"}),
+    )
 
     def ask(**message):
         return engine.handle({"v": 1, "id": "1", **message})[-1]

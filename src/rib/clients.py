@@ -20,6 +20,7 @@ from typing import Any
 
 from .errors import RibError
 from .messages import text
+from .system import EXTRA_PATH
 from .tools import Tools
 
 SERVER_NAME = "rib"
@@ -71,19 +72,32 @@ class ClientBook:
         home: Path | None = None,
         platform: str | None = None,
         environ: dict[str, str] | None = None,
-        which: Callable[[str], str | None] = shutil.which,
+        which: Callable[[str], str | None] | None = None,
         entry: dict[str, Any] | None = None,
     ) -> None:
         self.tools = tools
         self.home = home or Path.home()
         self.platform = platform or sys.platform
         self.environ = environ if environ is not None else dict(os.environ)
-        self.which = which
+        self.which = which or self._search
         self._entry = entry
 
     @property
     def entry(self) -> dict[str, Any]:
         return self._entry or server_entry(which=self.which)
+
+    def _search(self, name: str) -> str | None:
+        """Find a program like a terminal would. An app started from the Dock has a
+        short PATH, so Homebrew's and the usual user folders are added."""
+        extra = [
+            *EXTRA_PATH,
+            str(self.home / ".local" / "bin"),
+            str(self.home / ".claude" / "local"),
+            str(self.home / ".npm-global" / "bin"),
+        ]
+        path = [p for p in self.environ.get("PATH", "").split(os.pathsep) if p]
+        path += [p for p in extra if p not in path]
+        return shutil.which(name, path=os.pathsep.join(path))
 
     # --- where things live ---------------------------------------------------------
 
@@ -151,8 +165,10 @@ class ClientBook:
         path = self._config_path(spec.id)
         if path is None:
             return False
-        if spec.id == "gemini_cli" and self.which("gemini"):
-            return True
+        if spec.id == "gemini_cli":
+            # The folder `~/.gemini` also belongs to other Google tools, so it proves
+            # nothing. The program itself or an existing settings file does.
+            return self.which("gemini") is not None or path.is_file()
         return path.parent.is_dir()
 
     def listing(self) -> dict[str, Any]:

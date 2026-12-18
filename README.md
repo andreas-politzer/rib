@@ -51,22 +51,24 @@ uv run rib new examples/draft-local.json
 
 ## Connect a chat (MCP)
 
-Rib never connects to a model itself. Your chat client starts Rib's MCP server, which has exactly two tools: `get_template_options` (read only) and `open_project_draft`. There is no tool that creates a project.
+Rib never connects to a model itself. Your chat program starts Rib's MCP server, which has exactly two tools: `get_template_options` (read only) and `open_project_draft`. There is no tool that creates a project.
 
-For Claude Desktop, add this to `claude_desktop_config.json` (use your own absolute path):
+**In the app:** click **Connect chat**, pick your program and confirm. Rib adds one entry named `rib` to that program's settings, leaves everything else alone and keeps a backup copy next to the file. Supported: Claude Desktop, Claude Code and Gemini CLI. Quit and reopen the program afterwards (Claude Code: start a new session).
+
+**Other programs:** open **Other programs** in the same dialog and copy the snippet into your program's MCP settings. By hand it looks like this, with the full path to `uv` (programs with a window often do not see your shell's `PATH`):
 
 ```json
 {
   "mcpServers": {
     "rib": {
-      "command": "uv",
+      "command": "/full/path/to/uv",
       "args": ["run", "--directory", "/Users/YOU/Developer/rib", "rib", "mcp"]
     }
   }
 }
 ```
 
-Restart the client. Then ask for a project in plain words, for example: "I want to start a coding project with matplotlib. Set it up with Rib." The draft appears in the app's **Inbox**. You review it and decide.
+Then ask for a project in plain words, for example: "I want to start a coding project with matplotlib. Set it up with Rib." The draft appears in the app's **Inbox**. You review it and decide.
 
 ## Good to know
 
