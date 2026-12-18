@@ -1,2 +1,6 @@
-def main() -> None:
+{% if kind == "mcp_server" %}from .server import main
+
+__all__ = ["main"]
+{% else %}def main() -> None:
     print("Hello from {{ slug }}!")
+{% endif %}

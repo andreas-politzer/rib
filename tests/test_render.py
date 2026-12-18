@@ -182,3 +182,37 @@ def test_preview_tree_matches_what_is_created(tmp_path):
     # The engine writes the LICENSE text for licenses the template does not carry.
     assert collect(tree) == created | {"LICENSE"}
     assert tree["children"][0]["type"] == "dir"  # Folders come first.
+
+
+def test_an_mcp_server_project_has_a_server_a_start_test_and_the_how_to(tmp_path):
+    draft = make_draft(
+        template_options={"kind": "mcp_server", "agents_md": True, "dockerfile": True}
+    )
+    target = render(tmp_path, draft)
+    assert {
+        "src/mein_tool/server.py",
+        "src/mein_tool/__main__.py",
+        "tests/test_smoke.py",
+    } <= files_in(target)
+    assert (
+        "from .server import main" in (target / "src/mein_tool/__init__.py").read_text()
+    )
+    server = (target / "src/mein_tool/server.py").read_text()
+    assert "MCPServer" in server and "def ping" in server
+    assert "list_tools" in (target / "tests/test_smoke.py").read_text()
+    readme = (target / "README.md").read_text()
+    assert "claude mcp add mein-tool" in readme
+    assert "/path/to/mein-tool" in readme and str(tmp_path) not in readme
+    assert "uv run mein-tool" not in readme
+    assert (
+        "never print to standard output" in (target / "AGENTS.md").read_text().lower()
+    )
+
+
+def test_a_plain_app_has_none_of_the_mcp_files(tmp_path):
+    target = render(tmp_path, make_draft(template_options={"agents_md": True}))
+    names = files_in(target)
+    assert "src/mein_tool/server.py" not in names
+    assert "src/mein_tool/__main__.py" not in names
+    assert "claude mcp add" not in (target / "README.md").read_text()
+    assert "standard output" not in (target / "AGENTS.md").read_text()

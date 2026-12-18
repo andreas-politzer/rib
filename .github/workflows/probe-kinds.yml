@@ -1,0 +1,42 @@
+name: Probe kinds
+
+# Creates one real project of every kind (uv, git, PyPI) on all three systems and runs
+# the checks of the new project: pytest, ruff, ty. For the MCP server the test starts
+# the server and asks for its tools, so a changed `mcp` library shows up here.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/rib/template/**"
+      - "src/rib/catalog.json"
+      - "src/rib/draft.py"
+      - "tests/test_probe_real.py"
+      - ".github/workflows/probe-kinds.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Git identity for the first commit
+        run: |
+          git config --global user.name "Rib probe"
+          git config --global user.email "probe@example.invalid"
+
+      - name: Install
+        run: uv sync
+
+      - name: Create and check one project of every kind
+        env:
+          RIB_PROBE: "1"
+        run: uv run pytest tests/test_probe_real.py -v

@@ -1,6 +1,28 @@
-import {{ package }}
+{% if kind == "mcp_server" %}import asyncio
+import sys
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+async def _tool_names() -> list[str]:
+    params = StdioServerParameters(command=sys.executable, args=["-m", "{{ package }}"])
+    async with (
+        stdio_client(params) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        result = await session.list_tools()
+        return [tool.name for tool in result.tools]
+
+
+def test_server_starts_and_lists_its_tools() -> None:
+    names = asyncio.run(asyncio.wait_for(_tool_names(), timeout=30))
+    assert "ping" in names
+{% else %}import {{ package }}
 
 
 def test_main_runs(capsys) -> None:
     {{ package }}.main()
     assert "{{ slug }}" in capsys.readouterr().out
+{% endif %}

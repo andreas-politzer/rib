@@ -48,6 +48,7 @@ def copier_answers(
         "description": github.get("description") or "",
         "readme_intro": draft.get("readme_intro") or "",
         "python_version": options.get("python_version") or DEFAULT_PYTHON,
+        "kind": options.get("kind") or "app",
         "ci": bool(options.get("ci")),
         "dockerfile": bool(options.get("dockerfile")),
         "agents_md": bool(options.get("agents_md")),

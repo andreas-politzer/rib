@@ -1,0 +1,20 @@
+"""MCP server {{ slug }}.
+
+The client talks to this server over stdio. Standard output belongs to the protocol:
+never use print() here, it breaks the connection. Use the logging module instead,
+it writes to stderr.
+"""
+
+from mcp.server.mcpserver import MCPServer
+
+server = MCPServer("{{ slug }}")
+
+
+@server.tool()
+def ping() -> str:
+    """Return "pong". Replace this with your own tools."""
+    return "pong"
+
+
+def main() -> None:
+    server.run()

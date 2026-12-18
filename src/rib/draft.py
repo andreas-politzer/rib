@@ -42,7 +42,15 @@ TOP_LEVEL_FIELDS = frozenset(
 )
 # Only a person in the app may set these. A chat can suggest packages, never activate them.
 APP_ONLY_FIELDS = frozenset({"extra_packages"})
-TEMPLATE_FIELDS = frozenset({"python_version", "ci", "dockerfile", "agents_md"})
+TEMPLATE_FIELDS = frozenset({"python_version", "kind", "ci", "dockerfile", "agents_md"})
+# Kinds of project (docs/contract.md, section 1.4). The texts live in catalog.json; a
+# test keeps both in step. A kind may bring catalog packages that are always installed.
+KINDS = ("app", "mcp_server")
+DEFAULT_KIND = "app"
+KIND_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
+    "app": (),
+    "mcp_server": ("mcp",),
+}
 GITHUB_FIELDS = frozenset(
     {"create", "repo_name", "visibility", "license", "description", "push"}
 )
@@ -139,6 +147,12 @@ def _string_list(value: Any, field: str, max_items: int) -> list[str]:
     ]
 
 
+def _with_kind_packages(kind: str, chosen: list[str]) -> list[str]:
+    """The packages a kind always needs come first; nothing is listed twice."""
+    auto = KIND_AUTO_PACKAGES[kind]
+    return [*auto, *(item for item in chosen if item not in auto)]
+
+
 def _template_options(value: Any) -> dict[str, Any]:
     obj = _object(value, "template_options", TEMPLATE_FIELDS)
     version = obj.get("python_version")
@@ -150,8 +164,18 @@ def _template_options(value: Any) -> dict[str, Any]:
                 "template_options.python_version",
                 "must look like 3.12",
             )
+    kind = obj.get("kind")
+    if kind is None:
+        kind = DEFAULT_KIND
+    if kind not in KINDS:
+        _fail(
+            "invalid_draft",
+            "template_options.kind",
+            f"must be one of: {', '.join(KINDS)}",
+        )
     return {
         "python_version": version,
+        "kind": kind,
         "ci": _bool(obj, "ci", False, "template_options"),
         "dockerfile": _bool(obj, "dockerfile", False, "template_options"),
         "agents_md": _bool(obj, "agents_md", False, "template_options"),
@@ -374,8 +398,9 @@ def validate_draft(
         "project_name": project_name,
         "readme_intro": _text(draft.get("readme_intro", ""), "readme_intro", MAX_TEXT),
         "template_options": template_options,
-        "catalog_packages": _catalog_packages(
-            draft.get("catalog_packages"), catalog_ids
+        "catalog_packages": _with_kind_packages(
+            template_options["kind"],
+            _catalog_packages(draft.get("catalog_packages"), catalog_ids),
         ),
         "suggested_extra_packages": _extra_packages(
             draft.get("suggested_extra_packages")

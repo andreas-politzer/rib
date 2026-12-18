@@ -9,9 +9,35 @@ uv sync
 uv run pytest
 uv run ruff check .
 uv run ty check
-uv run {{ slug }}
+{% if kind != "mcp_server" %}uv run {{ slug }}
+{% endif %}```
+{% if kind == "mcp_server" %}
+## Use it as an MCP server
+
+The server talks over stdio. Standard output belongs to the protocol, so never use
+`print()` in your tools; use the `logging` module, which writes to stderr.
+
+Replace `/path/to/{{ slug }}` with the folder of this project.
+
+Claude Code:
+
+```bash
+claude mcp add {{ slug }} -- uv --directory /path/to/{{ slug }} run {{ slug }}
 ```
-{% if license != "none" %}
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "{{ slug }}": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/{{ slug }}", "run", "{{ slug }}"]
+    }
+  }
+}
+```
+{% endif %}{% if license != "none" %}
 ## License
 
 {{ license }}

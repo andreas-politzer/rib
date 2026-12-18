@@ -20,8 +20,12 @@ def save(engine, draft_id, name="Mein Standard", description="Meine Kombination.
 def test_listing_has_built_in_recipes_first(engine):
     reply = call(engine, "list_recipes")
     assert reply["ok"] is True
-    assert [r["built_in"] for r in reply["recipes"]] == [True, True]
-    assert {r["id"] for r in reply["recipes"]} == {"data-analysis", "web-api"}
+    assert [r["built_in"] for r in reply["recipes"]] == [True, True, True]
+    assert {r["id"] for r in reply["recipes"]} == {
+        "data-analysis",
+        "web-api",
+        "mcp-server",
+    }
     assert all(r["revision"] == "rev-1" for r in reply["recipes"])
     assert set(reply["recipes"][0]["name"]) == {"en", "de"}
 
@@ -114,7 +118,7 @@ def test_delete_removes_only_the_recipe_file(engine, tmp_path):
     other.write_text("keep me")
     assert call(engine, "delete_recipe", recipe_id="mein-standard")["ok"] is True
     assert not (folder / "mein-standard.json").exists() and other.exists()
-    assert len(call(engine, "list_recipes")["recipes"]) == 2
+    assert len(call(engine, "list_recipes")["recipes"]) == 3
 
 
 def test_built_in_and_unknown_recipes_cannot_be_changed(engine):
@@ -167,4 +171,4 @@ def test_the_real_environment_knows_the_revision_of_every_recipe(tmp_path):
     # A built-in recipe is as current as the template; without this every draft
     # based on one would show a false "old recipe" warning.
     assert env.preset_revision("web-api") == env.template_revision()
-    assert set(env.preset_ids) == {"data-analysis", "web-api"}
+    assert set(env.preset_ids) == {"data-analysis", "web-api", "mcp-server"}

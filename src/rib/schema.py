@@ -64,6 +64,15 @@ def draft_schema(
                         "enum": [*sorted(python_versions), None],
                         "default": None,
                     },
+                    "kind": {
+                        "description": (
+                            "Kind of project: 'app' (plain Python program) or "
+                            "'mcp_server' (an MCP server with an example tool and a "
+                            "start test; installs the 'mcp' package). Omit for 'app'."
+                        ),
+                        "enum": list(rules.KINDS),
+                        "default": rules.DEFAULT_KIND,
+                    },
                     "ci": {**boolean, "description": "GitHub Actions workflow."},
                     "dockerfile": {
                         **boolean,

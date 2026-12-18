@@ -41,6 +41,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | Feld | Typ | Standard |
 |---|---|---|
 | `python_version` | Text, aus der Liste der Engine | Standard der Vorlage |
+| `kind` | Text, ID aus `kinds` | `"app"` |
 | `ci` | Wahrheitswert | `false` |
 | `dockerfile` | Wahrheitswert | `false` |
 | `agents_md` | Wahrheitswert | `false` |
@@ -70,6 +71,15 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
 - Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, Pfade oder Befehle.
+
+### 1.4 Art des Projekts (`template_options.kind`)
+
+`kind` bestimmt, **welchen Code** die Vorlage erzeugt (ein Rezept setzt dagegen nur Pakete, Ordner und Optionen). Werte: `app` (einfaches Python-Programm, Standard) und `mcp_server` (MCP-Server mit einem Beispiel-Werkzeug `ping` und einem Test, der den Server startet und sein Werkzeug abfragt). Ein Rezept kann `kind` mitspeichern, es steht in `template_options`.
+
+- `get_options` und `get_template_options` liefern `kinds`: Liste von `{ id, label, detail, auto_packages }` (`label` und `detail` sind in `get_options` ein `LocalizedText`, im Chat nur Englisch). `get_options.defaults.kind` ist `"app"`. Die Oberfläche pflegt keine eigene Liste der Arten.
+- `auto_packages` sind Katalog-IDs, die die Art immer braucht (bei `mcp_server`: `["mcp"]`). Die Engine setzt sie bei der Prüfung an den **Anfang** von `catalog_packages` und lässt sie dort nie doppelt stehen. Die App kann sie in der Paketliste als "gehört zur Art" kennzeichnen und nicht abwählbar machen. Wechselt die Person zurück auf eine Art ohne dieses Paket, entfernt die App das Paket selbst wieder, die Engine tut es nicht.
+- Eine unbekannte Art ergibt `invalid_draft` (`details.field = "template_options.kind"`).
+- Der Probelauf steckt im Ablauf: `verify_project` führt `pytest` aus, und bei `mcp_server` startet dieser Test den Server wirklich. Ein Server, der nicht startet, lässt die Erzeugung mit `step_failed` (Schritt `verify_project`) scheitern.
 
 ## 2. Statusobjekte
 
@@ -118,6 +128,7 @@ Antwort:
 | `contract_version` | `"0.1"` |
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
+| `kinds` | Arten des Projekts: `id`, `label`, `detail`, `auto_packages` (Abschnitt 1.4) |
 | `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
 | `presets` | Rezepte: `id`, `name`, `description`, `settings` |
 | `always_included` | Liste der immer enthaltenen Bausteine mit je einem Satz Klartext |
@@ -166,7 +177,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 
 | `type` | Zweck | Wichtige Felder |
 |---|---|---|
-| `get_options` | Schema, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
+| `get_options` | Schema, `kinds`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |

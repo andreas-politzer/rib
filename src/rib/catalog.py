@@ -90,7 +90,9 @@ def options_for_app(
         "defaults": {
             "target_parent": settings["project_root"],
             "python_version": _default_python(settings["python_versions"]),
+            "kind": draft_rules.DEFAULT_KIND,
         },
+        "kinds": data["kinds"],
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,
         "catalog": data["catalog"],
@@ -117,6 +119,7 @@ def options_for_model(
     return {
         "python_versions": list(settings["python_versions"]),
         "python_default": data["defaults"]["python_version"],
+        "kinds": data["kinds"],
         "catalog": data["catalog"],
         "presets": data["presets"],
         "always_included": data["always_included"],

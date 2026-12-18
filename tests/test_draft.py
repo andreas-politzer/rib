@@ -26,6 +26,7 @@ def test_minimal_draft_gets_all_defaults():
         "readme_intro": "",
         "template_options": {
             "python_version": None,
+            "kind": "app",
             "ci": False,
             "dockerfile": False,
             "agents_md": False,
@@ -463,3 +464,30 @@ def test_error_carries_field_details():
     with pytest.raises(RibError) as error:
         validate_draft({"project_name": "Mein Tool", "folders": ["src"]})
     assert error.value.details["field"] == "folders"
+
+
+def test_kind_defaults_to_app_and_is_validated():
+    assert check({"project_name": "Mein Tool"})["template_options"]["kind"] == "app"
+    result = check(
+        {"project_name": "Mein Tool", "template_options": {"kind": "mcp_server"}}
+    )
+    assert result["template_options"]["kind"] == "mcp_server"
+    assert (
+        code_of({"project_name": "Mein Tool", "template_options": {"kind": "rocket"}})
+        == "invalid_draft"
+    )
+
+
+def test_a_kind_brings_its_packages_first_and_never_twice():
+    result = check(
+        {
+            "project_name": "Mein Tool",
+            "template_options": {"kind": "mcp_server"},
+            "catalog_packages": ["httpx", "mcp"],
+        }
+    )
+    assert result["catalog_packages"] == ["mcp", "httpx"]
+    again = check(result)
+    assert again["catalog_packages"] == ["mcp", "httpx"]
+    plain = check({"project_name": "Mein Tool", "catalog_packages": ["httpx"]})
+    assert plain["catalog_packages"] == ["httpx"]
