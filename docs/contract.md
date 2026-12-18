@@ -31,7 +31,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `github` | Objekt | ja | siehe unten | |
 | `docker_build` | Wahrheitswert | nein | `false` | baut das Image auf diesem Computer, nichts wird hochgeladen. Nur mit `template_options.dockerfile`. Wird von einem Push immer miterzwungen (die Engine liefert dann `true`) |
 | `docker_push` | Liste von Texten | nein | `[]` | Ziele fürs Hochladen: `ghcr` (GitHub-Registry, braucht `github.create`) und/oder `dockerhub`. Jedes höchstens einmal, die Engine liefert sie in der festen Reihenfolge `ghcr`, `dockerhub`. Braucht `template_options.dockerfile`. Der alte Wert `true` wird weiter angenommen und bedeutet `["ghcr"]`, `false` bedeutet `[]` |
-| `docker_hub_user` | Text | nein | `""` | Docker-Hub-Name, 4 bis 30 Kleinbuchstaben und Ziffern (Großbuchstaben macht die Engine klein). Pflicht, sobald `docker_push` `dockerhub` enthält. Der Hub braucht kein GitHub-Repository |
+| `docker_hub_user` | Text | nein | `""` | Docker-Hub-Benutzername (der Anmeldename, nicht der Image-Name), 4 bis 30 Kleinbuchstaben und Ziffern (Großbuchstaben macht die Engine klein). Pflicht, sobald `docker_push` `dockerhub` enthält. Der Hub braucht kein GitHub-Repository |
 | `apps_to_open` | Liste | nein | aus `local.yaml` | aus `warp`, `editor`, `finder`, `docker`. Die Engine öffnet sie immer in fester Reihenfolge (Docker, Finder, Editor, Warp), unabhängig von der Reihenfolge im Entwurf, damit das Terminal zuletzt kommt und vorn liegt |
 
 ### 1.1 Unterobjekte
