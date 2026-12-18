@@ -150,6 +150,25 @@ export function checkMockTarget(
     return {
       target_dir: normTarget,
       status: "outside_root",
+      reason: null,
+      creates_parent: false,
+    };
+  }
+
+  const segments = normTarget.split(/[\\/]+/).filter(Boolean);
+  if (segments.some((seg) => seg === "datei.txt")) {
+    return {
+      target_dir: normTarget,
+      status: "blocked",
+      reason: "parent_is_file",
+      creates_parent: false,
+    };
+  }
+  if (segments.some((seg) => seg.length > 255)) {
+    return {
+      target_dir: normTarget,
+      status: "blocked",
+      reason: "name_too_long",
       creates_parent: false,
     };
   }
@@ -157,6 +176,7 @@ export function checkMockTarget(
   return {
     target_dir: normTarget,
     status: "free",
+    reason: null,
     creates_parent: parent !== normRoot,
   };
 }
@@ -181,6 +201,33 @@ export function getMockCheckDraft(scenario: MockScenario): ReviewResponse {
     return structuredClone(
       appMocks.check_draft_docker_not_running as unknown as ReviewResponse
     );
+  }
+  if (
+    scenario === "target_parent_is_file" ||
+    scenario === "target_name_too_long"
+  ) {
+    const base = structuredClone(
+      appMocks.check_draft_ok as unknown as ReviewResponse
+    );
+    const isFile = scenario === "target_parent_is_file";
+    const samplePath = isFile
+      ? "~/Developer/datei.txt/mein-tool"
+      : `~/Developer/${"a".repeat(260)}/mein-tool`;
+    const key = isFile ? "target.parent_is_file" : "target.name_too_long";
+    base.can_generate = false;
+    base.blocking_item = "target";
+    base.items = base.items.map((item) =>
+      item.id === "target"
+        ? {
+            ...item,
+            status: "error",
+            key,
+            params: { path: samplePath },
+            detail: samplePath,
+          }
+        : item
+    );
+    return base;
   }
   return structuredClone(appMocks.check_draft_ok as unknown as ReviewResponse);
 }
@@ -512,9 +559,123 @@ export async function runMockGenerate(
     };
   }
 
+  if (mode === "create_project_failed") {
+    const failedCreateEvents: RunEvent[] = [
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        steps: [
+          { step: "validate", status: "pending" },
+          { step: "create_project", status: "pending" },
+          { step: "install_packages", status: "pending" },
+          { step: "verify_project", status: "pending" },
+          { step: "init_git", status: "pending" },
+          { step: "create_github_repo", status: "skipped" },
+          { step: "push_initial_commit", status: "skipped" },
+          { step: "build_docker_image", status: "skipped" },
+          { step: "push_docker_image", status: "skipped" },
+          { step: "open_apps", status: "pending" },
+        ],
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "validate",
+        state: "VALIDATED",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "validate",
+        state: "VALIDATED",
+        status: "done",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "create_project",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "create_project",
+        stream: "stderr",
+        text: "Target folder cannot be created before template copy.",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "create_project",
+        status: "failed",
+      },
+    ];
+    for (const ev of failedCreateEvents) {
+      onEvent(ev);
+      await delay(180);
+    }
+    return {
+      ok: false,
+      final_state: "failed",
+      project_path: "~/Developer/mein-tool",
+      repo_url: null,
+      image_ref: null,
+      image_refs: [],
+      local_image: null,
+      failed_step: "create_project",
+      can_resume: true,
+      warnings: [],
+      error: {
+        code: "target_unusable",
+        message:
+          "The target folder cannot be created (a part of the path is a file, or a name is too long).",
+        details: {
+          step: "create_project",
+          exit_code: 1,
+          output: ["Target folder cannot be created before template copy."],
+        },
+      },
+    };
+  }
+
   return structuredClone(
     appMocks.generate_result_success as unknown as RunResult
   );
+}
+
+export function reopenMockDraft(
+  draftId: string | null,
+  currentDraft: Draft,
+  currentRevision: number,
+  prevResult: RunResult | null
+): LoadedDraft {
+  if (
+    !prevResult ||
+    prevResult.ok ||
+    (prevResult.failed_step !== "validate" &&
+      prevResult.failed_step !== "create_project")
+  ) {
+    throw {
+      code: "resume_not_possible",
+      message: "Nothing to resume.",
+      details: {},
+    };
+  }
+  return {
+    draft_id: draftId ?? "mock-reopened-1",
+    revision: Math.max(1, currentRevision + 1),
+    status: "open",
+    source: "app",
+    changed_fields: [],
+    draft: structuredClone(currentDraft),
+  };
 }
 
 export async function runMockResume(

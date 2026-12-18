@@ -27,6 +27,7 @@ interface ConsoleDrawerProps {
   onDismissStartError: () => void;
   onResume: () => void;
   onResumeWithDockerHub?: () => void;
+  onReopenDraft?: () => void;
   onOpenSaveRecipe: () => void;
   onReset: () => void;
   onBackToReview: () => void;
@@ -65,6 +66,7 @@ export function ConsoleDrawer({
   onDismissStartError,
   onResume,
   onResumeWithDockerHub,
+  onReopenDraft,
   onOpenSaveRecipe,
   onReset,
   onBackToReview,
@@ -406,10 +408,28 @@ export function ConsoleDrawer({
                     </>
                   ) : (
                     <>
+                      {result.can_resume &&
+                        (result.failed_step === "create_project" ||
+                          result.failed_step === "validate") &&
+                        onReopenDraft && (
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            onClick={onReopenDraft}
+                          >
+                            {getUiText("run.backToInputsBtn", lang)}
+                          </button>
+                        )}
                       {result.can_resume && result.failed_step && (
                         <button
                           type="button"
-                          className="btn-primary btn-sm"
+                          className={
+                            (result.failed_step === "create_project" ||
+                              result.failed_step === "validate") &&
+                            onReopenDraft
+                              ? "btn-secondary btn-sm"
+                              : "btn-primary btn-sm"
+                          }
                           onClick={
                             showDockerHubResumeField && onResumeWithDockerHub
                               ? onResumeWithDockerHub

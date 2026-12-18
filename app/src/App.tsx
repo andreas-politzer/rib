@@ -27,6 +27,7 @@ import {
   getMockOptions,
   getMockSettings,
   normalizeDraftDockerFields,
+  reopenMockDraft,
   runMockGenerate,
   runMockResume,
   saveMockRecipe,
@@ -71,6 +72,7 @@ import type {
   RunEvent,
   RunResult,
   StepItem,
+  TargetBlockedReason,
 } from "./types/contract";
 
 type ConfigTab = "project" | "blocks" | "publish";
@@ -1284,6 +1286,69 @@ export function App() {
     }
   }
 
+  async function handleReopenDraft() {
+    if (isRunning) return;
+    setStartError(null);
+    setResumeHubError(null);
+
+    try {
+      const reopened: LoadedDraft =
+        liveTauri && activeDraftId
+          ? await sendEngineRequest<LoadedDraft>("reopen_draft", {
+              draft_id: activeDraftId,
+            })
+          : reopenMockDraft(activeDraftId, draft, activeRevision, runResult);
+
+      const defaultPy = options.defaults.python_version;
+      const loadedPy = reopened.draft.template_options?.python_version;
+
+      setActiveDraftId(reopened.draft_id);
+      setActiveRevision(reopened.revision);
+      setChangedFields(reopened.changed_fields ?? []);
+      setDraft(
+        normalizeDraftDockerFields({
+          ...reopened.draft,
+          template_options: {
+            ...reopened.draft.template_options,
+            python_version:
+              typeof loadedPy === "string" && loadedPy.trim().length > 0
+                ? loadedPy
+                : defaultPy,
+          },
+          extra_packages: Array.isArray(reopened.draft.extra_packages)
+            ? reopened.draft.extra_packages
+            : [],
+          apps_to_open: Array.isArray(reopened.draft.apps_to_open)
+            ? reopened.draft.apps_to_open.filter((a) => a !== "docker")
+            : [],
+        })
+      );
+      setRunResult(null);
+      setResumeHubUser("");
+      setResumeHubError(null);
+      setExtraPkgError(null);
+      setDockerFieldErrors({});
+      setConflictNotice(null);
+      setConsoleExpanded(false);
+      setReviewRefreshNonce((n) => n + 1);
+    } catch (err) {
+      const bErr = err as BridgeError;
+      const translated = translateBridgeOrEngineError(bErr, lang);
+      const detailStr = formatErrorDetails(bErr.details);
+      const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;
+      setStartError(fullErr);
+      setConsoleLines((prev) => [
+        ...prev,
+        {
+          id: `err-${prev.length}`,
+          step: "rib",
+          stream: "error",
+          text: fullErr,
+        },
+      ]);
+    }
+  }
+
   async function handleSaveSettings(next: AppSettings) {
     const cleaned: AppSettings = {
       ...next,
@@ -1394,6 +1459,17 @@ export function App() {
   const dockerfileEnabled = draft.template_options.dockerfile;
   const ghcrPushAllowed = dockerfileEnabled && draft.github.create;
   const dockerBuildLockedByPush = draft.docker_push.length > 0;
+  const blockedTargetReason: TargetBlockedReason | null = (() => {
+    if (targetCheck?.status === "blocked" && targetCheck.reason) {
+      return targetCheck.reason;
+    }
+    const targetItem = review?.items.find((i) => i.id === "target");
+    if (targetItem?.key === "target.parent_is_file") return "parent_is_file";
+    if (targetItem?.key === "target.name_too_long") return "name_too_long";
+    return null;
+  })();
+  const isTargetOutsideRoot =
+    isOutsideRoot || targetCheck?.status === "outside_root";
   const showDockerHubResumeField = Boolean(
     runResult &&
       !runResult.ok &&
@@ -1589,6 +1665,12 @@ export function App() {
                   <option value="docker_not_running">
                     {getUiText("header.scenario.docker_not_running", lang)}
                   </option>
+                  <option value="target_parent_is_file">
+                    {getUiText("header.scenario.target_parent_is_file", lang)}
+                  </option>
+                  <option value="target_name_too_long">
+                    {getUiText("header.scenario.target_name_too_long", lang)}
+                  </option>
                 </select>
               </label>
               <label className="mock-control-item">
@@ -1611,6 +1693,9 @@ export function App() {
                   </option>
                   <option value="docker_push_denied">
                     {getUiText("header.runOutcome.docker_push_denied", lang)}
+                  </option>
+                  <option value="create_project_failed">
+                    {getUiText("header.runOutcome.create_project_failed", lang)}
                   </option>
                 </select>
               </label>
@@ -1813,7 +1898,7 @@ export function App() {
                     <input
                       type="text"
                       className={`input mono-inline ${
-                        isOutsideRoot || targetCheck?.status === "outside_root"
+                        isTargetOutsideRoot || blockedTargetReason
                           ? "is-input-error"
                           : ""
                       }`}
@@ -1851,8 +1936,7 @@ export function App() {
                       {getUiText("sec1.chooseFolder", lang)}
                     </button>
                   </div>
-                  {(isOutsideRoot ||
-                    targetCheck?.status === "outside_root") && (
+                  {isTargetOutsideRoot && (
                     <div className="outside-root-error" role="alert">
                       <div className="outside-root-text">
                         <span>
@@ -1887,6 +1971,15 @@ export function App() {
                       </div>
                     </div>
                   )}
+                  {!isTargetOutsideRoot && blockedTargetReason && (
+                    <div className="outside-root-error" role="alert">
+                      {tEngine(
+                        `target.${blockedTargetReason}`,
+                        { path: targetDir },
+                        lang
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="derived-strip">
@@ -1908,7 +2001,8 @@ export function App() {
                     </span>{" "}
                     <span className="mono-inline">{targetDir}</span>
                   </span>
-                  {!isOutsideRoot &&
+                  {!isTargetOutsideRoot &&
+                    !blockedTargetReason &&
                     (targetCheck?.creates_parent ||
                       review?.items.some(
                         (i) =>
@@ -2662,6 +2756,7 @@ export function App() {
           lang={lang}
           isLocked={isDraftLocked}
           isCompleted={runResult?.ok === true}
+          forceBlocked={Boolean(blockedTargetReason) || isTargetOutsideRoot}
           onRemoveFolder={handleRemoveFolder}
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
@@ -2688,6 +2783,7 @@ export function App() {
         onDismissStartError={() => setStartError(null)}
         onResume={() => void handleResume()}
         onResumeWithDockerHub={() => void handleResume(resumeHubUser)}
+        onReopenDraft={() => void handleReopenDraft()}
         onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
         onReset={handleStartFresh}
         onBackToReview={handleBackToReview}

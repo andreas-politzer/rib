@@ -10,6 +10,7 @@ interface ReviewPanelProps {
   lang: Language;
   isLocked: boolean;
   isCompleted?: boolean;
+  forceBlocked?: boolean;
   onRemoveFolder: (folder: string) => void;
   onGenerate: () => void;
   onBackToReview: () => void;
@@ -21,6 +22,7 @@ export function ReviewPanel({
   lang,
   isLocked,
   isCompleted = false,
+  forceBlocked = false,
   onRemoveFolder,
   onGenerate,
   onBackToReview,
@@ -212,7 +214,7 @@ export function ReviewPanel({
           <button
             type="button"
             className="btn-primary generate-btn"
-            disabled={!review || !review.can_generate}
+            disabled={!review || !review.can_generate || forceBlocked}
             onClick={onGenerate}
           >
             {getUiText("review.generateBtn", lang)}

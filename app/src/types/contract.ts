@@ -130,9 +130,12 @@ export interface FileTreeNode {
   children?: FileTreeNode[];
 }
 
+export type TargetBlockedReason = "parent_is_file" | "name_too_long";
+
 export interface CheckTargetResponse {
   target_dir: string;
-  status: "free" | "exists" | "outside_root";
+  status: "free" | "exists" | "outside_root" | "blocked";
+  reason?: TargetBlockedReason | null;
   creates_parent?: boolean;
 }
 
@@ -210,12 +213,15 @@ export type MockScenario =
   | "warning"
   | "error"
   | "docker_hub"
-  | "docker_not_running";
+  | "docker_not_running"
+  | "target_parent_is_file"
+  | "target_name_too_long";
 export type MockRunMode =
   | "success"
   | "docker"
   | "partial_failure"
-  | "docker_push_denied";
+  | "docker_push_denied"
+  | "create_project_failed";
 
 export interface ResumeDockerOverrides {
   docker_hub_user?: string;

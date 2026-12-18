@@ -127,6 +127,9 @@ assert.ok(revConflict.error.current_draft?.project_name);
 for (const key of [
   "packages.count_extra",
   "target.free_new_parent",
+  "target.parent_is_file",
+  "target.name_too_long",
+  "error.target_unusable",
   "error.docker_not_running",
   "error.docker_push_denied",
   "docker_image.local",
@@ -269,11 +272,15 @@ const uiStringsSrc = readFileSync(
 for (const key of [
   "run.elapsed",
   "run.quietHint",
+  "run.backToInputsBtn",
   "header.runOutcome.docker_push_denied",
+  "header.runOutcome.create_project_failed",
   "sec1.parentDirHint",
   "sec1.newFolderBadge",
   "sec1.outsideRootQuestion",
   "sec1.useAsProjectRoot",
+  "header.scenario.target_parent_is_file",
+  "header.scenario.target_name_too_long",
 ]) {
   const occurrences = uiStringsSrc.split(`"${key}"`).length - 1;
   assert.equal(
