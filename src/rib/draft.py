@@ -34,7 +34,9 @@ TOP_LEVEL_FIELDS = frozenset(
         "extra_packages",
         "folders",
         "github",
+        "docker_build",
         "docker_push",
+        "docker_hub_user",
         "apps_to_open",
     }
 )
@@ -47,6 +49,7 @@ GITHUB_FIELDS = frozenset(
 VISIBILITIES = ("private", "public")
 LICENSES = ("MIT", "Apache-2.0", "GPL-3.0", "none")
 APPS = ("warp", "editor", "finder", "docker")
+DOCKER_TARGETS = ("ghcr", "dockerhub")
 FORBIDDEN_FOLDER_ROOTS = frozenset({".git", ".github", ".venv", "src", "tests"})
 
 _SECRET_PATTERNS = (
@@ -68,6 +71,7 @@ _FOLDER_SEGMENT = re.compile(r"^[a-z0-9_-]+$")
 _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
 _EXTRA_PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$")
 _REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+_HUB_NAME = re.compile(r"^[a-z0-9]{4,30}$")
 
 
 def _fail(code: str, field: str, reason: str) -> NoReturn:
@@ -245,6 +249,35 @@ def _apps(value: Any) -> list[str] | None:
     return apps
 
 
+def _docker_push(value: Any) -> list[str]:
+    """The old `true` still means ghcr.io. The result is a list in fixed order."""
+    if value is None or value is False:
+        return []
+    if value is True:
+        return ["ghcr"]
+    targets = _string_list(value, "docker_push", len(DOCKER_TARGETS))
+    if any(t not in DOCKER_TARGETS for t in targets) or len(set(targets)) != len(
+        targets
+    ):
+        _fail(
+            "invalid_draft",
+            "docker_push",
+            f"only {', '.join(DOCKER_TARGETS)}, each once",
+        )
+    return [target for target in DOCKER_TARGETS if target in targets]
+
+
+def _hub_user(value: Any) -> str:
+    name = _text(value, "docker_hub_user", MAX_ITEM_TEXT).strip().lower()
+    if name and not _HUB_NAME.match(name):
+        _fail(
+            "invalid_draft",
+            "docker_hub_user",
+            "must be 4 to 30 lowercase letters and digits",
+        )
+    return name
+
+
 def validate_draft(
     draft: Any,
     *,
@@ -283,14 +316,25 @@ def validate_draft(
 
     github = _github(draft.get("github"), names.repo)
     template_options = _template_options(draft.get("template_options"))
-    docker_push = draft.get("docker_push", False)
-    if not isinstance(docker_push, bool):
-        _fail("invalid_draft", "docker_push", "must be true or false")
-    if docker_push and not (template_options["dockerfile"] and github["create"]):
+    docker_push = _docker_push(draft.get("docker_push", False))
+    docker_build = draft.get("docker_build", False)
+    if not isinstance(docker_build, bool):
+        _fail("invalid_draft", "docker_build", "must be true or false")
+    docker_build = docker_build or bool(docker_push)
+    docker_hub_user = _hub_user(draft.get("docker_hub_user", ""))
+    if docker_build and not template_options["dockerfile"]:
         _fail(
             "invalid_draft",
-            "docker_push",
-            "needs template_options.dockerfile and github.create",
+            "docker_push" if docker_push else "docker_build",
+            "needs template_options.dockerfile",
+        )
+    if "ghcr" in docker_push and not github["create"]:
+        _fail("invalid_draft", "docker_push", "ghcr needs github.create")
+    if "dockerhub" in docker_push and not docker_hub_user:
+        _fail(
+            "invalid_draft",
+            "docker_hub_user",
+            "is required to push to Docker Hub",
         )
 
     return {
@@ -310,6 +354,8 @@ def validate_draft(
         ),
         "folders": _folders(draft.get("folders")),
         "github": github,
+        "docker_build": docker_build,
         "docker_push": docker_push,
+        "docker_hub_user": docker_hub_user,
         "apps_to_open": _apps(draft.get("apps_to_open")),
     }

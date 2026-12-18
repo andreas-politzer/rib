@@ -142,7 +142,9 @@ def test_schema_defaults_match_the_normalised_draft():
         "catalog_packages",
         "suggested_extra_packages",
         "folders",
+        "docker_build",
         "docker_push",
+        "docker_hub_user",
         "apps_to_open",
     ):
         assert props[field]["default"] == normalised[field], field

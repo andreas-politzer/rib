@@ -212,10 +212,18 @@ def _github_item(
     return _item("github", "ok", key, {"highlight": public}, repo=github["repo_name"])
 
 
-def _docker_item(env: Environment) -> dict[str, Any]:
+_DOCKER_TARGET_KEYS = {
+    ("ghcr",): "docker_image.ghcr",
+    ("dockerhub",): "docker_image.dockerhub",
+    ("ghcr", "dockerhub"): "docker_image.both",
+}
+
+
+def _docker_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     if not env.docker_running():
         return _item("docker_image", "error", "docker_image.not_running")
-    return _item("docker_image", "ok", "docker_image.ok")
+    key = _DOCKER_TARGET_KEYS.get(tuple(draft["docker_push"]), "docker_image.local")
+    return _item("docker_image", "ok", key)
 
 
 def _apps_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
@@ -274,8 +282,8 @@ def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, 
         _git_item(env),
         _github_item(draft, env, license_missing),
     ]
-    if draft["docker_push"]:
-        items.append(_docker_item(env))
+    if draft["docker_build"] or draft["docker_push"]:
+        items.append(_docker_item(draft, env))
     items.append(_apps_item(draft, env))
 
     blocking = next((item for item in items if item["status"] == "error"), None)

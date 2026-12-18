@@ -16,7 +16,13 @@ PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 def test_review_items_use_known_keys_and_params():
     en = catalog()["en"]
-    for name in ("check_draft_ok", "check_draft_warning", "check_draft_error"):
+    for name in (
+        "check_draft_ok",
+        "check_draft_warning",
+        "check_draft_error",
+        "check_draft_docker_hub",
+        "check_draft_docker_not_running",
+    ):
         page = MOCK["app"][name]
         assert "blocking_item" in page
         for item in page["items"]:
@@ -28,7 +34,13 @@ def test_review_items_use_known_keys_and_params():
 
 
 def test_blocking_item_points_to_a_red_item():
-    for name in ("check_draft_ok", "check_draft_warning", "check_draft_error"):
+    for name in (
+        "check_draft_ok",
+        "check_draft_warning",
+        "check_draft_error",
+        "check_draft_docker_hub",
+        "check_draft_docker_not_running",
+    ):
         page = MOCK["app"][name]
         red = [item["id"] for item in page["items"] if item["status"] == "error"]
         assert page["blocking_item"] == (red[0] if red else None)

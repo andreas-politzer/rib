@@ -38,6 +38,7 @@ STEPS = (
     "init_git",
     "create_github_repo",
     "push_initial_commit",
+    "build_docker_image",
     "push_docker_image",
     "open_apps",
 )
@@ -49,6 +50,7 @@ STEP_STATES = {
     "init_git": "GIT_COMMITTED",
     "create_github_repo": "GITHUB_CREATED",
     "push_initial_commit": "GIT_PUSHED",
+    "build_docker_image": "IMAGE_BUILT",
     "push_docker_image": "IMAGE_PUSHED",
     "open_apps": None,
 }
@@ -91,6 +93,7 @@ def planned_steps(draft: Mapping[str, Any], default_apps: list[str]) -> list[str
     wanted = {
         "create_github_repo": bool(github["create"]),
         "push_initial_commit": bool(github["create"] and github["push"]),
+        "build_docker_image": bool(draft.get("docker_build") or draft["docker_push"]),
         "push_docker_image": bool(draft["docker_push"]),
         "open_apps": bool(default_apps if apps is None else apps),
     }
@@ -104,6 +107,11 @@ def image_reference(repo_url: str, slug: str) -> str | None:
         return None
     owner, repo = match.groups()
     return f"ghcr.io/{owner.lower()}/{repo.lower() or slug}:latest"
+
+
+def hub_reference(hub_user: str, slug: str) -> str:
+    """`apolitzerdev` and `mein-tool` become `apolitzerdev/mein-tool:latest`."""
+    return f"{hub_user}/{slug}:latest"
 
 
 class Runner:
@@ -222,6 +230,8 @@ class Runner:
             "project_path": display_path(Path(run["target_dir"])),
             "repo_url": run["repo_url"],
             "image_ref": run["image_ref"],
+            "image_refs": list(run.get("image_refs", [])),
+            "local_image": run.get("local_image"),
             "failed_step": run["failed_step"],
             "can_resume": not ok,
             "warnings": list(self.warnings),
@@ -424,23 +434,41 @@ class Runner:
             timeout=300,
         )
 
+    def _step_build_docker_image(
+        self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
+    ) -> None:
+        self._must(
+            "build_docker_image",
+            ["docker", "build", "-t", names.slug, "."],
+            target,
+            timeout=1800,
+        )
+        run["local_image"] = f"{names.slug}:latest"
+
     def _step_push_docker_image(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
-        reference = image_reference(run["repo_url"] or "", names.slug)
-        if reference is None:
-            raise RibError(
-                "step_failed",
-                text("error.step_failed"),
-                {"step": "push_docker_image", "reason": "no repository address"},
-            )
         step = "push_docker_image"
-        self._must(
-            step, ["docker", "build", "-t", names.slug, "."], target, timeout=1800
-        )
-        self._must(step, ["docker", "tag", names.slug, reference], target, timeout=60)
-        self._must(step, ["docker", "push", reference], target, timeout=1800)
-        run["image_ref"] = reference
+        references: list[str] = []
+        for registry in draft["docker_push"]:
+            if registry == "ghcr":
+                reference = image_reference(run["repo_url"] or "", names.slug)
+                if reference is None:
+                    raise RibError(
+                        "step_failed",
+                        text("error.step_failed"),
+                        {"step": step, "reason": "no repository address"},
+                    )
+            else:
+                reference = hub_reference(draft["docker_hub_user"], names.slug)
+            references.append(reference)
+        for reference in references:
+            self._must(
+                step, ["docker", "tag", names.slug, reference], target, timeout=60
+            )
+            self._must(step, ["docker", "push", reference], target, timeout=1800)
+        run["image_refs"] = references
+        run["image_ref"] = references[0]
 
     def _step_open_apps(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]

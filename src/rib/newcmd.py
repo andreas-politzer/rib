@@ -133,8 +133,10 @@ def _report(reply: dict[str, Any], draft_id: str, out: TextIO) -> int:
     print(f"Project: {reply['project_path']}", file=out)
     if reply["repo_url"]:
         print(f"Repository: {reply['repo_url']}", file=out)
-    if reply["image_ref"]:
-        print(f"Image: {reply['image_ref']}", file=out)
+    if reply.get("local_image"):
+        print(f"Local image: {reply['local_image']}", file=out)
+    for reference in reply.get("image_refs", []):
+        print(f"Image: {reference}", file=out)
     for warning in reply["warnings"]:
         print(f"Warning: {warning}", file=out)
     if reply["ok"]:

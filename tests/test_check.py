@@ -196,6 +196,27 @@ def test_docker_item_only_with_docker_push(env, root):
     }
     pushed = check_draft(draft, str(root / "mein-tool"), env)
     assert items_by_id(pushed)["docker_image"]["status"] == "ok"
+    assert items_by_id(pushed)["docker_image"]["key"] == "docker_image.ghcr"
+
+
+def test_docker_item_names_the_targets(env, root):
+    base = {"project_name": "Mein Tool", "template_options": {"dockerfile": True}}
+    wanted = {
+        "docker_image.local": {"docker_build": True},
+        "docker_image.dockerhub": {
+            "docker_push": ["dockerhub"],
+            "docker_hub_user": "hub4name",
+        },
+        "docker_image.both": {
+            "docker_push": ["ghcr", "dockerhub"],
+            "docker_hub_user": "hub4name",
+            "github": {"create": True},
+        },
+    }
+    for key, extra in wanted.items():
+        result = check_draft({**base, **extra}, str(root / "mein-tool"), env)
+        item = items_by_id(result)["docker_image"]
+        assert item["status"] == "ok" and item["key"] == key, key
 
 
 def test_docker_not_running_is_a_red_item_only_when_an_image_is_wanted(env, root):

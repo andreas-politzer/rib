@@ -34,7 +34,9 @@ def test_minimal_draft_gets_all_defaults():
         "extra_packages": [],
         "folders": [],
         "github": {"create": False},
-        "docker_push": False,
+        "docker_build": False,
+        "docker_push": [],
+        "docker_hub_user": "",
         "apps_to_open": None,
     }
 
@@ -356,7 +358,42 @@ def test_docker_push_rules():
             "github": {"create": True},
         }
     )
-    assert ok["docker_push"] is True
+    assert ok["docker_push"] == ["ghcr"]  # the old `true` still means ghcr.io
+    assert ok["docker_build"] is True  # a push always builds
+
+
+def test_docker_targets_and_hub_name():
+    base = {"project_name": "Mein Tool", "template_options": {"dockerfile": True}}
+    hub = check({**base, "docker_push": ["dockerhub"], "docker_hub_user": " Hub4Name "})
+    assert hub["docker_push"] == ["dockerhub"]  # no GitHub repository needed
+    assert hub["docker_hub_user"] == "hub4name"
+    both = check(
+        {
+            **base,
+            "docker_push": ["dockerhub", "ghcr"],
+            "docker_hub_user": "hub4name",
+            "github": {"create": True},
+        }
+    )
+    assert both["docker_push"] == ["ghcr", "dockerhub"]  # fixed order
+    local = check({**base, "docker_build": True})
+    assert local["docker_build"] is True and local["docker_push"] == []
+    for bad in (
+        {**base, "docker_push": ["dockerhub"]},  # no Hub name
+        {**base, "docker_push": ["ghcr"]},  # no GitHub repository
+        {**base, "docker_push": ["quay"], "docker_hub_user": "hub4name"},
+        {
+            **base,
+            "docker_push": ["dockerhub", "dockerhub"],
+            "docker_hub_user": "hub4name",
+        },
+        {**base, "docker_push": ["dockerhub"], "docker_hub_user": "ab"},
+        {**base, "docker_push": ["dockerhub"], "docker_hub_user": "Has Space"},
+        {"project_name": "Mein Tool", "docker_build": True},  # no Dockerfile
+        {**base, "docker_build": "yes"},
+        {**base, "docker_push": "ghcr"},
+    ):
+        assert code_of(bad) == "invalid_draft", bad
 
 
 def test_template_options():

@@ -157,13 +157,33 @@ def draft_schema(
                 },
                 "then": {"required": ["license"]},
             },
-            "docker_push": {
+            "docker_build": {
                 "description": (
-                    "Build the image and push it to ghcr.io. Needs "
-                    "template_options.dockerfile and github.create."
+                    "Build the Docker image on this computer. Needs "
+                    "template_options.dockerfile. Implied by docker_push."
                 ),
                 "type": "boolean",
                 "default": False,
+            },
+            "docker_push": {
+                "description": (
+                    "Upload the image: ghcr.io (needs github.create) and/or "
+                    "dockerhub (needs docker_hub_user). Needs "
+                    "template_options.dockerfile."
+                ),
+                "type": "array",
+                "items": {"enum": list(rules.DOCKER_TARGETS)},
+                "uniqueItems": True,
+                "default": [],
+            },
+            "docker_hub_user": {
+                "description": (
+                    "Docker Hub name, 4 to 30 lowercase letters and digits. "
+                    "Required for docker_push with dockerhub."
+                ),
+                "type": "string",
+                "pattern": "^([a-z0-9]{4,30})?$",
+                "default": "",
             },
             "apps_to_open": {
                 "description": "Apps to open afterwards. Omit to use the user's default.",
@@ -181,7 +201,7 @@ def draft_schema(
         "allOf": [
             {
                 "if": {
-                    "properties": {"docker_push": {"const": True}},
+                    "properties": {"docker_push": {"minItems": 1}},
                     "required": ["docker_push"],
                 },
                 "then": {
@@ -189,13 +209,44 @@ def draft_schema(
                         "template_options": {
                             "properties": {"dockerfile": {"const": True}},
                             "required": ["dockerfile"],
-                        },
+                        }
+                    }
+                },
+            },
+            {
+                "if": {
+                    "properties": {"docker_build": {"const": True}},
+                    "required": ["docker_build"],
+                },
+                "then": {
+                    "properties": {
+                        "template_options": {
+                            "properties": {"dockerfile": {"const": True}},
+                            "required": ["dockerfile"],
+                        }
+                    }
+                },
+            },
+            {
+                "if": {
+                    "properties": {"docker_push": {"contains": {"const": "ghcr"}}},
+                    "required": ["docker_push"],
+                },
+                "then": {
+                    "properties": {
                         "github": {
                             "properties": {"create": {"const": True}},
                             "required": ["create"],
-                        },
+                        }
                     }
                 },
-            }
+            },
+            {
+                "if": {
+                    "properties": {"docker_push": {"contains": {"const": "dockerhub"}}},
+                    "required": ["docker_push"],
+                },
+                "then": {"required": ["docker_hub_user"]},
+            },
         ],
     }

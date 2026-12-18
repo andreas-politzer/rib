@@ -29,7 +29,9 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `extra_packages` | Liste von Texten | nein | `[]` | **nur aus der App**, bis 20, aktiv: wird als Laufzeitpaket installiert. Jeder Name von PyPI, auch mit Version oder Extras (`rich>=13`, `uvicorn[standard]`). Keine URLs, kein `git+`, kein `--`, keine Leerzeichen, keine Doppelten (Groß-/Kleinschreibung und `_` gegen `-` zählen als gleich) |
 | `folders` | Liste von Pfaden | nein | `[]` | **vorläufig**, siehe Abschnitt 1.2 |
 | `github` | Objekt | ja | siehe unten | |
-| `docker_push` | Wahrheitswert | nein | `false` | nur mit `template_options.dockerfile` und `github.create` |
+| `docker_build` | Wahrheitswert | nein | `false` | baut das Image auf diesem Computer, nichts wird hochgeladen. Nur mit `template_options.dockerfile`. Wird von einem Push immer miterzwungen (die Engine liefert dann `true`) |
+| `docker_push` | Liste von Texten | nein | `[]` | Ziele fürs Hochladen: `ghcr` (GitHub-Registry, braucht `github.create`) und/oder `dockerhub`. Jedes höchstens einmal, die Engine liefert sie in der festen Reihenfolge `ghcr`, `dockerhub`. Braucht `template_options.dockerfile`. Der alte Wert `true` wird weiter angenommen und bedeutet `["ghcr"]`, `false` bedeutet `[]` |
+| `docker_hub_user` | Text | nein | `""` | Docker-Hub-Name, 4 bis 30 Kleinbuchstaben und Ziffern (Großbuchstaben macht die Engine klein). Pflicht, sobald `docker_push` `dockerhub` enthält. Der Hub braucht kein GitHub-Repository |
 | `apps_to_open` | Liste | nein | aus `local.yaml` | aus `warp`, `editor`, `finder`, `docker`. Die Engine öffnet sie immer in fester Reihenfolge (Docker, Finder, Editor, Warp), unabhängig von der Reihenfolge im Entwurf, damit das Terminal zuletzt kommt und vorn liegt |
 
 ### 1.1 Unterobjekte
@@ -60,7 +62,9 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 
 ### 1.3 Semantische Regeln
 
-- `docker_push = true` verlangt `template_options.dockerfile = true` und `github.create = true`, sonst `invalid_draft`.
+- Jedes Docker-Ziel (`docker_build = true` oder nicht leeres `docker_push`) verlangt `template_options.dockerfile = true`, sonst `invalid_draft` (`details.field` ist `docker_push` bzw. `docker_build`).
+- `docker_push` mit `ghcr` verlangt `github.create = true`, mit `dockerhub` ein gültiges `docker_hub_user` (`details.field = "docker_hub_user"`), sonst `invalid_draft`.
+- Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
 - `github.visibility = "public"` verlangt `github.license`.
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
@@ -81,7 +85,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 
 ### 2.2 Ausführungszustand (`state`)
 
-`VALIDATED`, `LOCAL_CREATED`, `PACKAGES_INSTALLED`, `VERIFIED`, `GIT_COMMITTED`, `GITHUB_CREATED`, `GIT_PUSHED`, `IMAGE_PUSHED`, `COMPLETED`. Dazu die Wartezustände `github_pending` und `image_push_pending` (lokales Projekt steht, Teilschritt fehlt, eigener zweiter Versuch). Das Öffnen der Programme gehört nicht zum Kernzustand.
+`VALIDATED`, `LOCAL_CREATED`, `PACKAGES_INSTALLED`, `VERIFIED`, `GIT_COMMITTED`, `GITHUB_CREATED`, `GIT_PUSHED`, `IMAGE_BUILT`, `IMAGE_PUSHED`, `COMPLETED`. Dazu die Wartezustände `github_pending` und `image_push_pending` (lokales Projekt steht, Teilschritt fehlt, eigener zweiter Versuch). Das Öffnen der Programme gehört nicht zum Kernzustand.
 
 ### 2.3 Schritte (nach Namen, nie nach Nummer)
 
@@ -94,7 +98,8 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 | `init_git` | `git init`, erster Commit | `GIT_COMMITTED` | nein |
 | `create_github_repo` | `gh repo create` | `GITHUB_CREATED` | ja (`github.create`) |
 | `push_initial_commit` | Push des ersten Commits | `GIT_PUSHED` | ja (`github.push`) |
-| `push_docker_image` | `docker build`, `docker tag`, `docker push` | `IMAGE_PUSHED` | ja (`docker_push`) |
+| `build_docker_image` | `docker build` | `IMAGE_BUILT` | ja (`docker_build` oder `docker_push`) |
+| `push_docker_image` | je Ziel `docker tag`, `docker push` | `IMAGE_PUSHED` | ja (`docker_push` nicht leer) |
 | `open_apps` | Programme öffnen | kein Kernzustand | ja |
 
 Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt 6), nicht aus festen Nummern.
@@ -231,7 +236,7 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |
 | `git` | `git init`, ein Commit; Prüfung von `user.name` und `user.email` |
 | `github` | Name, Sichtbarkeit, Lizenz, Push. Bei `public` eigene hervorgehobene Zeile |
-| `docker_image` | nur bei `docker_push`; Ziel `ghcr.io`; Status `error` (Schlüssel `docker_image.not_running`), wenn Docker nicht läuft |
+| `docker_image` | nur bei `docker_build` oder `docker_push`; eine Zeile, die die Ziele nennt. Schlüssel `docker_image.local` (nur bauen), `docker_image.ghcr`, `docker_image.dockerhub`, `docker_image.both`; Status `error` (Schlüssel `docker_image.not_running`), wenn Docker nicht läuft |
 | `apps` | Programme, die danach geöffnet werden; fehlende als `warning` |
 
 ### 5.4 Ergebnis der Erzeugung (`result` auf `generate` und `resume`)
@@ -241,7 +246,9 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 | `final_state` | `COMPLETED`, `github_pending` oder `image_push_pending` oder `failed` |
 | `project_path` | lokaler Pfad des fertigen Projekts |
 | `repo_url` | GitHub-Adresse, falls angelegt |
-| `image_ref` | Adresse des Images, falls gepusht |
+| `image_ref` | Adresse des ersten gepushten Images (ghcr.io vor Docker Hub), `null` ohne Push. Bleibt aus Gründen der Verträglichkeit bestehen |
+| `image_refs` | Liste aller gepushten Adressen, leer ohne Push |
+| `local_image` | Name des lokal gebauten Images (`<slug>:latest`), `null` ohne Build |
 | `failed_step` | Schrittname bei Teilfehler |
 | `can_resume` | ob `resume` möglich ist |
 | `warnings` | zum Beispiel fehlende Programme |
@@ -311,7 +318,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `target_outside_root` | Zielpfad liegt außerhalb der Projektwurzel |
 | `git_identity_missing` | `user.name` oder `user.email` fehlt |
 | `gh_not_authenticated` | `gh` nicht angemeldet |
-| `docker_not_running` | `docker_push` gewählt, aber Docker läuft nicht oder fehlt |
+| `docker_not_running` | ein Docker-Image gewünscht (`docker_build` oder `docker_push`), aber Docker läuft nicht oder fehlt |
 | `repo_name_taken` | GitHub-Name schon vergeben |
 | `license_required` | öffentlich ohne Lizenz |
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
@@ -327,7 +334,7 @@ Das Frontend läuft ohne Engine gegen `docs/mock_responses.json`. Dort steht je 
 - Engine: `details.reason` bei Entwurfsfehlern bekommt später einen Schlüssel, damit auch diese Texte übersetzt werden können. In v1 bleibt es englisch.
 - Engine: `warnings` im Ergebnis (`generate` / `resume`) bekommen später Schlüssel wie die Bestätigungsseite, damit auch Warnungen übersetzt werden können. In v1 zeigt das Frontend die englischen Sätze unverändert an.
 - Klarstellung: `python_versions` steht aktuell in `get_settings`, während `defaults.python_version` in `get_options` steht. Falls `python_versions` künftig auch direkt in `get_options` geliefert werden soll, kurz ergänzen.
-- Mock-Daten: Eigenes Szenario `check_draft_docker_not_running` (für `docker_image.not_running`) in `docs/mock_responses.json` ergänzen, damit `app/` es nicht mehr lokal in `mockBridge.ts` zusammenbauen muss.
+- Mock-Daten: Die Szenarien `check_draft_docker_not_running` (für `docker_image.not_running`), `check_draft_docker_hub` und `generate_result_docker` (beide Ziele, `image_refs`, `local_image`) liegen in `docs/mock_responses.json`, damit `app/` sie nicht lokal in `mockBridge.ts` zusammenbauen muss.
 
 ## 10. Sprache (Englisch und Deutsch)
 

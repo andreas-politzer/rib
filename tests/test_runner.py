@@ -223,10 +223,62 @@ def test_docker_image_push(engine, tools, root):
     )
     result = result_of(run(engine, "generate", draft_id, root))
     assert result["image_ref"] == "ghcr.io/some-owner/mein-tool:latest"
+    assert result["image_refs"] == ["ghcr.io/some-owner/mein-tool:latest"]
+    assert result["local_image"] == "mein-tool:latest"
     assert tools.ran("docker") == [
         ("docker", "build", "-t", "mein-tool", "."),
         ("docker", "tag", "mein-tool", "ghcr.io/some-owner/mein-tool:latest"),
         ("docker", "push", "ghcr.io/some-owner/mein-tool:latest"),
+    ]
+
+
+def test_docker_build_only_stays_local(engine, tools, root):
+    draft_id = open_draft(
+        engine, template_options={"dockerfile": True}, docker_build=True
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "COMPLETED"
+    assert result["local_image"] == "mein-tool:latest"
+    assert result["image_ref"] is None and result["image_refs"] == []
+    assert tools.ran("docker") == [("docker", "build", "-t", "mein-tool", ".")]
+
+
+def test_docker_hub_push_needs_no_github(engine, tools, root):
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "COMPLETED"
+    assert result["image_ref"] == "hub4name/mein-tool:latest"
+    assert result["image_refs"] == ["hub4name/mein-tool:latest"]
+    assert tools.ran("docker") == [
+        ("docker", "build", "-t", "mein-tool", "."),
+        ("docker", "tag", "mein-tool", "hub4name/mein-tool:latest"),
+        ("docker", "push", "hub4name/mein-tool:latest"),
+    ]
+
+
+def test_docker_push_to_both_registries(engine, tools, root):
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        docker_push=["dockerhub", "ghcr"],
+        docker_hub_user="hub4name",
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    refs = ["ghcr.io/some-owner/mein-tool:latest", "hub4name/mein-tool:latest"]
+    assert result["image_refs"] == refs
+    assert result["image_ref"] == refs[0]
+    assert [c[1] for c in tools.ran("docker")] == [
+        "build",
+        "tag",
+        "push",
+        "tag",
+        "push",
     ]
 
 
@@ -242,7 +294,7 @@ def test_docker_failure_leaves_an_image_push_pending(engine, tools, root):
     tools.fail.clear()
     done = result_of(run(engine, "resume", draft_id, root, request_id="r2"))
     assert done["final_state"] == "COMPLETED"
-    assert len(tools.ran("docker", "build")) == 2
+    assert len(tools.ran("docker", "build")) == 1  # the build step is already done
 
 
 def test_license_text_comes_from_github(engine, tools, root):
