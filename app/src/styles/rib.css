@@ -1283,6 +1283,8 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
   overflow-x: auto;
   margin-left: 8px;
 }
@@ -1369,15 +1371,26 @@ body,
 }
 
 .console-result-pane {
-  width: 360px;
+  width: 390px;
   padding: 10px 18px;
   border-left: 1px solid rgba(57, 255, 106, 0.22);
   background: rgba(6, 18, 12, 0.9);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
   gap: 8px;
   font-size: 12px;
+}
+
+.console-result-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
 }
 
 .console-result-head {
@@ -1391,12 +1404,18 @@ body,
 }
 
 .console-error-detail {
-  margin-top: 3px;
+  margin-top: 4px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.48);
+  border: 1px solid rgba(248, 113, 113, 0.35);
   font-family: var(--font-mono);
   font-size: 11px;
+  line-height: 1.4;
   color: #fca5a5;
   white-space: pre-wrap;
-  max-height: 90px;
+  word-break: break-word;
+  max-height: 76px;
   overflow-y: auto;
 }
 
@@ -1425,10 +1444,12 @@ body,
 }
 
 .console-result-actions {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(57, 255, 106, 0.16);
 }
 
 /* Modals (Portal) */
@@ -1778,6 +1799,12 @@ body,
 
 .docker-hub-user-field {
   margin-top: 2px;
+}
+
+.field-hint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
 }
 
 .field-inline-error {

@@ -97,8 +97,9 @@ export const uiStrings = {
     "sec4.dockerPushGhcrHint": "Requires GitHub repository above. Uses your existing local sign-in.",
     "sec4.dockerPushHub": "Push to Docker Hub",
     "sec4.dockerPushHubHint": "Uses your existing local sign-in. No GitHub repository required.",
-    "sec4.dockerHubUser": "Docker Hub name",
-    "sec4.dockerHubUserPlaceholder": "e.g. myuser (4-30 lowercase letters/digits)",
+    "sec4.dockerHubUser": "Docker Hub username",
+    "sec4.dockerHubUserHint": "The name you sign in with on Docker Hub, not the image name. Lowercase letters and digits only.",
+    "sec4.dockerHubUserPlaceholder": "username",
     "sec4.dockerPush": "Build & push Docker image to ghcr.io",
     "sec4.dockerPushHint": "Requires Dockerfile and GitHub repo. Uses your existing local sign-in.",
 
@@ -305,8 +306,9 @@ export const uiStrings = {
     "sec4.dockerPushGhcrHint": "Braucht das GitHub-Repository oben. Nutzt deine vorhandene lokale Anmeldung.",
     "sec4.dockerPushHub": "Zu Docker Hub pushen",
     "sec4.dockerPushHubHint": "Nutzt deine vorhandene lokale Anmeldung. Kein GitHub-Repository nötig.",
-    "sec4.dockerHubUser": "Docker-Hub-Name",
-    "sec4.dockerHubUserPlaceholder": "z. B. myuser (4-30 Kleinbuchstaben/Ziffern)",
+    "sec4.dockerHubUser": "Docker-Hub-Benutzername",
+    "sec4.dockerHubUserHint": "Der Name, mit dem du dich bei Docker Hub anmeldest, nicht der Image-Name. Nur Kleinbuchstaben und Ziffern.",
+    "sec4.dockerHubUserPlaceholder": "benutzername",
     "sec4.dockerPush": "Docker-Image bauen & nach ghcr.io pushen",
     "sec4.dockerPushHint": "Braucht Dockerfile und GitHub-Repo. Nutzt deine vorhandene lokale Anmeldung.",
 

@@ -182,34 +182,37 @@ export function ConsoleDrawer({
 
           {!isRunning && result && (
             <div className="console-result-pane">
-              <div className="console-result-head">
-                <strong>
-                  {result.ok
-                    ? getUiText("run.successTitle", lang)
-                    : getUiText("run.partialTitle", lang)}
-                </strong>
-              </div>
-
-              {errorText && (
-                <div className="console-error-msg" role="alert">
-                  <div>{errorText}</div>
-                  {errorDetailText && (
-                    <div className="console-error-detail">{errorDetailText}</div>
-                  )}
+              <div className="console-result-body">
+                <div className="console-result-head">
+                  <strong>
+                    {result.ok
+                      ? getUiText("run.successTitle", lang)
+                      : getUiText("run.partialTitle", lang)}
+                  </strong>
                 </div>
-              )}
 
-              {result.warnings && result.warnings.length > 0 && (
-                <div className="console-warnings" role="status">
-                  {result.warnings.map((w, idx) => (
-                    <div key={`${idx}-${w}`} className="console-warning-line">
-                      {w}
-                    </div>
-                  ))}
-                </div>
-              )}
+                {errorText && (
+                  <div className="console-error-msg" role="alert">
+                    <div>{errorText}</div>
+                    {errorDetailText && (
+                      <div className="console-error-detail">
+                        {errorDetailText}
+                      </div>
+                    )}
+                  </div>
+                )}
 
-              <div className="console-result-meta">
+                {result.warnings && result.warnings.length > 0 && (
+                  <div className="console-warnings" role="status">
+                    {result.warnings.map((w, idx) => (
+                      <div key={`${idx}-${w}`} className="console-warning-line">
+                        {w}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="console-result-meta">
                 <div>
                   <span className="muted-tag">
                     {getUiText("run.projectPath", lang)}:
@@ -267,6 +270,7 @@ export function ConsoleDrawer({
                     </div>
                   );
                 })()}
+                </div>
               </div>
 
               <div className="console-result-actions">

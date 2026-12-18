@@ -127,6 +127,7 @@ assert.ok(revConflict.error.current_draft?.project_name);
 for (const key of [
   "packages.count_extra",
   "error.docker_not_running",
+  "error.docker_push_denied",
   "docker_image.local",
   "docker_image.ghcr",
   "docker_image.dockerhub",
@@ -151,11 +152,15 @@ assert.equal(mocks.app.get_options.limits.extra_packages_max, 20);
 
 // 7. Docker v2 mocks (check_draft_docker_hub, check_draft_docker_not_running, generate_result_docker)
 assert.ok(Array.isArray(mocks.app.check_draft_docker_hub?.items));
-assert.ok(
-  mocks.app.check_draft_docker_hub.items.some(
-    (i) => i.id === "docker_image" && i.key === "docker_image.dockerhub"
-  )
+const dockerHubItem = mocks.app.check_draft_docker_hub.items.find(
+  (i) => i.id === "docker_image" && i.key === "docker_image.dockerhub"
 );
+assert.ok(dockerHubItem);
+assert.equal(dockerHubItem.params?.hub_image, "mockhub/mein-tool:latest");
+assert.ok(messages.en["docker_image.dockerhub"].includes("{hub_image}"));
+assert.ok(messages.de["docker_image.dockerhub"].includes("{hub_image}"));
+assert.ok(messages.en["docker_image.both"].includes("{hub_image}"));
+assert.ok(messages.de["docker_image.both"].includes("{hub_image}"));
 assert.equal(mocks.app.check_draft_docker_not_running?.can_generate, false);
 assert.equal(mocks.app.check_draft_docker_not_running?.blocking_item, "docker_image");
 assert.ok(Array.isArray(mocks.app.generate_result_docker?.image_refs));

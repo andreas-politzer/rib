@@ -2278,6 +2278,9 @@ export function App() {
                           }));
                         }}
                       />
+                      <span className="field-hint">
+                        {getUiText("sec4.dockerHubUserHint", lang)}
+                      </span>
                       {dockerFieldErrors.docker_hub_user && (
                         <div className="field-inline-error" role="alert">
                           {dockerFieldErrors.docker_hub_user}
