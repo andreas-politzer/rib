@@ -310,3 +310,12 @@ def test_the_apps_item_names_the_terminal_that_will_open(env, root):
     env.terminal_id = "iterm2"
     result = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
     assert "iTerm2" in items_by_id(result)["apps"]["detail"]
+
+
+def test_a_missing_parent_folder_is_reported_but_not_created(root):
+    result = check_target(str(root / "neuer-ordner" / "projekt"), root)
+    assert result.state == "free"
+    assert result.creates_parent is True
+    assert not (root / "neuer-ordner").exists()
+    root.mkdir(exist_ok=True)
+    assert check_target(str(root / "projekt"), root).creates_parent is False

@@ -266,7 +266,11 @@ class Engine:
         target_dir = self._field(message, "target_dir", str)
         root = Path(self._settings()["project_root"]).expanduser()
         result = check_target(target_dir, root)
-        return {"target_dir": display_path(result.path), "status": result.state}
+        return {
+            "target_dir": display_path(result.path),
+            "status": result.state,
+            "creates_parent": result.creates_parent,
+        }
 
     def _list_recipes(self, message: dict[str, Any]) -> dict[str, Any]:
         revision = self.env_factory(self._settings()).template_revision()

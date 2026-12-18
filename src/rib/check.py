@@ -59,6 +59,8 @@ class Environment(Protocol):
 class TargetCheck:
     state: TargetState
     path: Path
+    # The folder above the target does not exist yet: generating creates it.
+    creates_parent: bool = False
 
 
 def display_path(path: Path) -> str:
@@ -78,7 +80,7 @@ def check_target(target_dir: str, project_root: Path) -> TargetCheck:
         return TargetCheck("outside_root", path)
     if path.exists() or raw.is_symlink():
         return TargetCheck("exists", path)
-    return TargetCheck("free", path)
+    return TargetCheck("free", path, creates_parent=not path.parent.exists())
 
 
 def _item(
@@ -106,6 +108,14 @@ def _target_item(target: TargetCheck) -> dict[str, Any]:
         return _item("target", "error", "target.outside_root", path=shown)
     if target.state == "exists":
         return _item("target", "error", "target.exists", path=shown)
+    if target.creates_parent:
+        return _item(
+            "target",
+            "ok",
+            "target.free_new_parent",
+            path=shown,
+            parent=display_path(target.path.parent),
+        )
     return _item("target", "ok", "target.free", path=shown)
 
 
