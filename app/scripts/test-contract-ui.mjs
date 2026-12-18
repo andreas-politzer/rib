@@ -126,6 +126,7 @@ assert.ok(revConflict.error.current_draft?.project_name);
 // 6. docker_image keys, packages.count_extra, & recipe/client error keys exist in en and de
 for (const key of [
   "packages.count_extra",
+  "target.free_new_parent",
   "error.docker_not_running",
   "error.docker_push_denied",
   "docker_image.local",
@@ -269,6 +270,8 @@ for (const key of [
   "run.elapsed",
   "run.quietHint",
   "header.runOutcome.docker_push_denied",
+  "sec1.outsideRootQuestion",
+  "sec1.useAsProjectRoot",
 ]) {
   const occurrences = uiStringsSrc.split(`"${key}"`).length - 1;
   assert.equal(

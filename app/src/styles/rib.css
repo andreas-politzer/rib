@@ -1919,6 +1919,25 @@ body,
   padding: 5px 8px;
 }
 
+.outside-root-text {
+  line-height: 1.4;
+}
+
+.outside-root-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.target-new-parent-hint {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: #bae6fd;
+  line-height: 1.4;
+}
+
 .console-image-refs {
   display: flex;
   flex-direction: column;

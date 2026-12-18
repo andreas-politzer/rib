@@ -2,6 +2,7 @@ import mockResponses from "../data/mock_responses.json";
 import type {
   AppSettings,
   ChatClientInfo,
+  CheckTargetResponse,
   ClientActionResponse,
   DerivedNames,
   DockerPushTarget,
@@ -131,6 +132,33 @@ export function getMockDraft(draftId: string): LoadedDraft {
   }
   cloned.draft = normalizeDraftDockerFields(cloned.draft);
   return cloned;
+}
+
+export function checkMockTarget(
+  targetDir: string,
+  projectRoot: string
+): CheckTargetResponse {
+  const normRoot = projectRoot.trim().replace(/\/+$/, "");
+  const normTarget = targetDir.trim().replace(/\/+$/, "");
+  const lastSlash = normTarget.lastIndexOf("/");
+  const parent = lastSlash > 0 ? normTarget.slice(0, lastSlash) : normRoot;
+
+  if (
+    parent.includes("..") ||
+    (parent !== normRoot && !parent.startsWith(`${normRoot}/`))
+  ) {
+    return {
+      target_dir: normTarget,
+      status: "outside_root",
+      creates_parent: false,
+    };
+  }
+
+  return {
+    target_dir: normTarget,
+    status: "free",
+    creates_parent: parent !== normRoot,
+  };
 }
 
 export function getMockCheckDraft(scenario: MockScenario): ReviewResponse {

@@ -14,6 +14,7 @@ import {
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RibTitleBlock } from "./components/RibBrand";
 import {
+  checkMockTarget,
   connectMockClient,
   createEmptyDraft,
   deriveNamesFromRule,
@@ -53,6 +54,7 @@ import type {
   AppChoice,
   AppSettings,
   CatalogPackage,
+  CheckTargetResponse,
   ClientActionResponse,
   DockerPushTarget,
   Draft,
@@ -176,6 +178,9 @@ export function App() {
   // Live review response in Tauri mode (null = neutral empty state, never stale)
   const [liveReview, setLiveReview] = useState<ReviewResponse | null>(null);
   const [liveReviewError, setLiveReviewError] = useState<string | null>(null);
+  const [targetCheck, setTargetCheck] = useState<CheckTargetResponse | null>(
+    null
+  );
 
   // Run & bottom console drawer state
   const [consoleExpanded, setConsoleExpanded] = useState(false);
@@ -489,6 +494,80 @@ export function App() {
       window.removeEventListener("focus", onFocus);
     };
   }, [liveTauri, refreshInboxLive]);
+
+  const runCheckTarget = useCallback(
+    async (nextTargetDir: string, currentRoot: string) => {
+      if (!nextTargetDir.trim()) {
+        setTargetCheck(null);
+        return;
+      }
+      if (!liveTauri) {
+        setTargetCheck(checkMockTarget(nextTargetDir, currentRoot));
+        return;
+      }
+      if (engineStopped) return;
+      try {
+        const res = await sendEngineRequest<CheckTargetResponse>(
+          "check_target",
+          { target_dir: nextTargetDir }
+        );
+        if (res && typeof res.status === "string") {
+          setTargetCheck(res);
+        }
+      } catch {
+        // Ignore transient check_target failures; check_draft covers full validation
+      }
+    },
+    [liveTauri, engineStopped]
+  );
+
+  // Keep targetCheck in sync when targetDir or project_root changes
+  useEffect(() => {
+    if (isDraftLocked) return;
+    if (!draft.project_name.trim()) {
+      setTargetCheck(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void runCheckTarget(targetDir, settings.project_root);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [
+    isDraftLocked,
+    draft.project_name,
+    targetDir,
+    settings.project_root,
+    reviewRefreshNonce,
+    runCheckTarget,
+  ]);
+
+  const handleUseAsProjectRoot = useCallback(async () => {
+    const chosenRoot = normalizedParent;
+    if (!chosenRoot) return;
+    const nextSettings: AppSettings = {
+      ...settings,
+      project_root: chosenRoot,
+    };
+    setSettings(nextSettings);
+    if (liveTauri) {
+      try {
+        await sendEngineRequest("save_settings", { ...nextSettings });
+      } catch (err) {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+        return;
+      }
+    }
+    await runCheckTarget(`${chosenRoot}/${derived.folder_name}`, chosenRoot);
+    setReviewRefreshNonce((n) => n + 1);
+  }, [
+    normalizedParent,
+    settings,
+    liveTauri,
+    showToast,
+    lang,
+    runCheckTarget,
+    derived.folder_name,
+  ]);
 
   // Debounced live check_draft in Tauri mode
   // Contract D1: stop re-checking while running OR after a completed/paused run (isDraftLocked)
@@ -1713,13 +1792,22 @@ export function App() {
                     <input
                       type="text"
                       className={`input mono-inline ${
-                        isOutsideRoot ? "is-input-error" : ""
+                        isOutsideRoot || targetCheck?.status === "outside_root"
+                          ? "is-input-error"
+                          : ""
                       }`}
                       autoCapitalize="off"
                       autoCorrect="off"
                       spellCheck={false}
                       value={parentDir}
                       onChange={(e) => setParentDir(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void runCheckTarget(targetDir, settings.project_root);
+                          setReviewRefreshNonce((n) => n + 1);
+                        }
+                      }}
                     />
                     <button
                       type="button"
@@ -1732,28 +1820,50 @@ export function App() {
                       }
                       onClick={async () => {
                         const chosen = await pickFolderNative(parentDir);
-                        if (chosen) setParentDir(chosen);
+                        if (chosen) {
+                          setParentDir(chosen);
+                          const nextTarget = `${chosen.replace(/\/+$/, "")}/${derived.folder_name}`;
+                          void runCheckTarget(nextTarget, settings.project_root);
+                        }
                       }}
                     >
                       {getUiText("sec1.chooseFolder", lang)}
                     </button>
                   </div>
-                  {isOutsideRoot && (
+                  {(isOutsideRoot ||
+                    targetCheck?.status === "outside_root") && (
                     <div className="outside-root-error" role="alert">
-                      <span>
-                        {tEngine(
-                          "target.outside_root",
-                          { path: targetDir },
-                          lang
-                        )}
-                      </span>{" "}
-                      <button
-                        type="button"
-                        className="link-btn error-link-btn"
-                        onClick={() => setSettingsModalOpen(true)}
-                      >
-                        {getUiText("sec1.changeRootHint", lang)}
-                      </button>
+                      <div className="outside-root-text">
+                        <span>
+                          {tEngine(
+                            "target.outside_root",
+                            { path: targetDir },
+                            lang
+                          )}
+                        </span>{" "}
+                        <strong>
+                          {getUiText("sec1.outsideRootQuestion", lang)}
+                        </strong>
+                      </div>
+                      <div className="outside-root-actions">
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          onClick={() => void handleUseAsProjectRoot()}
+                        >
+                          {getUiText("sec1.useAsProjectRoot", lang)}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() => {
+                            setParentDir(settings.project_root);
+                            setReviewRefreshNonce((n) => n + 1);
+                          }}
+                        >
+                          {getUiText("modal.cancel", lang)}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1777,6 +1887,21 @@ export function App() {
                     </span>{" "}
                     <span className="mono-inline">{targetDir}</span>
                   </span>
+                  {!isOutsideRoot &&
+                    (targetCheck?.creates_parent ||
+                      review?.items.some(
+                        (i) =>
+                          i.id === "target" &&
+                          i.key === "target.free_new_parent"
+                      )) && (
+                      <div className="target-new-parent-hint">
+                        {tEngine(
+                          "target.free_new_parent",
+                          { path: targetDir, parent: normalizedParent },
+                          lang
+                        )}
+                      </div>
+                    )}
                 </div>
 
                 <label className="field">

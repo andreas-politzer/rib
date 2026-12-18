@@ -130,6 +130,12 @@ export interface FileTreeNode {
   children?: FileTreeNode[];
 }
 
+export interface CheckTargetResponse {
+  target_dir: string;
+  status: "free" | "exists" | "outside_root";
+  creates_parent?: boolean;
+}
+
 export interface ReviewItem {
   id: string;
   label: string;
