@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use std::env;
+use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -39,18 +40,40 @@ impl EngineState {
 }
 
 fn home_dir() -> PathBuf {
-    env::var("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/"))
+    if let Ok(val) = env::var("HOME") {
+        if !val.trim().is_empty() {
+            return PathBuf::from(val);
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(val) = env::var("USERPROFILE") {
+            if !val.trim().is_empty() {
+                return PathBuf::from(val);
+            }
+        }
+        if let Ok(homepath) = env::var("HOMEPATH") {
+            if !homepath.trim().is_empty() {
+                let drive = env::var("HOMEDRIVE").unwrap_or_default();
+                return PathBuf::from(format!("{drive}{homepath}"));
+            }
+        }
+    }
+    PathBuf::from("/")
+}
+
+fn format_stripped_with_tilde(stripped: &Path) -> String {
+    if stripped.as_os_str().is_empty() {
+        return "~".to_string();
+    }
+    let rel = stripped.to_string_lossy().replace('\\', "/");
+    format!("~/{}", rel.trim_start_matches('/'))
 }
 
 fn display_with_tilde(path: &Path) -> String {
     let home = home_dir();
     if let Ok(stripped) = path.strip_prefix(&home) {
-        if stripped.as_os_str().is_empty() {
-            return "~".to_string();
-        }
-        return format!("~/{}", stripped.display());
+        return format_stripped_with_tilde(stripped);
     }
     path.display().to_string()
 }
@@ -59,7 +82,10 @@ fn resolve_repo_dir() -> (PathBuf, String) {
     if let Ok(raw) = env::var("RIB_REPO") {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
-            let expanded = if let Some(rest) = trimmed.strip_prefix("~/") {
+            let expanded = if let Some(rest) = trimmed
+                .strip_prefix("~/")
+                .or_else(|| trimmed.strip_prefix("~\\"))
+            {
                 home_dir().join(rest)
             } else if trimmed == "~" {
                 home_dir()
@@ -74,47 +100,74 @@ fn resolve_repo_dir() -> (PathBuf, String) {
     (default_path, "~/Developer/rib".to_string())
 }
 
+fn uv_binary_filename() -> &'static str {
+    if cfg!(windows) {
+        "uv.exe"
+    } else {
+        "uv"
+    }
+}
+
+fn extra_path_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "macos")]
+    {
+        dirs.push(PathBuf::from("/opt/homebrew/bin"));
+        dirs.push(PathBuf::from("/usr/local/bin"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        dirs.push(PathBuf::from("/usr/local/bin"));
+    }
+    dirs.push(home.join(".local").join("bin"));
+    dirs.push(home.join(".cargo").join("bin"));
+    dirs
+}
+
 fn find_uv_binary() -> Result<PathBuf, String> {
     let home = home_dir();
-    let candidates = [
-        PathBuf::from("/opt/homebrew/bin/uv"),
-        PathBuf::from("/usr/local/bin/uv"),
-        home.join(".local/bin/uv"),
-        home.join(".cargo/bin/uv"),
-    ];
+    let uv_name = uv_binary_filename();
 
-    for cand in &candidates {
+    for dir in extra_path_dirs(&home) {
+        let cand = dir.join(uv_name);
         if cand.is_file() {
-            return Ok(cand.clone());
+            return Ok(cand);
         }
     }
 
     if let Ok(path_var) = env::var("PATH") {
         for dir in env::split_paths(&path_var) {
-            let cand = dir.join("uv");
+            let cand = dir.join(uv_name);
             if cand.is_file() {
                 return Ok(cand);
             }
         }
     }
 
-    Err("/opt/homebrew/bin/uv".to_string())
+    #[cfg(target_os = "macos")]
+    {
+        Err("/opt/homebrew/bin/uv".to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err(uv_name.to_string())
+    }
 }
 
-fn build_child_path() -> String {
-    let home = home_dir();
-    let extra = [
-        "/opt/homebrew/bin".to_string(),
-        "/usr/local/bin".to_string(),
-        home.join(".local/bin").display().to_string(),
-        home.join(".cargo/bin").display().to_string(),
-    ];
-    let existing = env::var("PATH").unwrap_or_default();
-    if existing.is_empty() {
-        extra.join(":")
-    } else {
-        format!("{}:{}", extra.join(":"), existing)
+fn build_child_path_from(home: &Path, existing: Option<&OsStr>) -> OsString {
+    let mut dirs = extra_path_dirs(home);
+    if let Some(raw) = existing {
+        if !raw.is_empty() {
+            dirs.extend(env::split_paths(raw));
+        }
     }
+    env::join_paths(&dirs).unwrap_or_else(|_| existing.unwrap_or_default().to_os_string())
+}
+
+fn build_child_path() -> OsString {
+    let home = home_dir();
+    let existing = env::var_os("PATH");
+    build_child_path_from(&home, existing.as_deref())
 }
 
 fn bridge_error_json(id: &Value, code: &str, message: &str, details: Value) -> String {
@@ -157,9 +210,27 @@ fn stop_existing_process(proc_handle: &mut EngineProcess) {
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
+fn bundled_engine_filename() -> &'static str {
+    if cfg!(windows) {
+        "rib-engine.exe"
+    } else {
+        "rib-engine"
+    }
+}
+
+#[cfg(windows)]
+fn configure_no_window(cmd: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    cmd.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+fn configure_no_window(_cmd: &mut Command) {}
+
 fn find_bundled_engine(app: &AppHandle) -> Option<PathBuf> {
     let res_dir = app.path().resource_dir().ok()?;
-    let bin = res_dir.join("engine").join("rib-engine");
+    let bin = res_dir.join("engine").join(bundled_engine_filename());
     if bin.is_file() {
         #[cfg(unix)]
         if let Ok(meta) = std::fs::metadata(&bin) {
@@ -201,6 +272,7 @@ fn spawn_engine(app: &AppHandle) -> Result<(), (String, String)> {
         (c, display_with_tilde(&uv_bin))
     };
 
+    configure_no_window(&mut cmd);
     cmd.env("PATH", build_child_path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -418,4 +490,51 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_bundled_engine_filename() {
+        if cfg!(windows) {
+            assert_eq!(bundled_engine_filename(), "rib-engine.exe");
+            assert_eq!(uv_binary_filename(), "uv.exe");
+        } else {
+            assert_eq!(bundled_engine_filename(), "rib-engine");
+            assert_eq!(uv_binary_filename(), "uv");
+        }
+    }
+
+    #[test]
+    fn test_build_child_path() {
+        let home = PathBuf::from("/tmp/fake-home");
+        let existing = env::join_paths([PathBuf::from("/custom/bin")]).unwrap();
+        let combined = build_child_path_from(&home, Some(existing.as_os_str()));
+        let parsed: Vec<PathBuf> = env::split_paths(&combined).collect();
+
+        assert!(parsed.contains(&home.join(".local").join("bin")));
+        assert!(parsed.contains(&home.join(".cargo").join("bin")));
+        assert_eq!(parsed.last(), Some(&PathBuf::from("/custom/bin")));
+
+        if cfg!(target_os = "macos") {
+            assert!(parsed.contains(&PathBuf::from("/opt/homebrew/bin")));
+        } else {
+            assert!(!parsed.contains(&PathBuf::from("/opt/homebrew/bin")));
+        }
+    }
+
+    #[test]
+    fn test_format_stripped_with_tilde() {
+        assert_eq!(format_stripped_with_tilde(Path::new("")), "~");
+        assert_eq!(
+            format_stripped_with_tilde(Path::new("Developer/rib")),
+            "~/Developer/rib"
+        );
+        assert_eq!(
+            format_stripped_with_tilde(Path::new(r"Developer\rib")),
+            "~/Developer/rib"
+        );
+    }
 }
