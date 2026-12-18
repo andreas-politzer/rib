@@ -18,6 +18,9 @@ class FakeTools:
     def run(self, argv, *, cwd, on_line, timeout=600):
         raise AssertionError("not used")
 
+    def start(self, argv, *, cwd):
+        raise AssertionError("not used")
+
     def capture(self, argv, *, cwd=None, timeout=30):
         self.calls.append(argv)
         return CommandResult(self.returncode, stdout="", tail=["boom"])

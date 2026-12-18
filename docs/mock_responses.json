@@ -486,6 +486,13 @@
   "app": {
     "get_options": {
       "_mock": true,
+      "platform": "macos",
+      "app_labels": {
+        "warp": "Warp",
+        "editor": "VSCodium",
+        "finder": "Finder",
+        "docker": "Docker Desktop"
+      },
       "defaults": {
         "target_parent": "~/Developer",
         "python_version": "3.12"
@@ -1053,6 +1060,7 @@
       "_mock": true,
       "project_root": "~/Developer",
       "editor": "codium",
+      "terminal": "auto",
       "default_apps": [
         "warp",
         "editor",

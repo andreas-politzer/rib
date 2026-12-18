@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import queue
+import shutil
 import subprocess
 import threading
 import time
@@ -21,6 +22,7 @@ from typing import Protocol
 from .draft import mask_secrets
 
 EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
+USER_PATH = (".local/bin", ".cargo/bin")
 TAIL_LINES = 30
 NOT_FOUND = 127
 TIMED_OUT = 124
@@ -58,6 +60,22 @@ class Tools(Protocol):
         """Run a short program and return its (unmasked) standard output."""
         ...
 
+    def start(self, argv: list[str], *, cwd: Path) -> bool:
+        """Start a program and do not wait for it (a window the user closes later).
+        Returns False if the program could not be started."""
+        ...
+
+
+def search_path_extras() -> list[str]:
+    """Folders that an app started from the desktop often misses in its PATH."""
+    home = Path.home()
+    return [*EXTRA_PATH, *(str(home / folder) for folder in USER_PATH)]
+
+
+def which(name: str) -> str | None:
+    """Find a program the way the engine will start it."""
+    return shutil.which(name, path=command_environment()["PATH"])
+
 
 def command_environment() -> dict[str, str]:
     """The environment for child programs.
@@ -70,7 +88,7 @@ def command_environment() -> dict[str, str]:
     # own, so the variable would only make uv print a warning for every command.
     env.pop("VIRTUAL_ENV", None)
     path = [p for p in env.get("PATH", "").split(os.pathsep) if p]
-    path += [p for p in EXTRA_PATH if p not in path]
+    path += [p for p in search_path_extras() if p not in path]
     env.update(
         PATH=os.pathsep.join(path),
         GIT_TERMINAL_PROMPT="0",
@@ -84,6 +102,21 @@ def command_environment() -> dict[str, str]:
 
 
 class SubprocessTools:
+    def start(self, argv: list[str], *, cwd: Path) -> bool:
+        try:
+            subprocess.Popen(
+                argv,
+                cwd=cwd,
+                env=command_environment(),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError:
+            return False
+        return True
+
     def run(
         self,
         argv: list[str],

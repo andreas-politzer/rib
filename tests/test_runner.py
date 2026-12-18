@@ -351,6 +351,50 @@ def test_apps_open_and_missing_ones_warn(engine, env, tools, root):
     assert result["warnings"] == ["The app 'editor' was not found and stays closed."]
 
 
+def test_linux_opens_apps_without_waiting(engine, env, tools, root, monkeypatch):
+    found = {
+        "xdg-open": "/usr/bin/xdg-open",
+        "konsole": "/usr/bin/konsole",
+        "codium": "/usr/bin/codium",
+    }
+    monkeypatch.setattr("rib.runner.find_program", found.get)
+    env.os_name = "linux"
+    env.terminal_id = "konsole"
+    env.apps = {"warp", "editor", "finder"}
+    draft_id = open_draft(
+        engine,
+        github={"create": False},
+        apps_to_open=["warp", "editor", "finder", "docker"],
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    target = str(root / "mein-tool")
+    assert tools.ran("open") == []  # no Mac command on Linux
+    assert tools.started == [
+        ("/usr/bin/xdg-open", target),
+        ("/usr/bin/codium", target),
+        ("/usr/bin/konsole",),
+    ]
+    assert result["ok"] is True
+    assert (
+        result["warnings"] == []
+    )  # Docker has no desktop app on Linux: skipped quietly
+
+
+def test_linux_app_that_cannot_start_is_only_a_warning(
+    engine, env, tools, root, monkeypatch
+):
+    monkeypatch.setattr(
+        "rib.runner.find_program", {"xdg-open": "/usr/bin/xdg-open"}.get
+    )
+    env.os_name = "linux"
+    env.apps = {"finder"}
+    tools.start_ok = False
+    draft_id = open_draft(engine, github={"create": False})
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is True and result["final_state"] == "COMPLETED"
+    assert result["warnings"] == ["The app 'finder' could not be opened."]
+
+
 def test_an_app_that_will_not_open_is_only_a_warning(engine, tools, root):
     tools.fail[("open",)] = (1, ["not found"])
     draft_id = open_draft(engine, github={"create": False})

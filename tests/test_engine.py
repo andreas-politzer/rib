@@ -10,6 +10,8 @@ from rib.store import DraftStore
 
 
 class FakeEnv:
+    os_name = "macos"
+
     def __init__(self, root):
         self.project_root = root
         self.default_apps = ["finder"]
@@ -30,6 +32,13 @@ class FakeEnv:
 
     def docker_running(self):
         return True
+
+    terminal_id = "warp"
+    editor_id = "codium"
+
+    def resolve(self, app):
+        ids = {"warp": self.terminal_id, "editor": self.editor_id}
+        return ids.get(app) if self.app_available(app) else None
 
     def app_available(self, app):
         return True

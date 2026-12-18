@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import catalog
+from . import catalog, osenv
 from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
 from .errors import RibError
@@ -53,6 +53,7 @@ def system_environment(
         preset_ids=set(recipes.ids),
         default_apps=settings["default_apps"],
         editor=settings["editor"],
+        terminal=settings.get("terminal", "auto"),
         template_revision=revision,
         preset_revisions=recipes.revisions(revision),
     )
@@ -210,8 +211,17 @@ class Engine:
 
     def _get_options(self, message: dict[str, Any]) -> dict[str, Any]:
         settings = self._settings()
-        revision = self.env_factory(settings).template_revision()
-        return catalog.options_for_app(settings, revision, self.recipes.presets())
+        env = self.env_factory(settings)
+        options = catalog.options_for_app(
+            settings, env.template_revision(), self.recipes.presets()
+        )
+        os_name = getattr(env, "os_name", None) or osenv.detect()
+        terminal = env.resolve("warp")
+        return {
+            **options,
+            "platform": os_name,
+            "app_labels": osenv.app_labels(os_name, terminal, env.resolve("editor")),
+        }
 
     def _get_settings(self, message: dict[str, Any]) -> dict[str, Any]:
         return self._settings()

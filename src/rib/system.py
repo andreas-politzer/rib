@@ -13,19 +13,14 @@ from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 
+from . import osenv
 from .errors import RibError
 from .names import Names
 from .render import DEFAULT_TEMPLATE_DIR, preview_tree
+from .tools import search_path_extras
+from .tools import which as find_program
 
-APP_BUNDLES = {
-    "warp": ("Warp.app",),
-    "docker": ("Docker.app",),
-}
-EDITOR_BUNDLES = {
-    "codium": ("VSCodium.app",),
-    "code": ("Visual Studio Code.app",),
-    "cursor": ("Cursor.app",),
-}
+DOCKER_BUNDLE = "Docker.app"
 COMMAND_TIMEOUT_SECONDS = 10
 EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
 
@@ -59,18 +54,24 @@ class SystemEnvironment:
         catalog: Mapping[str, str],
         preset_ids: Collection[str] = (),
         default_apps: Collection[str] = ("warp", "editor", "finder"),
-        editor: str = "codium",
+        editor: str = "auto",
+        terminal: str = "auto",
         template_revision: str = "none",
         preset_revisions: Mapping[str, str] | None = None,
         run: Runner = subprocess.run,
         application_dirs: Collection[Path] | None = None,
         template_dir: Path = DEFAULT_TEMPLATE_DIR,
+        os_name: str | None = None,
+        which: osenv.Which = find_program,
     ) -> None:
+        self.os_name = os_name or osenv.detect()
+        self._which = which
         self.project_root = project_root
         self.catalog = catalog
         self.preset_ids = preset_ids
         self.default_apps = default_apps
         self._editor = editor
+        self._terminal = terminal
         self._template_revision = template_revision
         self._preset_revisions = dict(preset_revisions or {})
         self._run = run
@@ -100,18 +101,35 @@ class SystemEnvironment:
         result = self._command(["docker", "info", "--format", "{{.ServerVersion}}"])
         return result is not None and result.returncode == 0
 
+    def resolve(self, app: str) -> str | None:
+        """The terminal (`warp`) or editor that will open: the chosen one if it is
+        installed, with `auto` the first installed one. None for the other apps."""
+        choice = {"warp": self._terminal, "editor": self._editor}.get(app)
+        if choice is None:
+            return None
+        return osenv.resolve(self.os_name, app, choice, self._installed)
+
     def app_available(self, app: str) -> bool:
+        if app in ("warp", "editor"):
+            return self.resolve(app) is not None
         if app == "finder":
-            return True
-        if app == "editor":
-            bundles = EDITOR_BUNDLES.get(self._editor, ())
-        else:
-            bundles = APP_BUNDLES.get(app, ())
-        return any(
-            (folder / bundle).exists()
-            for folder in self._application_dirs
-            for bundle in bundles
-        )
+            if self.os_name == osenv.LINUX:
+                return self._which("xdg-open") is not None
+            return self.os_name == osenv.MACOS
+        if app == "docker":
+            return self.os_name == osenv.MACOS and self._bundle_exists(DOCKER_BUNDLE)
+        return False
+
+    def _installed(self, program_id: str) -> bool:
+        if self.os_name == osenv.MACOS:
+            if program_id == "apple-terminal":
+                return True  # part of macOS
+            _, bundle = {**osenv.MACOS_TERMINALS, **osenv.MACOS_EDITORS}[program_id]
+            return self._bundle_exists(bundle)
+        return self._which(program_id) is not None
+
+    def _bundle_exists(self, bundle: str) -> bool:
+        return any((folder / bundle).exists() for folder in self._application_dirs)
 
     def preview_tree(
         self, draft: dict[str, Any], names: Names
@@ -132,7 +150,7 @@ class SystemEnvironment:
 
     def _command(self, argv: list[str]) -> subprocess.CompletedProcess[str] | None:
         env = dict(os.environ)
-        env["PATH"] = os.pathsep.join([*EXTRA_PATH, env.get("PATH", "")])
+        env["PATH"] = os.pathsep.join([*search_path_extras(), env.get("PATH", "")])
         env["GIT_TERMINAL_PROMPT"] = "0"
         try:
             return self._run(

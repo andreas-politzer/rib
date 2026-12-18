@@ -166,9 +166,9 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 
 | `type` | Zweck | Wichtige Felder |
 |---|---|---|
-| `get_options` | Schema, Katalog, Rezepte, `always_included`, Standardwerte | |
+| `get_options` | Schema, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
-| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
+| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
 | `update_draft` | Entwurf nach einer Änderung in der App speichern. Ohne `draft_id` (und ohne `base_revision`) legt die Engine einen neuen Entwurf an (`source = "app"`, Revision 1) und antwortet mit `draft_id`, `revision`, `status` | `draft_id`, `base_revision`, `draft` |
@@ -397,3 +397,11 @@ Das MCP legt Entwürfe als Dateien ab, die Engine sendet kein Ereignis dazu. Das
 - Die Rechte der App (Tauri-Capabilities) erlauben genau: die Befehle `engine_request` und `engine_restart` sowie den Ordnerdialog. Kein allgemeiner Shell-Zugriff, kein Dateizugriff aus dem Frontend, kein Netzwerk.
 - Die Oberfläche lädt keine Inhalte von außen (keine Schriften, Bilder oder Skripte aus dem Netz) und zeigt Texte nie als HTML.
 - Zugangsdaten gehen nie durch die Brücke. Maskierte Ausgabe (`[hidden]`) wird nicht verändert und nicht zusätzlich gefiltert.
+
+### Betriebssysteme (Linux ab 0.3.0)
+
+- `terminal` und `editor` in den Einstellungen sind Wahlmöglichkeiten, keine Systemfrage. `terminal`: `auto` (Standard) oder `warp`, `iterm2`, `apple-terminal` (macOS) beziehungsweise `warp-terminal`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `kitty`, `alacritty`, `x-terminal-emulator` (Linux). `editor`: `auto` (Standard), `codium`, `code` oder `cursor`. Bei `auto` nimmt die Engine das erste installierte Programm in dieser Reihenfolge; auf dem Mac ist das Apple-Terminal immer da. Ein ausdrücklich gewähltes, aber nicht installiertes Programm wird nicht ersetzt: Warnung `apps.missing`. Die App-ID `warp` in `apps_to_open` steht auf allen Systemen für „das Terminal“.
+- `get_options` liefert zusätzlich `platform` (`"macos"`, `"linux"` oder `"windows"`) und `app_labels`: die Namen der vier „Danach öffnen“-Programme (`warp`, `editor`, `finder`, `docker`): bei `warp` und `editor` der Name des Programms, das wirklich öffnen würde (zum Beispiel `iTerm2`, `VSCodium`), sonst `Terminal` und `Editor`; `finder` heißt macOS `Finder`, Linux `File manager`. Die IDs bleiben auf allen Systemen gleich (`warp` steht für „das Terminal“). Das Frontend zeigt `app_labels` an und pflegt keine eigenen Programmnamen.
+- Linux öffnet Terminal, Editor und Dateimanager ohne zu warten (eigener Prozess). Das Terminal wird aus einer festen Liste gewählt (Warp, GNOME Terminal, Konsole, Xfce, Kitty, Alacritty, `x-terminal-emulator`), der Editor über seinen Befehl (`codium`, `code`, `cursor`), der Dateimanager über `xdg-open`. Docker Desktop gibt es unter Linux nicht: `docker` in `apps_to_open` wird dort stillschweigend übersprungen.
+- Der Datenordner liegt auf Linux unter `$XDG_DATA_HOME/project-generator` (sonst `~/.local/share/project-generator`), auf macOS unverändert unter `~/Library/Application Support/project-generator`.
+- Windows wird erkannt, öffnet aber noch nichts.

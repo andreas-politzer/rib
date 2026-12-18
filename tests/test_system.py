@@ -19,6 +19,7 @@ class FakeRun:
 
 def make(tmp_path, results=None, **kwargs):
     run = FakeRun(results or {})
+    kwargs.setdefault("os_name", "macos")
     env = SystemEnvironment(
         tmp_path / "Developer",
         {},
@@ -73,7 +74,7 @@ def test_commands_never_use_a_shell_and_have_a_timeout(tmp_path):
 
 
 def test_apps_are_found_by_bundle(tmp_path):
-    env, _ = make(tmp_path, editor="codium")
+    env, _ = make(tmp_path, editor="codium", terminal="warp")
     assert env.app_available("finder") is True
     assert env.app_available("warp") is False
     (tmp_path / "Applications").mkdir()
@@ -82,6 +83,26 @@ def test_apps_are_found_by_bundle(tmp_path):
     assert env.app_available("warp") is True
     assert env.app_available("editor") is True
     assert env.app_available("docker") is False
+
+
+def test_auto_takes_the_first_installed_terminal_and_editor_on_a_mac(tmp_path):
+    env, _ = make(tmp_path)  # terminal and editor are "auto"
+    assert env.resolve("warp") == "apple-terminal"  # always there
+    assert env.resolve("editor") is None
+    (tmp_path / "Applications").mkdir()
+    (tmp_path / "Applications" / "iTerm.app").mkdir()
+    (tmp_path / "Applications" / "Cursor.app").mkdir()
+    assert env.resolve("warp") == "iterm2"
+    assert env.resolve("editor") == "cursor"
+    (tmp_path / "Applications" / "Warp.app").mkdir()
+    assert env.resolve("warp") == "warp"  # Warp comes first
+    assert env.resolve("finder") is None
+
+
+def test_a_chosen_terminal_that_is_missing_is_not_replaced(tmp_path):
+    env, _ = make(tmp_path, terminal="iterm2")
+    assert env.resolve("warp") is None
+    assert env.app_available("warp") is False
 
 
 def test_revisions_and_preview(tmp_path):
@@ -105,3 +126,15 @@ def test_template_revision_depends_on_the_files_only(tmp_path):
     assert template_revision(template) == first
     (template / "copier.yml").write_text("x: 2\n")
     assert template_revision(template) != first
+
+
+def test_apps_on_linux_are_found_by_program(tmp_path):
+    found = {"xdg-open": "/usr/bin/xdg-open", "kitty": "/usr/bin/kitty"}
+    env, _ = make(tmp_path, os_name="linux", which=found.get, editor="codium")
+    assert env.app_available("finder") is True
+    assert env.app_available("warp") is True  # any known terminal counts
+    assert env.resolve("warp") == "kitty"
+    assert env.app_available("editor") is False  # no codium on this PATH
+    assert env.app_available("docker") is False  # no desktop app on Linux
+    found["codium"] = "/usr/bin/codium"
+    assert env.app_available("editor") is True

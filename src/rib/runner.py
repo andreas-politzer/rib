@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import osenv
 from .check import Environment, check_draft, check_target, display_path
 from .errors import RibError
 from .messages import text
@@ -27,6 +28,7 @@ from .render import (
 )
 from .store import COMPLETED, FAILED_RESUMABLE, OPEN, DraftStore
 from .tools import CommandResult, Tools
+from .tools import which as find_program
 
 Emit = Callable[[dict[str, Any]], None]
 
@@ -58,11 +60,6 @@ GITHUB_STEPS = frozenset({"create_github_repo", "push_initial_commit"})
 ALWAYS_DEV = ("pytest", "ruff", "ty")
 GITHUB_LICENSE_KEYS = {"Apache-2.0": "apache-2.0", "GPL-3.0": "gpl-3.0"}
 OPEN_ORDER = ["docker", "finder", "editor", "warp"]
-EDITOR_APP_NAMES = {
-    "codium": "VSCodium",
-    "code": "Visual Studio Code",
-    "cursor": "Cursor",
-}
 _BLOCKING_CODES = {
     "target.exists": "target_exists",
     "target.outside_root": "target_outside_root",
@@ -120,7 +117,11 @@ class Runner:
         emit: Emit,
         request_id: Any,
         template_dir: Path = DEFAULT_TEMPLATE_DIR,
+        os_name: str | None = None,
+        which: osenv.Which | None = None,
     ) -> None:
+        self.os_name = os_name or getattr(env, "os_name", None) or osenv.detect()
+        self._which = which or find_program
         self.store = store
         self.tools = tools
         self.env = env
@@ -485,19 +486,20 @@ class Runner:
         # Fixed order, whatever the draft lists: the terminal opens last, so it ends
         # up in front. Finder and the editor stay behind it, not the other way round.
         for app in sorted(apps, key=OPEN_ORDER.index):
+            if not osenv.has_desktop_app(self.os_name, app):
+                continue  # Docker on Linux runs without a desktop app
             if not self.env.app_available(app):
                 self.warnings.append(f"The app '{app}' was not found and stays closed.")
                 continue
-            if app == "warp":
-                argv = ["open", "-a", "Warp", str(target)]
-            elif app == "editor":
-                name = EDITOR_APP_NAMES.get(self.settings["editor"], "VSCodium")
-                argv = ["open", "-a", name, str(target)]
-            elif app == "finder":
-                argv = ["open", str(target)]
-            else:
-                argv = ["open", "-a", "Docker"]
-            if not self._run("open_apps", argv, target, timeout=30).ok:
+            plan = osenv.launch_plan(
+                self.os_name, app, self.env.resolve(app), target, self._which
+            )
+            if plan is None:
+                self.warnings.append(f"The app '{app}' could not be opened.")
+            elif plan.detached:
+                if not self.tools.start(plan.argv, cwd=target):
+                    self.warnings.append(f"The app '{app}' could not be opened.")
+            elif not self._run("open_apps", plan.argv, target, timeout=30).ok:
                 self.warnings.append(f"The app '{app}' could not be opened.")
 
 

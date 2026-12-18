@@ -6,21 +6,25 @@ The file is replaced atomically, so a crash never leaves half a file behind.
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from . import osenv
 from .draft import APPS
 from .errors import RibError
 from .fsutil import atomic_write_text
 from .messages import LANGUAGES
 
-EDITORS = ("codium", "code", "cursor")
+EDITORS = (osenv.AUTO, *osenv.EDITORS)
+TERMINAL_CHOICES = (osenv.AUTO, *osenv.TERMINALS)
 SETTINGS_FIELDS = (
     "project_root",
     "editor",
+    "terminal",
     "default_apps",
     "python_versions",
     "language",
@@ -31,7 +35,8 @@ _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
 def default_settings() -> dict[str, Any]:
     return {
         "project_root": "~/Developer",
-        "editor": "codium",
+        "editor": "auto",
+        "terminal": "auto",
         "default_apps": ["warp", "editor", "finder"],
         "python_versions": ["3.11", "3.12", "3.13", "3.14"],
         "language": "en",
@@ -39,7 +44,7 @@ def default_settings() -> dict[str, Any]:
 
 
 def default_data_dir() -> Path:
-    return Path.home() / "Library" / "Application Support" / "project-generator"
+    return osenv.data_dir(osenv.detect(), Path.home(), os.environ)
 
 
 def default_settings_path() -> Path:
@@ -80,6 +85,9 @@ def validate_settings(raw: Any) -> dict[str, Any]:
 
     if settings["editor"] not in EDITORS:
         raise _fail("editor", f"must be one of {', '.join(EDITORS)}")
+
+    if settings["terminal"] not in TERMINAL_CHOICES:
+        raise _fail("terminal", f"must be one of {', '.join(TERMINAL_CHOICES)}")
 
     apps = settings["default_apps"]
     if (

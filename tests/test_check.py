@@ -7,6 +7,8 @@ from rib.errors import RibError
 
 
 class FakeEnv:
+    os_name = "macos"
+
     def __init__(self, root: Path, **overrides):
         self.project_root = root
         self.default_apps = ["warp", "editor", "finder"]
@@ -39,6 +41,13 @@ class FakeEnv:
 
     def docker_running(self):
         return self.docker_ok
+
+    terminal_id = "warp"
+    editor_id = "codium"
+
+    def resolve(self, app):
+        ids = {"warp": self.terminal_id, "editor": self.editor_id}
+        return ids.get(app) if self.app_available(app) else None
 
     def app_available(self, app):
         return app not in self.missing_apps
@@ -258,7 +267,7 @@ def test_missing_app_warns_but_does_not_block(env, root):
     assert result["can_generate"] is True
     apps = items_by_id(result)["apps"]
     assert apps["status"] == "warning"
-    assert "Warp" in apps["detail"]
+    assert "Terminal" in apps["detail"]  # no terminal found: the generic name
 
 
 def test_draft_apps_override_defaults(env, root):
@@ -295,3 +304,9 @@ def test_unknown_preset_is_rejected(env, root):
             env,
         )
     assert error.value.code == "unknown_preset"
+
+
+def test_the_apps_item_names_the_terminal_that_will_open(env, root):
+    env.terminal_id = "iterm2"
+    result = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
+    assert "iTerm2" in items_by_id(result)["apps"]["detail"]

@@ -16,13 +16,7 @@ from .draft import validate_draft
 from .errors import RibError
 from .messages import text
 from .names import Names, derive_names, hub_reference
-
-APP_LABELS = {
-    "warp": "Warp",
-    "editor": "Editor",
-    "finder": "Finder",
-    "docker": "Docker Desktop",
-}
+from .osenv import MACOS, app_labels
 
 TargetState = Literal["free", "exists", "outside_root"]
 
@@ -53,6 +47,8 @@ class Environment(Protocol):
     def docker_running(self) -> bool: ...
 
     def app_available(self, app: str) -> bool: ...
+
+    def resolve(self, app: str) -> str | None: ...  # terminal or editor that will open
 
     def preview_tree(
         self, draft: dict[str, Any], names: Names
@@ -239,19 +235,20 @@ def _apps_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
         if draft["apps_to_open"] is not None
         else list(env.default_apps)
     )
+    labels = app_labels(
+        getattr(env, "os_name", MACOS), env.resolve("warp"), env.resolve("editor")
+    )
     missing = [app for app in wanted if not env.app_available(app)]
     if missing:
         return _item(
             "apps",
             "warning",
             "apps.missing",
-            apps=", ".join(APP_LABELS[app] for app in missing),
+            apps=", ".join(labels[app] for app in missing),
         )
     if not wanted:
         return _item("apps", "ok", "apps.none")
-    return _item(
-        "apps", "ok", "apps.ok", apps=", ".join(APP_LABELS[app] for app in wanted)
-    )
+    return _item("apps", "ok", "apps.ok", apps=", ".join(labels[app] for app in wanted))
 
 
 def _allow_missing_license(raw: Any) -> tuple[Any, bool]:

@@ -6,6 +6,8 @@ REPO_URL = "https://github.com/Some-Owner/mein-tool"
 
 
 class FakeEnv:
+    os_name = "macos"
+
     def __init__(self, root, *, apps=("warp", "editor", "finder", "docker")):
         self.project_root = root
         self.default_apps = ["finder"]
@@ -31,6 +33,13 @@ class FakeEnv:
     def docker_running(self):
         return self.docker
 
+    terminal_id = "warp"
+    editor_id = "codium"
+
+    def resolve(self, app):
+        ids = {"warp": self.terminal_id, "editor": self.editor_id}
+        return ids.get(app) if self.app_available(app) else None
+
     def app_available(self, app):
         return app in self.apps
 
@@ -43,6 +52,8 @@ class FakeTools:
 
     def __init__(self):
         self.commands = []
+        self.started = []
+        self.start_ok = True
         self.fail = {}
         self.captures = {
             ("uv", "--version"): "uv 0.13.9 (abc 2026-01-01)\n",
@@ -60,6 +71,10 @@ class FakeTools:
                 return CommandResult(code, tail=list(lines))
         on_line("stdout", "fine")
         return CommandResult(0, tail=["fine"])
+
+    def start(self, argv, *, cwd):
+        self.started.append(tuple(argv))
+        return self.start_ok
 
     def capture(self, argv, *, cwd=None, timeout=30):
         for prefix, output in self.captures.items():
