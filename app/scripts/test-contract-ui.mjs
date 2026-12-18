@@ -165,6 +165,14 @@ for (const appId of ["warp", "editor", "finder", "docker"]) {
   );
 }
 assert.equal(typeof mocks.app.get_settings.terminal, "string");
+assert.ok(Array.isArray(mocks.app.get_options.kinds));
+assert.ok(
+  mocks.app.get_options.kinds.some(
+    (k) => k.id === "mcp_server" && Array.isArray(k.auto_packages) && k.auto_packages.includes("mcp")
+  ),
+  "get_options.kinds must include mcp_server with auto_packages ['mcp']"
+);
+assert.equal(mocks.app.get_options.defaults.kind, "app");
 
 // 7. Docker v2 mocks (check_draft_docker_hub, check_draft_docker_not_running, generate_result_docker)
 assert.ok(Array.isArray(mocks.app.check_draft_docker_hub?.items));
@@ -275,6 +283,8 @@ for (const key of [
   "run.backToInputsBtn",
   "header.runOutcome.docker_push_denied",
   "header.runOutcome.create_project_failed",
+  "sec1.projectKind",
+  "sec3.neededByKind",
   "sec1.parentDirHint",
   "sec1.newFolderBadge",
   "sec1.outsideRootQuestion",

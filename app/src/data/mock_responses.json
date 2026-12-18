@@ -284,6 +284,13 @@
           "area": "Everyday and media",
           "kind": "runtime",
           "reason": "Open and edit images."
+        },
+        {
+          "id": "mcp",
+          "name": "mcp",
+          "area": "AI tools",
+          "kind": "runtime",
+          "reason": "The official Python SDK for MCP servers and clients."
         }
       ],
       "presets": [
@@ -329,6 +336,27 @@
               "uvicorn",
               "pydantic",
               "httpx"
+            ],
+            "folders": [
+              "docs"
+            ]
+          }
+        },
+        {
+          "id": "mcp-server",
+          "name": "MCP server",
+          "description": "MCP server with a start test, CI and AGENTS.md.",
+          "revision": "mock-a1b2c3d",
+          "settings": {
+            "template_options": {
+              "python_version": "3.12",
+              "kind": "mcp_server",
+              "ci": true,
+              "dockerfile": false,
+              "agents_md": true
+            },
+            "catalog_packages": [
+              "mcp"
             ],
             "folders": [
               "docs"
@@ -390,7 +418,23 @@
         "extra_packages_max": 20,
         "folders_max": 20,
         "folders_depth_max": 3
-      }
+      },
+      "kinds": [
+        {
+          "id": "app",
+          "label": "Python application",
+          "detail": "A plain Python program with a start command.",
+          "auto_packages": []
+        },
+        {
+          "id": "mcp_server",
+          "label": "MCP server",
+          "detail": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
+          "auto_packages": [
+            "mcp"
+          ]
+        }
+      ]
     },
     "open_project_draft_ok": {
       "_mock": true,
@@ -495,7 +539,8 @@
       },
       "defaults": {
         "target_parent": "~/Developer",
-        "python_version": "3.12"
+        "python_version": "3.12",
+        "kind": "app"
       },
       "languages": [
         "en",
@@ -736,6 +781,19 @@
             "en": "Open and edit images.",
             "de": "Bilder öffnen und bearbeiten."
           }
+        },
+        {
+          "id": "mcp",
+          "name": "mcp",
+          "area": {
+            "en": "AI tools",
+            "de": "KI-Werkzeuge"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "The official Python SDK for MCP servers and clients.",
+            "de": "Das offizielle Python-SDK für MCP-Server und -Clients."
+          }
         }
       ],
       "presets": [
@@ -793,6 +851,33 @@
               "uvicorn",
               "pydantic",
               "httpx"
+            ],
+            "folders": [
+              "docs"
+            ]
+          }
+        },
+        {
+          "id": "mcp-server",
+          "name": {
+            "en": "MCP server",
+            "de": "MCP-Server"
+          },
+          "description": {
+            "en": "MCP server with a start test, CI and AGENTS.md.",
+            "de": "MCP-Server mit Starttest, CI und AGENTS.md."
+          },
+          "revision": "mock-a1b2c3d",
+          "settings": {
+            "template_options": {
+              "python_version": "3.12",
+              "kind": "mcp_server",
+              "ci": true,
+              "dockerfile": false,
+              "agents_md": true
+            },
+            "catalog_packages": [
+              "mcp"
             ],
             "folders": [
               "docs"
@@ -1054,7 +1139,35 @@
         "folders_max": 20,
         "folders_depth_max": 3
       },
-      "template_revision": "mock-a1b2c3d"
+      "template_revision": "mock-a1b2c3d",
+      "kinds": [
+        {
+          "id": "app",
+          "label": {
+            "en": "Python application",
+            "de": "Python-Anwendung"
+          },
+          "detail": {
+            "en": "A plain Python program with a start command.",
+            "de": "Ein einfaches Python-Programm mit Startbefehl."
+          },
+          "auto_packages": []
+        },
+        {
+          "id": "mcp_server",
+          "label": {
+            "en": "MCP server",
+            "de": "MCP-Server"
+          },
+          "detail": {
+            "en": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
+            "de": "Ein Server, der KI-Werkzeugen neue Fähigkeiten gibt. Mit einem Beispiel-Werkzeug und einem Test, der ihn startet."
+          },
+          "auto_packages": [
+            "mcp"
+          ]
+        }
+      ]
     },
     "get_settings": {
       "_mock": true,

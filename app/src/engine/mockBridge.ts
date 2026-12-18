@@ -103,6 +103,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
         readme_intro: "Small FastAPI service for inspecting local datasets.",
         template_options: {
           python_version: "3.12",
+          kind: "app",
           ci: true,
           dockerfile: true,
           agents_md: true,
@@ -129,6 +130,10 @@ export function getMockDraft(draftId: string): LoadedDraft {
   const cloned = structuredClone(base);
   if (!Array.isArray(cloned.draft.extra_packages)) {
     cloned.draft.extra_packages = [];
+  }
+  if (!cloned.draft.template_options.kind) {
+    cloned.draft.template_options.kind =
+      getMockOptions().defaults.kind || "app";
   }
   cloned.draft = normalizeDraftDockerFields(cloned.draft);
   return cloned;
@@ -181,7 +186,10 @@ export function checkMockTarget(
   };
 }
 
-export function getMockCheckDraft(scenario: MockScenario): ReviewResponse {
+export function getMockCheckDraft(
+  scenario: MockScenario,
+  draft?: Draft
+): ReviewResponse {
   if (scenario === "warning") {
     return structuredClone(
       appMocks.check_draft_warning as unknown as ReviewResponse
@@ -229,7 +237,36 @@ export function getMockCheckDraft(scenario: MockScenario): ReviewResponse {
     );
     return base;
   }
-  return structuredClone(appMocks.check_draft_ok as unknown as ReviewResponse);
+  const okResp = structuredClone(
+    appMocks.check_draft_ok as unknown as ReviewResponse
+  );
+  if (draft) {
+    const opts = getMockOptions();
+    const kindObj = opts.kinds.find(
+      (k) => k.id === (draft.template_options.kind || opts.defaults.kind)
+    );
+    const autoPkgs = kindObj?.auto_packages ?? [];
+    if (autoPkgs.length > 0) {
+      okResp.items = okResp.items.map((item) => {
+        if (item.id !== "packages") return item;
+        const existingRuntime = Array.isArray(item.runtime) ? item.runtime : [];
+        const mergedRuntime = [
+          ...autoPkgs,
+          ...existingRuntime.filter((p) => !autoPkgs.includes(p)),
+        ];
+        const devCount = Array.isArray(item.dev) ? item.dev.length : 0;
+        return {
+          ...item,
+          runtime: mergedRuntime,
+          params: {
+            ...(item.params ?? {}),
+            count: mergedRuntime.length + devCount,
+          },
+        };
+      });
+    }
+  }
+  return okResp;
 }
 
 export function getMockInitialRecipes(): Preset[] {
@@ -351,6 +388,7 @@ export function createEmptyDraft(
     readme_intro: "",
     template_options: {
       python_version: options.defaults.python_version,
+      kind: options.defaults.kind || "app",
       ci: false,
       dockerfile: false,
       agents_md: false,

@@ -12,6 +12,7 @@ export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
 export interface TemplateOptions {
   python_version: string;
+  kind?: string;
   ci: boolean;
   dockerfile: boolean;
   agents_md: boolean;
@@ -74,12 +75,20 @@ export interface AlwaysIncludedItem {
   detail: LocalizedText;
 }
 
+export interface ProjectKind {
+  id: string;
+  label: LocalizedText;
+  detail: LocalizedText;
+  auto_packages: string[];
+}
+
 export interface OptionsResponse {
   platform: Platform;
   app_labels: Record<AppChoice, string>;
   defaults: {
     target_parent: string;
     python_version: string;
+    kind?: string;
   };
   languages: Language[];
   default_language: Language;
@@ -87,6 +96,7 @@ export interface OptionsResponse {
   presets: Preset[];
   always_included: AlwaysIncludedItem[];
   template_revision: string;
+  kinds: ProjectKind[];
 }
 
 export interface AppSettings {

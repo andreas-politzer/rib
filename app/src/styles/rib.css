@@ -1997,6 +1997,47 @@ body,
   min-width: 0;
 }
 
+/* Phase 1: Project kind selector & auto-package chips */
+.kind-selector-field {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background: var(--field-bg);
+}
+
+.kind-pill-row {
+  margin-top: 2px;
+}
+
+.kind-detail-hint {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.pkg-chip.is-kind-auto {
+  border-color: rgba(56, 189, 248, 0.78);
+  background: rgba(12, 74, 110, 0.55);
+  cursor: default;
+  opacity: 0.95;
+}
+
+.pkg-auto-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: rgba(56, 189, 248, 0.24);
+  border: 1px solid rgba(125, 211, 252, 0.65);
+  color: #e0f2fe;
+}
+
 .console-image-refs {
   display: flex;
   flex-direction: column;

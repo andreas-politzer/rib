@@ -43,6 +43,7 @@ export const uiStrings = {
     "tab.blocks": "2. Blocks & Packages",
     "tab.publish": "3. GitHub & Apps",
 
+    "sec1.projectKind": "Project kind",
     "sec1.projectName": "Project name",
     "sec1.projectNamePlaceholder": "e.g. Mein Tool",
     "sec1.derivedFolder": "Folder",
@@ -75,6 +76,7 @@ export const uiStrings = {
     "sec3.packagesTitle": "Python Packages",
     "sec3.searchPlaceholder": "Filter packages...",
     "sec3.selectedCount": "{count} selected",
+    "sec3.neededByKind": "Needed by {kind}",
     "sec3.addExtraLabel": "Add a package (PyPI name, e.g. rich>=13 or uvicorn[standard])",
     "sec3.addExtraPlaceholder": "e.g. rich>=13",
     "sec3.addExtraBtn": "Add a package",
@@ -261,6 +263,7 @@ export const uiStrings = {
     "tab.blocks": "2. Bausteine & Pakete",
     "tab.publish": "3. GitHub & Öffnen",
 
+    "sec1.projectKind": "Projektart",
     "sec1.projectName": "Projektname",
     "sec1.projectNamePlaceholder": "z. B. Mein Tool",
     "sec1.derivedFolder": "Ordner",
@@ -293,6 +296,7 @@ export const uiStrings = {
     "sec3.packagesTitle": "Python-Pakete",
     "sec3.searchPlaceholder": "Pakete filtern...",
     "sec3.selectedCount": "{count} gewählt",
+    "sec3.neededByKind": "Gehört zu {kind}",
     "sec3.addExtraLabel": "Paket hinzufügen (PyPI-Name, z. B. rich>=13 oder uvicorn[standard])",
     "sec3.addExtraPlaceholder": "z. B. rich>=13",
     "sec3.addExtraBtn": "Paket hinzufügen",

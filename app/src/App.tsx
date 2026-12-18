@@ -136,6 +136,8 @@ export function App() {
 
   const [extraPkgInput, setExtraPkgInput] = useState("");
   const [extraPkgError, setExtraPkgError] = useState<string | null>(null);
+  const [kindAutoAdded, setKindAutoAdded] = useState<string[]>([]);
+  const [kindFieldError, setKindFieldError] = useState<string | null>(null);
   const [dockerFieldErrors, setDockerFieldErrors] = useState<
     Partial<Record<"docker_build" | "docker_push" | "docker_hub_user", string>>
   >({});
@@ -214,6 +216,18 @@ export function App() {
         reason?: unknown;
         reason_key?: unknown;
       };
+      if (det.field === "template_options.kind") {
+        const fallbackReason =
+          typeof det.reason === "string" && det.reason.trim().length > 0
+            ? det.reason
+            : bErr.message;
+        const reasonText =
+          typeof det.reason_key === "string" && det.reason_key.trim().length > 0
+            ? tEngine(det.reason_key, undefined, lang, fallbackReason)
+            : fallbackReason;
+        setKindFieldError(reasonText);
+        return true;
+      }
       if (
         det.field !== "docker_build" &&
         det.field !== "docker_push" &&
@@ -259,8 +273,8 @@ export function App() {
     if (!draft.project_name.trim()) {
       return null;
     }
-    return liveTauri ? liveReview : getMockCheckDraft(mockScenario);
-  }, [draft.project_name, liveTauri, liveReview, mockScenario]);
+    return liveTauri ? liveReview : getMockCheckDraft(mockScenario, draft);
+  }, [draft, liveTauri, liveReview, mockScenario]);
 
   const showToast = useCallback((msg: string, durationMs = 2600) => {
     if (toastTimerRef.current !== null) {
@@ -830,6 +844,8 @@ export function App() {
     setDraft(createEmptyDraft(options, settings));
     setExtraPkgInput("");
     setExtraPkgError(null);
+    setKindAutoAdded([]);
+    setKindFieldError(null);
     setDockerFieldErrors({});
     setStartError(null);
     setConflictNotice(null);
@@ -934,13 +950,72 @@ export function App() {
     showToast(tError(res.error.code, lang, res.error.message));
   }
 
+  const availableKinds = options.kinds ?? [];
+  const defaultKindId =
+    options.defaults.kind || availableKinds[0]?.id || "app";
+  const selectedKindId = draft.template_options.kind || defaultKindId;
+  const selectedKind =
+    availableKinds.find((k) => k.id === selectedKindId) ??
+    availableKinds[0] ??
+    null;
+  const activeKindAutoPackages = useMemo(
+    () => selectedKind?.auto_packages ?? [],
+    [selectedKind]
+  );
+
+  function handleSelectKind(nextKindId: string) {
+    if (isDraftLocked) return;
+    setKindFieldError(null);
+    const nextKindObj = availableKinds.find((k) => k.id === nextKindId);
+    const nextAuto = nextKindObj?.auto_packages ?? [];
+
+    setDraft((prev) => {
+      const prevPkgs = prev.catalog_packages;
+      // Remove packages that were only auto-added by the previous kind and are not required by the new kind
+      const withoutOldAuto = prevPkgs.filter(
+        (id) => !kindAutoAdded.includes(id) || nextAuto.includes(id)
+      );
+      // Track which of the new kind's auto_packages were not already user-selected
+      const newlyAuto = nextAuto.filter(
+        (id) => !withoutOldAuto.includes(id) || kindAutoAdded.includes(id)
+      );
+      setKindAutoAdded(newlyAuto);
+      // Put new kind's auto_packages at the FRONT without duplicates
+      const merged = [
+        ...nextAuto,
+        ...withoutOldAuto.filter((id) => !nextAuto.includes(id)),
+      ];
+      return {
+        ...prev,
+        template_options: {
+          ...prev.template_options,
+          kind: nextKindId,
+        },
+        catalog_packages: merged,
+      };
+    });
+  }
+
   function handleLoadRecipe(recipe: Preset) {
     if (isDraftLocked) return;
+    setKindFieldError(null);
+    const recipeKindId = recipe.settings.template_options.kind || defaultKindId;
+    const recipeKindObj = availableKinds.find((k) => k.id === recipeKindId);
+    const autoPkgs = recipeKindObj?.auto_packages ?? [];
+    const recipePkgs = [...recipe.settings.catalog_packages];
+    const mergedPkgs = [
+      ...autoPkgs,
+      ...recipePkgs.filter((id) => !autoPkgs.includes(id)),
+    ];
+    setKindAutoAdded(autoPkgs);
     setDraft((prev) => ({
       ...prev,
       based_on_preset: recipe.id,
-      template_options: structuredClone(recipe.settings.template_options),
-      catalog_packages: [...recipe.settings.catalog_packages],
+      template_options: {
+        ...structuredClone(recipe.settings.template_options),
+        kind: recipeKindId,
+      },
+      catalog_packages: mergedPkgs,
       folders: [...recipe.settings.folders],
     }));
   }
@@ -1023,6 +1098,7 @@ export function App() {
 
   function handleToggleCatalogPkg(id: string) {
     if (isDraftLocked) return;
+    if (activeKindAutoPackages.includes(id)) return;
     setDraft((prev) => {
       const exists = prev.catalog_packages.includes(id);
       return {
@@ -1825,6 +1901,47 @@ export function App() {
           <fieldset className="tab-fieldset" disabled={isDraftLocked}>
             {activeTab === "project" && (
               <div className="tab-content">
+                {availableKinds.length > 0 && (
+                  <div className="field kind-selector-field">
+                    <span className="field-label">
+                      {getUiText("sec1.projectKind", lang)}
+                    </span>
+                    <div
+                      className="pill-row kind-pill-row"
+                      role="radiogroup"
+                      aria-label={getUiText("sec1.projectKind", lang)}
+                    >
+                      {availableKinds.map((kind) => {
+                        const isSelected = kind.id === selectedKindId;
+                        return (
+                          <button
+                            key={kind.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            className={`pill-toggle ${
+                              isSelected ? "is-active" : ""
+                            }`}
+                            onClick={() => handleSelectKind(kind.id)}
+                          >
+                            {resolveLocalized(kind.label, lang)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {selectedKind && (
+                      <div className="kind-detail-hint">
+                        {resolveLocalized(selectedKind.detail, lang)}
+                      </div>
+                    )}
+                    {kindFieldError && (
+                      <div className="field-inline-error" role="alert">
+                        {kindFieldError}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="field-grid-2">
                   <label className="field">
                     <span className="field-label">
@@ -2297,16 +2414,19 @@ export function App() {
                         {isOpen && (
                           <div className="pkg-chip-grid">
                             {pkgs.map((pkg) => {
-                              const active = draft.catalog_packages.includes(
-                                pkg.id
-                              );
+                              const isAutoForKind =
+                                activeKindAutoPackages.includes(pkg.id);
+                              const active =
+                                isAutoForKind ||
+                                draft.catalog_packages.includes(pkg.id);
                               return (
                                 <button
                                   key={pkg.id}
                                   type="button"
+                                  disabled={isAutoForKind}
                                   className={`pkg-chip ${
                                     active ? "is-active" : ""
-                                  }`}
+                                  } ${isAutoForKind ? "is-kind-auto" : ""}`}
                                   onClick={() => handleToggleCatalogPkg(pkg.id)}
                                 >
                                   <div className="pkg-chip-top">
@@ -2315,6 +2435,16 @@ export function App() {
                                     </span>
                                     <span className="pkg-kind">{pkg.kind}</span>
                                   </div>
+                                  {isAutoForKind && selectedKind && (
+                                    <div className="pkg-auto-tag">
+                                      {getUiText("sec3.neededByKind", lang, {
+                                        kind: resolveLocalized(
+                                          selectedKind.label,
+                                          lang
+                                        ),
+                                      })}
+                                    </div>
+                                  )}
                                   <div className="pkg-chip-reason">
                                     {resolveLocalized(pkg.reason, lang)}
                                   </div>

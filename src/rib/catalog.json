@@ -444,8 +444,8 @@
         "de": "MCP-Server"
       },
       "detail": {
-        "en": "A server that gives AI tools such as Claude new abilities. Comes with one example tool and a test that starts it.",
-        "de": "Ein Server, der KI-Werkzeugen wie Claude neue Fähigkeiten gibt. Mit einem Beispiel-Werkzeug und einem Test, der ihn startet."
+        "en": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
+        "de": "Ein Server, der KI-Werkzeugen neue Fähigkeiten gibt. Mit einem Beispiel-Werkzeug und einem Test, der ihn startet."
       },
       "auto_packages": [
         "mcp"
