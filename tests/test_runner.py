@@ -299,7 +299,7 @@ def test_a_refused_push_gets_its_own_error_code(engine, tools, root):
     assert result["failed_step"] == "push_docker_image"
     assert result["error"]["code"] == "docker_push_denied"
     assert result["error"]["details"]["exit_code"] == 1
-    assert "docker login" in result["error"]["message"]
+    assert "Docker Desktop" in result["error"]["message"]
 
 
 def test_docker_failure_leaves_an_image_push_pending(engine, tools, root):
