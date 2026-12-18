@@ -4,6 +4,10 @@ export type LocalizedText = string | { en: string; de: string };
 
 export type AppChoice = "warp" | "editor" | "finder" | "docker";
 
+export type Platform = "macos" | "linux" | "windows";
+
+export type EditorChoice = "auto" | "codium" | "code" | "cursor";
+
 export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
 export interface TemplateOptions {
@@ -71,6 +75,8 @@ export interface AlwaysIncludedItem {
 }
 
 export interface OptionsResponse {
+  platform: Platform;
+  app_labels: Record<AppChoice, string>;
   defaults: {
     target_parent: string;
     python_version: string;
@@ -85,7 +91,8 @@ export interface OptionsResponse {
 
 export interface AppSettings {
   project_root: string;
-  editor: "codium" | "code";
+  editor: EditorChoice;
+  terminal: string;
   default_apps: AppChoice[];
   python_versions: string[];
   language: Language;

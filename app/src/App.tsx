@@ -1119,6 +1119,11 @@ export function App() {
     if (liveTauri) {
       try {
         await sendEngineRequest("save_settings", { ...next });
+        const freshOpts =
+          await sendEngineRequest<OptionsResponse>("get_options");
+        if (freshOpts && Array.isArray(freshOpts.catalog)) {
+          setOptions(freshOpts);
+        }
       } catch (err) {
         showToast(translateBridgeOrEngineError(err as BridgeError, lang));
       }
@@ -2383,18 +2388,12 @@ export function App() {
                   </span>
                   <div className="pill-row">
                     {(
-                      ["warp", "editor", "finder", "docker"] as AppChoice[]
+                      (options.platform === "linux"
+                        ? ["warp", "editor", "finder"]
+                        : ["warp", "editor", "finder", "docker"]) as AppChoice[]
                     ).map((app) => {
                       const active = draft.apps_to_open.includes(app);
-                      const label =
-                        app === "editor"
-                          ? getUiText("sec5.app.editor", lang, {
-                              editor:
-                                settings.editor === "codium"
-                                  ? "VS Codium"
-                                  : "VS Code",
-                            })
-                          : getUiText(`sec5.app.${app}`, lang);
+                      const label = options.app_labels?.[app] || app;
                       return (
                         <button
                           key={app}
@@ -2450,6 +2449,8 @@ export function App() {
         <SettingsModal
           lang={lang}
           settings={settings}
+          platform={options.platform}
+          appLabels={options.app_labels}
           canPickFolder={tauriRuntime}
           onPickFolder={(curr) => pickFolderNative(curr)}
           onSave={(next) => void handleSaveSettings(next)}

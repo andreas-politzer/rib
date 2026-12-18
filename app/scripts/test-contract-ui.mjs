@@ -149,6 +149,18 @@ for (const key of [
 }
 assert.equal(messages.en["docker_image.ok"], undefined);
 assert.equal(mocks.app.get_options.limits.extra_packages_max, 20);
+assert.ok(
+  ["macos", "linux", "windows"].includes(mocks.app.get_options.platform),
+  "get_options.platform must be macos, linux, or windows"
+);
+for (const appId of ["warp", "editor", "finder", "docker"]) {
+  assert.equal(
+    typeof mocks.app.get_options.app_labels?.[appId],
+    "string",
+    `get_options.app_labels.${appId} missing`
+  );
+}
+assert.equal(typeof mocks.app.get_settings.terminal, "string");
 
 // 7. Docker v2 mocks (check_draft_docker_hub, check_draft_docker_not_running, generate_result_docker)
 assert.ok(Array.isArray(mocks.app.check_draft_docker_hub?.items));

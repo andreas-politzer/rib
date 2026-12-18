@@ -6,34 +6,70 @@ import type {
   AppChoice,
   AppSettings,
   Draft,
+  EditorChoice,
   Language,
+  Platform,
   Preset,
 } from "../types/contract";
 
 interface SettingsModalProps {
   lang: Language;
   settings: AppSettings;
+  platform: Platform;
+  appLabels: Record<AppChoice, string>;
   canPickFolder: boolean;
   onPickFolder: (currentPath: string) => Promise<string | null>;
   onSave: (next: AppSettings) => void;
   onClose: () => void;
 }
 
-const ALL_APPS: AppChoice[] = ["warp", "editor", "finder", "docker"];
+const MACOS_TERMINALS: Array<{ value: string; label: string }> = [
+  { value: "warp", label: "Warp" },
+  { value: "iterm2", label: "iTerm2" },
+  { value: "apple-terminal", label: "Terminal (macOS)" },
+];
+
+const LINUX_TERMINALS: Array<{ value: string; label: string }> = [
+  { value: "warp-terminal", label: "Warp" },
+  { value: "gnome-terminal", label: "GNOME Terminal" },
+  { value: "konsole", label: "Konsole" },
+  { value: "xfce4-terminal", label: "Xfce Terminal" },
+  { value: "kitty", label: "Kitty" },
+  { value: "alacritty", label: "Alacritty" },
+];
+
+const VALID_EDITORS: EditorChoice[] = ["auto", "codium", "code", "cursor"];
 
 export function SettingsModal({
   lang,
   settings,
+  platform,
+  appLabels,
   canPickFolder,
   onPickFolder,
   onSave,
   onClose,
 }: SettingsModalProps) {
   const [projectRoot, setProjectRoot] = useState(settings.project_root);
-  const [editor, setEditor] = useState<"codium" | "code">(settings.editor);
+  const [editor, setEditor] = useState<EditorChoice>(
+    VALID_EDITORS.includes(settings.editor) ? settings.editor : "auto"
+  );
+  const [terminal, setTerminal] = useState<string>(settings.terminal || "auto");
   const [defaultApps, setDefaultApps] = useState<AppChoice[]>(
     settings.default_apps
   );
+
+  const visibleApps: AppChoice[] =
+    platform === "linux"
+      ? ["warp", "editor", "finder"]
+      : ["warp", "editor", "finder", "docker"];
+
+  const terminalOptions =
+    platform === "macos"
+      ? MACOS_TERMINALS
+      : platform === "linux"
+        ? LINUX_TERMINALS
+        : [];
 
   function toggleApp(app: AppChoice) {
     setDefaultApps((prev) =>
@@ -92,13 +128,37 @@ export function SettingsModal({
             <select
               className="input"
               value={editor}
-              onChange={(e) =>
-                setEditor(e.target.value === "code" ? "code" : "codium")
-              }
+              onChange={(e) => {
+                const val = e.target.value as EditorChoice;
+                setEditor(VALID_EDITORS.includes(val) ? val : "auto");
+              }}
             >
-              <option value="codium">VS Codium (codium)</option>
+              <option value="auto">{getUiText("modal.autoOption", lang)}</option>
+              <option value="codium">VSCodium (codium)</option>
               <option value="code">VS Code (code)</option>
+              <option value="cursor">Cursor (cursor)</option>
             </select>
+          </label>
+
+          <label className="field">
+            <span className="field-label">
+              {getUiText("modal.terminal", lang)}
+            </span>
+            <select
+              className="input"
+              value={terminal}
+              onChange={(e) => setTerminal(e.target.value)}
+            >
+              <option value="auto">{getUiText("modal.autoOption", lang)}</option>
+              {terminalOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="field-hint">
+              {getUiText("modal.autoHint", lang)}
+            </span>
           </label>
 
           <div className="field">
@@ -106,7 +166,7 @@ export function SettingsModal({
               {getUiText("modal.defaultApps", lang)}
             </span>
             <div className="pill-row">
-              {ALL_APPS.map((app) => {
+              {visibleApps.map((app) => {
                 const active = defaultApps.includes(app);
                 return (
                   <button
@@ -115,7 +175,7 @@ export function SettingsModal({
                     className={`pill-toggle ${active ? "is-active" : ""}`}
                     onClick={() => toggleApp(app)}
                   >
-                    {app}
+                    {appLabels[app] || app}
                   </button>
                 );
               })}
@@ -135,6 +195,7 @@ export function SettingsModal({
                 ...settings,
                 project_root: projectRoot.trim() || "~/Developer",
                 editor,
+                terminal: terminal || "auto",
                 default_apps: defaultApps,
               });
               onClose();
