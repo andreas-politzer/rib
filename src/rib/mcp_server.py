@@ -72,6 +72,7 @@ def build_server(engine: Engine | None = None) -> MCPServer:
                 [preset["id"] for preset in options["presets"]],
                 options["python_versions"],
             ),
+            "addons": options["addons"],
             "catalog": options["catalog"],
             "presets": options["presets"],
             "always_included": options["always_included"],

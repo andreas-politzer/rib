@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from . import catalog
 from .draft import validate_draft
 from .errors import RibError
 from .messages import text
@@ -102,6 +103,8 @@ def _item(
     status: str,
     key: str,
     extra: dict[str, Any] | None = None,
+    *,
+    detail_params: dict[str, Any] | None = None,
     **params: Any,
 ) -> dict[str, Any]:
     """One entry of the review page. `key` and `params` are for the app, `label` and `detail` are English."""
@@ -111,7 +114,7 @@ def _item(
         "status": status,
         "key": key,
         "params": params,
-        "detail": text(key, **params),
+        "detail": text(key, **(detail_params if detail_params is not None else params)),
         **(extra or {}),
     }
 
@@ -150,6 +153,28 @@ def _template_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
                 current=current,
             )
     return _item("template", "ok", "template.ok", revision=current)
+
+
+def _addons_item(draft: dict[str, Any]) -> dict[str, Any]:
+    """`params.addons` holds the IDs, so the app can name them in its own language;
+    the English fallback `detail` is written from the English labels."""
+    options = draft["template_options"]
+    addons = options["addons"]
+    if options["dockerfile"] and "api" in addons:
+        key = (
+            "addons.list_docker_api_mcp"
+            if "mcp_server" in addons
+            else "addons.list_docker_api"
+        )
+    else:
+        key = "addons.list"
+    return _item(
+        "addons",
+        "ok",
+        key,
+        addons=list(addons),
+        detail_params={"addons": ", ".join(catalog.addon_labels(addons))},
+    )
 
 
 def _filetree_item(
@@ -306,6 +331,7 @@ def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, 
     items = [
         _target_item(target),
         _template_item(draft, env),
+        *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),
         _packages_item(draft, env),
         _folders_item(draft),

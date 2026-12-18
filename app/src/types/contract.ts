@@ -12,7 +12,7 @@ export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
 export interface TemplateOptions {
   python_version: string;
-  kind?: string;
+  addons: string[];
   ci: boolean;
   dockerfile: boolean;
   agents_md: boolean;
@@ -75,10 +75,12 @@ export interface AlwaysIncludedItem {
   detail: LocalizedText;
 }
 
-export interface ProjectKind {
+export interface AddOn {
   id: string;
+  ecosystem: string;
   label: LocalizedText;
   detail: LocalizedText;
+  adds: LocalizedText;
   auto_packages: string[];
 }
 
@@ -88,7 +90,7 @@ export interface OptionsResponse {
   defaults: {
     target_parent: string;
     python_version: string;
-    kind?: string;
+    addons: string[];
   };
   languages: Language[];
   default_language: Language;
@@ -96,7 +98,7 @@ export interface OptionsResponse {
   presets: Preset[];
   always_included: AlwaysIncludedItem[];
   template_revision: string;
-  kinds: ProjectKind[];
+  addons: AddOn[];
 }
 
 export interface AppSettings {
@@ -154,7 +156,7 @@ export interface ReviewItem {
   label: string;
   status: "ok" | "warning" | "error";
   key: string;
-  params: Record<string, string | number>;
+  params: Record<string, string | number | string[]>;
   detail: string;
   highlight?: boolean;
   tree?: FileTreeNode;
@@ -220,6 +222,7 @@ export interface RunResult {
 
 export type MockScenario =
   | "ok"
+  | "addons"
   | "warning"
   | "error"
   | "docker_hub"

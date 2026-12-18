@@ -16,6 +16,7 @@ from typing import Any
 from copier import run_copy
 
 from rib.catalog import DEFAULT_PYTHON
+from rib.draft import addons_of
 from rib.errors import RibError
 from rib.names import Names
 
@@ -48,7 +49,7 @@ def copier_answers(
         "description": github.get("description") or "",
         "readme_intro": draft.get("readme_intro") or "",
         "python_version": options.get("python_version") or DEFAULT_PYTHON,
-        "kind": options.get("kind") or "app",
+        "addons": addons_of(options),
         "ci": bool(options.get("ci")),
         "dockerfile": bool(options.get("dockerfile")),
         "agents_md": bool(options.get("agents_md")),

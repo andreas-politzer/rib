@@ -1,6 +1,6 @@
-name: Probe kinds
+name: Probe add-ons
 
-# Creates one real project of every kind (uv, git, PyPI) on all three systems and runs
+# Creates real projects (plain, each add-on alone, all together; uv, git, PyPI) on all three systems and runs
 # the checks of the new project: pytest, ruff, ty. For the MCP server the test starts
 # the server and asks for its tools, so a changed `mcp` library shows up here.
 on:
@@ -11,7 +11,7 @@ on:
       - "src/rib/catalog.json"
       - "src/rib/draft.py"
       - "tests/test_probe_real.py"
-      - ".github/workflows/probe-kinds.yml"
+      - ".github/workflows/probe-addons.yml"
   schedule:
     - cron: "17 5 * * 1"
 

@@ -18,6 +18,7 @@ def test_review_items_use_known_keys_and_params():
     en = catalog()["en"]
     for name in (
         "check_draft_ok",
+        "check_draft_addons",
         "check_draft_warning",
         "check_draft_error",
         "check_draft_docker_hub",
@@ -36,6 +37,7 @@ def test_review_items_use_known_keys_and_params():
 def test_blocking_item_points_to_a_red_item():
     for name in (
         "check_draft_ok",
+        "check_draft_addons",
         "check_draft_warning",
         "check_draft_error",
         "check_draft_docker_hub",

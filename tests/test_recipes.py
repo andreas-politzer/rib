@@ -172,3 +172,23 @@ def test_the_real_environment_knows_the_revision_of_every_recipe(tmp_path):
     # based on one would show a false "old recipe" warning.
     assert env.preset_revision("web-api") == env.template_revision()
     assert set(env.preset_ids) == {"data-analysis", "web-api", "mcp-server"}
+
+
+def test_a_saved_recipe_with_the_old_kind_comes_back_with_addons(tmp_path):
+    book = RecipeBook(tmp_path / "recipes")
+    book.root.mkdir(parents=True)
+    old = {
+        "id": "alt",
+        "name": "Alt",
+        "description": "",
+        "revision": "rev-0",
+        "settings": {
+            "template_options": {"python_version": None, "kind": "api", "ci": True},
+            "catalog_packages": ["httpx"],
+            "folders": [],
+        },
+    }
+    (book.root / "alt.json").write_text(json.dumps(old), encoding="utf-8")
+    options = book.presets()[0]["settings"]["template_options"]
+    assert options["addons"] == ["api"] and "kind" not in options
+    assert options["ci"] is True

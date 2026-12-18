@@ -14,16 +14,14 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 2. **Review.** The app shows exactly what will happen: target folder, file tree, packages (extras from outside the catalog are marked yellow), Git, GitHub, which apps open afterwards. Nothing happens until you click **Generate**.
 3. **Generate.** Rib renders the template, runs `uv add`, tests, `ruff` and `ty`, initialises Git, optionally creates a private or public GitHub repository and pushes, optionally builds and uploads a Docker image, then opens your terminal, editor and Finder. A failed run can be resumed from the last finished step.
 
-**Kinds of project.** You choose what the project should be, and Rib generates matching code, not just the same hello-world start:
+**Add-ons.** Every project starts as a plain Python project with an environment, tests and checks. You tick what you want on top, and Rib generates matching code, not just the same hello-world start:
 
-| Kind | What you get |
+| Add-on | What it adds |
 |---|---|
-| Python application | A plain program with a start command. |
 | MCP server | A server with one example tool, a test that starts it and asks for its tools, and the lines to register it in Claude Code and Claude Desktop. |
 | API service | A small FastAPI app with a `/health` route, a test that calls it, and a Dockerfile that listens on all interfaces. |
-| Data and ML | Folders for data and notebooks, a pandas example with a test. |
 
-Each kind installs the packages it needs. The recipes "Web API" and "Data analysis" use the matching kinds. A weekly workflow creates one real project of every kind on Linux, macOS and Windows and runs its checks, so a library that changes under us shows up quickly.
+Each add-on installs the packages it needs and gets its own start command (`<project>-mcp`, `<project>-api`). The recipe "Web API" uses the API add-on; "Data analysis" is a package preset with data and notebook folders. A weekly workflow creates one real project for the plain case, for each add-on alone and for all of them together, on Linux, macOS and Windows, and runs its checks, so a library that changes under us shows up quickly.
 
 Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
 
@@ -121,7 +119,7 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 - Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
 - Done: a downloadable app for Apple Silicon Macs with the engine built in; Docker build and push to ghcr.io and Docker Hub.
 - Done: builds for Intel Macs and Linux, made on GitHub (Actions) together with the Apple Silicon build.
-- Done: kinds of project (Python application, MCP server, API service, Data and ML).
+- Done: add-ons on top of a plain Python project (MCP server, API service).
 - Next: a project overview, React and TypeScript projects, a few tested combinations (for example API plus React), signed releases.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).

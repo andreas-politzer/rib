@@ -10,7 +10,9 @@ dependencies = []
 {% endif %}
 [project.scripts]
 {{ slug }} = "{{ package }}:main"
-
+{% if "mcp_server" in addons %}{{ slug }}-mcp = "{{ package }}.server:main"
+{% endif %}{% if "api" in addons %}{{ slug }}-api = "{{ package }}.api:main"
+{% endif %}
 [build-system]
 requires = ["uv_build{{ uv_build_range }}"]
 build-backend = "uv_build"

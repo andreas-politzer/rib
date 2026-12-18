@@ -25,9 +25,9 @@ python_version:
 uv_build_range:
   type: str
   default: ">=0.9.0,<0.20.0"
-kind:
-  type: str
-  default: "app"
+addons:
+  type: yaml
+  default: []
 ci:
   type: bool
   default: false

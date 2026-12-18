@@ -67,6 +67,7 @@ for (const scenario of [
   "check_draft_ok",
   "check_draft_warning",
   "check_draft_error",
+  "check_draft_addons",
 ]) {
   const resp = mocks.app[scenario];
   for (const item of resp.items) {
@@ -147,6 +148,10 @@ for (const key of [
   "error.recipe_built_in",
   "error.client_not_found",
   "error.client_config_invalid",
+  "label.addons",
+  "addons.list",
+  "addons.list_docker_api",
+  "addons.list_docker_api_mcp",
 ]) {
   assert.ok(messages.en[key], `Missing en key: ${key}`);
   assert.ok(messages.de[key], `Missing de key: ${key}`);
@@ -165,14 +170,32 @@ for (const appId of ["warp", "editor", "finder", "docker"]) {
   );
 }
 assert.equal(typeof mocks.app.get_settings.terminal, "string");
-assert.ok(Array.isArray(mocks.app.get_options.kinds));
+assert.equal(mocks.app.get_options.kinds, undefined, "get_options.kinds must be removed");
+assert.equal(mocks.app.get_options.defaults.kind, undefined, "defaults.kind must be removed");
+assert.ok(Array.isArray(mocks.app.get_options.addons));
 assert.ok(
-  mocks.app.get_options.kinds.some(
-    (k) => k.id === "mcp_server" && Array.isArray(k.auto_packages) && k.auto_packages.includes("mcp")
+  mocks.app.get_options.addons.some(
+    (a) =>
+      a.id === "mcp_server" &&
+      a.ecosystem === "python" &&
+      Array.isArray(a.auto_packages) &&
+      a.auto_packages.includes("mcp")
   ),
-  "get_options.kinds must include mcp_server with auto_packages ['mcp']"
+  "get_options.addons must include mcp_server with ecosystem 'python' and auto_packages ['mcp']"
 );
-assert.equal(mocks.app.get_options.defaults.kind, "app");
+assert.ok(
+  mocks.app.get_options.addons.some(
+    (a) =>
+      a.id === "api" &&
+      a.ecosystem === "python" &&
+      Array.isArray(a.auto_packages) &&
+      a.auto_packages.includes("fastapi") &&
+      a.auto_packages.includes("uvicorn") &&
+      a.auto_packages.includes("httpx")
+  ),
+  "get_options.addons must include api with auto_packages ['fastapi', 'uvicorn', 'httpx']"
+);
+assert.deepEqual(mocks.app.get_options.defaults.addons, []);
 
 // 7. Docker v2 mocks (check_draft_docker_hub, check_draft_docker_not_running, generate_result_docker)
 assert.ok(Array.isArray(mocks.app.check_draft_docker_hub?.items));
@@ -283,8 +306,11 @@ for (const key of [
   "run.backToInputsBtn",
   "header.runOutcome.docker_push_denied",
   "header.runOutcome.create_project_failed",
-  "sec1.projectKind",
-  "sec3.neededByKind",
+  "sec1.basePython",
+  "sec1.addons",
+  "sec1.addonsHint",
+  "sec3.neededByAddons",
+  "header.scenario.addons",
   "sec1.parentDirHint",
   "sec1.newFolderBadge",
   "sec1.outsideRootQuestion",
@@ -300,6 +326,191 @@ for (const key of [
   );
 }
 
+// 11. Add-on package ownership logic (mirror of src/engine/addonPackages.ts)
+function collectAutoPackages(activeAddonIds, availableAddons) {
+  const result = [];
+  const seen = new Set();
+  for (const id of activeAddonIds) {
+    const addon = availableAddons.find((a) => a.id === id);
+    if (!addon) continue;
+    for (const pkg of addon.auto_packages) {
+      if (!seen.has(pkg)) {
+        seen.add(pkg);
+        result.push(pkg);
+      }
+    }
+  }
+  return result;
+}
+
+function deriveUserPickedPackages(catalogPackages, activeAddonIds, availableAddons) {
+  const autoSet = new Set(collectAutoPackages(activeAddonIds, availableAddons));
+  const picked = [];
+  const seen = new Set();
+  for (const pkg of catalogPackages) {
+    if (!autoSet.has(pkg) && !seen.has(pkg)) {
+      seen.add(pkg);
+      picked.push(pkg);
+    }
+  }
+  return picked;
+}
+
+function mergeCatalogPackages(activeAddonIds, userPickedPackages, availableAddons) {
+  const autoPkgs = collectAutoPackages(activeAddonIds, availableAddons);
+  const autoSet = new Set(autoPkgs);
+  const rest = [];
+  const seen = new Set();
+  for (const pkg of userPickedPackages) {
+    if (!autoSet.has(pkg) && !seen.has(pkg)) {
+      seen.add(pkg);
+      rest.push(pkg);
+    }
+  }
+  return [...autoPkgs, ...rest];
+}
+
+function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
+  const owners = [];
+  for (const id of activeAddonIds) {
+    const addon = availableAddons.find((a) => a.id === id);
+    if (addon && addon.auto_packages.includes(pkgId)) {
+      owners.push(addon);
+    }
+  }
+  return owners;
+}
+
+// 11a. Toggle add-on A off while B still needs a shared package -> shared package stays
+{
+  const fakeAddons = [
+    { id: "a", ecosystem: "python", label: { en: "A", de: "A" }, detail: { en: "", de: "" }, auto_packages: ["httpx", "fastapi"] },
+    { id: "b", ecosystem: "python", label: { en: "B", de: "B" }, detail: { en: "", de: "" }, auto_packages: ["httpx", "mcp"] },
+  ];
+  const userPicked = ["rich"];
+  // Both active -> owners of httpx are [A, B]
+  assert.deepEqual(
+    getAutoPackageOwners("httpx", ["a", "b"], fakeAddons).map((o) => o.id),
+    ["a", "b"]
+  );
+  // Toggle A off, B stays active -> httpx stays, fastapi removed, rich stays
+  const afterToggleAOff = mergeCatalogPackages(["b"], userPicked, fakeAddons);
+  assert.deepEqual(afterToggleAOff, ["httpx", "mcp", "rich"]);
+  assert.deepEqual(
+    getAutoPackageOwners("httpx", ["b"], fakeAddons).map((o) => o.id),
+    ["b"]
+  );
+}
+
+// 11b. Chat draft with addons: ["api"] and httpx in catalog_packages -> unchecking api removes fastapi, uvicorn, httpx
+{
+  const realAddons = mocks.app.get_options.addons;
+  const chatCatalogPkgs = ["fastapi", "uvicorn", "httpx", "pydantic"];
+  const userPicked = deriveUserPickedPackages(chatCatalogPkgs, ["api"], realAddons);
+  assert.deepEqual(userPicked, ["pydantic"]);
+  const afterUncheckApi = mergeCatalogPackages([], userPicked, realAddons);
+  assert.deepEqual(afterUncheckApi, ["pydantic"]);
+}
+
+// 11c. Recipe load sets add-ons and user packages correctly
+{
+  const realAddons = mocks.app.get_options.addons;
+  const presets = mocks.app.get_options.presets;
+
+  const webApi = presets.find((p) => p.id === "web-api");
+  assert.ok(webApi, "Preset web-api must exist");
+  assert.deepEqual(webApi.settings.template_options.addons, ["api"]);
+  const webApiUser = deriveUserPickedPackages(webApi.settings.catalog_packages, webApi.settings.template_options.addons, realAddons);
+  assert.deepEqual(webApiUser, ["pydantic"]);
+  assert.deepEqual(
+    mergeCatalogPackages(webApi.settings.template_options.addons, webApiUser, realAddons),
+    ["fastapi", "uvicorn", "httpx", "pydantic"]
+  );
+
+  const dataAnalysis = presets.find((p) => p.id === "data-analysis");
+  assert.ok(dataAnalysis, "Preset data-analysis must exist");
+  assert.deepEqual(dataAnalysis.settings.template_options.addons, []);
+  const dataUser = deriveUserPickedPackages(dataAnalysis.settings.catalog_packages, [], realAddons);
+  assert.ok(dataUser.includes("pandas") && dataUser.includes("numpy") && dataUser.includes("ipykernel"));
+}
+
+// 11d. Review item "addons" carries params.addons as list of IDs and localizes to German labels on DE
+{
+  const addonsItem = mocks.app.check_draft_addons.items.find(
+    (i) => i.id === "addons"
+  );
+  assert.ok(addonsItem, "check_draft_addons must contain an addons item");
+  assert.ok(
+    Array.isArray(addonsItem.params?.addons),
+    "addons review item params.addons must be an array of IDs"
+  );
+  const realAddons = mocks.app.get_options.addons;
+  const renderAddons = (lang) => {
+    const names = addonsItem.params.addons
+      .map((id) => {
+        const found = realAddons.find((a) => a.id === id);
+        if (!found) return id;
+        return typeof found.label === "string"
+          ? found.label
+          : found.label[lang] || found.label.en;
+      })
+      .join(", ");
+    return messages[lang][addonsItem.key].replaceAll("{addons}", names);
+  };
+  const renderedDe = renderAddons("de");
+  const renderedEn = renderAddons("en");
+  assert.ok(
+    renderedDe.includes("MCP-Server") && renderedDe.includes("API-Dienst"),
+    `Expected German add-on labels in DE review text, got: ${renderedDe}`
+  );
+  assert.ok(
+    !renderedDe.includes("MCP server") && !renderedDe.includes("API service"),
+    `DE review text must not contain English add-on labels, got: ${renderedDe}`
+  );
+  assert.ok(
+    renderedEn.includes("MCP server") && renderedEn.includes("API service"),
+    `Expected English add-on labels in EN review text, got: ${renderedEn}`
+  );
+}
+
+// 11e. Top-of-Tab-1 base heading + indented + add-on chips (no disabled chip, adds text on tick)
+{
+  const realAddons = mocks.app.get_options.addons;
+  for (const addon of realAddons) {
+    assert.ok(
+      typeof addon.adds?.en === "string" && addon.adds.en.length > 0,
+      `get_options.addons[${addon.id}].adds.en missing`
+    );
+    assert.ok(
+      typeof addon.adds?.de === "string" && addon.adds.de.length > 0,
+      `get_options.addons[${addon.id}].adds.de missing`
+    );
+  }
+  const appSrc = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const baseHeadingIdx = appSrc.indexOf("addons-base-heading");
+  const chipRowIdx = appSrc.indexOf("addons-chip-row");
+  const projectNameIdx = appSrc.indexOf('getUiText("sec1.projectName"');
+  assert.ok(baseHeadingIdx > 0, "App.tsx must render addons-base-heading");
+  assert.ok(chipRowIdx > baseHeadingIdx, "addons-base-heading must appear above addons-chip-row");
+  assert.ok(
+    chipRowIdx < projectNameIdx,
+    "addons-chip-row must appear before the project name field on tab 1"
+  );
+  assert.ok(
+    !appSrc.includes("addon-chip is-base") && !appSrc.includes("checked disabled"),
+    "There must be no disabled base chip in the add-ons row"
+  );
+  assert.ok(
+    appSrc.includes("resolveLocalized(addon.adds, lang)"),
+    "App.tsx must render localized addon.adds text for ticked add-ons"
+  );
+  assert.deepEqual(
+    mocks.app.get_options.defaults.addons,
+    [],
+    "Fresh state default addons must be empty (no add-on ticked)"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running auto-recheck, console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, docker_not_running auto-recheck, console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
 );

@@ -41,7 +41,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | Feld | Typ | Standard |
 |---|---|---|
 | `python_version` | Text, aus der Liste der Engine | Standard der Vorlage |
-| `kind` | Text, ID aus `kinds` | `"app"` |
+| `addons` | Liste von Texten, IDs aus `addons` (Abschnitt 1.4) | `[]` |
 | `ci` | Wahrheitswert | `false` |
 | `dockerfile` | Wahrheitswert | `false` |
 | `agents_md` | Wahrheitswert | `false` |
@@ -72,14 +72,23 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
 - Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, Pfade oder Befehle.
 
-### 1.4 Art des Projekts (`template_options.kind`)
+### 1.4 Bausteine (`template_options.addons`)
 
-`kind` bestimmt, **welchen Code** die Vorlage erzeugt (ein Rezept setzt dagegen nur Pakete, Ordner und Optionen). Werte: `app` (einfaches Python-Programm, Standard), `mcp_server` (MCP-Server mit einem Beispiel-Werkzeug `ping` und einem Test, der den Server startet und sein Werkzeug abfragt), `api` (kleine FastAPI-Schnittstelle mit `/health`, Test mit dem eingebauten Testclient, Start mit `uvicorn`; im Dockerfile hört sie auf `0.0.0.0`) und `data_ml` (Ordner `data/` und `notebooks/`, ein pandas-Beispiel mit Test). Die eingebauten Rezepte `web-api` und `data-analysis` tragen die Arten `api` und `data_ml`. Ein Rezept kann `kind` mitspeichern, es steht in `template_options`.
+Die Grundlage ist immer reines Python. `addons` ist eine Liste von **Bausteinen**, die zusätzlich Code, Tests, README-Abschnitt und Pakete mitbringen (ein Rezept setzt dagegen nur Pakete, Ordner und Optionen). In der Oberfläche heißt das Feld „Add-ons" und „Bausteine"; „Module" wird bewusst nicht benutzt, weil es in Python eine Datei meint. Die Liste ist ungeordnet, Doppelte fallen weg, die Engine gibt sie in fester Reihenfolge zurück (`mcp_server`, `api`).
 
-- `get_options` und `get_template_options` liefern `kinds`: Liste von `{ id, label, detail, auto_packages }` (`label` und `detail` sind in `get_options` ein `LocalizedText`, im Chat nur Englisch). `get_options.defaults.kind` ist `"app"`. Die Oberfläche pflegt keine eigene Liste der Arten.
-- `auto_packages` sind Katalog-IDs, die die Art immer braucht (bei `mcp_server`: `["mcp"]`, bei `api`: `["fastapi", "uvicorn", "httpx"]`, bei `data_ml`: `["pandas", "numpy", "ipykernel"]`). Die Engine setzt sie bei der Prüfung an den **Anfang** von `catalog_packages` und lässt sie dort nie doppelt stehen. Die App kann sie in der Paketliste als "gehört zur Art" kennzeichnen und nicht abwählbar machen. Wechselt die Person zurück auf eine Art ohne dieses Paket, entfernt die App das Paket selbst wieder, die Engine tut es nicht.
-- Eine unbekannte Art ergibt `invalid_draft` (`details.field = "template_options.kind"`).
-- Der Probelauf steckt im Ablauf: `verify_project` führt `pytest` aus, und bei `mcp_server` startet dieser Test den Server wirklich. Ein Server, der nicht startet, lässt die Erzeugung mit `step_failed` (Schritt `verify_project`) scheitern.
+Bausteine in 0.5.0:
+- `mcp_server`: MCP-Server mit dem Beispiel-Werkzeug `ping` (`server.py`) und einem Test, der den Server wirklich startet und sein Werkzeug abfragt. Startbefehl `<slug>-mcp`.
+- `api`: kleine FastAPI-Schnittstelle mit `/health` (`api.py`), Test mit dem eingebauten Testclient, Start mit `uvicorn`. Startbefehl `<slug>-api`. Im Dockerfile hört sie auf `0.0.0.0`.
+
+Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt und setzt Pakete und die Ordner `data` und `notebooks`. Die eingebauten Rezepte `web-api` und `mcp-server` tragen die Bausteine `api` und `mcp_server`. Ein Rezept kann `addons` mitspeichern, es steht in `template_options`.
+
+- `get_options` und `get_template_options` liefern `addons`: Liste von `{ id, ecosystem, label, detail, adds, auto_packages }` (`label`, `detail` und `adds` sind in `get_options` ein `LocalizedText`, im Chat nur Englisch; `detail` ist die Zeile zur Auswahl, `adds` sagt in ein bis zwei Sätzen, was der Baustein dem Projekt hinzufügt, und die App zeigt es, sobald er angehakt ist). `ecosystem` ist heute immer `"python"`; spätere Bausteine mit eigener Werkzeugkette (zum Beispiel React) tragen einen anderen Wert, damit das Schema nicht umgebaut werden muss. `get_options.defaults.addons` ist `[]`. Die Oberfläche pflegt keine eigene Liste der Bausteine.
+- `auto_packages` sind Katalog-IDs, die der Baustein immer braucht (`mcp_server`: `["mcp"]`, `api`: `["fastapi", "uvicorn", "httpx"]`). Die Engine setzt die Pakete aller gewählten Bausteine bei der Prüfung an den **Anfang** von `catalog_packages` und lässt sie dort nie doppelt stehen. Die Engine kennzeichnet nicht, ob ein Paket vom Baustein oder von der Person stammt. Die App rechnet es aus: eigene Pakete der Person = `catalog_packages` ohne die `auto_packages` der aktiven Bausteine. Schaltet die Person einen Baustein ab, bleibt jedes Paket, das ein anderer aktiver Baustein braucht.
+- **Startbefehle:** Jeder gewählte Baustein bekommt einen eigenen Befehl (`<slug>-mcp`, `<slug>-api`). Der einfache Befehl `<slug>` (und `python -m <paket>`) startet bei keinem Baustein die Grundlage, bei genau einem diesen Baustein, bei zwei oder mehr zeigt er die Liste der Befehle und endet mit Exit-Code 2, damit nie zwei Programme in einem Prozess laufen (bei MCP gehört die Standardausgabe dem Protokoll). Das Docker-Image startet mit `api` immer `<slug>-api` und öffnet Port 8000; ein MCP-Server läuft lokal über stdio und wird im Image nicht gestartet.
+- **Altes `kind`:** Entwürfe und gespeicherte Rezepte aus 0.4.0 tragen `template_options.kind`. Die Engine übersetzt es, ohne Fehler: `mcp_server` wird zu `["mcp_server"]`, `api` zu `["api"]`, `app` und `data_ml` zu `[]` (die Beispieldateien von `data_ml` entfallen). Gespeicherte Rezepte kommen in `get_options` bereits übersetzt an, die Antworten enthalten nie mehr `kind`. Ein unbekannter Wert von `kind` ergibt `invalid_draft` (`details.field = "template_options.kind"`).
+- Ein unbekannter Baustein ergibt `invalid_draft` (`details.field = "template_options.addons"`).
+- Die Bestätigungsseite zeigt gewählte Bausteine als eigenen Eintrag `addons` (Abschnitt 5.3); mit `dockerfile` und `api` sagt er, dass das Image die API startet.
+- **Probelauf:** Er steckt im Ablauf: `verify_project` führt `pytest` aus, und beim Baustein `mcp_server` startet dieser Test den Server wirklich. Ein Server, der nicht startet, lässt die Erzeugung mit `step_failed` (Schritt `verify_project`) scheitern. Der CI-Probelauf (`tests/test_probe_real.py`) erzeugt reines Python, jeden Baustein allein und alle Bausteine zusammen, also N + 2 Läufe: die Zahl wächst mit den Bausteinen, nicht mit den Kombinationen.
 
 ## 2. Statusobjekte
 
@@ -128,7 +137,7 @@ Antwort:
 | `contract_version` | `"0.1"` |
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
-| `kinds` | Arten des Projekts: `id`, `label`, `detail`, `auto_packages` (Abschnitt 1.4) |
+| `addons` | Bausteine: `id`, `ecosystem`, `label`, `detail`, `adds`, `auto_packages` (Abschnitt 1.4) |
 | `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
 | `presets` | Rezepte: `id`, `name`, `description`, `settings` |
 | `always_included` | Liste der immer enthaltenen Bausteine mit je einem Satz Klartext |
@@ -177,7 +186,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 
 | `type` | Zweck | Wichtige Felder |
 |---|---|---|
-| `get_options` | Schema, `kinds`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
+| `get_options` | Schema, `addons`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
@@ -238,12 +247,13 @@ Jeder Eintrag hat `id`, `status`, `key`, `params`, dazu `label` und `detail` als
 
 `public` ohne Lizenz ist ein roter Eintrag `github` mit `key = github.license_required`, kein Fehler der Anfrage, weil die App erst `public` und dann die Lizenz wählt.
 
-Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`, `git`, `github`, `docker_image`, `apps`.
+Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, `folders`, `git`, `github`, `docker_image`, `apps`.
 
 | `id` | Inhalt |
 |---|---|
 | `target` | Zielpfad, frei oder belegt |
 | `template` | Commit-Hash der Vorlage; Hinweis, falls ein Rezept von einer älteren Revision stammt |
+| `addons` | nur wenn mindestens ein Baustein gewählt ist. `params.addons` ist die **Liste der IDs** (zum Beispiel `["mcp_server", "api"]`); die App setzt daraus die Namen in ihrer Sprache aus `get_options.addons[].label` zusammen (durch Komma getrennt) und trägt sie in den Platzhalter `{addons}` ein. Das englische `detail` nennt die englischen Namen. Schlüssel: `addons.list`; mit `dockerfile` und `api` zusätzlich `addons.list_docker_api` (Image startet die API) und, wenn auch `mcp_server` gewählt ist, `addons.list_docker_api_mcp` (der MCP-Server läuft nicht im Image). Status immer `ok` |
 | `filetree` | Dateibaum, aufklappbar. Das Frontend fragt mit Verzögerung beim Tippen, die Engine rechnet im Temp-Ordner |
 | `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev`, dazu `extra` (Pakete außerhalb des Katalogs, nur wenn vorhanden). Status `warning` mit Schlüssel `packages.count_extra` (Parameter `count`, `outside`), sobald `extra_packages` nicht leer ist, sonst `ok` |
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |

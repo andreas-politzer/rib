@@ -12,6 +12,6 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app /app
 ENV PATH="/app/.venv/bin:$PATH"
 USER app
-{% if kind == "api" %}ENV HOST=0.0.0.0
+{% if "api" in addons %}ENV HOST=0.0.0.0
 EXPOSE 8000
-{% endif %}CMD ["{{ slug }}"]
+{% endif %}CMD ["{{ slug }}{{ "-api" if "api" in addons else "" }}"]

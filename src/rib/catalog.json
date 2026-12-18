@@ -265,7 +265,7 @@
           "ci": true,
           "dockerfile": false,
           "agents_md": false,
-          "kind": "data_ml"
+          "addons": []
         },
         "catalog_packages": [
           "pandas",
@@ -296,7 +296,9 @@
           "ci": true,
           "dockerfile": true,
           "agents_md": true,
-          "kind": "api"
+          "addons": [
+            "api"
+          ]
         },
         "catalog_packages": [
           "fastapi",
@@ -322,10 +324,12 @@
       "settings": {
         "template_options": {
           "python_version": "3.12",
-          "kind": "mcp_server",
           "ci": true,
           "dockerfile": false,
-          "agents_md": true
+          "agents_md": true,
+          "addons": [
+            "mcp_server"
+          ]
         },
         "catalog_packages": [
           "mcp"
@@ -426,64 +430,46 @@
       }
     }
   ],
-  "kinds": [
-    {
-      "id": "app",
-      "label": {
-        "en": "Python application",
-        "de": "Python-Anwendung"
-      },
-      "detail": {
-        "en": "A plain Python program with a start command.",
-        "de": "Ein einfaches Python-Programm mit Startbefehl."
-      },
-      "auto_packages": []
-    },
+  "addons": [
     {
       "id": "mcp_server",
+      "ecosystem": "python",
       "label": {
         "en": "MCP server",
         "de": "MCP-Server"
       },
       "detail": {
-        "en": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
-        "de": "Ein Server, der KI-Werkzeugen neue Fähigkeiten gibt. Mit einem Beispiel-Werkzeug und einem Test, der ihn startet."
+        "en": "A server that AI tools connect to",
+        "de": "Ein Server, den KI-Werkzeuge nutzen"
       },
       "auto_packages": [
         "mcp"
-      ]
+      ],
+      "adds": {
+        "en": "Adds server.py with one example tool, the mcp package, the start command <project>-mcp, a test, and a README section on connecting it to an AI tool.",
+        "de": "Fügt server.py mit einem Beispiel-Werkzeug, das Paket mcp, den Startbefehl <projekt>-mcp, einen Test und einen README-Abschnitt zum Anbinden an ein KI-Werkzeug hinzu."
+      }
     },
     {
       "id": "api",
+      "ecosystem": "python",
       "label": {
         "en": "API service",
         "de": "API-Dienst"
       },
       "detail": {
-        "en": "A small web API with a /health route and a test that calls it. Starts with uvicorn.",
-        "de": "Eine kleine Web-API mit der Route /health und einem Test, der sie aufruft. Startet mit uvicorn."
+        "en": "A small web API with FastAPI",
+        "de": "Eine kleine Web-API mit FastAPI"
       },
       "auto_packages": [
         "fastapi",
         "uvicorn",
         "httpx"
-      ]
-    },
-    {
-      "id": "data_ml",
-      "label": {
-        "en": "Data and ML",
-        "de": "Daten und ML"
-      },
-      "detail": {
-        "en": "Folders for data and notebooks, a small example that reads a table with pandas, and a test for it.",
-        "de": "Ordner für Daten und Notebooks, ein kleines Beispiel, das mit pandas eine Tabelle liest, und ein Test dafür."
-      },
-      "auto_packages": [
-        "pandas",
-        "numpy",
-        "ipykernel"
-      ]
+      ],
+      "adds": {
+        "en": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
+        "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi, uvicorn und httpx, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
+      }
     }
   ]
 }

@@ -7,6 +7,13 @@ import {
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { isBlockedByDockerNotRunning } from "./engine/dockerPoll";
 import {
+  collectAutoPackages,
+  deriveUserPickedPackages,
+  getAutoPackageOwners,
+  mergeCatalogPackages,
+} from "./engine/addonPackages";
+import { loadLastParentDir, saveLastParentDir } from "./engine/parentDirStorage";
+import {
   RecipesModal,
   SaveRecipeModal,
   SettingsModal,
@@ -136,13 +143,19 @@ export function App() {
 
   const [extraPkgInput, setExtraPkgInput] = useState("");
   const [extraPkgError, setExtraPkgError] = useState<string | null>(null);
-  const [kindAutoAdded, setKindAutoAdded] = useState<string[]>([]);
-  const [kindFieldError, setKindFieldError] = useState<string | null>(null);
+  const [userPickedPackages, setUserPickedPackages] = useState<string[]>(() =>
+    deriveUserPickedPackages(
+      draft.catalog_packages,
+      draft.template_options?.addons ?? [],
+      options.addons ?? []
+    )
+  );
+  const [addonsFieldError, setAddonsFieldError] = useState<string | null>(null);
   const [dockerFieldErrors, setDockerFieldErrors] = useState<
     Partial<Record<"docker_build" | "docker_push" | "docker_hub_user", string>>
   >({});
   const [parentDir, setParentDir] = useState<string>(
-    () => options.defaults.target_parent
+    () => loadLastParentDir() || options.defaults.target_parent
   );
   const [folderInput, setFolderInput] = useState("");
   const [readmeOpen, setReadmeOpen] = useState(
@@ -216,7 +229,7 @@ export function App() {
         reason?: unknown;
         reason_key?: unknown;
       };
-      if (det.field === "template_options.kind") {
+      if (det.field === "template_options.addons") {
         const fallbackReason =
           typeof det.reason === "string" && det.reason.trim().length > 0
             ? det.reason
@@ -225,7 +238,7 @@ export function App() {
           typeof det.reason_key === "string" && det.reason_key.trim().length > 0
             ? tEngine(det.reason_key, undefined, lang, fallbackReason)
             : fallbackReason;
-        setKindFieldError(reasonText);
+        setAddonsFieldError(reasonText);
         return true;
       }
       if (
@@ -409,7 +422,13 @@ export function App() {
       setOptions(optRes);
       setSettings(setRes);
       setLang(setRes.language);
-      setParentDir(optRes.defaults.target_parent || setRes.project_root);
+      setParentDir(
+        (prev) =>
+          loadLastParentDir() ||
+          prev ||
+          optRes.defaults.target_parent ||
+          setRes.project_root
+      );
       if (Array.isArray(inboxRes.drafts)) setInbox(inboxRes.drafts);
       if (Array.isArray(recRes.recipes)) {
         const merged = recRes.recipes.map((r) => {
@@ -418,11 +437,20 @@ export function App() {
         });
         setRecipes(merged);
       }
-      setDraft((prev) =>
-        prev.project_name
-          ? prev
-          : createEmptyDraft(optRes, setRes)
-      );
+      setDraft((prev) => {
+        if (prev.project_name) {
+          setUserPickedPackages(
+            deriveUserPickedPackages(
+              prev.catalog_packages,
+              prev.template_options?.addons ?? [],
+              optRes.addons ?? []
+            )
+          );
+          return prev;
+        }
+        setUserPickedPackages([]);
+        return createEmptyDraft(optRes, setRes);
+      });
       setEngineStopped(false);
       setBridgeBanner(null);
     } catch (err) {
@@ -566,6 +594,7 @@ export function App() {
       default_apps: settings.default_apps.filter((a) => a !== "docker"),
     };
     setSettings(nextSettings);
+    saveLastParentDir(chosenRoot);
     if (liveTauri) {
       try {
         await sendEngineRequest("save_settings", { ...nextSettings });
@@ -785,10 +814,25 @@ export function App() {
 
       const defaultPy = options.defaults.python_version;
       const loadedPy = loaded.draft.template_options?.python_version;
+      const loadedAddons = Array.isArray(loaded.draft.template_options?.addons)
+        ? loaded.draft.template_options.addons
+        : [];
+      const loadedUserPicked = deriveUserPickedPackages(
+        loaded.draft.catalog_packages ?? [],
+        loadedAddons,
+        options.addons ?? []
+      );
+      const mergedCatalogPkgs = mergeCatalogPackages(
+        loadedAddons,
+        loadedUserPicked,
+        options.addons ?? []
+      );
 
       setActiveDraftId(loaded.draft_id);
       setActiveRevision(loaded.revision);
       setChangedFields(loaded.changed_fields ?? []);
+      setUserPickedPackages(loadedUserPicked);
+      setAddonsFieldError(null);
       setDraft(
         normalizeDraftDockerFields({
           ...loaded.draft,
@@ -798,7 +842,9 @@ export function App() {
               typeof loadedPy === "string" && loadedPy.trim().length > 0
                 ? loadedPy
                 : defaultPy,
+            addons: loadedAddons,
           },
+          catalog_packages: mergedCatalogPkgs,
           extra_packages: Array.isArray(loaded.draft.extra_packages)
             ? loaded.draft.extra_packages
             : [],
@@ -844,8 +890,8 @@ export function App() {
     setDraft(createEmptyDraft(options, settings));
     setExtraPkgInput("");
     setExtraPkgError(null);
-    setKindAutoAdded([]);
-    setKindFieldError(null);
+    setUserPickedPackages([]);
+    setAddonsFieldError(null);
     setDockerFieldErrors({});
     setStartError(null);
     setConflictNotice(null);
@@ -950,46 +996,42 @@ export function App() {
     showToast(tError(res.error.code, lang, res.error.message));
   }
 
-  const availableKinds = options.kinds ?? [];
-  const defaultKindId =
-    options.defaults.kind || availableKinds[0]?.id || "app";
-  const selectedKindId = draft.template_options.kind || defaultKindId;
-  const selectedKind =
-    availableKinds.find((k) => k.id === selectedKindId) ??
-    availableKinds[0] ??
-    null;
-  const activeKindAutoPackages = useMemo(
-    () => selectedKind?.auto_packages ?? [],
-    [selectedKind]
+  const availableAddons = options.addons ?? [];
+  const activeAddonIds = draft.template_options.addons ?? [];
+  const activeAddons = useMemo(
+    () => availableAddons.filter((a) => activeAddonIds.includes(a.id)),
+    [availableAddons, activeAddonIds]
+  );
+  const activeAddonAutoPackages = useMemo(
+    () => collectAutoPackages(activeAddonIds, availableAddons),
+    [activeAddonIds, availableAddons]
   );
 
-  function handleSelectKind(nextKindId: string) {
+  function handleToggleAddon(addonId: string) {
     if (isDraftLocked) return;
-    setKindFieldError(null);
-    const nextKindObj = availableKinds.find((k) => k.id === nextKindId);
-    const nextAuto = nextKindObj?.auto_packages ?? [];
-
+    setAddonsFieldError(null);
     setDraft((prev) => {
-      const prevPkgs = prev.catalog_packages;
-      // Remove packages that were only auto-added by the previous kind and are not required by the new kind
-      const withoutOldAuto = prevPkgs.filter(
-        (id) => !kindAutoAdded.includes(id) || nextAuto.includes(id)
+      const current = prev.template_options.addons ?? [];
+      const exists = current.includes(addonId);
+      const nextRaw = exists
+        ? current.filter((id) => id !== addonId)
+        : [...current, addonId];
+      // Preserve canonical order from availableAddons, keeping any unknown IDs at the end
+      const knownOrder = availableAddons
+        .map((a) => a.id)
+        .filter((id) => nextRaw.includes(id));
+      const unknown = nextRaw.filter((id) => !knownOrder.includes(id));
+      const nextAddons = [...knownOrder, ...unknown];
+      const merged = mergeCatalogPackages(
+        nextAddons,
+        userPickedPackages,
+        availableAddons
       );
-      // Track which of the new kind's auto_packages were not already user-selected
-      const newlyAuto = nextAuto.filter(
-        (id) => !withoutOldAuto.includes(id) || kindAutoAdded.includes(id)
-      );
-      setKindAutoAdded(newlyAuto);
-      // Put new kind's auto_packages at the FRONT without duplicates
-      const merged = [
-        ...nextAuto,
-        ...withoutOldAuto.filter((id) => !nextAuto.includes(id)),
-      ];
       return {
         ...prev,
         template_options: {
           ...prev.template_options,
-          kind: nextKindId,
+          addons: nextAddons,
         },
         catalog_packages: merged,
       };
@@ -998,22 +1040,27 @@ export function App() {
 
   function handleLoadRecipe(recipe: Preset) {
     if (isDraftLocked) return;
-    setKindFieldError(null);
-    const recipeKindId = recipe.settings.template_options.kind || defaultKindId;
-    const recipeKindObj = availableKinds.find((k) => k.id === recipeKindId);
-    const autoPkgs = recipeKindObj?.auto_packages ?? [];
-    const recipePkgs = [...recipe.settings.catalog_packages];
-    const mergedPkgs = [
-      ...autoPkgs,
-      ...recipePkgs.filter((id) => !autoPkgs.includes(id)),
-    ];
-    setKindAutoAdded(autoPkgs);
+    setAddonsFieldError(null);
+    const recipeAddons = Array.isArray(recipe.settings.template_options.addons)
+      ? [...recipe.settings.template_options.addons]
+      : [];
+    const nextUserPicked = deriveUserPickedPackages(
+      recipe.settings.catalog_packages,
+      recipeAddons,
+      availableAddons
+    );
+    const mergedPkgs = mergeCatalogPackages(
+      recipeAddons,
+      nextUserPicked,
+      availableAddons
+    );
+    setUserPickedPackages(nextUserPicked);
     setDraft((prev) => ({
       ...prev,
       based_on_preset: recipe.id,
       template_options: {
         ...structuredClone(recipe.settings.template_options),
-        kind: recipeKindId,
+        addons: recipeAddons,
       },
       catalog_packages: mergedPkgs,
       folders: [...recipe.settings.folders],
@@ -1098,16 +1145,20 @@ export function App() {
 
   function handleToggleCatalogPkg(id: string) {
     if (isDraftLocked) return;
-    if (activeKindAutoPackages.includes(id)) return;
-    setDraft((prev) => {
-      const exists = prev.catalog_packages.includes(id);
-      return {
-        ...prev,
-        catalog_packages: exists
-          ? prev.catalog_packages.filter((p) => p !== id)
-          : [...prev.catalog_packages, id],
-      };
-    });
+    if (activeAddonAutoPackages.includes(id)) return;
+    const exists = userPickedPackages.includes(id);
+    const nextUserPicked = exists
+      ? userPickedPackages.filter((p) => p !== id)
+      : [...userPickedPackages, id];
+    setUserPickedPackages(nextUserPicked);
+    setDraft((prev) => ({
+      ...prev,
+      catalog_packages: mergeCatalogPackages(
+        prev.template_options.addons ?? [],
+        nextUserPicked,
+        availableAddons
+      ),
+    }));
   }
 
   function handleAddFolder() {
@@ -1377,10 +1428,25 @@ export function App() {
 
       const defaultPy = options.defaults.python_version;
       const loadedPy = reopened.draft.template_options?.python_version;
+      const reopenedAddons = Array.isArray(reopened.draft.template_options?.addons)
+        ? reopened.draft.template_options.addons
+        : [];
+      const reopenedUserPicked = deriveUserPickedPackages(
+        reopened.draft.catalog_packages ?? [],
+        reopenedAddons,
+        options.addons ?? []
+      );
+      const mergedCatalogPkgs = mergeCatalogPackages(
+        reopenedAddons,
+        reopenedUserPicked,
+        options.addons ?? []
+      );
 
       setActiveDraftId(reopened.draft_id);
       setActiveRevision(reopened.revision);
       setChangedFields(reopened.changed_fields ?? []);
+      setUserPickedPackages(reopenedUserPicked);
+      setAddonsFieldError(null);
       setDraft(
         normalizeDraftDockerFields({
           ...reopened.draft,
@@ -1390,7 +1456,9 @@ export function App() {
               typeof loadedPy === "string" && loadedPy.trim().length > 0
                 ? loadedPy
                 : defaultPy,
+            addons: reopenedAddons,
           },
+          catalog_packages: mergedCatalogPkgs,
           extra_packages: Array.isArray(reopened.draft.extra_packages)
             ? reopened.draft.extra_packages
             : [],
@@ -1729,6 +1797,9 @@ export function App() {
                   <option value="ok">
                     {getUiText("header.scenario.ok", lang)}
                   </option>
+                  <option value="addons">
+                    {getUiText("header.scenario.addons", lang)}
+                  </option>
                   <option value="warning">
                     {getUiText("header.scenario.warning", lang)}
                   </option>
@@ -1874,7 +1945,32 @@ export function App() {
                 type="button"
                 className="link-btn error-link-btn"
                 onClick={() => {
-                  setDraft(normalizeDraftDockerFields(conflictNotice.currentDraft));
+                  const conflictAddons = Array.isArray(
+                    conflictNotice.currentDraft.template_options?.addons
+                  )
+                    ? conflictNotice.currentDraft.template_options.addons
+                    : [];
+                  const conflictUserPicked = deriveUserPickedPackages(
+                    conflictNotice.currentDraft.catalog_packages ?? [],
+                    conflictAddons,
+                    options.addons ?? []
+                  );
+                  setUserPickedPackages(conflictUserPicked);
+                  setAddonsFieldError(null);
+                  setDraft(
+                    normalizeDraftDockerFields({
+                      ...conflictNotice.currentDraft,
+                      template_options: {
+                        ...conflictNotice.currentDraft.template_options,
+                        addons: conflictAddons,
+                      },
+                      catalog_packages: mergeCatalogPackages(
+                        conflictAddons,
+                        conflictUserPicked,
+                        options.addons ?? []
+                      ),
+                    })
+                  );
                   setActiveRevision(conflictNotice.currentRevision);
                   setConflictNotice(null);
                 }}
@@ -1901,46 +1997,66 @@ export function App() {
           <fieldset className="tab-fieldset" disabled={isDraftLocked}>
             {activeTab === "project" && (
               <div className="tab-content">
-                {availableKinds.length > 0 && (
-                  <div className="field kind-selector-field">
-                    <span className="field-label">
-                      {getUiText("sec1.projectKind", lang)}
-                    </span>
-                    <div
-                      className="pill-row kind-pill-row"
-                      role="radiogroup"
-                      aria-label={getUiText("sec1.projectKind", lang)}
-                    >
-                      {availableKinds.map((kind) => {
-                        const isSelected = kind.id === selectedKindId;
-                        return (
-                          <button
-                            key={kind.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={isSelected}
-                            className={`pill-toggle ${
-                              isSelected ? "is-active" : ""
-                            }`}
-                            onClick={() => handleSelectKind(kind.id)}
-                          >
-                            {resolveLocalized(kind.label, lang)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {selectedKind && (
-                      <div className="kind-detail-hint">
-                        {resolveLocalized(selectedKind.detail, lang)}
-                      </div>
-                    )}
-                    {kindFieldError && (
-                      <div className="field-inline-error" role="alert">
-                        {kindFieldError}
-                      </div>
-                    )}
+                <div
+                  className={`field addons-selector-field ${
+                    addonsFieldError ? "is-field-error" : ""
+                  }`}
+                >
+                  <div className="addons-base-heading">
+                    {getUiText("sec1.basePython", lang)}
                   </div>
-                )}
+                  <div
+                    className="addons-chip-row"
+                    role="group"
+                    aria-label={getUiText("sec1.addons", lang)}
+                  >
+                    {availableAddons.map((addon) => {
+                      const isSelected = activeAddonIds.includes(addon.id);
+                      const labelText = resolveLocalized(addon.label, lang);
+                      const detailText = resolveLocalized(addon.detail, lang);
+                      return (
+                        <label
+                          key={addon.id}
+                          className={`addon-chip ${
+                            isSelected ? "is-selected" : ""
+                          }`}
+                          title={detailText}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleAddon(addon.id)}
+                          />
+                          <span>
+                            <span className="addon-plus" aria-hidden="true">
+                              +{" "}
+                            </span>
+                            {labelText}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {activeAddons.length === 0 ? (
+                    <div className="addons-hint">
+                      {getUiText("sec1.addonsHint", lang)}
+                    </div>
+                  ) : (
+                    <div className="addons-adds-list">
+                      {activeAddons.map((addon) => (
+                        <p key={addon.id} className="addons-adds-item">
+                          <strong>{resolveLocalized(addon.label, lang)}:</strong>{" "}
+                          {resolveLocalized(addon.adds, lang)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {addonsFieldError && (
+                    <div className="field-inline-error" role="alert">
+                      {addonsFieldError}
+                    </div>
+                  )}
+                </div>
 
                 <div className="field-grid-2">
                   <label className="field">
@@ -2023,7 +2139,11 @@ export function App() {
                       autoCorrect="off"
                       spellCheck={false}
                       value={parentDir}
-                      onChange={(e) => setParentDir(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setParentDir(val);
+                        saveLastParentDir(val);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -2045,6 +2165,7 @@ export function App() {
                         const chosen = await pickFolderNative(parentDir);
                         if (chosen) {
                           setParentDir(chosen);
+                          saveLastParentDir(chosen);
                           const nextTarget = `${chosen.replace(/\/+$/, "")}/${derived.folder_name}`;
                           void runCheckTarget(nextTarget, settings.project_root);
                         }
@@ -2080,6 +2201,7 @@ export function App() {
                           className="btn-ghost btn-sm"
                           onClick={() => {
                             setParentDir(settings.project_root);
+                            saveLastParentDir(settings.project_root);
                             setReviewRefreshNonce((n) => n + 1);
                           }}
                         >
@@ -2414,19 +2536,23 @@ export function App() {
                         {isOpen && (
                           <div className="pkg-chip-grid">
                             {pkgs.map((pkg) => {
-                              const isAutoForKind =
-                                activeKindAutoPackages.includes(pkg.id);
+                              const addonOwners = getAutoPackageOwners(
+                                pkg.id,
+                                activeAddonIds,
+                                availableAddons
+                              );
+                              const isAutoForAddon = addonOwners.length > 0;
                               const active =
-                                isAutoForKind ||
+                                isAutoForAddon ||
                                 draft.catalog_packages.includes(pkg.id);
                               return (
                                 <button
                                   key={pkg.id}
                                   type="button"
-                                  disabled={isAutoForKind}
+                                  disabled={isAutoForAddon}
                                   className={`pkg-chip ${
                                     active ? "is-active" : ""
-                                  } ${isAutoForKind ? "is-kind-auto" : ""}`}
+                                  } ${isAutoForAddon ? "is-addon-auto" : ""}`}
                                   onClick={() => handleToggleCatalogPkg(pkg.id)}
                                 >
                                   <div className="pkg-chip-top">
@@ -2435,13 +2561,14 @@ export function App() {
                                     </span>
                                     <span className="pkg-kind">{pkg.kind}</span>
                                   </div>
-                                  {isAutoForKind && selectedKind && (
+                                  {isAutoForAddon && (
                                     <div className="pkg-auto-tag">
-                                      {getUiText("sec3.neededByKind", lang, {
-                                        kind: resolveLocalized(
-                                          selectedKind.label,
-                                          lang
-                                        ),
+                                      {getUiText("sec3.neededByAddons", lang, {
+                                        addons: addonOwners
+                                          .map((o) =>
+                                            resolveLocalized(o.label, lang)
+                                          )
+                                          .join(", "),
                                       })}
                                     </div>
                                   )}
@@ -2884,6 +3011,7 @@ export function App() {
               : liveReviewError
           }
           lang={lang}
+          availableAddons={availableAddons}
           isLocked={isDraftLocked}
           isCompleted={runResult?.ok === true}
           forceBlocked={Boolean(blockedTargetReason) || isTargetOutsideRoot}
@@ -2957,6 +3085,7 @@ export function App() {
         <SaveRecipeModal
           lang={lang}
           draft={draft}
+          availableAddons={availableAddons}
           onSave={handleSaveNewRecipe}
           onClose={() => setSaveRecipeModalOpen(false)}
         />

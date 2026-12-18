@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { resolveLocalized, tError } from "../i18n/translate";
 import { getUiText } from "../i18n/uiStrings";
 import type {
+  AddOn,
   AppChoice,
   AppSettings,
   Draft,
@@ -356,6 +357,7 @@ export function RecipesModal({
 interface SaveRecipeModalProps {
   lang: Language;
   draft: Draft;
+  availableAddons: AddOn[];
   onSave: (
     name: string,
     description: string
@@ -366,6 +368,7 @@ interface SaveRecipeModalProps {
 export function SaveRecipeModal({
   lang,
   draft,
+  availableAddons,
   onSave,
   onClose,
 }: SaveRecipeModalProps) {
@@ -373,9 +376,22 @@ export function SaveRecipeModal({
   const [description, setDescription] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const activeAddons = Array.isArray(draft.template_options.addons)
+    ? draft.template_options.addons
+    : [];
+  const addonLabels = activeAddons.map((id) => {
+    const found = availableAddons.find((a) => a.id === id);
+    return found ? resolveLocalized(found.label, lang) : id;
+  });
+
   const enabledOptions: string[] = [
     `Python ${draft.template_options.python_version}`,
   ];
+  if (addonLabels.length > 0) {
+    enabledOptions.push(
+      `${getUiText("sec1.addons", lang)}: ${addonLabels.join(", ")}`
+    );
+  }
   if (draft.template_options.ci) enabledOptions.push("ci.yml");
   if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
   if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");

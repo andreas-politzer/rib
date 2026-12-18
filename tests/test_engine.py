@@ -295,24 +295,28 @@ def test_update_draft_without_id_creates_app_draft(engine):
     assert bad["code"] == "invalid_request"
 
 
-def test_get_options_lists_the_kinds_with_their_packages(engine):
+def test_get_options_lists_the_addons_with_their_packages(engine):
     reply = call(engine, "get_options")
-    assert reply["defaults"]["kind"] == "app"
-    kinds = {kind["id"]: kind for kind in reply["kinds"]}
-    assert set(kinds) == {"app", "mcp_server", "api", "data_ml"}
-    assert kinds["mcp_server"]["auto_packages"] == ["mcp"]
-    assert kinds["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx"]
-    assert kinds["data_ml"]["auto_packages"] == ["pandas", "numpy", "ipykernel"]
-    assert set(kinds["mcp_server"]["label"]) == {"en", "de"}
+    assert reply["defaults"]["addons"] == []
+    assert "kinds" not in reply and "kind" not in reply["defaults"]
+    addons = {addon["id"]: addon for addon in reply["addons"]}
+    assert set(addons) == {"mcp_server", "api"}
+    assert addons["mcp_server"]["auto_packages"] == ["mcp"]
+    assert addons["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx"]
+    assert {addon["ecosystem"] for addon in addons.values()} == {"python"}
+    assert set(addons["mcp_server"]["label"]) == {"en", "de"}
+    for addon in addons.values():
+        assert set(addon["adds"]) == {"en", "de"}
+        assert addon["adds"]["en"] and addon["adds"]["de"]
     assert {c["id"] for c in reply["catalog"]} >= {"mcp"}
 
 
-def test_the_kinds_in_the_catalog_match_the_draft_rules():
+def test_the_addons_in_the_catalog_match_the_draft_rules():
     from rib import catalog, draft
 
-    texts = catalog._data()["kinds"]
-    assert tuple(kind["id"] for kind in texts) == draft.KINDS
-    for kind in texts:
-        assert tuple(kind["auto_packages"]) == draft.KIND_AUTO_PACKAGES[kind["id"]]
-        assert set(kind["auto_packages"]) <= set(catalog.catalog_kinds())
-    assert draft.DEFAULT_KIND in draft.KINDS
+    texts = catalog._data()["addons"]
+    assert tuple(addon["id"] for addon in texts) == draft.ADDONS
+    for addon in texts:
+        assert tuple(addon["auto_packages"]) == draft.ADDON_AUTO_PACKAGES[addon["id"]]
+        assert set(addon["auto_packages"]) <= set(catalog.catalog_kinds())
+    assert set(draft.ADDON_AUTO_PACKAGES) == set(draft.ADDONS)

@@ -26,7 +26,7 @@ def test_minimal_draft_gets_all_defaults():
         "readme_intro": "",
         "template_options": {
             "python_version": None,
-            "kind": "app",
+            "addons": [],
             "ci": False,
             "dockerfile": False,
             "agents_md": False,
@@ -466,23 +466,58 @@ def test_error_carries_field_details():
     assert error.value.details["field"] == "folders"
 
 
-def test_kind_defaults_to_app_and_is_validated():
-    assert check({"project_name": "Mein Tool"})["template_options"]["kind"] == "app"
+def test_addons_default_to_none_and_are_validated():
+    assert check({"project_name": "Mein Tool"})["template_options"]["addons"] == []
     result = check(
-        {"project_name": "Mein Tool", "template_options": {"kind": "mcp_server"}}
+        {"project_name": "Mein Tool", "template_options": {"addons": ["mcp_server"]}}
     )
-    assert result["template_options"]["kind"] == "mcp_server"
-    assert (
-        code_of({"project_name": "Mein Tool", "template_options": {"kind": "rocket"}})
-        == "invalid_draft"
-    )
+    assert result["template_options"]["addons"] == ["mcp_server"]
+    with pytest.raises(RibError) as error:
+        validate_draft(
+            {"project_name": "Mein Tool", "template_options": {"addons": ["rocket"]}}
+        )
+    assert error.value.code == "invalid_draft"
+    assert error.value.details["field"] == "template_options.addons"
 
 
-def test_a_kind_brings_its_packages_first_and_never_twice():
+def test_addons_lose_duplicates_and_keep_a_fixed_order():
     result = check(
         {
             "project_name": "Mein Tool",
-            "template_options": {"kind": "mcp_server"},
+            "template_options": {"addons": ["api", "mcp_server", "api"]},
+        }
+    )
+    assert result["template_options"]["addons"] == ["mcp_server", "api"]
+
+
+def test_the_old_kind_is_translated_not_rejected():
+    def addons_for(kind):
+        return check({"project_name": "Mein Tool", "template_options": {"kind": kind}})[
+            "template_options"
+        ]
+
+    assert addons_for("mcp_server")["addons"] == ["mcp_server"]
+    assert addons_for("api")["addons"] == ["api"]
+    assert addons_for("app")["addons"] == []
+    assert addons_for("data_ml")["addons"] == []
+    assert "kind" not in addons_for("api")
+    with pytest.raises(RibError) as error:
+        validate_draft({"project_name": "Mein Tool", "template_options": {"kind": "x"}})
+    assert error.value.details["field"] == "template_options.kind"
+    both = check(
+        {
+            "project_name": "Mein Tool",
+            "template_options": {"kind": "api", "addons": ["mcp_server"]},
+        }
+    )
+    assert both["template_options"]["addons"] == ["mcp_server", "api"]
+
+
+def test_addons_bring_their_packages_first_and_never_twice():
+    result = check(
+        {
+            "project_name": "Mein Tool",
+            "template_options": {"addons": ["mcp_server"]},
             "catalog_packages": ["httpx", "mcp"],
         }
     )
@@ -491,3 +526,20 @@ def test_a_kind_brings_its_packages_first_and_never_twice():
     assert again["catalog_packages"] == ["mcp", "httpx"]
     plain = check({"project_name": "Mein Tool", "catalog_packages": ["httpx"]})
     assert plain["catalog_packages"] == ["httpx"]
+
+
+def test_two_addons_share_a_package_once():
+    result = check(
+        {
+            "project_name": "Mein Tool",
+            "template_options": {"addons": ["api", "mcp_server"]},
+            "catalog_packages": ["httpx", "pydantic"],
+        }
+    )
+    assert result["catalog_packages"] == [
+        "mcp",
+        "fastapi",
+        "uvicorn",
+        "httpx",
+        "pydantic",
+    ]

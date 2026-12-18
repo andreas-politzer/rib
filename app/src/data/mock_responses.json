@@ -158,6 +158,30 @@
           }
         }
       },
+      "addons": [
+        {
+          "id": "mcp_server",
+          "ecosystem": "python",
+          "auto_packages": [
+            "mcp"
+          ],
+          "label": "MCP server",
+          "detail": "A server that AI tools connect to",
+          "adds": "Adds server.py with one example tool, the mcp package, the start command <project>-mcp, a test, and a README section on connecting it to an AI tool."
+        },
+        {
+          "id": "api",
+          "ecosystem": "python",
+          "auto_packages": [
+            "fastapi",
+            "uvicorn",
+            "httpx"
+          ],
+          "label": "API service",
+          "detail": "A small web API with FastAPI",
+          "adds": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API."
+        }
+      ],
       "catalog": [
         {
           "id": "pandas",
@@ -305,7 +329,7 @@
               "ci": true,
               "dockerfile": false,
               "agents_md": false,
-              "kind": "data_ml"
+              "addons": []
             },
             "catalog_packages": [
               "pandas",
@@ -331,7 +355,9 @@
               "ci": true,
               "dockerfile": true,
               "agents_md": true,
-              "kind": "api"
+              "addons": [
+                "api"
+              ]
             },
             "catalog_packages": [
               "fastapi",
@@ -352,10 +378,12 @@
           "settings": {
             "template_options": {
               "python_version": "3.12",
-              "kind": "mcp_server",
               "ci": true,
               "dockerfile": false,
-              "agents_md": true
+              "agents_md": true,
+              "addons": [
+                "mcp_server"
+              ]
             },
             "catalog_packages": [
               "mcp"
@@ -420,43 +448,7 @@
         "extra_packages_max": 20,
         "folders_max": 20,
         "folders_depth_max": 3
-      },
-      "kinds": [
-        {
-          "id": "app",
-          "label": "Python application",
-          "detail": "A plain Python program with a start command.",
-          "auto_packages": []
-        },
-        {
-          "id": "mcp_server",
-          "label": "MCP server",
-          "detail": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
-          "auto_packages": [
-            "mcp"
-          ]
-        },
-        {
-          "id": "api",
-          "label": "API service",
-          "detail": "A small web API with a /health route and a test that calls it. Starts with uvicorn.",
-          "auto_packages": [
-            "fastapi",
-            "uvicorn",
-            "httpx"
-          ]
-        },
-        {
-          "id": "data_ml",
-          "label": "Data and ML",
-          "detail": "Folders for data and notebooks, a small example that reads a table with pandas, and a test for it.",
-          "auto_packages": [
-            "pandas",
-            "numpy",
-            "ipykernel"
-          ]
-        }
-      ]
+      }
     },
     "open_project_draft_ok": {
       "_mock": true,
@@ -562,8 +554,50 @@
       "defaults": {
         "target_parent": "~/Developer",
         "python_version": "3.12",
-        "kind": "app"
+        "addons": []
       },
+      "addons": [
+        {
+          "id": "mcp_server",
+          "ecosystem": "python",
+          "label": {
+            "en": "MCP server",
+            "de": "MCP-Server"
+          },
+          "detail": {
+            "en": "A server that AI tools connect to",
+            "de": "Ein Server, den KI-Werkzeuge nutzen"
+          },
+          "auto_packages": [
+            "mcp"
+          ],
+          "adds": {
+            "en": "Adds server.py with one example tool, the mcp package, the start command <project>-mcp, a test, and a README section on connecting it to an AI tool.",
+            "de": "Fügt server.py mit einem Beispiel-Werkzeug, das Paket mcp, den Startbefehl <projekt>-mcp, einen Test und einen README-Abschnitt zum Anbinden an ein KI-Werkzeug hinzu."
+          }
+        },
+        {
+          "id": "api",
+          "ecosystem": "python",
+          "label": {
+            "en": "API service",
+            "de": "API-Dienst"
+          },
+          "detail": {
+            "en": "A small web API with FastAPI",
+            "de": "Eine kleine Web-API mit FastAPI"
+          },
+          "auto_packages": [
+            "fastapi",
+            "uvicorn",
+            "httpx"
+          ],
+          "adds": {
+            "en": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
+            "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi, uvicorn und httpx, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
+          }
+        }
+      ],
       "languages": [
         "en",
         "de"
@@ -836,7 +870,7 @@
               "ci": true,
               "dockerfile": false,
               "agents_md": false,
-              "kind": "data_ml"
+              "addons": []
             },
             "catalog_packages": [
               "pandas",
@@ -868,7 +902,9 @@
               "ci": true,
               "dockerfile": true,
               "agents_md": true,
-              "kind": "api"
+              "addons": [
+                "api"
+              ]
             },
             "catalog_packages": [
               "fastapi",
@@ -895,10 +931,12 @@
           "settings": {
             "template_options": {
               "python_version": "3.12",
-              "kind": "mcp_server",
               "ci": true,
               "dockerfile": false,
-              "agents_md": true
+              "agents_md": true,
+              "addons": [
+                "mcp_server"
+              ]
             },
             "catalog_packages": [
               "mcp"
@@ -1163,67 +1201,7 @@
         "folders_max": 20,
         "folders_depth_max": 3
       },
-      "template_revision": "mock-a1b2c3d",
-      "kinds": [
-        {
-          "id": "app",
-          "label": {
-            "en": "Python application",
-            "de": "Python-Anwendung"
-          },
-          "detail": {
-            "en": "A plain Python program with a start command.",
-            "de": "Ein einfaches Python-Programm mit Startbefehl."
-          },
-          "auto_packages": []
-        },
-        {
-          "id": "mcp_server",
-          "label": {
-            "en": "MCP server",
-            "de": "MCP-Server"
-          },
-          "detail": {
-            "en": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
-            "de": "Ein Server, der KI-Werkzeugen neue Fähigkeiten gibt. Mit einem Beispiel-Werkzeug und einem Test, der ihn startet."
-          },
-          "auto_packages": [
-            "mcp"
-          ]
-        },
-        {
-          "id": "api",
-          "label": {
-            "en": "API service",
-            "de": "API-Dienst"
-          },
-          "detail": {
-            "en": "A small web API with a /health route and a test that calls it. Starts with uvicorn.",
-            "de": "Eine kleine Web-API mit der Route /health und einem Test, der sie aufruft. Startet mit uvicorn."
-          },
-          "auto_packages": [
-            "fastapi",
-            "uvicorn",
-            "httpx"
-          ]
-        },
-        {
-          "id": "data_ml",
-          "label": {
-            "en": "Data and ML",
-            "de": "Daten und ML"
-          },
-          "detail": {
-            "en": "Folders for data and notebooks, a small example that reads a table with pandas, and a test for it.",
-            "de": "Ordner für Daten und Notebooks, ein kleines Beispiel, das mit pandas eine Tabelle liest, und ein Test dafür."
-          },
-          "auto_packages": [
-            "pandas",
-            "numpy",
-            "ipykernel"
-          ]
-        }
-      ]
+      "template_revision": "mock-a1b2c3d"
     },
     "get_settings": {
       "_mock": true,
@@ -1360,6 +1338,210 @@
             "revision": "mock-a1b2c3d"
           },
           "detail": "Revision mock-a1b2c3d"
+        },
+        {
+          "id": "filetree",
+          "label": "File tree",
+          "status": "ok",
+          "key": "filetree.ok",
+          "params": {
+            "files": 10,
+            "folders": 7
+          },
+          "detail": "10 files, 7 folders",
+          "tree": {
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [
+              {
+                "name": ".github",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "workflows",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "ci.yml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "data",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "notebooks",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": ".gitkeep",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": "src",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "mein_tool",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "__init__.py",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "tests",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "test_basic.py",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
+              },
+              {
+                "name": ".gitignore",
+                "type": "file"
+              },
+              {
+                "name": ".python-version",
+                "type": "file"
+              },
+              {
+                "name": "README.md",
+                "type": "file"
+              },
+              {
+                "name": "pyproject.toml",
+                "type": "file"
+              }
+            ]
+          }
+        },
+        {
+          "id": "packages",
+          "label": "Packages",
+          "status": "ok",
+          "key": "packages.count",
+          "params": {
+            "count": 4
+          },
+          "detail": "4 packages",
+          "runtime": [
+            "pandas",
+            "duckdb",
+            "matplotlib"
+          ],
+          "dev": [
+            "ipykernel"
+          ],
+          "inactive_suggestions": [
+            "rich"
+          ]
+        },
+        {
+          "id": "folders",
+          "label": "Extra folders",
+          "status": "ok",
+          "key": "folders.list",
+          "params": {
+            "folders": "data, notebooks"
+          },
+          "detail": "data, notebooks",
+          "folders": [
+            "data",
+            "notebooks"
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "status": "ok",
+          "key": "git.ok",
+          "params": {},
+          "detail": "git init and one commit (user.name and user.email found)"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "status": "ok",
+          "key": "github.private_push",
+          "params": {
+            "repo": "mein-tool"
+          },
+          "detail": "Repository mein-tool, private, push the first commit",
+          "highlight": false
+        },
+        {
+          "id": "apps",
+          "label": "Open afterwards",
+          "status": "ok",
+          "key": "apps.ok",
+          "params": {
+            "apps": "Warp, Editor"
+          },
+          "detail": "Warp, Editor"
+        }
+      ]
+    },
+    "check_draft_addons": {
+      "_mock": true,
+      "can_generate": true,
+      "blocking_message": null,
+      "blocking_item": null,
+      "items": [
+        {
+          "id": "target",
+          "label": "Target folder",
+          "status": "ok",
+          "key": "target.free",
+          "params": {
+            "path": "~/Developer/mein-tool"
+          },
+          "detail": "~/Developer/mein-tool (free)"
+        },
+        {
+          "id": "template",
+          "label": "Template",
+          "status": "ok",
+          "key": "template.ok",
+          "params": {
+            "revision": "mock-a1b2c3d"
+          },
+          "detail": "Revision mock-a1b2c3d"
+        },
+        {
+          "id": "addons",
+          "label": "Add-ons",
+          "status": "ok",
+          "key": "addons.list_docker_api_mcp",
+          "params": {
+            "addons": [
+              "mcp_server",
+              "api"
+            ]
+          },
+          "detail": "On top of plain Python: MCP server, API service. The Docker image starts the API; the MCP server runs on your computer."
         },
         {
           "id": "filetree",

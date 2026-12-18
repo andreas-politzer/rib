@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import catalog
-from .draft import MAX_DESCRIPTION, TEMPLATE_FIELDS, mask_secrets
+from .draft import MAX_DESCRIPTION, TEMPLATE_FIELDS, mask_secrets, modern_options
 from .errors import RibError
 from .fsutil import atomic_write_text
 from .messages import text
@@ -110,6 +110,10 @@ class RecipeBook:
             except (OSError, ValueError):
                 continue
             if _valid_file(data, path.stem):
+                settings = data["settings"]
+                settings["template_options"] = modern_options(
+                    settings["template_options"]
+                )
                 found.append(data)
         return found
 

@@ -1,12 +1,23 @@
-{% if kind == "mcp_server" %}import asyncio
+{% if not addons %}import {{ package }}
+
+
+def test_main_runs(capsys) -> None:
+    {{ package }}.main()
+    assert "{{ slug }}" in capsys.readouterr().out
+{% else %}{% if "mcp_server" in addons %}import asyncio
 import sys
 
-from mcp import ClientSession, StdioServerParameters
+{% endif %}{% if "api" in addons %}from fastapi.testclient import TestClient
+{% endif %}{% if "mcp_server" in addons %}from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-
+{% endif %}{% if "api" in addons %}
+from {{ package }}.api import app
+{% endif %}{% if "mcp_server" in addons %}
 
 async def _tool_names() -> list[str]:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "{{ package }}"])
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "{{ package }}.server"]
+    )
     async with (
         stdio_client(params) as (read, write),
         ClientSession(read, write) as session,
@@ -19,27 +30,10 @@ async def _tool_names() -> list[str]:
 def test_server_starts_and_lists_its_tools() -> None:
     names = asyncio.run(asyncio.wait_for(_tool_names(), timeout=30))
     assert "ping" in names
-{% elif kind == "api" %}from fastapi.testclient import TestClient
-
-from {{ package }} import app
-
+{% endif %}{% if "api" in addons %}
 
 def test_health_answers_ok() -> None:
     response = TestClient(app).get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
-{% elif kind == "data_ml" %}import pandas as pd
-
-from {{ package }} import summarize
-
-
-def test_summarize_means_the_numeric_columns() -> None:
-    frame = pd.DataFrame({"name": ["a", "b"], "value": [1.0, 3.0]})
-    assert summarize(frame).loc["value", "mean"] == 2.0
-{% else %}import {{ package }}
-
-
-def test_main_runs(capsys) -> None:
-    {{ package }}.main()
-    assert "{{ slug }}" in capsys.readouterr().out
-{% endif %}
+{% endif %}{% endif %}

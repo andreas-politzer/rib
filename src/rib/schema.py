@@ -64,17 +64,19 @@ def draft_schema(
                         "enum": [*sorted(python_versions), None],
                         "default": None,
                     },
-                    "kind": {
+                    "addons": {
                         "description": (
-                            "Kind of project; it decides which code is generated. "
-                            "'app': plain Python program. 'mcp_server': MCP server with "
-                            "an example tool and a start test. 'api': small FastAPI "
-                            "service with /health. 'data_ml': data and notebooks "
-                            "folders with a pandas example. Each kind installs the "
-                            "packages it needs. Omit for 'app'."
+                            "Optional add-ons on top of plain Python; each one brings "
+                            "its own code, tests and the packages it needs. "
+                            "'mcp_server': MCP server with an example tool and a start "
+                            "test, started with <slug>-mcp. 'api': small FastAPI "
+                            "service with /health, started with <slug>-api. "
+                            "Omit for plain Python."
                         ),
-                        "enum": list(rules.KINDS),
-                        "default": rules.DEFAULT_KIND,
+                        "type": "array",
+                        "items": {"enum": list(rules.ADDONS)},
+                        "uniqueItems": True,
+                        "default": [],
                     },
                     "ci": {**boolean, "description": "GitHub Actions workflow."},
                     "dockerfile": {

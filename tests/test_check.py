@@ -334,3 +334,32 @@ def test_a_too_long_name_is_blocked_not_a_crash(root):
     result = check_target(str(root / ("x" * 300) / "projekt"), root)
     assert result.state == "blocked"
     assert result.reason == "name_too_long"
+
+
+def test_chosen_addons_show_on_the_review_page(env, root):
+    plain = check_draft({"project_name": "Mein Tool"}, str(root / "a"), env)
+    assert "addons" not in [item["id"] for item in plain["items"]]
+
+    def addons_item(addons, dockerfile, name):
+        draft = {
+            "project_name": "Mein Tool",
+            "template_options": {"addons": addons, "dockerfile": dockerfile},
+        }
+        result = check_draft(draft, str(root / name), env)
+        return result, items_by_id(result)["addons"]
+
+    result, both = addons_item(["mcp_server", "api"], True, "b")
+    assert [i["id"] for i in result["items"]][:3] == ["target", "template", "addons"]
+    assert both["label"] == "Add-ons"
+    assert both["key"] == "addons.list_docker_api_mcp"
+    assert both["params"] == {"addons": ["mcp_server", "api"]}
+    assert "MCP server, API service" in both["detail"]
+    assert "MCP server runs on your computer" in both["detail"]
+    _, api_only = addons_item(["api"], True, "c")
+    assert api_only["key"] == "addons.list_docker_api"
+    assert "MCP" not in api_only["detail"]
+    _, mcp_only = addons_item(["mcp_server"], True, "d")
+    assert mcp_only["key"] == "addons.list"
+    assert mcp_only["detail"] == "On top of plain Python: MCP server"
+    _, both_no_docker = addons_item(["mcp_server", "api"], False, "e")
+    assert both_no_docker["key"] == "addons.list"

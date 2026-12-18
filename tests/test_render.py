@@ -69,6 +69,7 @@ def test_minimal_project(tmp_path):
         "README.md",
         "pyproject.toml",
         "src/mein_tool/__init__.py",
+        "src/mein_tool/__main__.py",
         "tests/test_smoke.py",
     }
     project = tomllib.loads((target / "pyproject.toml").read_text())
@@ -186,7 +187,11 @@ def test_preview_tree_matches_what_is_created(tmp_path):
 
 def test_an_mcp_server_project_has_a_server_a_start_test_and_the_how_to(tmp_path):
     draft = make_draft(
-        template_options={"kind": "mcp_server", "agents_md": True, "dockerfile": True}
+        template_options={
+            "addons": ["mcp_server"],
+            "agents_md": True,
+            "dockerfile": True,
+        }
     )
     target = render(tmp_path, draft)
     assert {
@@ -201,51 +206,79 @@ def test_an_mcp_server_project_has_a_server_a_start_test_and_the_how_to(tmp_path
     assert "MCPServer" in server and "def ping" in server
     assert "list_tools" in (target / "tests/test_smoke.py").read_text()
     readme = (target / "README.md").read_text()
-    assert "claude mcp add mein-tool" in readme
+    assert "claude mcp add mein-tool" in readme and "run mein-tool-mcp" in readme
     assert "/path/to/mein-tool" in readme and str(tmp_path) not in readme
-    assert "uv run mein-tool" not in readme
+    assert "uv run mein-tool\n" not in readme
+    assert (
+        'mein-tool-mcp = "mein_tool.server:main"'
+        in (target / "pyproject.toml").read_text()
+    )
     assert (
         "never print to standard output" in (target / "AGENTS.md").read_text().lower()
     )
+    assert 'CMD ["mein-tool"]' in (target / "Dockerfile").read_text()
 
 
-def test_a_plain_app_has_none_of_the_mcp_files(tmp_path):
+def test_a_plain_app_has_none_of_the_addon_files(tmp_path):
     target = render(tmp_path, make_draft(template_options={"agents_md": True}))
     names = files_in(target)
     assert "src/mein_tool/server.py" not in names
-    assert "src/mein_tool/__main__.py" not in names
+    assert "src/mein_tool/api.py" not in names
     assert "claude mcp add" not in (target / "README.md").read_text()
     assert "standard output" not in (target / "AGENTS.md").read_text()
+    assert "-mcp" not in (target / "pyproject.toml").read_text()
+    assert "uv run mein-tool\n" in (target / "README.md").read_text()
 
 
 def test_an_api_project_has_a_health_route_a_test_and_a_container_that_listens(
     tmp_path,
 ):
     target = render(
-        tmp_path, make_draft(template_options={"kind": "api", "dockerfile": True})
+        tmp_path, make_draft(template_options={"addons": ["api"], "dockerfile": True})
     )
     api = (target / "src/mein_tool/api.py").read_text()
     assert '"/health"' in api and "uvicorn.run" in api
     assert "TestClient" in (target / "tests/test_smoke.py").read_text()
-    assert "http://127.0.0.1:8000/docs" in (target / "README.md").read_text()
+    readme = (target / "README.md").read_text()
+    assert "http://127.0.0.1:8000/docs" in readme and "uv run mein-tool-api" in readme
     docker = (target / "Dockerfile").read_text()
     assert "ENV HOST=0.0.0.0" in docker and "EXPOSE 8000" in docker
-    assert "claude mcp add" not in (target / "README.md").read_text()
+    assert 'CMD ["mein-tool-api"]' in docker
+    assert "claude mcp add" not in readme
 
 
-def test_a_data_project_has_data_notebooks_and_an_example(tmp_path):
-    target = render(tmp_path, make_draft(template_options={"kind": "data_ml"}))
-    assert {
-        "data/example.csv",
-        "notebooks/.gitkeep",
-        "src/mein_tool/analysis.py",
-    } <= files_in(target)
-    assert "def summarize" in (target / "src/mein_tool/analysis.py").read_text()
-    assert "pd.DataFrame" in (target / "tests/test_smoke.py").read_text()
-    assert "notebooks/" in (target / "README.md").read_text()
+def test_both_addons_live_side_by_side_and_the_plain_command_lists_them(tmp_path):
+    target = render(
+        tmp_path,
+        make_draft(
+            template_options={"addons": ["mcp_server", "api"], "dockerfile": True}
+        ),
+    )
+    names = files_in(target)
+    assert {"src/mein_tool/server.py", "src/mein_tool/api.py"} <= names
+    init = (target / "src/mein_tool/__init__.py").read_text()
+    assert (
+        "mein-tool-mcp" in init and "mein-tool-api" in init and "SystemExit(2)" in init
+    )
+    scripts = (target / "pyproject.toml").read_text()
+    assert 'mein-tool-mcp = "mein_tool.server:main"' in scripts
+    assert 'mein-tool-api = "mein_tool.api:main"' in scripts
+    tests = (target / "tests/test_smoke.py").read_text()
+    assert "list_tools" in tests and "TestClient" in tests
+    assert '"mein_tool.server"' in tests
+    readme = (target / "README.md").read_text()
+    assert "claude mcp add" in readme and "Run the API" in readme
+    assert "more than one program" in readme
+    docker = (target / "Dockerfile").read_text()
+    assert 'CMD ["mein-tool-api"]' in docker and "EXPOSE 8000" in docker
 
 
-def test_the_other_kinds_leave_no_trace_in_a_plain_app(tmp_path):
+def test_the_old_kind_still_renders_the_matching_addon(tmp_path):
+    target = render(tmp_path, make_draft(template_options={"kind": "api"}))
+    assert "src/mein_tool/api.py" in files_in(target)
+
+
+def test_the_other_addons_leave_no_trace_in_a_plain_app(tmp_path):
     target = render(tmp_path, make_draft(template_options={"dockerfile": True}))
     names = files_in(target)
     assert not {n for n in names if n.startswith(("data/", "notebooks/"))}

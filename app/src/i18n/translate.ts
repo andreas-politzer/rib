@@ -1,16 +1,41 @@
 import messagesData from "../data/messages.json";
-import type { Language, LocalizedText } from "../types/contract";
+import type { AddOn, Language, LocalizedText } from "../types/contract";
 
 const messages = messagesData as Record<Language, Record<string, string>>;
 
+function formatParamValue(
+  key: string,
+  value: string | number | string[],
+  lang: Language,
+  availableAddons?: AddOn[]
+): string {
+  if (Array.isArray(value)) {
+    if (key === "addons" && availableAddons && availableAddons.length > 0) {
+      return value
+        .map((id) => {
+          const found = availableAddons.find((a) => a.id === id);
+          return found ? resolveLocalized(found.label, lang) : id;
+        })
+        .join(", ");
+    }
+    return value.join(", ");
+  }
+  return String(value);
+}
+
 function interpolate(
   template: string,
-  params?: Record<string, string | number>
+  params: Record<string, string | number | string[]> | undefined,
+  lang: Language,
+  availableAddons?: AddOn[]
 ): string {
   if (!params) return template;
   let result = template;
   for (const [k, v] of Object.entries(params)) {
-    result = result.replaceAll(`{${k}}`, String(v));
+    result = result.replaceAll(
+      `{${k}}`,
+      formatParamValue(k, v, lang, availableAddons)
+    );
   }
   return result;
 }
@@ -22,14 +47,15 @@ export function resolveLocalized(value: LocalizedText, lang: Language): string {
 
 export function tEngine(
   key: string,
-  params: Record<string, string | number> | undefined,
+  params: Record<string, string | number | string[]> | undefined,
   lang: Language,
-  fallbackDetail?: string
+  fallbackDetail?: string,
+  availableAddons?: AddOn[]
 ): string {
   const dict = messages[lang] ?? messages.en;
   const template = dict[key] ?? messages.en[key];
   if (template) {
-    return interpolate(template, params);
+    return interpolate(template, params, lang, availableAddons);
   }
   if (fallbackDetail && fallbackDetail.trim().length > 0) {
     return fallbackDetail;

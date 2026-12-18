@@ -79,6 +79,7 @@ def test_template_options_follow_the_contract(server, engine, tmp_path):
         "contract_version",
         "template_revision",
         "schema",
+        "addons",
         "catalog",
         "presets",
         "always_included",
@@ -87,6 +88,8 @@ def test_template_options_follow_the_contract(server, engine, tmp_path):
     assert options["contract_version"] == CONTRACT_VERSION
     assert options["template_revision"] == "abc1234"
     # Texts for the model are plain English, never {en, de}.
+    assert [addon["id"] for addon in options["addons"]] == ["mcp_server", "api"]
+    assert all(isinstance(addon["label"], str) for addon in options["addons"])
     for entry in options["catalog"]:
         assert isinstance(entry["reason"], str) and isinstance(entry["area"], str)
 

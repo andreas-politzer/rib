@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { tEngine, tLabel } from "../i18n/translate";
 import { getUiText } from "../i18n/uiStrings";
-import type { Language, ReviewItem, ReviewResponse } from "../types/contract";
+import type {
+  AddOn,
+  Language,
+  ReviewItem,
+  ReviewResponse,
+} from "../types/contract";
 import { FileTree } from "./FileTree";
 
 interface ReviewPanelProps {
   review: ReviewResponse | null;
   emptyReason?: string | null;
   lang: Language;
+  availableAddons?: AddOn[];
   isLocked: boolean;
   isCompleted?: boolean;
   forceBlocked?: boolean;
@@ -20,6 +26,7 @@ export function ReviewPanel({
   review,
   emptyReason,
   lang,
+  availableAddons = [],
   isLocked,
   isCompleted = false,
   forceBlocked = false,
@@ -39,7 +46,8 @@ export function ReviewPanel({
         blockingItemObj.key,
         blockingItemObj.params,
         lang,
-        blockingItemObj.detail
+        blockingItemObj.detail,
+        availableAddons
       )
     : review?.blocking_message ?? null;
 
@@ -63,7 +71,13 @@ export function ReviewPanel({
           <div className="review-list">
             {review.items.map((item) => {
             const label = tLabel(item.id, lang, item.label);
-            const detail = tEngine(item.key, item.params, lang, item.detail);
+            const detail = tEngine(
+              item.key,
+              item.params,
+              lang,
+              item.detail,
+              availableAddons
+            );
             const isHighlighted = Boolean(item.highlight);
             const isNewParentInfo =
               item.id === "target" && item.key === "target.free_new_parent";

@@ -90,9 +90,9 @@ def options_for_app(
         "defaults": {
             "target_parent": settings["project_root"],
             "python_version": _default_python(settings["python_versions"]),
-            "kind": draft_rules.DEFAULT_KIND,
+            "addons": [],
         },
-        "kinds": data["kinds"],
+        "addons": data["addons"],
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,
         "catalog": data["catalog"],
@@ -119,10 +119,16 @@ def options_for_model(
     return {
         "python_versions": list(settings["python_versions"]),
         "python_default": data["defaults"]["python_version"],
-        "kinds": data["kinds"],
+        "addons": data["addons"],
         "catalog": data["catalog"],
         "presets": data["presets"],
         "always_included": data["always_included"],
         "limits": data["limits"],
         "template_revision": template_revision,
     }
+
+
+def addon_labels(addon_ids: Sequence[str]) -> list[str]:
+    """English names of the given add-ons, in the order given."""
+    names = {entry["id"]: entry["label"]["en"] for entry in _data()["addons"]}
+    return [names[addon] for addon in addon_ids if addon in names]

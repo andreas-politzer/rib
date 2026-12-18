@@ -98,22 +98,37 @@ body,
   background: transparent;
 }
 
-/* Self-contained modern RIB brand badge (top-left, subtle translucency, no SHEET 1 box) */
+/* Self-contained RIB brand badge (top-left: shipyard mark + sans-serif wordmark + tagline) */
 .rib-brand-card {
   display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   flex-shrink: 0;
-  gap: 2px;
-  padding: 8px 16px 9px;
+  gap: 11px;
+  padding: 8px 16px 8px 11px;
   border-radius: var(--radius-lg);
-  background: rgba(5, 17, 44, 0.8);
+  background: rgba(5, 17, 44, 0.84);
   border: 1px solid rgba(198, 226, 255, 0.28);
   box-shadow: 0 6px 20px rgba(2, 9, 28, 0.35);
 }
 
-.rib-wordmark-svg {
+.rib-brand-mark {
   display: block;
+  flex-shrink: 0;
+}
+
+.rib-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rib-wordmark {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
+  color: #ffffff;
 }
 
 .rib-brand-tagline {
@@ -121,7 +136,6 @@ body,
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--text-secondary);
-  padding-left: 6px;
 }
 
 .header-right {
@@ -1997,26 +2011,98 @@ body,
   min-width: 0;
 }
 
-/* Phase 1: Project kind selector & auto-package chips */
-.kind-selector-field {
-  padding: 10px 12px;
+/* Add-ons header block (Tab 1, very top: Base heading + indented + chips) & auto-package chips (Tab 2) */
+.addons-selector-field {
+  padding: 9px 11px;
   border-radius: var(--radius-md);
   border: 1px solid var(--panel-border);
-  background: var(--field-bg);
+  background: var(--row-bg);
+  gap: 6px;
 }
 
-.kind-pill-row {
-  margin-top: 2px;
+.addons-selector-field.is-field-error {
+  border-color: rgba(248, 113, 113, 0.72);
 }
 
-.kind-detail-hint {
-  margin-top: 4px;
+.addons-base-heading {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e6f2ff;
+  line-height: 1.25;
+}
+
+.addons-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding-left: 10px;
+  margin-left: 2px;
+  border-left: 2px solid rgba(130, 200, 255, 0.35);
+}
+
+.addon-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background: rgba(4, 14, 38, 0.62);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.addon-chip:hover {
+  border-color: var(--panel-border-strong);
+}
+
+.addon-chip input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent-strong);
+  flex-shrink: 0;
+}
+
+.addon-chip.is-selected {
+  border-color: var(--accent);
+  background: rgba(59, 158, 255, 0.26);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.addon-plus {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.addons-hint {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--text-muted);
+}
+
+.addons-adds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.addons-adds-item {
+  margin: 0;
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--text-secondary);
 }
 
-.pkg-chip.is-kind-auto {
+.addons-adds-item strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pkg-chip.is-addon-auto {
   border-color: rgba(56, 189, 248, 0.78);
   background: rgba(12, 74, 110, 0.55);
   cursor: default;

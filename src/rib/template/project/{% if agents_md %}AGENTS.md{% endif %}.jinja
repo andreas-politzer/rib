@@ -15,5 +15,5 @@
 - Source code lives in `src/{{ package }}/`, tests in `tests/`.
 - Never commit secrets or `.env` files.
 - Keep changes small and run the checks above before every commit.
-{% if kind == "mcp_server" %}- Never print to standard output in the server: it is the MCP channel. Use `logging`.
+{% if "mcp_server" in addons %}- Never print to standard output in the server: it is the MCP channel. Use `logging`.
 {% endif %}

@@ -1,12 +1,12 @@
-{% if kind == "mcp_server" %}from .server import main
+{% if addons | length == 0 %}def main() -> None:
+    print("Hello from {{ slug }}!")
+{% elif addons | length == 1 %}from .{{ "server" if "mcp_server" in addons else "api" }} import main
 
 __all__ = ["main"]
-{% elif kind == "api" %}from .api import app, main
-
-__all__ = ["app", "main"]
-{% elif kind == "data_ml" %}from .analysis import main, summarize
-
-__all__ = ["main", "summarize"]
 {% else %}def main() -> None:
-    print("Hello from {{ slug }}!")
+    """Several programs live here; say which one to start."""
+    print("{{ slug }} has more than one program. Start one of them:")
+{% if "mcp_server" in addons %}    print("  uv run {{ slug }}-mcp  (MCP server)")
+{% endif %}{% if "api" in addons %}    print("  uv run {{ slug }}-api  (API)")
+{% endif %}    raise SystemExit(2)
 {% endif %}

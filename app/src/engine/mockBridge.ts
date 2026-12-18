@@ -1,4 +1,5 @@
 import mockResponses from "../data/mock_responses.json";
+import { collectAutoPackages } from "./addonPackages";
 import type {
   AppSettings,
   ChatClientInfo,
@@ -103,7 +104,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
         readme_intro: "Small FastAPI service for inspecting local datasets.",
         template_options: {
           python_version: "3.12",
-          kind: "app",
+          addons: ["api"],
           ci: true,
           dockerfile: true,
           agents_md: true,
@@ -131,9 +132,8 @@ export function getMockDraft(draftId: string): LoadedDraft {
   if (!Array.isArray(cloned.draft.extra_packages)) {
     cloned.draft.extra_packages = [];
   }
-  if (!cloned.draft.template_options.kind) {
-    cloned.draft.template_options.kind =
-      getMockOptions().defaults.kind || "app";
+  if (!Array.isArray(cloned.draft.template_options.addons)) {
+    cloned.draft.template_options.addons = [];
   }
   cloned.draft = normalizeDraftDockerFields(cloned.draft);
   return cloned;
@@ -190,6 +190,11 @@ export function getMockCheckDraft(
   scenario: MockScenario,
   draft?: Draft
 ): ReviewResponse {
+  if (scenario === "addons") {
+    return structuredClone(
+      appMocks.check_draft_addons as unknown as ReviewResponse
+    );
+  }
   if (scenario === "warning") {
     return structuredClone(
       appMocks.check_draft_warning as unknown as ReviewResponse
@@ -242,31 +247,76 @@ export function getMockCheckDraft(
   );
   if (draft) {
     const opts = getMockOptions();
-    const kindObj = opts.kinds.find(
-      (k) => k.id === (draft.template_options.kind || opts.defaults.kind)
-    );
-    const autoPkgs = kindObj?.auto_packages ?? [];
+    const activeAddons = Array.isArray(draft.template_options.addons)
+      ? draft.template_options.addons
+      : [];
+    const autoPkgs = collectAutoPackages(activeAddons, opts.addons ?? []);
     if (autoPkgs.length > 0) {
+      const devCatalog = new Set(
+        opts.catalog.filter((c) => c.kind === "dev").map((c) => c.id)
+      );
+      const autoRuntime = autoPkgs.filter((p) => !devCatalog.has(p));
+      const autoDev = autoPkgs.filter((p) => devCatalog.has(p));
       okResp.items = okResp.items.map((item) => {
         if (item.id !== "packages") return item;
         const existingRuntime = Array.isArray(item.runtime) ? item.runtime : [];
+        const existingDev = Array.isArray(item.dev) ? item.dev : [];
         const mergedRuntime = [
-          ...autoPkgs,
-          ...existingRuntime.filter((p) => !autoPkgs.includes(p)),
+          ...autoRuntime,
+          ...existingRuntime.filter((p) => !autoRuntime.includes(p)),
         ];
-        const devCount = Array.isArray(item.dev) ? item.dev.length : 0;
+        const mergedDev = [
+          ...autoDev,
+          ...existingDev.filter((p) => !autoDev.includes(p)),
+        ];
         return {
           ...item,
           runtime: mergedRuntime,
+          dev: mergedDev,
           params: {
             ...(item.params ?? {}),
-            count: mergedRuntime.length + devCount,
+            count: mergedRuntime.length + mergedDev.length,
           },
         };
       });
     }
+    if (activeAddons.length > 0) {
+      const orderedAddons = (opts.addons ?? []).filter((a) =>
+        activeAddons.includes(a.id)
+      );
+      const orderedIds = orderedAddons.map((a) => a.id);
+      const labels = orderedAddons
+        .map((a) => resolveAddonEnLabel(a.label))
+        .join(", ");
+      const hasApi = activeAddons.includes("api");
+      const hasMcp = activeAddons.includes("mcp_server");
+      const key =
+        draft.template_options.dockerfile && hasApi
+          ? hasMcp
+            ? "addons.list_docker_api_mcp"
+            : "addons.list_docker_api"
+          : "addons.list";
+      const addonItem = {
+        id: "addons",
+        label: "Add-ons",
+        status: "ok" as const,
+        key,
+        params: { addons: orderedIds },
+        detail: `On top of plain Python: ${labels}`,
+      };
+      const templateIdx = okResp.items.findIndex((i) => i.id === "template");
+      if (templateIdx >= 0) {
+        okResp.items.splice(templateIdx + 1, 0, addonItem);
+      } else {
+        okResp.items.unshift(addonItem);
+      }
+    }
   }
   return okResp;
+}
+
+function resolveAddonEnLabel(label: string | { en: string; de: string }): string {
+  return typeof label === "string" ? label : label.en;
 }
 
 export function getMockInitialRecipes(): Preset[] {
@@ -288,6 +338,7 @@ export function getMockInitialRecipes(): Preset[] {
               ci: true,
               dockerfile: false,
               agents_md: true,
+              addons: [],
             },
             catalog_packages: ["pandas", "altair", "python-dotenv"],
             folders: ["data"],
@@ -388,7 +439,7 @@ export function createEmptyDraft(
     readme_intro: "",
     template_options: {
       python_version: options.defaults.python_version,
-      kind: options.defaults.kind || "app",
+      addons: [...(options.defaults.addons ?? [])],
       ci: false,
       dockerfile: false,
       agents_md: false,

@@ -9,9 +9,12 @@ uv sync
 uv run pytest
 uv run ruff check .
 uv run ty check
-{% if kind != "mcp_server" %}uv run {{ slug }}
+{% if addons | length == 0 %}uv run {{ slug }}
 {% endif %}```
-{% if kind == "mcp_server" %}
+{% if addons | length > 1 %}
+This project has more than one program: `uv run {{ slug }}-mcp` starts the MCP
+server and `uv run {{ slug }}-api` starts the API. `uv run {{ slug }}` lists them.
+{% endif %}{% if "mcp_server" in addons %}
 ## Use it as an MCP server
 
 The server talks over stdio. Standard output belongs to the protocol, so never use
@@ -22,7 +25,7 @@ Replace `/path/to/{{ slug }}` with the folder of this project.
 Claude Code:
 
 ```bash
-claude mcp add {{ slug }} -- uv --directory /path/to/{{ slug }} run {{ slug }}
+claude mcp add {{ slug }} -- uv --directory /path/to/{{ slug }} run {{ slug }}-mcp
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -32,27 +35,20 @@ Claude Desktop (`claude_desktop_config.json`):
   "mcpServers": {
     "{{ slug }}": {
       "command": "uv",
-      "args": ["--directory", "/path/to/{{ slug }}", "run", "{{ slug }}"]
+      "args": ["--directory", "/path/to/{{ slug }}", "run", "{{ slug }}-mcp"]
     }
   }
 }
 ```
-{% endif %}{% if kind == "api" %}
+{% endif %}{% if "api" in addons %}
 ## Run the API
 
 ```bash
-uv run {{ slug }}
+uv run {{ slug }}-api
 ```
 
 Then open http://127.0.0.1:8000/docs. The route `/health` answers `{"status": "ok"}`.
 Set `HOST` and `PORT` to change the address.
-{% endif %}{% if kind == "data_ml" %}
-## Data and notebooks
-
-Put your data in `data/` and your notebooks in `notebooks/`. `uv run {{ slug }}` prints
-the mean of every numeric column of `data/example.csv`; pass another CSV file as an argument.
-Open a notebook in VS Code or VSCodium with the Jupyter extension and pick the `.venv` of this
-project as the kernel.
 {% endif %}{% if license != "none" %}
 ## License
 

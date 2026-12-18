@@ -3,6 +3,8 @@
 The client talks to this server over stdio. Standard output belongs to the protocol:
 never use print() here, it breaks the connection. Use the logging module instead,
 it writes to stderr.
+
+Start it with `uv run {{ slug }}-mcp`.
 """
 
 from mcp.server.mcpserver import MCPServer
@@ -18,3 +20,7 @@ def ping() -> str:
 
 def main() -> None:
     server.run()
+
+
+if __name__ == "__main__":
+    main()
