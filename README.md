@@ -6,19 +6,19 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.1.0, early and rough.** Tested on one Mac so far. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.2.0, early and rough.** Tested on one Mac so far. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
 1. **Draft.** You type into the app, or a chat model leaves a draft in your inbox through Rib's MCP server (tested with Claude Desktop; any MCP client that starts a local stdio server should work).
 2. **Review.** The app shows exactly what will happen: target folder, file tree, packages (extras from outside the catalog are marked yellow), Git, GitHub, which apps open afterwards. Nothing happens until you click **Generate**.
-3. **Generate.** Rib renders the template, runs `uv add`, tests, `ruff` and `ty`, initialises Git, optionally creates a private or public GitHub repository and pushes, then opens your terminal, editor and Finder. A failed run can be resumed from the last finished step.
+3. **Generate.** Rib renders the template, runs `uv add`, tests, `ruff` and `ty`, initialises Git, optionally creates a private or public GitHub repository and pushes, optionally builds and uploads a Docker image, then opens your terminal, editor and Finder. A failed run can be resumed from the last finished step.
 
 Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
 
 ## Download (Apple Silicon Mac)
 
-Get `Rib_0.1.0_aarch64.dmg` from the [Releases](../../releases) page, open it and drag Rib into your Applications folder. The engine is built in; you need no Python and no clone.
+Get `Rib_0.2.0_aarch64.dmg` from the [Releases](../../releases) page, open it and drag Rib into your Applications folder. The engine is built in; you need no Python and no clone.
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - The app is **not signed**. The first time, macOS says it cannot verify the developer: right-click Rib, choose **Open**, and confirm once.
@@ -70,6 +70,18 @@ Rib never connects to a model itself. Your chat program starts Rib's MCP server,
 
 Then ask for a project in plain words, for example: "I want to start a coding project with matplotlib. Set it up with Rib." The draft appears in the app's **Inbox**. You review it and decide.
 
+## Docker images
+
+If the project has a Dockerfile, the app offers three independent switches on the last tab:
+
+- **Build image locally:** `docker build`, image name `<project>:latest`.
+- **Push to ghcr.io:** needs the GitHub repository option; image `ghcr.io/<owner>/<repo>:latest`. Sign in once with the GitHub CLI and allow package uploads: `gh auth refresh -s write:packages`, then `gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin`.
+- **Push to Docker Hub:** enter your own **Docker Hub username**; image `<username>/<project>:latest`. Sign in to Docker Desktop (or run `docker login`) first. No GitHub repository is needed.
+
+Pushing includes building. You can tick several targets at once. If Docker is not running, the review page says so and checks again by itself once Docker is up. If a registry refuses the upload, the project stays complete locally and you can resume from the Docker push step after signing in.
+
+**Docker Hub visibility:** a repository that `docker push` creates for the first time follows the **Default privacy** setting of your Docker Hub account (Hub, Settings, Default privacy); otherwise it is public. The image contains your project files, so set Default privacy to Private first, or create the repository by hand beforehand. Rib shows a yellow warning for this and never handles your Docker credentials. The free Docker plan includes only one private repository.
+
 ## Good to know
 
 - **VS Code and VSCodium show a Welcome tab** in the window Rib opens. The first `Cmd+W` closes only that tab and the second closes the window, which can look like two windows. It is one window. To get rid of the tab, untick "Show welcome page on startup" on the Welcome page.
@@ -85,7 +97,7 @@ Then ask for a project in plain words, for example: "I want to start a coding pr
 ## Status and plan
 
 - Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
-- Done: a downloadable app for Apple Silicon Macs with the engine built in.
+- Done: a downloadable app for Apple Silicon Macs with the engine built in; Docker build and push to ghcr.io and Docker Hub.
 - Next: builds for Windows, Linux and Intel Macs (GitHub Actions), signed releases, Node and React projects.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
