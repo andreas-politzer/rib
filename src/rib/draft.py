@@ -286,6 +286,13 @@ def _hub_user(value: Any) -> str:
     return name
 
 
+def docker_targets(value: Any) -> list[str]:
+    """Docker push targets from a message: a list, in fixed order, each once."""
+    if not isinstance(value, list):
+        _fail("invalid_draft", "docker_push", "must be a list")
+    return _docker_push(value)
+
+
 def hub_user_name(value: Any) -> str:
     """A Docker Hub name that is allowed and not empty (for correcting it later)."""
     name = _hub_user(value)

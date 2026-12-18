@@ -318,14 +318,19 @@ class Engine:
 
     def _resume(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
         hub_user = message.get("docker_hub_user")
-        if hub_user is not None and not isinstance(hub_user, str):
-            raise RibError(
-                "invalid_request",
-                text("error.invalid_request"),
-                {"field": "docker_hub_user"},
-            )
+        targets = message.get("docker_push")
+        for field, value, kind in (
+            ("docker_hub_user", hub_user, str),
+            ("docker_push", targets, list),
+        ):
+            if value is not None and not isinstance(value, kind):
+                raise RibError(
+                    "invalid_request", text("error.invalid_request"), {"field": field}
+                )
         return runner.resume(
-            self._field(message, "draft_id", str), docker_hub_user=hub_user
+            self._field(message, "draft_id", str),
+            docker_hub_user=hub_user,
+            docker_push=targets,
         )
 
     def _check_draft(self, message: dict[str, Any]) -> dict[str, Any]:

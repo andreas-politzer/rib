@@ -516,3 +516,36 @@ def test_a_wrong_hub_name_on_resume_is_refused_and_changes_nothing(engine, tools
     tools.fail.clear()
     done = result_of(run(engine, "resume", draft_id, root, request_id="r3"))
     assert "hub4name/" in done["image_ref"]
+
+
+def test_resume_can_change_where_the_image_goes(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    tools.fail.clear()
+    done = result_of(
+        run(engine, "resume", draft_id, root, request_id="r2", docker_push=[])
+    )
+    assert done["final_state"] == "COMPLETED"
+    assert done["image_ref"] is None
+
+
+def test_ghcr_needs_a_repository_when_added_on_resume(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    bad = run(engine, "resume", draft_id, root, request_id="r2", docker_push=["ghcr"])
+    assert bad[-1]["code"] == "invalid_draft"
+    assert bad[-1]["details"]["field"] == "docker_push"

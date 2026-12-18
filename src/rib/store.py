@@ -265,8 +265,15 @@ class DraftStore:
             self._write(record)
         return record
 
-    def correct_hub_user(self, draft_id: str, name: str) -> None:
-        """Change the Docker Hub name of a project whose Docker push stopped."""
+    def correct_image_push(
+        self,
+        draft_id: str,
+        *,
+        targets: list[str] | None = None,
+        hub_user: str | None = None,
+    ) -> None:
+        """Change where the image goes (and the Docker Hub name) of a project whose
+        Docker push stopped. Nothing that is already built depends on it."""
         with self._locked():
             record = self._read(draft_id)
             run = record.get("run")
@@ -275,10 +282,36 @@ class DraftStore:
                 record["status"] == FAILED_RESUMABLE
                 and isinstance(run, dict)
                 and run.get("failed_step") == "push_docker_image"
-                and "dockerhub" in draft.get("docker_push", [])
             ):
                 raise RibError("resume_not_possible", text("error.resume_not_possible"))
-            draft["docker_hub_user"] = name
+            new_targets = (
+                list(draft.get("docker_push", [])) if targets is None else targets
+            )
+            new_user = (
+                draft.get("docker_hub_user", "") if hub_user is None else hub_user
+            )
+            if "ghcr" in new_targets and not run.get("repo_url"):
+                raise RibError(
+                    "invalid_draft",
+                    "docker_push: ghcr needs a repository",
+                    {
+                        "field": "docker_push",
+                        "reason": "ghcr needs a repository",
+                        "reason_key": "draft.docker_ghcr_needs_github",
+                    },
+                )
+            if "dockerhub" in new_targets and not new_user:
+                raise RibError(
+                    "invalid_draft",
+                    "docker_hub_user: is required to push to Docker Hub",
+                    {
+                        "field": "docker_hub_user",
+                        "reason": "is required to push to Docker Hub",
+                        "reason_key": "draft.docker_hub_user_required",
+                    },
+                )
+            draft["docker_push"] = new_targets
+            draft["docker_hub_user"] = new_user
             record["updated_at"] = _stamp(self._now())
             self._write(record)
 

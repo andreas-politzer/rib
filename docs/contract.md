@@ -177,7 +177,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel) |
 | `check_draft` | Daten der Bestätigungsseite | `draft`, `target_dir` |
 | `generate` | Erzeugung starten | `draft_id`, `target_dir` |
-| `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id`; optional `docker_hub_user` (nur nach `docker_push_denied`: korrigiert den Hub-Namen, bevor es weitergeht) |
+| `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id`; optional `docker_hub_user` und `docker_push` (Liste `ghcr`/`dockerhub`, leer = nicht hochladen). Nur wenn der Lauf beim Hochladen des Images stehen geblieben ist (`failed_step` = `push_docker_image`, zum Beispiel nach `docker_push_denied`); die Engine prüft wie bei der Bestätigungsseite und übernimmt die Werte, bevor es weitergeht. Sonst `resume_not_possible`, bei falschen Werten `invalid_draft` (mit `details.field` und `reason_key`), und es ändert sich nichts |
 | `list_recipes` | Rezepte mit Revision | |
 | `save_recipe` | Auswahl als Rezept speichern | `name`, `description`, `draft_id` |
 | `rename_recipe` | Rezept umbenennen | `recipe_id`, `name`, `description` |
