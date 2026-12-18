@@ -2312,8 +2312,10 @@
           "label": "Docker image",
           "status": "ok",
           "key": "docker_image.dockerhub",
-          "params": {},
-          "detail": "Build the image and upload it to Docker Hub, only with your existing sign-in"
+          "params": {
+            "hub_image": "mockhub/mein-tool:latest"
+          },
+          "detail": "Build the image and upload it to Docker Hub as mockhub/mein-tool:latest, only with your existing sign-in"
         },
         {
           "id": "apps",

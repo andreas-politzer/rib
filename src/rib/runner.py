@@ -18,7 +18,7 @@ from typing import Any
 from .check import Environment, check_draft, check_target, display_path
 from .errors import RibError
 from .messages import text
-from .names import Names, derive_names
+from .names import Names, derive_names, hub_reference
 from .render import (
     DEFAULT_TEMPLATE_DIR,
     TEMPLATE_LICENSES,
@@ -107,11 +107,6 @@ def image_reference(repo_url: str, slug: str) -> str | None:
         return None
     owner, repo = match.groups()
     return f"ghcr.io/{owner.lower()}/{repo.lower() or slug}:latest"
-
-
-def hub_reference(hub_user: str, slug: str) -> str:
-    """`apolitzerdev` and `mein-tool` become `apolitzerdev/mein-tool:latest`."""
-    return f"{hub_user}/{slug}:latest"
 
 
 class Runner:

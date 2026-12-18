@@ -62,3 +62,8 @@ def derive_names(project_name: str) -> Names:
             {"package": package},
         )
     return Names(slug=slug, folder=slug, package=package, repo=slug)
+
+
+def hub_reference(hub_user: str, slug: str) -> str:
+    """`hubname` and `mein-tool` become `hubname/mein-tool:latest`."""
+    return f"{hub_user}/{slug}:latest"

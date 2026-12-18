@@ -237,7 +237,7 @@ Feste Einträge (`id`): `target`, `template`, `filetree`, `packages`, `folders`,
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |
 | `git` | `git init`, ein Commit; Prüfung von `user.name` und `user.email` |
 | `github` | Name, Sichtbarkeit, Lizenz, Push. Bei `public` eigene hervorgehobene Zeile |
-| `docker_image` | nur bei `docker_build` oder `docker_push`; eine Zeile, die die Ziele nennt. Schlüssel `docker_image.local` (nur bauen), `docker_image.ghcr`, `docker_image.dockerhub`, `docker_image.both`; Status `error` (Schlüssel `docker_image.not_running`), wenn Docker nicht läuft |
+| `docker_image` | nur bei `docker_build` oder `docker_push`; eine Zeile, die die Ziele nennt. Schlüssel `docker_image.local` (nur bauen), `docker_image.ghcr`, `docker_image.dockerhub`, `docker_image.both`. Bei `dockerhub` und `both` trägt der Eintrag den Parameter `hub_image` (`<docker_hub_user>/<slug>:latest`), damit ein falscher Hub-Kontoname vor dem Klick auffällt; Status `error` (Schlüssel `docker_image.not_running`), wenn Docker nicht läuft |
 | `apps` | Programme, die danach geöffnet werden; fehlende als `warning` |
 
 ### 5.4 Ergebnis der Erzeugung (`result` auf `generate` und `resume`)

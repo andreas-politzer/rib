@@ -217,6 +217,11 @@ def test_docker_item_names_the_targets(env, root):
         result = check_draft({**base, **extra}, str(root / "mein-tool"), env)
         item = items_by_id(result)["docker_image"]
         assert item["status"] == "ok" and item["key"] == key, key
+        if "hub" in key or key == "docker_image.both":
+            assert item["params"] == {"hub_image": "hub4name/mein-tool:latest"}
+            assert "hub4name/mein-tool:latest" in item["detail"]
+        else:
+            assert item["params"] == {}
 
 
 def test_docker_not_running_is_a_red_item_only_when_an_image_is_wanted(env, root):
