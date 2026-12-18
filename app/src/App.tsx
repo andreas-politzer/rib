@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ConnectChatModal,
+  type ClientActionOutcome,
+  type ClientErrorInfo,
+} from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import {
   RecipesModal,
@@ -8,9 +13,12 @@ import {
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RibTitleBlock } from "./components/RibBrand";
 import {
+  connectMockClient,
   createEmptyDraft,
   deriveNamesFromRule,
+  disconnectMockClient,
   getMockCheckDraft,
+  getMockClients,
   getMockDraft,
   getMockInbox,
   getMockInitialRecipes,
@@ -42,10 +50,12 @@ import type {
   AppChoice,
   AppSettings,
   CatalogPackage,
+  ClientActionResponse,
   Draft,
   InboxDraftSummary,
   Language,
   LicenseOption,
+  ListClientsResponse,
   LoadedDraft,
   MockRunMode,
   MockScenario,
@@ -135,6 +145,7 @@ export function App() {
   );
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [recipesModalOpen, setRecipesModalOpen] = useState(false);
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -206,6 +217,102 @@ export function App() {
       toastTimerRef.current = null;
     }, durationMs);
   }, []);
+
+  const handleListClients = useCallback(async (): Promise<
+    | { ok: true; data: ListClientsResponse }
+    | { ok: false; error: ClientErrorInfo }
+  > => {
+    if (!liveTauri) {
+      return { ok: true, data: getMockClients() };
+    }
+    try {
+      const data =
+        await sendEngineRequest<ListClientsResponse>("list_clients");
+      return { ok: true, data };
+    } catch (err) {
+      const bErr = err as BridgeError;
+      return {
+        ok: false,
+        error: {
+          code: bErr.code || "engine_error",
+          message:
+            bErr.message || translateBridgeOrEngineError(bErr, lang),
+        },
+      };
+    }
+  }, [liveTauri, lang]);
+
+  const handleConnectClient = useCallback(
+    async (clientId: string): Promise<ClientActionOutcome> => {
+      if (!liveTauri) {
+        const res = connectMockClient(clientId);
+        if (res.ok) {
+          return { ok: true, data: res };
+        }
+        return {
+          ok: false,
+          error: {
+            code: res.error.code,
+            message: res.error.message,
+          },
+        };
+      }
+      try {
+        const data = await sendEngineRequest<ClientActionResponse>(
+          "connect_client",
+          { client_id: clientId }
+        );
+        return { ok: true, data };
+      } catch (err) {
+        const bErr = err as BridgeError;
+        return {
+          ok: false,
+          error: {
+            code: bErr.code || "engine_error",
+            message:
+              bErr.message || translateBridgeOrEngineError(bErr, lang),
+          },
+        };
+      }
+    },
+    [liveTauri, lang]
+  );
+
+  const handleDisconnectClient = useCallback(
+    async (clientId: string): Promise<ClientActionOutcome> => {
+      if (!liveTauri) {
+        const res = disconnectMockClient(clientId);
+        if (res.ok) {
+          return { ok: true, data: res };
+        }
+        return {
+          ok: false,
+          error: {
+            code: res.error.code,
+            message: res.error.message,
+          },
+        };
+      }
+      try {
+        const data = await sendEngineRequest<ClientActionResponse>(
+          "disconnect_client",
+          { client_id: clientId }
+        );
+        return { ok: true, data };
+      } catch (err) {
+        const bErr = err as BridgeError;
+        return {
+          ok: false,
+          error: {
+            code: bErr.code || "engine_error",
+            message:
+              bErr.message || translateBridgeOrEngineError(bErr, lang),
+          },
+        };
+      }
+    },
+    [liveTauri, lang]
+  );
 
   const refreshInboxLive = useCallback(async () => {
     if (!liveTauri || isRunningRef.current || engineStopped) return;
@@ -1063,6 +1170,14 @@ export function App() {
               onClick={() => setRecipesModalOpen(true)}
             >
               {getUiText("header.recipes", lang)}
+            </button>
+
+            <button
+              type="button"
+              className="btn-header"
+              onClick={() => setConnectModalOpen(true)}
+            >
+              {getUiText("header.connectChat", lang)}
             </button>
 
             <button
@@ -2044,6 +2159,16 @@ export function App() {
           onRename={handleRenameRecipe}
           onDelete={handleDeleteRecipe}
           onClose={() => setRecipesModalOpen(false)}
+        />
+      )}
+
+      {connectModalOpen && (
+        <ConnectChatModal
+          lang={lang}
+          onListClients={handleListClients}
+          onConnectClient={handleConnectClient}
+          onDisconnectClient={handleDisconnectClient}
+          onClose={() => setConnectModalOpen(false)}
         />
       )}
 

@@ -188,3 +188,33 @@ export interface RunResult {
 
 export type MockScenario = "ok" | "warning" | "error" | "docker_not_running";
 export type MockRunMode = "success" | "partial_failure";
+
+export type ChatClientKind = "config_file" | "cli";
+
+export interface ChatClientInfo {
+  id: string;
+  name: string;
+  kind: ChatClientKind;
+  detected: boolean;
+  connected: boolean;
+  config_path: string | null;
+  needs_restart: boolean;
+}
+
+export interface ListClientsResponse {
+  clients: ChatClientInfo[];
+  entry: {
+    command: string;
+    args: string[];
+  };
+  manual_config: string;
+}
+
+export interface ClientActionResponse {
+  ok: true;
+  client_id: string;
+  config_path: string | null;
+  backup_path: string | null;
+  changed: boolean;
+  needs_restart: boolean;
+}

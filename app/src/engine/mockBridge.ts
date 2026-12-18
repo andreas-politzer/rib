@@ -1,9 +1,12 @@
 import mockResponses from "../data/mock_responses.json";
 import type {
   AppSettings,
+  ChatClientInfo,
+  ClientActionResponse,
   DerivedNames,
   Draft,
   InboxDraftSummary,
+  ListClientsResponse,
   LoadedDraft,
   MockRunMode,
   MockScenario,
@@ -411,4 +414,91 @@ export async function runMockResume(
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export type MockClientActionResult =
+  | ClientActionResponse
+  | {
+      ok: false;
+      error: {
+        code: string;
+        message: string;
+        details?: unknown;
+      };
+    };
+
+let mockClientsState: ChatClientInfo[] | null = null;
+
+function ensureMockClientsState(): ChatClientInfo[] {
+  if (!mockClientsState) {
+    const raw = appMocks.list_clients as unknown as ListClientsResponse;
+    mockClientsState = structuredClone(raw.clients);
+  }
+  return mockClientsState;
+}
+
+export function resetMockClients(): void {
+  mockClientsState = null;
+}
+
+export function getMockClients(): ListClientsResponse {
+  const raw = appMocks.list_clients as unknown as ListClientsResponse;
+  return {
+    clients: structuredClone(ensureMockClientsState()),
+    entry: structuredClone(raw.entry),
+    manual_config: raw.manual_config,
+  };
+}
+
+export function connectMockClient(clientId: string): MockClientActionResult {
+  const clients = ensureMockClientsState();
+  const target = clients.find((c) => c.id === clientId);
+  if (!target || !target.detected) {
+    return {
+      ok: false,
+      error: {
+        code: "client_not_found",
+        message: "This chat program was not found on this computer.",
+        details: { client_id: clientId },
+      },
+    };
+  }
+  const changed = !target.connected;
+  target.connected = true;
+  return {
+    ok: true,
+    client_id: target.id,
+    config_path: target.config_path,
+    backup_path:
+      changed && target.config_path
+        ? `${target.config_path}.rib-backup`
+        : null,
+    changed,
+    needs_restart: target.needs_restart,
+  };
+}
+
+export function disconnectMockClient(clientId: string): MockClientActionResult {
+  const clients = ensureMockClientsState();
+  const target = clients.find((c) => c.id === clientId);
+  if (!target || !target.detected) {
+    return {
+      ok: false,
+      error: {
+        code: "client_not_found",
+        message: "This chat program was not found on this computer.",
+        details: { client_id: clientId },
+      },
+    };
+  }
+  const changed = target.connected;
+  target.connected = false;
+  return {
+    ok: true,
+    client_id: target.id,
+    config_path: target.config_path,
+    backup_path: null,
+    changed,
+    needs_restart: target.needs_restart,
+  };
 }

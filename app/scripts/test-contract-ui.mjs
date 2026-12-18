@@ -131,12 +131,37 @@ for (const key of [
   "error.recipe_not_found",
   "error.recipe_exists",
   "error.recipe_built_in",
+  "error.client_not_found",
+  "error.client_config_invalid",
 ]) {
   assert.ok(messages.en[key], `Missing en key: ${key}`);
   assert.ok(messages.de[key], `Missing de key: ${key}`);
 }
 assert.equal(mocks.app.get_options.limits.extra_packages_max, 20);
 
+// 7. Connect chat (Section 5.5) mocks & safety checks
+assert.ok(Array.isArray(mocks.app.list_clients?.clients));
+assert.ok(mocks.app.list_clients.clients.length >= 3);
+assert.equal(typeof mocks.app.list_clients.manual_config, "string");
+assert.equal(mocks.app.connect_client?.ok, true);
+assert.equal(mocks.app.disconnect_client?.ok, true);
+const errorCodes = (mocks.app.error_examples || []).map((e) => e.code);
+assert.ok(errorCodes.includes("client_config_invalid"));
+assert.ok(errorCodes.includes("client_not_found"));
+
+const connectModalSrc = readFileSync(
+  resolve(appRoot, "src/components/ConnectChatModal.tsx"),
+  "utf8"
+);
+assert.ok(
+  !connectModalSrc.includes(".entry"),
+  "ConnectChatModal must never render or display client entry paths"
+);
+assert.ok(
+  !connectModalSrc.includes("dangerouslySetInnerHTML"),
+  "ConnectChatModal must never use dangerouslySetInnerHTML"
+);
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running, recipe error codes, step_failed output (list & string), revision_conflict, and python_versions verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, extra_packages_max=20, docker_not_running, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
 );
