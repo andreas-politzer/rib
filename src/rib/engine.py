@@ -16,6 +16,7 @@ from typing import Any, TextIO
 
 from . import catalog
 from .check import Environment, check_draft, check_target, display_path
+from .clients import ClientBook
 from .errors import RibError
 from .messages import text
 from .names import derive_names
@@ -84,6 +85,7 @@ class Engine:
         tools: Tools | None = None,
         template_dir: Path = DEFAULT_TEMPLATE_DIR,
         recipes: RecipeBook | None = None,
+        clients: ClientBook | None = None,
     ) -> None:
         self.settings_path = settings_path or default_settings_path()
         self.recipes = recipes or RecipeBook(default_recipes_dir())
@@ -95,6 +97,7 @@ class Engine:
         self.env_factory: EnvFactory = env_factory or self._system_environment
         self.tools = tools or SubprocessTools()
         self.template_dir = template_dir
+        self.clients = clients or ClientBook(self.tools)
         self._handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "get_options": self._get_options,
             "get_settings": self._get_settings,
@@ -110,6 +113,9 @@ class Engine:
             "save_recipe": self._save_recipe,
             "rename_recipe": self._rename_recipe,
             "delete_recipe": self._delete_recipe,
+            "list_clients": self._list_clients,
+            "connect_client": self._connect_client,
+            "disconnect_client": self._disconnect_client,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -273,6 +279,15 @@ class Engine:
 
     def _delete_recipe(self, message: dict[str, Any]) -> dict[str, Any]:
         return self.recipes.delete(self._field(message, "recipe_id", str))
+
+    def _list_clients(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self.clients.listing()
+
+    def _connect_client(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self.clients.connect(self._field(message, "client_id", str))
+
+    def _disconnect_client(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self.clients.disconnect(self._field(message, "client_id", str))
 
     def _runner(self, request_id: Any, emit: Emit) -> Runner:
         settings = self._settings()

@@ -1996,7 +1996,90 @@
         "code": "git_identity_missing",
         "message": "Git name or email is missing.",
         "details": {}
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e4",
+        "type": "error",
+        "code": "client_config_invalid",
+        "message": "The program's settings file is not valid JSON, so Rib did not touch it.",
+        "details": {
+          "path": "claude_desktop_config.json"
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e5",
+        "type": "error",
+        "code": "client_not_found",
+        "message": "This chat program was not found on this computer.",
+        "details": {
+          "client_id": "gemini_cli"
+        }
       }
-    ]
+    ],
+    "list_clients": {
+      "_mock": true,
+      "clients": [
+        {
+          "id": "claude_desktop",
+          "name": "Claude Desktop",
+          "kind": "config_file",
+          "detected": true,
+          "connected": false,
+          "config_path": "~/Library/Application Support/Claude/claude_desktop_config.json",
+          "needs_restart": true
+        },
+        {
+          "id": "claude_code",
+          "name": "Claude Code",
+          "kind": "cli",
+          "detected": true,
+          "connected": true,
+          "config_path": null,
+          "needs_restart": false
+        },
+        {
+          "id": "gemini_cli",
+          "name": "Gemini CLI",
+          "kind": "config_file",
+          "detected": false,
+          "connected": false,
+          "config_path": "~/.gemini/settings.json",
+          "needs_restart": true
+        }
+      ],
+      "entry": {
+        "command": "/opt/homebrew/bin/uv",
+        "args": [
+          "run",
+          "--directory",
+          "/Users/YOU/Developer/rib",
+          "rib",
+          "mcp"
+        ]
+      },
+      "manual_config": "{\n  \"mcpServers\": {\n    \"rib\": {\n      \"command\": \"/opt/homebrew/bin/uv\",\n      \"args\": [\n        \"run\",\n        \"--directory\",\n        \"/Users/YOU/Developer/rib\",\n        \"rib\",\n        \"mcp\"\n      ]\n    }\n  }\n}"
+    },
+    "connect_client": {
+      "_mock": true,
+      "ok": true,
+      "client_id": "claude_desktop",
+      "config_path": "~/Library/Application Support/Claude/claude_desktop_config.json",
+      "backup_path": "~/Library/Application Support/Claude/claude_desktop_config.json.rib-backup",
+      "changed": true,
+      "needs_restart": true
+    },
+    "disconnect_client": {
+      "_mock": true,
+      "ok": true,
+      "client_id": "claude_desktop",
+      "config_path": "~/Library/Application Support/Claude/claude_desktop_config.json",
+      "backup_path": null,
+      "changed": true,
+      "needs_restart": true
+    }
   }
 }

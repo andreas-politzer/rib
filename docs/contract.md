@@ -176,8 +176,11 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `save_recipe` | Auswahl als Rezept speichern | `name`, `description`, `draft_id` |
 | `rename_recipe` | Rezept umbenennen | `recipe_id`, `name`, `description` |
 | `delete_recipe` | Rezept löschen (nur die Rezeptdatei) | `recipe_id` |
+| `list_clients` | Chat-Programme auf diesem Rechner, mit Stand der Anbindung (Abschnitt 5.5) | |
+| `connect_client` | Rib-MCP-Server in ein Chat-Programm eintragen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
+| `disconnect_client` | Eintrag wieder entfernen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 
-`generate` und `resume` sind die einzigen Nachrichten mit Nebenwirkung. Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
+`generate` und `resume` sind die einzigen Nachrichten mit Nebenwirkung auf Projekte. `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
 
 Antworten der Rezept-Nachrichten (alle mit `ok: true`):
 
@@ -249,6 +252,29 @@ Bei einem Teilfehler ist `ok` `false`, und das Ergebnis trägt zusätzlich `erro
 
 `warnings` ist vorläufig eine Liste englischer Sätze (zum Beispiel "The app 'editor' was not found and stays closed."). Sie bekommt später Schlüssel wie die Bestätigungsseite.
 
+### 5.5 Chat-Programme verbinden
+
+Die App kann Ribs MCP-Server in ein Chat-Programm eintragen, statt dass der Nutzer eine Konfigurationsdatei von Hand bearbeitet. Unterstützt sind `claude_desktop` (Konfigurationsdatei, macOS und Windows), `claude_code` (über dessen eigenen Befehl `claude mcp add --scope user`) und `gemini_cli` (Konfigurationsdatei `~/.gemini/settings.json`). Claude im Browser und andere Programme ohne lokale MCP-Anbindung sind nicht dabei; dafür liefert `list_clients` den fertigen Text zum Kopieren (`manual_config`).
+
+Antworten (alle mit `ok: true`):
+
+| Nachricht | Antwort |
+|---|---|
+| `list_clients` | `clients`: Liste mit `id`, `name`, `kind` (`config_file` oder `cli`), `detected` (Programm auf diesem Rechner gefunden), `connected` (Eintrag `rib` vorhanden), `config_path` (mit `~`, bei `cli` `null`), `needs_restart` (Programm muss nach der Änderung neu gestartet werden). Dazu `entry` (`command`, `args`) und `manual_config` (fertiger JSON-Text mit `mcpServers`) |
+| `connect_client` | `client_id`, `config_path`, `backup_path`, `changed`, `needs_restart` |
+| `disconnect_client` | wie `connect_client` |
+
+Regeln:
+
+- Rib schreibt oder entfernt nur den eigenen Eintrag `rib` unter `mcpServers`. Alle anderen Einträge und Einstellungen bleiben unverändert.
+- Ist die Datei kein gültiges JSON oder hat sie eine unerwartete Form, wird sie nicht angefasst (`client_config_invalid`).
+- Vor der ersten Änderung bleibt eine Kopie `<Datei>.rib-backup` liegen. Eine vorhandene Kopie wird nie überschrieben.
+- Geschrieben wird atomar (Temporärdatei, dann ersetzen). Es werden keine Umgebungswerte und keine Zugangsdaten eingetragen.
+- `connect_client` ist wiederholbar: ist der Eintrag schon gleich, kommt `changed: false`. `disconnect_client` ohne Eintrag ergibt ebenfalls `changed: false`.
+- `entry` enthält absolute Pfade mit dem Benutzernamen. Die App zeigt ihn nicht an, sondern nur den Namen des Programms und `config_path`.
+- Nach `changed: true` mit `needs_restart: true` zeigt die App den Hinweis, das Programm ganz zu beenden und neu zu öffnen.
+- Die Engine startet den Server als gebündeltes Programm (`rib-engine mcp`), im Entwicklungsmodus als `uv run --directory <Rib-Ordner> rib mcp` mit dem vollen Pfad zu `uv` (Programme mit Oberfläche kennen den Shell-PATH nicht).
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
@@ -273,6 +299,11 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `recipe_not_found` | `recipe_id` gibt es nicht |
 | `recipe_exists` | ein Rezept mit dieser ID gibt es schon (auch eingebaute) |
 | `recipe_built_in` | eingebaute Rezepte lassen sich nicht ändern oder löschen |
+| `client_unknown` | `client_id` gibt es nicht |
+| `client_not_found` | das Chat-Programm ist auf diesem Rechner nicht zu finden |
+| `client_config_invalid` | Einstellungsdatei ist kein gültiges JSON oder hat eine unerwartete Form, wird nicht angefasst |
+| `client_write_failed` | Einstellungsdatei oder Kopie konnte nicht geschrieben werden |
+| `client_command_failed` | der eigene Befehl des Programms (`claude mcp ...`) ist fehlgeschlagen, `details.output` nennt die letzten Zeilen |
 | `draft_not_found` | Entwurf unbekannt oder abgelaufen |
 | `draft_locked` | Entwurf nicht mehr änderbar |
 | `revision_conflict` | `base_revision` veraltet, `current_draft` liegt bei |
