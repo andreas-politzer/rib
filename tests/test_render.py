@@ -12,7 +12,6 @@ from rib.render import (
     copier_answers,
     create_project_dir,
     preview_tree,
-    toml_string,
 )
 
 
@@ -115,11 +114,19 @@ def test_other_licenses_are_left_to_the_engine(tmp_path):
     assert project["project"]["license"] == "GPL-3.0-only"
 
 
-def test_special_characters_stay_valid_toml(tmp_path):
-    draft = make_draft(github={"create": True, "description": 'Ein "Test" <tool> \\ x'})
+def test_the_short_description_feeds_the_readme_not_pyproject(tmp_path):
+    draft = make_draft(github={"create": True, "description": "Prüfstand für Größe"})
     target = render(tmp_path, draft)
-    project = tomllib.loads((target / "pyproject.toml").read_text())
-    assert project["project"]["description"] == 'Ein "Test" <tool> \\ x'
+    project = tomllib.loads((target / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "description" not in project["project"]
+    assert "Prüfstand für Größe" in (target / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_short_description_is_kept_without_a_github_repository(tmp_path):
+    draft = make_draft(github={"create": False, "description": "Käse und Bier"})
+    assert draft["github"] == {"create": False, "description": "Käse und Bier"}
+    target = render(tmp_path, draft)
+    assert "Käse und Bier" in (target / "README.md").read_text(encoding="utf-8")
 
 
 def test_existing_target_is_never_touched(tmp_path):
@@ -175,28 +182,3 @@ def test_preview_tree_matches_what_is_created(tmp_path):
     # The engine writes the LICENSE text for licenses the template does not carry.
     assert collect(tree) == created | {"LICENSE"}
     assert tree["children"][0]["type"] == "dir"  # Folders come first.
-
-
-def test_umlauts_stay_readable_in_pyproject(tmp_path):
-    draft = make_draft(github={"create": True, "description": "Prüfstand für Größe"})
-    target = render(tmp_path, draft)
-    text = (target / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'description = "Prüfstand für Größe"' in text
-    project = tomllib.loads(text)
-    assert project["project"]["description"] == "Prüfstand für Größe"
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        "",
-        "Käse",
-        'a "b" \\ c',
-        "zwei\nZeilen\tTab",
-        "del\x7fchar",
-        "ctrl\x01x",
-        "日本語 ✓",
-    ],
-)
-def test_toml_string_round_trips(value):
-    assert tomllib.loads(f"x = {toml_string(value)}")["x"] == value

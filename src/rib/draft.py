@@ -217,7 +217,10 @@ def _github(value: Any, slug: str) -> dict[str, Any]:
     obj = _object(value, "github", GITHUB_FIELDS)
     create = _bool(obj, "create", False, "github")
     if not create:
-        return {"create": False}
+        # The short description also feeds the README (when there is no intro), so it
+        # stays even without a repository.
+        kept = _text(obj.get("description", ""), "github.description", MAX_DESCRIPTION)
+        return {"create": False, "description": kept} if kept else {"create": False}
     repo_name = _text(obj.get("repo_name", slug), "github.repo_name", 100)
     if not _REPO_NAME.match(repo_name) or repo_name in {".", ".."}:
         _fail("invalid_draft", "github.repo_name", "not a valid repository name")

@@ -16,9 +16,6 @@ package:
 description:
   type: str
   default: ""
-description_toml:
-  type: str
-  default: '""'
 readme_intro:
   type: str
   default: ""
