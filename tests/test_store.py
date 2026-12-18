@@ -190,8 +190,8 @@ def test_corrupt_file_is_treated_as_unknown(store, tmp_path):
 
 def test_files_hold_plain_json_and_leave_no_temp_files(store, tmp_path):
     draft_id = store.open_draft(draft())["draft_id"]
-    names = sorted(path.name for path in (tmp_path / "drafts").iterdir())
-    assert names == [".lock", f"{draft_id}.json"]
+    names = {path.name for path in (tmp_path / "drafts").iterdir()}
+    assert names == {".lock", f"{draft_id}.json"}  # no ordering: ids may start with "-"
     assert (
         json.loads(
             (tmp_path / "drafts" / f"{draft_id}.json").read_text(encoding="utf-8")

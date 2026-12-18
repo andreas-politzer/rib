@@ -36,6 +36,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     resume = commands.add_parser("resume", help="continue a run that stopped")
     resume.add_argument("draft_id")
     args = parser.parse_args(argv)
+    # The app and the chats talk UTF-8; Windows pipes would default to a legacy code page.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
     if args.command == "engine":
         serve(sys.stdin, sys.stdout)
         return 0

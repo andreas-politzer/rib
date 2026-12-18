@@ -146,6 +146,7 @@ class SubprocessTools:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                encoding="utf-8",
                 errors="replace",
             )
         except FileNotFoundError:
@@ -201,6 +202,7 @@ class SubprocessTools:
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
                 check=False,

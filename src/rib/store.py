@@ -6,7 +6,6 @@ happens under a file lock and files are replaced atomically. Nothing here runs a
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
@@ -21,6 +20,7 @@ from .draft import TOP_LEVEL_FIELDS, validate_draft
 from .errors import RibError
 from .fsutil import atomic_write_text
 from .messages import text
+from .oslock import exclusive, process_alive
 
 OPEN = "open"
 RUNNING = "running"
@@ -57,13 +57,7 @@ def _alive(pid: Any) -> bool:
         return False
     if pid == os.getpid():
         return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return process_alive(pid)
 
 
 def _changed_fields(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
@@ -311,13 +305,8 @@ class DraftStore:
 
     @contextmanager
     def _locked(self) -> Generator[None]:
-        self.root.mkdir(parents=True, exist_ok=True)
-        with open(self.root / ".lock", "a", encoding="utf-8") as lock_file:
-            fcntl.flock(lock_file, fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(lock_file, fcntl.LOCK_UN)
+        with exclusive(self.root / ".lock"):
+            yield
 
     def _path(self, draft_id: Any) -> Path:
         if not isinstance(draft_id, str) or not _DRAFT_ID.match(draft_id):
