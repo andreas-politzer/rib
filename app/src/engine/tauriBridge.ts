@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Draft, RunEvent } from "../types/contract";
 
 export interface BridgeError {
@@ -169,16 +169,29 @@ export async function pickFolderNative(
   return null;
 }
 
+export interface CloseConfirmPrompt {
+  title: string;
+  message: string;
+  okLabel: string;
+  cancelLabel: string;
+}
+
 export async function attachCloseGuard(
   isRunningRef: { current: boolean },
-  getConfirmMessage: () => string,
+  getConfirmPrompt: () => CloseConfirmPrompt,
   isCancelled: () => boolean
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
   const win = getCurrentWindow();
-  const unlisten = await win.onCloseRequested((event) => {
+  const unlisten = await win.onCloseRequested(async (event) => {
     if (isRunningRef.current) {
-      const ok = window.confirm(getConfirmMessage());
+      const prompt = getConfirmPrompt();
+      const ok = await ask(prompt.message, {
+        title: prompt.title,
+        kind: "warning",
+        okLabel: prompt.okLabel,
+        cancelLabel: prompt.cancelLabel,
+      });
       if (!ok) {
         event.preventDefault();
       }

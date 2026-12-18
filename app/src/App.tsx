@@ -184,6 +184,43 @@ export function App() {
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
+  const langRef = useRef<Language>(lang);
+  langRef.current = lang;
+
+  const applyDockerFieldError = useCallback(
+    (bErr: BridgeError) => {
+      if (
+        bErr.code !== "invalid_draft" ||
+        !bErr.details ||
+        typeof bErr.details !== "object" ||
+        Array.isArray(bErr.details)
+      ) {
+        return;
+      }
+      const det = bErr.details as {
+        field?: unknown;
+        reason?: unknown;
+        reason_key?: unknown;
+      };
+      if (
+        det.field !== "docker_build" &&
+        det.field !== "docker_push" &&
+        det.field !== "docker_hub_user"
+      ) {
+        return;
+      }
+      const fallbackReason =
+        typeof det.reason === "string" && det.reason.trim().length > 0
+          ? det.reason
+          : bErr.message;
+      const reasonText =
+        typeof det.reason_key === "string" && det.reason_key.trim().length > 0
+          ? tEngine(det.reason_key, undefined, lang, fallbackReason)
+          : fallbackReason;
+      setDockerFieldErrors({ [det.field]: reasonText });
+    },
+    [lang]
+  );
 
   const isDraftLocked = isRunning || runResult !== null;
 
@@ -400,7 +437,15 @@ export function App() {
 
     attachCloseGuard(
       isRunningRef,
-      () => getUiText("bridge.confirmCloseRunning", lang),
+      () => {
+        const activeLang = langRef.current;
+        return {
+          title: getUiText("bridge.confirmCloseTitle", activeLang),
+          message: getUiText("bridge.confirmCloseRunning", activeLang),
+          okLabel: getUiText("bridge.confirmCloseOk", activeLang),
+          cancelLabel: getUiText("bridge.confirmCloseCancel", activeLang),
+        };
+      },
       () => cancelled
     ).then((fn) => {
       if (cancelled) {
@@ -466,26 +511,7 @@ export function App() {
           setLiveReview(null);
           const bErr = err as BridgeError;
           setLiveReviewError(translateBridgeOrEngineError(bErr, lang));
-          if (
-            bErr.code === "invalid_draft" &&
-            bErr.details &&
-            typeof bErr.details === "object" &&
-            !Array.isArray(bErr.details)
-          ) {
-            const det = bErr.details as { field?: unknown; reason?: unknown };
-            if (
-              det.field === "docker_build" ||
-              det.field === "docker_push" ||
-              det.field === "docker_hub_user"
-            ) {
-              setDockerFieldErrors({
-                [det.field]:
-                  typeof det.reason === "string" && det.reason.trim()
-                    ? det.reason
-                    : bErr.message,
-              });
-            }
-          }
+          applyDockerFieldError(bErr);
         });
     }, 260);
     return () => window.clearTimeout(timer);
@@ -497,6 +523,7 @@ export function App() {
     targetDir,
     reviewRefreshNonce,
     lang,
+    applyDockerFieldError,
   ]);
 
   const groupedPackages = useMemo(() => {
@@ -687,19 +714,7 @@ export function App() {
           });
           return;
         }
-        if (
-          bErr.code === "invalid_draft" &&
-          (detailsObj.field === "docker_build" ||
-            detailsObj.field === "docker_push" ||
-            detailsObj.field === "docker_hub_user")
-        ) {
-          setDockerFieldErrors({
-            [detailsObj.field]:
-              typeof detailsObj.reason === "string" && detailsObj.reason.trim()
-                ? detailsObj.reason
-                : bErr.message,
-          });
-        }
+        applyDockerFieldError(bErr);
         showToast(translateBridgeOrEngineError(bErr, lang));
       }
       return;
@@ -934,26 +949,7 @@ export function App() {
         setRunResult(res);
       } catch (err) {
         const bErr = err as BridgeError;
-        if (
-          bErr.code === "invalid_draft" &&
-          bErr.details &&
-          typeof bErr.details === "object" &&
-          !Array.isArray(bErr.details)
-        ) {
-          const det = bErr.details as { field?: unknown; reason?: unknown };
-          if (
-            det.field === "docker_build" ||
-            det.field === "docker_push" ||
-            det.field === "docker_hub_user"
-          ) {
-            setDockerFieldErrors({
-              [det.field]:
-                typeof det.reason === "string" && det.reason.trim()
-                  ? det.reason
-                  : bErr.message,
-            });
-          }
-        }
+        applyDockerFieldError(bErr);
         const translated = translateBridgeOrEngineError(bErr, lang);
         const detailStr = formatErrorDetails(bErr.details);
         const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;
@@ -1005,26 +1001,7 @@ export function App() {
         setRunResult(res);
       } catch (err) {
         const bErr = err as BridgeError;
-        if (
-          bErr.code === "invalid_draft" &&
-          bErr.details &&
-          typeof bErr.details === "object" &&
-          !Array.isArray(bErr.details)
-        ) {
-          const det = bErr.details as { field?: unknown; reason?: unknown };
-          if (
-            det.field === "docker_build" ||
-            det.field === "docker_push" ||
-            det.field === "docker_hub_user"
-          ) {
-            setDockerFieldErrors({
-              [det.field]:
-                typeof det.reason === "string" && det.reason.trim()
-                  ? det.reason
-                  : bErr.message,
-            });
-          }
-        }
+        applyDockerFieldError(bErr);
         const translated = translateBridgeOrEngineError(bErr, lang);
         const detailStr = formatErrorDetails(bErr.details);
         const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;

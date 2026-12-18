@@ -182,7 +182,10 @@ export const uiStrings = {
     "bridge.engine_not_ready": "The engine is still starting. Please try again in a moment.",
     "bridge.stoppedBanner": "Engine stopped",
     "bridge.restartBtn": "Restart engine",
+    "bridge.confirmCloseTitle": "Generation in progress",
     "bridge.confirmCloseRunning": "Project generation is still running. Close Rib anyway? You can resume later.",
+    "bridge.confirmCloseOk": "Close anyway",
+    "bridge.confirmCloseCancel": "Keep open",
 
     "connect.title": "Connect your chat",
     "connect.loading": "Checking installed chat programs...",
@@ -387,7 +390,10 @@ export const uiStrings = {
     "bridge.engine_not_ready": "Die Engine startet noch. Bitte gleich noch einmal versuchen.",
     "bridge.stoppedBanner": "Engine gestoppt",
     "bridge.restartBtn": "Engine neu starten",
+    "bridge.confirmCloseTitle": "Erzeugung läuft",
     "bridge.confirmCloseRunning": "Eine Projekterzeugung läuft noch. Rib trotzdem schließen? Du kannst später fortsetzen.",
+    "bridge.confirmCloseOk": "Trotzdem schließen",
+    "bridge.confirmCloseCancel": "Offen lassen",
 
     "connect.title": "Mit einem Chat verbinden",
     "connect.loading": "Suche nach installierten Chat-Programmen...",
