@@ -30,6 +30,21 @@ TEMPLATE_LICENSES = frozenset({"MIT"})
 STAGING_PREFIX = ".rib-staging-"
 
 
+def toml_string(value: str) -> str:
+    """A TOML basic string. Umlauts and other letters stay as they are (the file is UTF-8);
+    only quotes, backslashes and control characters are escaped."""
+    escapes = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\t": "\\t", "\r": "\\r"}
+    parts = []
+    for char in value:
+        if char in escapes:
+            parts.append(escapes[char])
+        elif ord(char) < 0x20 or ord(char) == 0x7F:
+            parts.append(f"\\u{ord(char):04x}")
+        else:
+            parts.append(char)
+    return '"' + "".join(parts) + '"'
+
+
 def copier_answers(
     draft: Mapping[str, Any],
     names: Names,
@@ -46,6 +61,7 @@ def copier_answers(
         "slug": names.slug,
         "package": names.package,
         "description": github.get("description") or "",
+        "description_toml": toml_string(github.get("description") or ""),
         "readme_intro": draft.get("readme_intro") or "",
         "python_version": options.get("python_version") or DEFAULT_PYTHON,
         "ci": bool(options.get("ci")),
