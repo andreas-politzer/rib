@@ -35,8 +35,6 @@ export const uiStrings = {
     "header.recipeLoad": "Start from preset...",
     "header.lockedNotice": "Draft locked while generating or finished. Click 'Back to review' to edit again.",
     "header.completedNotice": "Project created. 'Edit as new project' keeps these settings for the next project, 'New project' starts empty.",
-    "header.resumeModeNotice": "Resume mode — everything already created is locked. Update the Docker upload targets or Docker Hub username, then click Resume.",
-    "header.alreadyCreated": "Already created",
 
     "tab.project": "1. Project",
     "tab.blocks": "2. Blocks & Packages",
@@ -134,9 +132,9 @@ export const uiStrings = {
     "run.saveRecipeBtn": "Save as preset",
     "run.savedPresetBtn": "Saved as {name}",
     "run.resumeBtn": "Resume from {step}",
-    "run.resumeSimpleBtn": "Resume",
-    "run.viewChangeInputsBtn": "View and change inputs",
     "run.newProjectBtn": "New project",
+    "run.elapsed": "running for {time}",
+    "run.quietHint": "Still working, no new output yet. Docker steps can take a few minutes.",
     "run.backToReview": "Back to review",
     "run.editAsNewProject": "Edit as new project",
 
@@ -248,8 +246,6 @@ export const uiStrings = {
     "header.recipeLoad": "Aus Voreinstellung starten...",
     "header.lockedNotice": "Entwurf während oder nach der Erzeugung gesperrt. Klicke auf 'Zurück zur Prüfung', um weiterzuarbeiten.",
     "header.completedNotice": "Projekt erzeugt. 'Als neues Projekt bearbeiten' behält diese Einstellungen für das nächste Projekt, 'Neues Projekt' beginnt leer.",
-    "header.resumeModeNotice": "Fortsetzen-Modus — alles bereits Erzeugte ist gesperrt. Ändere die Docker-Upload-Ziele oder den Docker-Hub-Benutzernamen und klicke auf Fortsetzen.",
-    "header.alreadyCreated": "Bereits erzeugt",
 
     "tab.project": "1. Projekt",
     "tab.blocks": "2. Bausteine & Pakete",
@@ -347,9 +343,9 @@ export const uiStrings = {
     "run.saveRecipeBtn": "Als Voreinstellung speichern",
     "run.savedPresetBtn": "Gespeichert als {name}",
     "run.resumeBtn": "Ab {step} fortsetzen",
-    "run.resumeSimpleBtn": "Fortsetzen",
-    "run.viewChangeInputsBtn": "Eingaben ansehen und ändern",
     "run.newProjectBtn": "Neues Projekt",
+    "run.elapsed": "läuft seit {time}",
+    "run.quietHint": "Arbeitet noch, bisher keine neue Ausgabe. Docker-Schritte können ein paar Minuten dauern.",
     "run.backToReview": "Zurück zur Prüfung",
     "run.editAsNewProject": "Als neues Projekt bearbeiten",
 

@@ -212,8 +212,8 @@ export type MockRunMode =
   | "docker_push_denied";
 
 export interface ResumeDockerOverrides {
-  docker_hub_user: string;
-  docker_push: DockerPushTarget[];
+  docker_hub_user?: string;
+  docker_push?: DockerPushTarget[];
 }
 
 export type ChatClientKind = "config_file" | "cli";

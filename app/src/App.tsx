@@ -65,7 +65,6 @@ import type {
   MockScenario,
   OptionsResponse,
   Preset,
-  ResumeDockerOverrides,
   ReviewResponse,
   RunEvent,
   RunResult,
@@ -184,8 +183,8 @@ export function App() {
   const [steps, setSteps] = useState<StepItem[]>([]);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
   const [runResult, setRunResult] = useState<RunResult | null>(null);
-  const [resumeMode, setResumeMode] = useState(false);
-  const [resumeModeError, setResumeModeError] = useState<string | null>(null);
+  const [resumeHubUser, setResumeHubUser] = useState("");
+  const [resumeHubError, setResumeHubError] = useState<string | null>(null);
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
@@ -679,8 +678,8 @@ export function App() {
 
       // Clear any previous completed/paused run state before loading the new draft
       setRunResult(null);
-      setResumeMode(false);
-      setResumeModeError(null);
+      setResumeHubUser("");
+      setResumeHubError(null);
       setSavedPresetName(null);
       setSteps([]);
       setConsoleLines([]);
@@ -751,8 +750,8 @@ export function App() {
     setConflictNotice(null);
     setReadmeOpen(false);
     setRunResult(null);
-    setResumeMode(false);
-    setResumeModeError(null);
+    setResumeHubUser("");
+    setResumeHubError(null);
     setSavedPresetName(null);
     setSteps([]);
     setConsoleLines([]);
@@ -769,8 +768,8 @@ export function App() {
       setChangedFields([]);
     }
     setRunResult(null);
-    setResumeMode(false);
-    setResumeModeError(null);
+    setResumeHubUser("");
+    setResumeHubError(null);
     setStartError(null);
     setConsoleExpanded(false);
     // Contract D2: force fresh check_draft on return
@@ -1044,6 +1043,8 @@ export function App() {
           applyRunEvent
         );
         setRunResult(res);
+        setResumeHubUser(draft.docker_hub_user);
+        setResumeHubError(null);
       } catch (err) {
         const bErr = err as BridgeError;
         applyDockerFieldError(bErr);
@@ -1070,36 +1071,41 @@ export function App() {
 
     const res = await runMockGenerate(mockRunMode, applyRunEvent);
     setRunResult(res);
+    setResumeHubUser(draft.docker_hub_user);
+    setResumeHubError(null);
     setIsRunning(false);
   }
 
-  function handleEnterResumeMode() {
+  function extractDockerHubResumeError(bErr: BridgeError): string | null {
     if (
-      isRunning ||
-      !runResult ||
-      runResult.ok ||
-      !runResult.can_resume ||
-      runResult.failed_step !== "push_docker_image"
+      bErr.code !== "invalid_draft" ||
+      !bErr.details ||
+      typeof bErr.details !== "object" ||
+      Array.isArray(bErr.details)
     ) {
-      return;
+      return null;
     }
-    setResumeMode(true);
-    setResumeModeError(null);
-    setDockerFieldErrors({});
-    setStartError(null);
-    setConsoleExpanded(false);
-    setActiveTab("publish");
+    const det = bErr.details as {
+      field?: unknown;
+      reason?: unknown;
+      reason_key?: unknown;
+    };
+    if (det.field !== "docker_hub_user") return null;
+    const fallbackReason =
+      typeof det.reason === "string" && det.reason.trim().length > 0
+        ? det.reason
+        : bErr.message;
+    return typeof det.reason_key === "string" && det.reason_key.trim().length > 0
+      ? tEngine(det.reason_key, undefined, lang, fallbackReason)
+      : fallbackReason;
   }
 
-  async function handleResume(overrides?: ResumeDockerOverrides) {
+  async function handleResume(dockerHubUserOverride?: string) {
     if (isRunning) return;
-    const isOverrideResume = Boolean(overrides);
+    const hasHubOverride = dockerHubUserOverride !== undefined;
     setStartError(null);
-    setResumeModeError(null);
-    setDockerFieldErrors({});
-    if (!isOverrideResume) {
-      setConsoleExpanded(true);
-    }
+    setResumeHubError(null);
+    setConsoleExpanded(true);
     setIsRunning(true);
     setConsoleLines((prev) => [
       ...prev,
@@ -1113,11 +1119,10 @@ export function App() {
 
     if (liveTauri && activeDraftId) {
       try {
-        const payload = overrides
+        const payload = hasHubOverride
           ? {
               draft_id: activeDraftId,
-              docker_hub_user: overrides.docker_hub_user,
-              docker_push: overrides.docker_push,
+              docker_hub_user: dockerHubUserOverride,
             }
           : { draft_id: activeDraftId };
         const res = await sendEngineRequest<RunResult>(
@@ -1125,33 +1130,35 @@ export function App() {
           payload,
           applyRunEvent
         );
-        setResumeMode(false);
-        setResumeModeError(null);
+        if (hasHubOverride) {
+          setDraft((prev) => ({
+            ...prev,
+            docker_hub_user: dockerHubUserOverride.trim().toLowerCase(),
+          }));
+        }
         setRunResult(res);
-        setConsoleExpanded(true);
+        setResumeHubError(null);
       } catch (err) {
         const bErr = err as BridgeError;
-        const matchedDockerField = applyDockerFieldError(bErr);
-        const translated = translateBridgeOrEngineError(bErr, lang);
-        const detailStr = formatErrorDetails(bErr.details);
-        const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;
-        if (isOverrideResume) {
-          if (!matchedDockerField) {
-            setResumeModeError(fullErr);
-          }
-          // Stay in resume mode, keep inputs and resumable runResult
+        const hubErr = hasHubOverride ? extractDockerHubResumeError(bErr) : null;
+        if (hubErr) {
+          setResumeHubError(hubErr);
         } else {
+          applyDockerFieldError(bErr);
+          const translated = translateBridgeOrEngineError(bErr, lang);
+          const detailStr = formatErrorDetails(bErr.details);
+          const fullErr = detailStr ? `${translated} — ${detailStr}` : translated;
           setStartError(fullErr);
+          setConsoleLines((prev) => [
+            ...prev,
+            {
+              id: `err-${prev.length}`,
+              step: "rib",
+              stream: "error",
+              text: fullErr,
+            },
+          ]);
         }
-        setConsoleLines((prev) => [
-          ...prev,
-          {
-            id: `err-${prev.length}`,
-            step: "rib",
-            stream: "error",
-            text: fullErr,
-          },
-        ]);
       } finally {
         setIsRunning(false);
       }
@@ -1159,21 +1166,27 @@ export function App() {
     }
 
     try {
-      const res = await runMockResume(applyRunEvent, overrides, runResult);
-      setResumeMode(false);
-      setResumeModeError(null);
+      const res = await runMockResume(
+        applyRunEvent,
+        hasHubOverride ? { docker_hub_user: dockerHubUserOverride } : undefined,
+        runResult,
+        draft.docker_push
+      );
+      if (hasHubOverride) {
+        setDraft((prev) => ({
+          ...prev,
+          docker_hub_user: dockerHubUserOverride.trim().toLowerCase(),
+        }));
+      }
       setRunResult(res);
-      setConsoleExpanded(true);
+      setResumeHubError(null);
     } catch (err) {
       const bErr = err as BridgeError;
-      const matchedDockerField = applyDockerFieldError(bErr);
-      const translated = translateBridgeOrEngineError(bErr, lang);
-      if (isOverrideResume) {
-        if (!matchedDockerField) {
-          setResumeModeError(translated);
-        }
+      const hubErr = hasHubOverride ? extractDockerHubResumeError(bErr) : null;
+      if (hubErr) {
+        setResumeHubError(hubErr);
       } else {
-        setStartError(translated);
+        setStartError(translateBridgeOrEngineError(bErr, lang));
       }
     } finally {
       setIsRunning(false);
@@ -1263,9 +1276,8 @@ export function App() {
   }
 
   function handleToggleDockerPushTarget(target: DockerPushTarget, enabled: boolean) {
-    if (isDraftLocked && !resumeMode) return;
+    if (isDraftLocked) return;
     setDockerFieldErrors({});
-    setResumeModeError(null);
     setDraft((prev) => {
       const nextSet = new Set<DockerPushTarget>(prev.docker_push);
       if (enabled) {
@@ -1279,18 +1291,21 @@ export function App() {
       return {
         ...prev,
         docker_push: ordered,
-        docker_build:
-          resumeMode || ordered.length > 0 ? true : prev.docker_build,
+        docker_build: ordered.length > 0 ? true : prev.docker_build,
       };
     });
   }
 
   const dockerfileEnabled = draft.template_options.dockerfile;
-  const ghcrPushAllowed = resumeMode
-    ? Boolean(runResult?.repo_url)
-    : dockerfileEnabled && draft.github.create;
-  const dockerHubPushAllowed = resumeMode ? true : dockerfileEnabled;
+  const ghcrPushAllowed = dockerfileEnabled && draft.github.create;
   const dockerBuildLockedByPush = draft.docker_push.length > 0;
+  const showDockerHubResumeField = Boolean(
+    runResult &&
+      !runResult.ok &&
+      runResult.can_resume &&
+      runResult.error?.code === "docker_push_denied" &&
+      draft.docker_push.includes("dockerhub")
+  );
 
   const waitingInboxCount = inbox.filter(
     (item) => item.draft_id !== activeDraftId
@@ -1614,39 +1629,22 @@ export function App() {
             </div>
           )}
 
-          {resumeMode ? (
-            <div className="resume-mode-banner" role="status">
-              {getUiText("header.resumeModeNotice", lang)}
+          {isDraftLocked && (
+            <div className="locked-banner">
+              {runResult?.ok ? (
+                getUiText("header.completedNotice", lang)
+              ) : (
+                <>
+                  <strong>{tError("draft_locked", lang)}</strong>{" "}
+                  {getUiText("header.lockedNotice", lang)}
+                </>
+              )}
             </div>
-          ) : (
-            isDraftLocked && (
-              <div className="locked-banner">
-                {runResult?.ok ? (
-                  getUiText("header.completedNotice", lang)
-                ) : (
-                  <>
-                    <strong>{tError("draft_locked", lang)}</strong>{" "}
-                    {getUiText("header.lockedNotice", lang)}
-                  </>
-                )}
-              </div>
-            )
           )}
 
-          <fieldset
-            className="tab-fieldset"
-            disabled={isDraftLocked && !resumeMode}
-          >
+          <fieldset className="tab-fieldset" disabled={isDraftLocked}>
             {activeTab === "project" && (
-              <fieldset
-                className="tab-content locked-section-fieldset"
-                disabled={resumeMode}
-              >
-                {resumeMode && (
-                  <span className="already-created-badge">
-                    {getUiText("header.alreadyCreated", lang)}
-                  </span>
-                )}
+              <div className="tab-content">
                 <div className="field-grid-2">
                   <label className="field">
                     <span className="field-label">
@@ -1891,19 +1889,11 @@ export function App() {
                     </div>
                   )}
                 </div>
-              </fieldset>
+              </div>
             )}
 
             {activeTab === "blocks" && (
-              <fieldset
-                className="tab-content locked-section-fieldset"
-                disabled={resumeMode}
-              >
-                {resumeMode && (
-                  <span className="already-created-badge">
-                    {getUiText("header.alreadyCreated", lang)}
-                  </span>
-                )}
+              <div className="tab-content">
                 <div className="always-box">
                   <button
                     type="button"
@@ -2178,21 +2168,12 @@ export function App() {
                     </div>
                   </div>
                 )}
-              </fieldset>
+              </div>
             )}
 
             {activeTab === "publish" && (
               <div className="tab-content">
-                <fieldset
-                  className="locked-section-fieldset"
-                  disabled={resumeMode}
-                >
-                  {resumeMode && (
-                    <span className="already-created-badge">
-                      {getUiText("header.alreadyCreated", lang)}
-                    </span>
-                  )}
-                  <label className="toggle-card">
+                <label className="toggle-card">
                   <input
                     type="checkbox"
                     checked={draft.github.create}
@@ -2344,13 +2325,12 @@ export function App() {
                     </label>
                   </div>
                 )}
-                </fieldset>
 
                 <div className="docker-section">
                   <span className="field-label">
                     {getUiText("sec4.dockerTitle", lang)}
                   </span>
-                  {!dockerfileEnabled && !resumeMode && (
+                  {!dockerfileEnabled && (
                     <div className="docker-disabled-hint">
                       {getUiText("sec4.dockerRequiresDockerfile", lang)}
                     </div>
@@ -2359,25 +2339,15 @@ export function App() {
                   <div className="docker-options-grid">
                     <label
                       className={`toggle-card compact-card ${
-                        !dockerfileEnabled ||
-                        dockerBuildLockedByPush ||
-                        resumeMode
+                        !dockerfileEnabled || dockerBuildLockedByPush
                           ? "is-disabled"
                           : ""
                       }`}
                     >
                       <input
                         type="checkbox"
-                        disabled={
-                          !dockerfileEnabled ||
-                          dockerBuildLockedByPush ||
-                          resumeMode
-                        }
-                        checked={
-                          resumeMode
-                            ? true
-                            : draft.docker_build || dockerBuildLockedByPush
-                        }
+                        disabled={!dockerfileEnabled || dockerBuildLockedByPush}
+                        checked={draft.docker_build || dockerBuildLockedByPush}
                         onChange={(e) => {
                           setDockerFieldErrors({});
                           setDraft((prev) => ({
@@ -2390,16 +2360,10 @@ export function App() {
                         <div className="toggle-title">
                           {getUiText("sec4.dockerBuild", lang)}
                         </div>
-                        {resumeMode ? (
+                        {dockerBuildLockedByPush && (
                           <div className="toggle-hint">
-                            {getUiText("header.alreadyCreated", lang)}
+                            {getUiText("sec4.dockerBuildImplied", lang)}
                           </div>
-                        ) : (
-                          dockerBuildLockedByPush && (
-                            <div className="toggle-hint">
-                              {getUiText("sec4.dockerBuildImplied", lang)}
-                            </div>
-                          )
                         )}
                       </div>
                     </label>
@@ -2429,12 +2393,12 @@ export function App() {
 
                     <label
                       className={`toggle-card compact-card ${
-                        !dockerHubPushAllowed ? "is-disabled" : ""
+                        !dockerfileEnabled ? "is-disabled" : ""
                       }`}
                     >
                       <input
                         type="checkbox"
-                        disabled={!dockerHubPushAllowed}
+                        disabled={!dockerfileEnabled}
                         checked={draft.docker_push.includes("dockerhub")}
                         onChange={(e) =>
                           handleToggleDockerPushTarget(
@@ -2454,11 +2418,6 @@ export function App() {
                     </label>
                   </div>
 
-                  {resumeModeError && (
-                    <div className="field-inline-error" role="alert">
-                      {resumeModeError}
-                    </div>
-                  )}
                   {dockerFieldErrors.docker_build && (
                     <div className="field-inline-error" role="alert">
                       {dockerFieldErrors.docker_build}
@@ -2495,7 +2454,6 @@ export function App() {
                             ...prev,
                             docker_hub_user: undefined,
                           }));
-                          setResumeModeError(null);
                           setDraft((prev) => ({
                             ...prev,
                             docker_hub_user: e.target.value,
@@ -2514,20 +2472,9 @@ export function App() {
                   )}
                 </div>
 
-                <fieldset
-                  className="apps-section locked-section-fieldset"
-                  disabled={resumeMode}
-                >
+                <div className="apps-section">
                   <span className="field-label">
                     {getUiText("sec5.title", lang)}
-                    {resumeMode && (
-                      <>
-                        {" "}
-                        <span className="already-created-badge">
-                          {getUiText("header.alreadyCreated", lang)}
-                        </span>
-                      </>
-                    )}
                   </span>
                   <div className="pill-row">
                     {(
@@ -2549,7 +2496,7 @@ export function App() {
                       );
                     })}
                   </div>
-                </fieldset>
+                </div>
               </div>
             )}
           </fieldset>
@@ -2565,16 +2512,9 @@ export function App() {
           lang={lang}
           isLocked={isDraftLocked}
           isCompleted={runResult?.ok === true}
-          isResumeMode={resumeMode}
           onRemoveFolder={handleRemoveFolder}
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
-          onResumeSubmit={() =>
-            void handleResume({
-              docker_hub_user: draft.docker_hub_user,
-              docker_push: draft.docker_push,
-            })
-          }
         />
       </main>
 
@@ -2588,9 +2528,16 @@ export function App() {
         result={runResult}
         savedPresetName={savedPresetName}
         startError={startError}
+        showDockerHubResumeField={showDockerHubResumeField}
+        dockerHubResumeValue={resumeHubUser}
+        dockerHubResumeError={resumeHubError}
+        onChangeDockerHubResume={(val) => {
+          setResumeHubUser(val);
+          setResumeHubError(null);
+        }}
         onDismissStartError={() => setStartError(null)}
         onResume={() => void handleResume()}
-        onEnterResumeMode={handleEnterResumeMode}
+        onResumeWithDockerHub={() => void handleResume(resumeHubUser)}
         onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
         onReset={handleStartFresh}
         onBackToReview={handleBackToReview}

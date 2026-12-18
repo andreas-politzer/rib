@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatErrorDetails, tError } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type { Language, RunResult, StepItem } from "../types/contract";
@@ -20,12 +20,22 @@ interface ConsoleDrawerProps {
   result: RunResult | null;
   savedPresetName: string | null;
   startError: string | null;
+  showDockerHubResumeField?: boolean;
+  dockerHubResumeValue?: string;
+  dockerHubResumeError?: string | null;
+  onChangeDockerHubResume?: (value: string) => void;
   onDismissStartError: () => void;
   onResume: () => void;
-  onEnterResumeMode?: () => void;
+  onResumeWithDockerHub?: () => void;
   onOpenSaveRecipe: () => void;
   onReset: () => void;
   onBackToReview: () => void;
+}
+
+function formatElapsed(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
 function getStepLabel(stepName: string, lang: Language): string {
@@ -48,20 +58,64 @@ export function ConsoleDrawer({
   result,
   savedPresetName,
   startError,
+  showDockerHubResumeField = false,
+  dockerHubResumeValue = "",
+  dockerHubResumeError = null,
+  onChangeDockerHubResume,
   onDismissStartError,
   onResume,
-  onEnterResumeMode,
+  onResumeWithDockerHub,
   onOpenSaveRecipe,
   onReset,
   onBackToReview,
 }: ConsoleDrawerProps) {
   const consoleEndRef = useRef<HTMLDivElement | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [showQuietHint, setShowQuietHint] = useState(false);
+  const lastOutputAtRef = useRef<number>(Date.now());
+  const prevLineCountRef = useRef<number>(consoleLines.length);
+
+  // Elapsed timer + 10-second quiet-output detection while running
+  useEffect(() => {
+    if (!isRunning) {
+      setElapsedSeconds(0);
+      setShowQuietHint(false);
+      return;
+    }
+    const startedAt = Date.now();
+    lastOutputAtRef.current = startedAt;
+    prevLineCountRef.current = consoleLines.length;
+    setElapsedSeconds(0);
+    setShowQuietHint(false);
+
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setElapsedSeconds(Math.floor((now - startedAt) / 1000));
+      if (now - lastOutputAtRef.current >= 10_000) {
+        setShowQuietHint(true);
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRunning]);
+
+  // Reset quiet-output timer whenever a new console line arrives
+  useEffect(() => {
+    if (consoleLines.length !== prevLineCountRef.current) {
+      prevLineCountRef.current = consoleLines.length;
+      lastOutputAtRef.current = Date.now();
+      setShowQuietHint(false);
+    }
+  }, [consoleLines.length]);
 
   useEffect(() => {
     if (expanded) {
       consoleEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [consoleLines, expanded]);
+  }, [consoleLines, showQuietHint, expanded]);
 
   const errorText = result?.error
     ? tError(result.error.code, lang, result.error.message)
@@ -111,6 +165,14 @@ export function ConsoleDrawer({
             {getUiText("run.consoleTitle", lang)}
           </span>
           <span className="console-drawer-state">{statusTag}</span>
+          {isRunning && (
+            <span className="console-elapsed">
+              <span className="console-spinner" aria-hidden="true" />
+              {getUiText("run.elapsed", lang, {
+                time: formatElapsed(elapsedSeconds),
+              })}
+            </span>
+          )}
 
           {steps.length > 0 && (
             <div className="console-steps-inline">
@@ -120,15 +182,17 @@ export function ConsoleDrawer({
                   className={`step-pill step-${s.status}`}
                   title={`${s.step}: ${s.status}`}
                 >
-                  {s.status === "done"
-                    ? "✓"
-                    : s.status === "failed"
-                    ? "✕"
-                    : s.status === "skipped"
-                    ? "–"
-                    : s.status === "started"
-                    ? "●"
-                    : "○"}{" "}
+                  {s.status === "started" ? (
+                    <span className="console-spinner" aria-hidden="true" />
+                  ) : s.status === "done" ? (
+                    "✓"
+                  ) : s.status === "failed" ? (
+                    "✕"
+                  ) : s.status === "skipped" ? (
+                    "–"
+                  ) : (
+                    "○"
+                  )}{" "}
                   {getStepLabel(s.step, lang)}
                 </span>
               ))}
@@ -178,6 +242,11 @@ export function ConsoleDrawer({
                   <span>{line.text}</span>
                 </div>
               ))
+            )}
+            {isRunning && showQuietHint && (
+              <div className="console-line stream-quiet" role="status">
+                [rib] {getUiText("run.quietHint", lang)}
+              </div>
             )}
             <div ref={consoleEndRef} />
           </div>
@@ -275,66 +344,93 @@ export function ConsoleDrawer({
                 </div>
               </div>
 
-              <div className="console-result-actions">
-                {result.ok ? (
-                  <>
-                    <button
-                      type="button"
-                      className={
-                        savedPresetName
-                          ? "btn-saved-muted btn-sm"
-                          : "btn-primary btn-sm"
-                      }
-                      disabled={Boolean(savedPresetName)}
-                      onClick={onOpenSaveRecipe}
-                    >
-                      {savedPresetName
-                        ? getUiText("run.savedPresetBtn", lang, {
-                            name: savedPresetName,
-                          })
-                        : getUiText("run.saveRecipeBtn", lang)}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary btn-sm"
-                      onClick={onReset}
-                    >
-                      {getUiText("run.newProjectBtn", lang)}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {result.can_resume && result.failed_step && (
+              <div className="console-result-footer">
+                {!result.ok &&
+                  result.can_resume &&
+                  showDockerHubResumeField && (
+                    <label className="console-resume-hub-field">
+                      <span className="console-resume-hub-label">
+                        {getUiText("sec4.dockerHubUser", lang)}
+                      </span>
+                      <input
+                        type="text"
+                        className={`input mono-inline console-resume-hub-input ${
+                          dockerHubResumeError ? "is-input-error" : ""
+                        }`}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={dockerHubResumeValue}
+                        placeholder={getUiText(
+                          "sec4.dockerHubUserPlaceholder",
+                          lang
+                        )}
+                        onChange={(e) =>
+                          onChangeDockerHubResume?.(e.target.value)
+                        }
+                      />
+                      {dockerHubResumeError && (
+                        <div className="field-inline-error" role="alert">
+                          {dockerHubResumeError}
+                        </div>
+                      )}
+                    </label>
+                  )}
+
+                <div className="console-result-actions">
+                  {result.ok ? (
+                    <>
                       <button
                         type="button"
-                        className="btn-primary btn-sm"
-                        onClick={onResume}
+                        className={
+                          savedPresetName
+                            ? "btn-saved-muted btn-sm"
+                            : "btn-primary btn-sm"
+                        }
+                        disabled={Boolean(savedPresetName)}
+                        onClick={onOpenSaveRecipe}
                       >
-                        {getUiText("run.resumeBtn", lang, {
-                          step: getStepLabel(result.failed_step, lang),
-                        })}
+                        {savedPresetName
+                          ? getUiText("run.savedPresetBtn", lang, {
+                              name: savedPresetName,
+                            })
+                          : getUiText("run.saveRecipeBtn", lang)}
                       </button>
-                    )}
-                    {result.can_resume &&
-                      result.failed_step === "push_docker_image" &&
-                      onEnterResumeMode && (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={onReset}
+                      >
+                        {getUiText("run.newProjectBtn", lang)}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {result.can_resume && result.failed_step && (
                         <button
                           type="button"
-                          className="btn-secondary btn-sm"
-                          onClick={onEnterResumeMode}
+                          className="btn-primary btn-sm"
+                          onClick={
+                            showDockerHubResumeField && onResumeWithDockerHub
+                              ? onResumeWithDockerHub
+                              : onResume
+                          }
                         >
-                          {getUiText("run.viewChangeInputsBtn", lang)}
+                          {getUiText("run.resumeBtn", lang, {
+                            step: getStepLabel(result.failed_step, lang),
+                          })}
                         </button>
                       )}
-                    <button
-                      type="button"
-                      className="btn-secondary btn-sm"
-                      onClick={onReset}
-                    >
-                      {getUiText("run.newProjectBtn", lang)}
-                    </button>
-                  </>
-                )}
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={onReset}
+                      >
+                        {getUiText("run.newProjectBtn", lang)}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           )}

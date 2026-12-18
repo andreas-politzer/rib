@@ -492,9 +492,10 @@ export async function runMockGenerate(
 export async function runMockResume(
   onEvent: (event: RunEvent) => void,
   overrides?: ResumeDockerOverrides,
-  prevResult?: RunResult | null
+  prevResult?: RunResult | null,
+  currentDraftPush?: DockerPushTarget[]
 ): Promise<RunResult> {
-  if (overrides) {
+  if (overrides && overrides.docker_hub_user !== undefined) {
     if (prevResult && prevResult.failed_step !== "push_docker_image") {
       throw {
         code: "resume_not_possible",
@@ -502,54 +503,41 @@ export async function runMockResume(
         details: {},
       };
     }
-    const pushTargets = normalizeDockerPush(overrides.docker_push);
-    if (pushTargets.includes("ghcr") && prevResult && !prevResult.repo_url) {
+    const pushTargets =
+      overrides.docker_push !== undefined
+        ? normalizeDockerPush(overrides.docker_push)
+        : normalizeDockerPush(currentDraftPush ?? ["dockerhub"]);
+    const hubUser = overrides.docker_hub_user.trim().toLowerCase();
+    if (!hubUser) {
       throw {
         code: "invalid_draft",
         message: "Draft is not valid.",
         details: {
-          field: "docker_push",
-          reason: "ghcr.io needs a GitHub repository.",
-          reason_key: "draft.docker_ghcr_needs_github",
+          field: "docker_hub_user",
+          reason: "Enter your Docker Hub username.",
+          reason_key: "draft.docker_hub_user_required",
         },
       };
     }
-    const hubUser = overrides.docker_hub_user.trim().toLowerCase();
-    if (pushTargets.includes("dockerhub")) {
-      if (!hubUser) {
-        throw {
-          code: "invalid_draft",
-          message: "Draft is not valid.",
-          details: {
-            field: "docker_hub_user",
-            reason: "Enter your Docker Hub username.",
-            reason_key: "draft.docker_hub_user_required",
-          },
-        };
-      }
-      if (!/^[a-z0-9]{4,30}$/.test(hubUser)) {
-        throw {
-          code: "invalid_draft",
-          message: "Draft is not valid.",
-          details: {
-            field: "docker_hub_user",
-            reason:
-              "The Docker Hub username has 4 to 30 lowercase letters and digits.",
-            reason_key: "draft.docker_hub_user_invalid",
-          },
-        };
-      }
+    if (!/^[a-z0-9]{4,30}$/.test(hubUser)) {
+      throw {
+        code: "invalid_draft",
+        message: "Draft is not valid.",
+        details: {
+          field: "docker_hub_user",
+          reason:
+            "The Docker Hub username has 4 to 30 lowercase letters and digits.",
+          reason_key: "draft.docker_hub_user_invalid",
+        },
+      };
     }
 
     const imageRefs: string[] = [];
     if (pushTargets.includes("ghcr")) {
       imageRefs.push("ghcr.io/mock-user/mein-tool:latest");
     }
-    if (pushTargets.includes("dockerhub")) {
-      imageRefs.push(`${hubUser}/mein-tool:latest`);
-    }
+    imageRefs.push(`${hubUser}/mein-tool:latest`);
 
-    const pushStatus = pushTargets.length > 0 ? "pending" : "skipped";
     const dockerResumeEvents: RunEvent[] = [
       {
         v: 1,
@@ -564,46 +552,42 @@ export async function runMockResume(
           { step: "create_github_repo", status: "done" },
           { step: "push_initial_commit", status: "done" },
           { step: "build_docker_image", status: "done" },
-          { step: "push_docker_image", status: pushStatus },
+          { step: "push_docker_image", status: "pending" },
           { step: "open_apps", status: "pending" },
         ],
       },
+      {
+        v: 1,
+        id: "r2",
+        type: "progress",
+        step: "push_docker_image",
+        state: "IMAGE_PUSHED",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "r2",
+        type: "output",
+        step: "push_docker_image",
+        stream: "stdout",
+        text: `Pushed ${imageRefs.join(" and ")}`,
+      },
+      {
+        v: 1,
+        id: "r2",
+        type: "progress",
+        step: "push_docker_image",
+        state: "IMAGE_PUSHED",
+        status: "done",
+      },
+      {
+        v: 1,
+        id: "r2",
+        type: "progress",
+        step: "open_apps",
+        status: "done",
+      },
     ];
-    if (pushTargets.length > 0) {
-      dockerResumeEvents.push(
-        {
-          v: 1,
-          id: "r2",
-          type: "progress",
-          step: "push_docker_image",
-          state: "IMAGE_PUSHED",
-          status: "started",
-        },
-        {
-          v: 1,
-          id: "r2",
-          type: "output",
-          step: "push_docker_image",
-          stream: "stdout",
-          text: `Pushed ${imageRefs.join(" and ")}`,
-        },
-        {
-          v: 1,
-          id: "r2",
-          type: "progress",
-          step: "push_docker_image",
-          state: "IMAGE_PUSHED",
-          status: "done",
-        }
-      );
-    }
-    dockerResumeEvents.push({
-      v: 1,
-      id: "r2",
-      type: "progress",
-      step: "open_apps",
-      status: "done",
-    });
 
     for (const ev of dockerResumeEvents) {
       onEvent(ev);
