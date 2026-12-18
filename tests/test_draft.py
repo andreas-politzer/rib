@@ -4,6 +4,7 @@ import pytest
 
 from rib.draft import validate_draft
 from rib.errors import RibError
+from rib.messages import catalog
 
 
 def check(draft, **kwargs):
@@ -394,6 +395,29 @@ def test_docker_targets_and_hub_name():
         {**base, "docker_push": "ghcr"},
     ):
         assert code_of(bad) == "invalid_draft", bad
+
+
+def test_docker_errors_carry_a_message_key_for_the_app():
+    base = {"project_name": "Mein Tool", "template_options": {"dockerfile": True}}
+    wanted = {
+        "draft.docker_hub_user_required": {**base, "docker_push": ["dockerhub"]},
+        "draft.docker_hub_user_invalid": {
+            **base,
+            "docker_push": ["dockerhub"],
+            "docker_hub_user": "ab",
+        },
+        "draft.docker_ghcr_needs_github": {**base, "docker_push": ["ghcr"]},
+        "draft.docker_needs_dockerfile": {
+            "project_name": "Mein Tool",
+            "docker_build": True,
+        },
+        "draft.docker_targets_invalid": {**base, "docker_push": ["quay"]},
+    }
+    for key, draft in wanted.items():
+        with pytest.raises(RibError) as caught:
+            check(draft)
+        assert caught.value.details["reason_key"] == key, key
+        assert key in catalog()["en"] and key in catalog()["de"], key
 
 
 def test_template_options():

@@ -74,8 +74,14 @@ _REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 _HUB_NAME = re.compile(r"^[a-z0-9]{4,30}$")
 
 
-def _fail(code: str, field: str, reason: str) -> NoReturn:
-    raise RibError(code, f"{field}: {reason}", {"field": field, "reason": reason})
+def _fail(
+    code: str, field: str, reason: str, reason_key: str | None = None
+) -> NoReturn:
+    """`reason_key` is an optional message key the app can translate (contract 1.3)."""
+    details = {"field": field, "reason": reason}
+    if reason_key is not None:
+        details["reason_key"] = reason_key
+    raise RibError(code, f"{field}: {reason}", details)
 
 
 def _scan_secrets(value: Any, path: str) -> None:
@@ -263,6 +269,7 @@ def _docker_push(value: Any) -> list[str]:
             "invalid_draft",
             "docker_push",
             f"only {', '.join(DOCKER_TARGETS)}, each once",
+            "draft.docker_targets_invalid",
         )
     return [target for target in DOCKER_TARGETS if target in targets]
 
@@ -274,6 +281,7 @@ def _hub_user(value: Any) -> str:
             "invalid_draft",
             "docker_hub_user",
             "must be 4 to 30 lowercase letters and digits",
+            "draft.docker_hub_user_invalid",
         )
     return name
 
@@ -327,14 +335,21 @@ def validate_draft(
             "invalid_draft",
             "docker_push" if docker_push else "docker_build",
             "needs template_options.dockerfile",
+            "draft.docker_needs_dockerfile",
         )
     if "ghcr" in docker_push and not github["create"]:
-        _fail("invalid_draft", "docker_push", "ghcr needs github.create")
+        _fail(
+            "invalid_draft",
+            "docker_push",
+            "ghcr needs github.create",
+            "draft.docker_ghcr_needs_github",
+        )
     if "dockerhub" in docker_push and not docker_hub_user:
         _fail(
             "invalid_draft",
             "docker_hub_user",
             "is required to push to Docker Hub",
+            "draft.docker_hub_user_required",
         )
 
     return {

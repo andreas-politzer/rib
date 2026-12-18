@@ -64,6 +64,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 
 - Jedes Docker-Ziel (`docker_build = true` oder nicht leeres `docker_push`) verlangt `template_options.dockerfile = true`, sonst `invalid_draft` (`details.field` ist `docker_push` bzw. `docker_build`).
 - `docker_push` mit `ghcr` verlangt `github.create = true`, mit `dockerhub` ein gültiges `docker_hub_user` (`details.field = "docker_hub_user"`), sonst `invalid_draft`.
+- Bei `invalid_draft` zu den Docker-Feldern trägt `details` zusätzlich `reason_key`, einen Nachrichtenschlüssel aus `messages.json` (`draft.docker_needs_dockerfile`, `draft.docker_ghcr_needs_github`, `draft.docker_hub_user_required`, `draft.docker_hub_user_invalid`, `draft.docker_targets_invalid`). Die App zeigt den übersetzten Text und fällt ohne Schlüssel auf `details.reason` (Englisch) zurück.
 - Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
 - `github.visibility = "public"` verlangt `github.license`.
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
