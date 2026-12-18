@@ -6,7 +6,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.2.1, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac and Linux builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.3.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -22,15 +22,17 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.2.1_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.2.1_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.2.1_amd64.deb` |
-| Linux, other distributions | `Rib_0.2.1_amd64.AppImage` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.3.0_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.3.0_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.3.0_amd64.deb` |
+| Linux, other distributions | `Rib_0.3.0_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.3.0_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.2.1_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.2.1_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
-- Beta. Windows is not covered yet; build from source (below) instead.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.3.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.3.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
+- Beta. If your system is not listed, build from source (below).
 
 ## Run from source
 
@@ -108,7 +110,7 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 - Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
 - Done: a downloadable app for Apple Silicon Macs with the engine built in; Docker build and push to ghcr.io and Docker Hub.
 - Done: builds for Intel Macs and Linux, made on GitHub (Actions) together with the Apple Silicon build.
-- Next: Windows, signed releases, Node and React projects.
+- Next: signed releases, Node and React projects.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 
