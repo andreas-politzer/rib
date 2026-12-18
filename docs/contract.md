@@ -319,6 +319,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `target_outside_root` | Zielpfad liegt außerhalb der Projektwurzel |
 | `git_identity_missing` | `user.name` oder `user.email` fehlt |
 | `gh_not_authenticated` | `gh` nicht angemeldet |
+| `docker_push_denied` | die Registry hat den Upload abgelehnt (Ausgabe enthält `denied`, `unauthorized`, `insufficient_scope` oder `authentication required`): Anmeldung (`docker login`) oder Hub-Benutzername prüfen. Der Lauf bleibt fortsetzbar (`image_push_pending`), `details` wie bei `step_failed` |
 | `docker_not_running` | ein Docker-Image gewünscht (`docker_build` oder `docker_push`), aber Docker läuft nicht oder fehlt |
 | `repo_name_taken` | GitHub-Name schon vergeben |
 | `license_required` | öffentlich ohne Lizenz |

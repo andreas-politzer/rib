@@ -461,7 +461,18 @@ class Runner:
             self._must(
                 step, ["docker", "tag", names.slug, reference], target, timeout=60
             )
-            self._must(step, ["docker", "push", reference], target, timeout=1800)
+            pushed = self._run(
+                step, ["docker", "push", reference], target, timeout=1800
+            )
+            if not pushed.ok:
+                failure = _step_failed(step, pushed)
+                if _is_auth_failure(pushed.tail):
+                    raise RibError(
+                        "docker_push_denied",
+                        text("error.docker_push_denied"),
+                        failure.details,
+                    )
+                raise failure
         run["image_refs"] = references
         run["image_ref"] = references[0]
 
@@ -488,6 +499,19 @@ class Runner:
                 argv = ["open", "-a", "Docker"]
             if not self._run("open_apps", argv, target, timeout=30).ok:
                 self.warnings.append(f"The app '{app}' could not be opened.")
+
+
+_AUTH_WORDS = (
+    "denied",
+    "unauthorized",
+    "insufficient_scope",
+    "authentication required",
+)
+
+
+def _is_auth_failure(output: list[str]) -> bool:
+    """Did the registry refuse the upload because of the sign-in or the account name?"""
+    return any(word in line.lower() for line in output for word in _AUTH_WORDS)
 
 
 def _step_failed(step: str, result: CommandResult) -> RibError:

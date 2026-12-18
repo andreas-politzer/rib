@@ -282,6 +282,26 @@ def test_docker_push_to_both_registries(engine, tools, root):
     ]
 
 
+def test_a_refused_push_gets_its_own_error_code(engine, tools, root):
+    tools.fail[("docker", "push")] = (
+        1,
+        ["push access denied, repository does not exist: insufficient_scope"],
+    )
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "image_push_pending"
+    assert result["failed_step"] == "push_docker_image"
+    assert result["error"]["code"] == "docker_push_denied"
+    assert result["error"]["details"]["exit_code"] == 1
+    assert "docker login" in result["error"]["message"]
+
+
 def test_docker_failure_leaves_an_image_push_pending(engine, tools, root):
     tools.fail[("docker", "push")] = (1, ["denied: permission_denied"])
     draft_id = open_draft(

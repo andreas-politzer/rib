@@ -45,6 +45,7 @@ def test_every_error_code_has_a_text():
         "git_identity_missing",
         "gh_not_authenticated",
         "docker_not_running",
+        "docker_push_denied",
         "recipe_not_found",
         "recipe_exists",
         "recipe_built_in",
