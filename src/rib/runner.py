@@ -497,7 +497,7 @@ class Runner:
             if plan is None:
                 self.warnings.append(f"The app '{app}' could not be opened.")
             elif plan.detached:
-                if not self.tools.start(plan.argv, cwd=target):
+                if not self.tools.start(plan.argv, cwd=target, console=plan.console):
                     self.warnings.append(f"The app '{app}' could not be opened.")
             elif not self._run("open_apps", plan.argv, target, timeout=30).ok:
                 self.warnings.append(f"The app '{app}' could not be opened.")

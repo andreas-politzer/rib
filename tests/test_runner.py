@@ -380,6 +380,24 @@ def test_linux_opens_apps_without_waiting(engine, env, tools, root, monkeypatch)
     )  # Docker has no desktop app on Linux: skipped quietly
 
 
+def test_windows_opens_a_shell_in_its_own_console(
+    engine, env, tools, root, monkeypatch
+):
+    found = {"explorer": "C:/explorer.exe", "powershell": "C:/ps.exe"}
+    monkeypatch.setattr("rib.runner.find_program", found.get)
+    env.os_name = "windows"
+    env.terminal_id = "powershell"
+    env.apps = {"warp", "finder"}
+    draft_id = open_draft(
+        engine, github={"create": False}, apps_to_open=["warp", "finder"]
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    target = str(root / "mein-tool")
+    assert tools.started == [("C:/explorer.exe", target), ("C:/ps.exe",)]
+    assert tools.started_with_console == [False, True]
+    assert result["ok"] is True and result["warnings"] == []
+
+
 def test_linux_app_that_cannot_start_is_only_a_warning(
     engine, env, tools, root, monkeypatch
 ):

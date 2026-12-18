@@ -82,7 +82,7 @@ def test_auto_tries_the_list_in_order_and_a_choice_only_itself():
     assert osenv.resolve("macos", "warp", "kitty", everything) is None  # a Linux name
     assert osenv.resolve("linux", "warp", "auto", lambda i: i == "konsole") == "konsole"
     assert osenv.resolve("linux", "editor", "auto", lambda i: i == "code") == "code"
-    assert osenv.resolve("windows", "editor", "auto", everything) is None
+    assert osenv.resolve("windows", "editor", "auto", everything) == "codium"
     assert osenv.resolve("macos", "finder", "auto", everything) is None
 
 
@@ -106,3 +106,34 @@ def test_docker_has_no_desktop_app_on_linux_only():
     assert osenv.has_desktop_app("linux", "docker") is False
     assert osenv.has_desktop_app("macos", "docker") is True
     assert osenv.has_desktop_app("linux", "finder") is True
+
+
+def test_windows_opens_explorer_editor_and_terminals():
+    which = {
+        "explorer": "C:/Windows/explorer.exe",
+        "wt": "C:/wt/wt.exe",
+        "powershell": "C:/ps/powershell.exe",
+        "codium": "C:/vscodium/codium.cmd",
+    }.get
+    assert plan("windows", "finder", None, which) == osenv.Launch(
+        ["C:/Windows/explorer.exe", "/work/tool"], True
+    )
+    assert plan("windows", "editor", "codium", which) == osenv.Launch(
+        ["C:/vscodium/codium.cmd", "/work/tool"], True
+    )
+    assert plan("windows", "warp", "windows-terminal", which) == osenv.Launch(
+        ["C:/wt/wt.exe", "-d", "/work/tool"], True
+    )
+    shell = plan("windows", "warp", "powershell", which)
+    assert shell == osenv.Launch(["C:/ps/powershell.exe"], True, console=True)
+    assert plan("windows", "warp", "cmd", which) is None  # not found
+
+
+def test_windows_auto_prefers_windows_terminal():
+    everything = lambda _id: True
+    assert osenv.resolve("windows", "warp", "auto", everything) == "windows-terminal"
+    only_cmd = lambda i: i == "cmd"
+    assert osenv.resolve("windows", "warp", "auto", only_cmd) == "cmd"
+    assert osenv.resolve("windows", "warp", "warp", everything) is None  # a Mac name
+    assert osenv.app_labels("windows", "windows-terminal")["warp"] == "Windows Terminal"
+    assert osenv.has_desktop_app("windows", "docker") is False

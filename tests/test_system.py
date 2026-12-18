@@ -138,3 +138,13 @@ def test_apps_on_linux_are_found_by_program(tmp_path):
     assert env.app_available("docker") is False  # no desktop app on Linux
     found["codium"] = "/usr/bin/codium"
     assert env.app_available("editor") is True
+
+
+def test_apps_on_windows_are_found_by_program(tmp_path):
+    found = {"explorer": "C:/explorer.exe", "powershell": "C:/ps.exe", "wt": None}
+    env, _ = make(tmp_path, os_name="windows", which=found.get, editor="codium")
+    assert env.app_available("finder") is True
+    assert env.resolve("warp") == "powershell"  # Windows Terminal is not installed
+    found["wt"] = "C:/wt.exe"
+    assert env.resolve("warp") == "windows-terminal"
+    assert env.app_available("editor") is False

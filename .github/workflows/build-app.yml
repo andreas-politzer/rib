@@ -14,7 +14,7 @@ on:
       platform:
         description: "Which system to build."
         type: choice
-        options: [all, macos-arm, macos-intel, linux]
+        options: [all, macos-arm, macos-intel, linux, windows]
         default: all
 
 permissions:
@@ -57,6 +57,14 @@ jobs:
       - name: Build engine and app
         working-directory: app
         run: npm run build:app
+
+      - name: Smoke test the bundled engine
+        run: |
+          ENGINE=app/src-tauri/engine/rib-engine
+          if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
+          OUT=$(echo '{"v":1,"id":1,"type":"get_settings"}' | "$ENGINE" engine)
+          echo "$OUT"
+          echo "$OUT" | grep -q '"ok": true'
 
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/dmg
@@ -110,6 +118,14 @@ jobs:
       - name: Build engine and app
         working-directory: app
         run: npm run build:app
+
+      - name: Smoke test the bundled engine
+        run: |
+          ENGINE=app/src-tauri/engine/rib-engine
+          if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
+          OUT=$(echo '{"v":1,"id":1,"type":"get_settings"}' | "$ENGINE" engine)
+          echo "$OUT"
+          echo "$OUT" | grep -q '"ok": true'
 
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/dmg
@@ -174,6 +190,14 @@ jobs:
           bash ../packaging/build_engine.sh
           npx tauri build --config src-tauri/tauri.bundle.linux.conf.json
 
+      - name: Smoke test the bundled engine
+        run: |
+          ENGINE=app/src-tauri/engine/rib-engine
+          if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
+          OUT=$(echo '{"v":1,"id":1,"type":"get_settings"}' | "$ENGINE" engine)
+          echo "$OUT"
+          echo "$OUT" | grep -q '"ok": true'
+
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/*
 
@@ -193,3 +217,69 @@ jobs:
           gh release upload "${{ inputs.tag }}" \
             app/src-tauri/target/release/bundle/deb/*.deb \
             app/src-tauri/target/release/bundle/appimage/*.AppImage --clobber
+
+  windows:
+    name: Windows (x64)
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'windows' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Check contract files and types
+        working-directory: app
+        run: |
+          npm run check-sync
+          npm test
+          npx tsc --noEmit
+
+      - name: Build engine and app
+        working-directory: app
+        run: |
+          bash ../packaging/build_engine.sh
+          npx tauri build --config src-tauri/tauri.bundle.windows.conf.json
+
+      - name: Smoke test the bundled engine
+        run: |
+          ENGINE=app/src-tauri/engine/rib-engine
+          if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
+          OUT=$(echo '{"v":1,"id":1,"type":"get_settings"}' | "$ENGINE" engine)
+          echo "$OUT"
+          echo "$OUT" | grep -q '"ok": true'
+
+      - name: List result
+        run: ls -la app/src-tauri/target/release/bundle/nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rib-windows
+          path: app/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: ${{ inputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ inputs.tag }}" app/src-tauri/target/release/bundle/nsis/*.exe --clobber

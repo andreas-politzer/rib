@@ -9,19 +9,30 @@ OUT="$ROOT/app/src-tauri/engine"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# On Windows (Git Bash) PyInstaller needs Windows paths and ";" between source and target.
+SEP=":"
+NATIVE_ROOT="$ROOT"
+NATIVE_WORK="$WORK"
+if command -v cygpath >/dev/null 2>&1; then
+  SEP=";"
+  NATIVE_ROOT="$(cygpath -m "$ROOT")"
+  NATIVE_WORK="$(cygpath -m "$WORK")"
+fi
+
 cd "$ROOT"
 uv run --with pyinstaller python -m PyInstaller \
   --noconfirm --name rib-engine --onedir \
-  --paths "$ROOT/src" \
-  --add-data "$ROOT/src/rib/template:rib/template" \
-  --add-data "$ROOT/src/rib/catalog.json:rib" \
-  --add-data "$ROOT/src/rib/messages.json:rib" \
+  --paths "$NATIVE_ROOT/src" \
+  --add-data "$NATIVE_ROOT/src/rib/template${SEP}rib/template" \
+  --add-data "$NATIVE_ROOT/src/rib/catalog.json${SEP}rib" \
+  --add-data "$NATIVE_ROOT/src/rib/messages.json${SEP}rib" \
   --collect-all copier \
   --collect-all jinja2_ansible_filters \
   --hidden-import jinja2_ansible_filters \
-  --distpath "$WORK/dist" --workpath "$WORK/work" --specpath "$WORK" \
-  "$ROOT/packaging/rib_entry.py"
+  --distpath "$NATIVE_WORK/dist" --workpath "$NATIVE_WORK/work" --specpath "$NATIVE_WORK" \
+  "$NATIVE_ROOT/packaging/rib_entry.py"
 
 rm -rf "$OUT"
 mv "$WORK/dist/rib-engine" "$OUT"
-echo "Built: $OUT/rib-engine"
+ls "$OUT" | head -3
+echo "Built: $OUT"

@@ -115,7 +115,9 @@ class SystemEnvironment:
         if app == "finder":
             if self.os_name == osenv.LINUX:
                 return self._which("xdg-open") is not None
-            return self.os_name == osenv.MACOS
+            if self.os_name == osenv.WINDOWS:
+                return self._which("explorer") is not None
+            return True
         if app == "docker":
             return self.os_name == osenv.MACOS and self._bundle_exists(DOCKER_BUNDLE)
         return False
@@ -126,6 +128,8 @@ class SystemEnvironment:
                 return True  # part of macOS
             _, bundle = {**osenv.MACOS_TERMINALS, **osenv.MACOS_EDITORS}[program_id]
             return self._bundle_exists(bundle)
+        if self.os_name == osenv.WINDOWS:
+            return self._which(osenv.windows_command(program_id)) is not None
         return self._which(program_id) is not None
 
     def _bundle_exists(self, bundle: str) -> bool:

@@ -5,8 +5,8 @@ which program opens a folder, a terminal or the editor, and what the apps are ca
 Callers pass the system name in, so tests can try all of them on one machine.
 
 The terminal and the editor are choices, not part of the system: `auto` takes the first
-one that is installed. Windows is detected but not supported yet: it opens nothing and
-keeps its data in %APPDATA%.
+one that is installed. Windows opens Windows Terminal (or PowerShell, or the Command Prompt), the editor and
+the File Explorer.
 """
 
 from __future__ import annotations
@@ -44,8 +44,15 @@ LINUX_TERMINALS = (
     "alacritty",
     "x-terminal-emulator",
 )
+# Windows terminals: id -> the program to start in the folder.
+WINDOWS_TERMINALS = ("windows-terminal", "powershell", "cmd")
+_WINDOWS_COMMANDS = {
+    "windows-terminal": "wt",
+    "powershell": "powershell",
+    "cmd": "cmd",
+}
 EDITORS = tuple(MACOS_EDITORS)  # the commands on Linux are the same words
-TERMINALS = (*MACOS_TERMINALS, *LINUX_TERMINALS)
+TERMINALS = (*MACOS_TERMINALS, *LINUX_TERMINALS, *WINDOWS_TERMINALS)
 
 TERMINAL_LABELS = {
     "warp": "Warp",
@@ -58,6 +65,9 @@ TERMINAL_LABELS = {
     "kitty": "kitty",
     "alacritty": "Alacritty",
     "x-terminal-emulator": "Terminal",
+    "windows-terminal": "Windows Terminal",
+    "powershell": "PowerShell",
+    "cmd": "Command Prompt",
 }
 EDITOR_LABELS = {"codium": "VSCodium", "code": "VS Code", "cursor": "Cursor"}
 _FILE_MANAGER = {MACOS: "Finder", LINUX: "File manager", WINDOWS: "File Explorer"}
@@ -68,10 +78,12 @@ Which = Callable[[str], str | None]
 @dataclass(frozen=True)
 class Launch:
     """One program to start. A detached program is not waited for (terminals,
-    editors and file managers may keep running until the user closes them)."""
+    editors and file managers may keep running until the user closes them).
+    `console` (Windows terminals) asks for a new console window of its own."""
 
     argv: list[str]
     detached: bool
+    console: bool = False
 
 
 def detect(platform: str | None = None) -> str:
@@ -94,19 +106,24 @@ def data_dir(os_name: str, home: Path, environ: Mapping[str, str]) -> Path:
 
 
 def has_desktop_app(os_name: str, app: str) -> bool:
-    """Docker Desktop exists on macOS and Windows; on Linux Docker runs without one."""
-    return not (app == "docker" and os_name == LINUX)
+    """Rib opens Docker Desktop only on macOS. On Linux Docker runs without a desktop
+    app, and the Windows start is not built yet."""
+    return not (app == "docker" and os_name != MACOS)
 
 
 def candidates(os_name: str, app: str, choice: str) -> list[str]:
     """The ids to try for the terminal (`warp`) or the editor, best first."""
+    if os_name == MACOS:
+        terminals: tuple[str, ...] = tuple(MACOS_TERMINALS)
+    elif os_name == LINUX:
+        terminals = LINUX_TERMINALS
+    else:
+        terminals = WINDOWS_TERMINALS
     if app == "warp":
-        known = tuple(MACOS_TERMINALS) if os_name == MACOS else LINUX_TERMINALS
+        known = terminals
     elif app == "editor":
         known = EDITORS
     else:
-        return []
-    if os_name not in (MACOS, LINUX):
         return []
     if choice == AUTO:
         return list(known)
@@ -158,4 +175,29 @@ def launch_plan(
     if os_name == LINUX and app == "finder":
         opener = which("xdg-open")
         return Launch([opener, folder], True) if opener else None
+    if os_name == WINDOWS:
+        return _windows_plan(app, chosen, folder, which)
     return None
+
+
+def windows_command(program_id: str) -> str:
+    """The program behind a Windows terminal id, or the editor command itself."""
+    return _WINDOWS_COMMANDS.get(program_id, program_id)
+
+
+def _windows_plan(
+    app: str, chosen: str | None, folder: str, which: Which
+) -> Launch | None:
+    if app == "finder":
+        explorer = which("explorer")
+        return Launch([explorer, folder], True) if explorer else None
+    if not chosen:
+        return None
+    command = which(windows_command(chosen))
+    if command is None:
+        return None
+    if app == "editor":
+        return Launch([command, folder], True)
+    if chosen == "windows-terminal":
+        return Launch([command, "-d", folder], True)
+    return Launch([command], True, console=True)  # opens in the folder it starts in

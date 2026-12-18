@@ -53,6 +53,7 @@ class FakeTools:
     def __init__(self):
         self.commands = []
         self.started = []
+        self.started_with_console = []
         self.start_ok = True
         self.fail = {}
         self.captures = {
@@ -72,8 +73,9 @@ class FakeTools:
         on_line("stdout", "fine")
         return CommandResult(0, tail=["fine"])
 
-    def start(self, argv, *, cwd):
+    def start(self, argv, *, cwd, console=False):
         self.started.append(tuple(argv))
+        self.started_with_console.append(console)
         return self.start_ok
 
     def capture(self, argv, *, cwd=None, timeout=30):

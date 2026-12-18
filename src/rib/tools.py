@@ -11,13 +11,14 @@ import os
 import queue
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from .draft import mask_secrets
 
@@ -60,9 +61,10 @@ class Tools(Protocol):
         """Run a short program and return its (unmasked) standard output."""
         ...
 
-    def start(self, argv: list[str], *, cwd: Path) -> bool:
+    def start(self, argv: list[str], *, cwd: Path, console: bool = False) -> bool:
         """Start a program and do not wait for it (a window the user closes later).
-        Returns False if the program could not be started."""
+        `console` asks for a new console window (Windows terminals). Returns False if
+        the program could not be started."""
         ...
 
 
@@ -102,7 +104,17 @@ def command_environment() -> dict[str, str]:
 
 
 class SubprocessTools:
-    def start(self, argv: list[str], *, cwd: Path) -> bool:
+    def start(self, argv: list[str], *, cwd: Path, console: bool = False) -> bool:
+        options: dict[str, Any] = {}
+        if sys.platform == "win32":
+            # Detached from this program; no console flashes up unless one is wanted.
+            options["creationflags"] = (
+                subprocess.CREATE_NEW_CONSOLE
+                if console
+                else subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS
+            ) | subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            options["start_new_session"] = True
         try:
             subprocess.Popen(
                 argv,
@@ -111,7 +123,7 @@ class SubprocessTools:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                start_new_session=True,
+                **options,
             )
         except OSError:
             return False

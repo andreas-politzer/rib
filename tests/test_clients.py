@@ -18,7 +18,7 @@ class FakeTools:
     def run(self, argv, *, cwd, on_line, timeout=600):
         raise AssertionError("not used")
 
-    def start(self, argv, *, cwd):
+    def start(self, argv, *, cwd, console=False):
         raise AssertionError("not used")
 
     def capture(self, argv, *, cwd=None, timeout=30):
