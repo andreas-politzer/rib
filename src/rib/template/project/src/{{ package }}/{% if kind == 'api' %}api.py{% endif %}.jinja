@@ -1,0 +1,19 @@
+"""The API of {{ slug }}. Start it with `uv run {{ slug }}`, then open /docs."""
+
+import os
+
+import uvicorn
+from fastapi import FastAPI
+
+app = FastAPI(title="{{ slug }}")
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+def main() -> None:
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
+    uvicorn.run(app, host=host, port=port)

@@ -1,0 +1,16 @@
+"""A first look at a table. Replace this with your own analysis."""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+
+def summarize(frame: pd.DataFrame) -> pd.DataFrame:
+    """The mean of every numeric column."""
+    return frame.select_dtypes("number").mean().to_frame("mean")
+
+
+def main() -> None:
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else "data/example.csv")
+    print(summarize(pd.read_csv(path)))

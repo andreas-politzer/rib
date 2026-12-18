@@ -299,8 +299,10 @@ def test_get_options_lists_the_kinds_with_their_packages(engine):
     reply = call(engine, "get_options")
     assert reply["defaults"]["kind"] == "app"
     kinds = {kind["id"]: kind for kind in reply["kinds"]}
-    assert set(kinds) == {"app", "mcp_server"}
+    assert set(kinds) == {"app", "mcp_server", "api", "data_ml"}
     assert kinds["mcp_server"]["auto_packages"] == ["mcp"]
+    assert kinds["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx"]
+    assert kinds["data_ml"]["auto_packages"] == ["pandas", "numpy", "ipykernel"]
     assert set(kinds["mcp_server"]["label"]) == {"en", "de"}
     assert {c["id"] for c in reply["catalog"]} >= {"mcp"}
 

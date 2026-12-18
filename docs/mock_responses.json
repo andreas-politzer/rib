@@ -304,7 +304,8 @@
               "python_version": "3.12",
               "ci": true,
               "dockerfile": false,
-              "agents_md": false
+              "agents_md": false,
+              "kind": "data_ml"
             },
             "catalog_packages": [
               "pandas",
@@ -329,7 +330,8 @@
               "python_version": "3.12",
               "ci": true,
               "dockerfile": true,
-              "agents_md": true
+              "agents_md": true,
+              "kind": "api"
             },
             "catalog_packages": [
               "fastapi",
@@ -432,6 +434,26 @@
           "detail": "A server that gives AI tools new abilities. Comes with one example tool and a test that starts it.",
           "auto_packages": [
             "mcp"
+          ]
+        },
+        {
+          "id": "api",
+          "label": "API service",
+          "detail": "A small web API with a /health route and a test that calls it. Starts with uvicorn.",
+          "auto_packages": [
+            "fastapi",
+            "uvicorn",
+            "httpx"
+          ]
+        },
+        {
+          "id": "data_ml",
+          "label": "Data and ML",
+          "detail": "Folders for data and notebooks, a small example that reads a table with pandas, and a test for it.",
+          "auto_packages": [
+            "pandas",
+            "numpy",
+            "ipykernel"
           ]
         }
       ]
@@ -813,7 +835,8 @@
               "python_version": "3.12",
               "ci": true,
               "dockerfile": false,
-              "agents_md": false
+              "agents_md": false,
+              "kind": "data_ml"
             },
             "catalog_packages": [
               "pandas",
@@ -844,7 +867,8 @@
               "python_version": "3.12",
               "ci": true,
               "dockerfile": true,
-              "agents_md": true
+              "agents_md": true,
+              "kind": "api"
             },
             "catalog_packages": [
               "fastapi",
@@ -1165,6 +1189,38 @@
           },
           "auto_packages": [
             "mcp"
+          ]
+        },
+        {
+          "id": "api",
+          "label": {
+            "en": "API service",
+            "de": "API-Dienst"
+          },
+          "detail": {
+            "en": "A small web API with a /health route and a test that calls it. Starts with uvicorn.",
+            "de": "Eine kleine Web-API mit der Route /health und einem Test, der sie aufruft. Startet mit uvicorn."
+          },
+          "auto_packages": [
+            "fastapi",
+            "uvicorn",
+            "httpx"
+          ]
+        },
+        {
+          "id": "data_ml",
+          "label": {
+            "en": "Data and ML",
+            "de": "Daten und ML"
+          },
+          "detail": {
+            "en": "Folders for data and notebooks, a small example that reads a table with pandas, and a test for it.",
+            "de": "Ordner für Daten und Notebooks, ein kleines Beispiel, das mit pandas eine Tabelle liest, und ein Test dafür."
+          },
+          "auto_packages": [
+            "pandas",
+            "numpy",
+            "ipykernel"
           ]
         }
       ]

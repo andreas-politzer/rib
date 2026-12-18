@@ -37,6 +37,22 @@ Claude Desktop (`claude_desktop_config.json`):
   }
 }
 ```
+{% endif %}{% if kind == "api" %}
+## Run the API
+
+```bash
+uv run {{ slug }}
+```
+
+Then open http://127.0.0.1:8000/docs. The route `/health` answers `{"status": "ok"}`.
+Set `HOST` and `PORT` to change the address.
+{% endif %}{% if kind == "data_ml" %}
+## Data and notebooks
+
+Put your data in `data/` and your notebooks in `notebooks/`. `uv run {{ slug }}` prints
+the mean of every numeric column of `data/example.csv`; pass another CSV file as an argument.
+Open a notebook in VS Code or VSCodium with the Jupyter extension and pick the `.venv` of this
+project as the kernel.
 {% endif %}{% if license != "none" %}
 ## License
 

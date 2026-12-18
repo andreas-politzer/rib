@@ -66,9 +66,12 @@ def draft_schema(
                     },
                     "kind": {
                         "description": (
-                            "Kind of project: 'app' (plain Python program) or "
-                            "'mcp_server' (an MCP server with an example tool and a "
-                            "start test; installs the 'mcp' package). Omit for 'app'."
+                            "Kind of project; it decides which code is generated. "
+                            "'app': plain Python program. 'mcp_server': MCP server with "
+                            "an example tool and a start test. 'api': small FastAPI "
+                            "service with /health. 'data_ml': data and notebooks "
+                            "folders with a pandas example. Each kind installs the "
+                            "packages it needs. Omit for 'app'."
                         ),
                         "enum": list(rules.KINDS),
                         "default": rules.DEFAULT_KIND,

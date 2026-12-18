@@ -45,11 +45,13 @@ APP_ONLY_FIELDS = frozenset({"extra_packages"})
 TEMPLATE_FIELDS = frozenset({"python_version", "kind", "ci", "dockerfile", "agents_md"})
 # Kinds of project (docs/contract.md, section 1.4). The texts live in catalog.json; a
 # test keeps both in step. A kind may bring catalog packages that are always installed.
-KINDS = ("app", "mcp_server")
+KINDS = ("app", "mcp_server", "api", "data_ml")
 DEFAULT_KIND = "app"
 KIND_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
     "app": (),
     "mcp_server": ("mcp",),
+    "api": ("fastapi", "uvicorn", "httpx"),
+    "data_ml": ("pandas", "numpy", "ipykernel"),
 }
 GITHUB_FIELDS = frozenset(
     {"create", "repo_name", "visibility", "license", "description", "push"}

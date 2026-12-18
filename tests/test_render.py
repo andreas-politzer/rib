@@ -216,3 +216,38 @@ def test_a_plain_app_has_none_of_the_mcp_files(tmp_path):
     assert "src/mein_tool/__main__.py" not in names
     assert "claude mcp add" not in (target / "README.md").read_text()
     assert "standard output" not in (target / "AGENTS.md").read_text()
+
+
+def test_an_api_project_has_a_health_route_a_test_and_a_container_that_listens(
+    tmp_path,
+):
+    target = render(
+        tmp_path, make_draft(template_options={"kind": "api", "dockerfile": True})
+    )
+    api = (target / "src/mein_tool/api.py").read_text()
+    assert '"/health"' in api and "uvicorn.run" in api
+    assert "TestClient" in (target / "tests/test_smoke.py").read_text()
+    assert "http://127.0.0.1:8000/docs" in (target / "README.md").read_text()
+    docker = (target / "Dockerfile").read_text()
+    assert "ENV HOST=0.0.0.0" in docker and "EXPOSE 8000" in docker
+    assert "claude mcp add" not in (target / "README.md").read_text()
+
+
+def test_a_data_project_has_data_notebooks_and_an_example(tmp_path):
+    target = render(tmp_path, make_draft(template_options={"kind": "data_ml"}))
+    assert {
+        "data/example.csv",
+        "notebooks/.gitkeep",
+        "src/mein_tool/analysis.py",
+    } <= files_in(target)
+    assert "def summarize" in (target / "src/mein_tool/analysis.py").read_text()
+    assert "pd.DataFrame" in (target / "tests/test_smoke.py").read_text()
+    assert "notebooks/" in (target / "README.md").read_text()
+
+
+def test_the_other_kinds_leave_no_trace_in_a_plain_app(tmp_path):
+    target = render(tmp_path, make_draft(template_options={"dockerfile": True}))
+    names = files_in(target)
+    assert not {n for n in names if n.startswith(("data/", "notebooks/"))}
+    assert "src/mein_tool/api.py" not in names
+    assert "HOST" not in (target / "Dockerfile").read_text()
