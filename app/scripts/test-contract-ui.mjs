@@ -270,6 +270,8 @@ for (const key of [
   "run.elapsed",
   "run.quietHint",
   "header.runOutcome.docker_push_denied",
+  "sec1.parentDirHint",
+  "sec1.newFolderBadge",
   "sec1.outsideRootQuestion",
   "sec1.useAsProjectRoot",
 ]) {

@@ -323,7 +323,7 @@ export function createEmptyDraft(
     docker_build: false,
     docker_push: [],
     docker_hub_user: "",
-    apps_to_open: [...settings.default_apps],
+    apps_to_open: settings.default_apps.filter((a) => a !== "docker"),
   };
 }
 

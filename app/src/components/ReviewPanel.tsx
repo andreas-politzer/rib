@@ -63,18 +63,33 @@ export function ReviewPanel({
             const label = tLabel(item.id, lang, item.label);
             const detail = tEngine(item.key, item.params, lang, item.detail);
             const isHighlighted = Boolean(item.highlight);
+            const isNewParentInfo =
+              item.id === "target" && item.key === "target.free_new_parent";
 
             return (
               <div
                 key={item.id}
                 className={`review-item status-${item.status} ${
                   isHighlighted ? "is-highlighted" : ""
-                }`}
+                } ${isNewParentInfo ? "is-info-note" : ""}`}
               >
                 <div className="review-item-row">
-                  <span className={`status-dot status-${item.status}`} />
+                  {isNewParentInfo ? (
+                    <span className="info-icon-badge" aria-hidden="true">
+                      i
+                    </span>
+                  ) : (
+                    <span className={`status-dot status-${item.status}`} />
+                  )}
                   <span className="review-item-label">{label}</span>
-                  <span className="review-item-detail">{detail}</span>
+                  <span className="review-item-detail">
+                    {isNewParentInfo && (
+                      <strong className="info-note-prefix">
+                        {getUiText("sec1.newFolderBadge", lang)}{" "}
+                      </strong>
+                    )}
+                    {detail}
+                  </span>
                   {isHighlighted && (
                     <span className="public-badge">
                       {getUiText("review.publicBadge", lang)}

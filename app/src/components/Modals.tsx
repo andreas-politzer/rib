@@ -56,13 +56,10 @@ export function SettingsModal({
   );
   const [terminal, setTerminal] = useState<string>(settings.terminal || "auto");
   const [defaultApps, setDefaultApps] = useState<AppChoice[]>(
-    settings.default_apps
+    settings.default_apps.filter((a) => a !== "docker")
   );
 
-  const visibleApps: AppChoice[] =
-    platform === "linux"
-      ? ["warp", "editor", "finder"]
-      : ["warp", "editor", "finder", "docker"];
+  const visibleApps: AppChoice[] = ["warp", "editor", "finder"];
 
   const terminalOptions =
     platform === "macos"
@@ -196,7 +193,7 @@ export function SettingsModal({
                 project_root: projectRoot.trim() || "~/Developer",
                 editor,
                 terminal: terminal || "auto",
-                default_apps: defaultApps,
+                default_apps: defaultApps.filter((a) => a !== "docker"),
               });
               onClose();
             }}

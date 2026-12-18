@@ -547,6 +547,7 @@ export function App() {
     const nextSettings: AppSettings = {
       ...settings,
       project_root: chosenRoot,
+      default_apps: settings.default_apps.filter((a) => a !== "docker"),
     };
     setSettings(nextSettings);
     if (liveTauri) {
@@ -785,6 +786,9 @@ export function App() {
           extra_packages: Array.isArray(loaded.draft.extra_packages)
             ? loaded.draft.extra_packages
             : [],
+          apps_to_open: Array.isArray(loaded.draft.apps_to_open)
+            ? loaded.draft.apps_to_open.filter((a) => a !== "docker")
+            : [],
         })
       );
       setExtraPkgError(null);
@@ -860,12 +864,16 @@ export function App() {
 
     if (liveTauri) {
       try {
+        const draftToSave: Draft = {
+          ...draft,
+          apps_to_open: draft.apps_to_open.filter((a) => a !== "docker"),
+        };
         const res = await sendEngineRequest<{ revision: number }>(
           "update_draft",
           {
             draft_id: activeDraftId,
             base_revision: activeRevision,
-            draft,
+            draft: draftToSave,
           }
         );
         setActiveRevision(res.revision);
@@ -1096,12 +1104,16 @@ export function App() {
 
     if (liveTauri) {
       try {
+        const draftToRun: Draft = {
+          ...draft,
+          apps_to_open: draft.apps_to_open.filter((a) => a !== "docker"),
+        };
         let draftIdToRun = activeDraftId;
         if (!draftIdToRun) {
           const saved = await sendEngineRequest<{
             draft_id: string;
             revision: number;
-          }>("update_draft", { draft });
+          }>("update_draft", { draft: draftToRun });
           draftIdToRun = saved.draft_id;
           setActiveDraftId(saved.draft_id);
           setActiveRevision(saved.revision);
@@ -1111,7 +1123,7 @@ export function App() {
             {
               draft_id: draftIdToRun,
               base_revision: activeRevision,
-              draft,
+              draft: draftToRun,
             }
           );
           setActiveRevision(saved.revision);
@@ -1273,11 +1285,15 @@ export function App() {
   }
 
   async function handleSaveSettings(next: AppSettings) {
-    setSettings(next);
-    setLang(next.language);
+    const cleaned: AppSettings = {
+      ...next,
+      default_apps: next.default_apps.filter((a) => a !== "docker"),
+    };
+    setSettings(cleaned);
+    setLang(cleaned.language);
     if (liveTauri) {
       try {
-        await sendEngineRequest("save_settings", { ...next });
+        await sendEngineRequest("save_settings", { ...cleaned });
         const freshOpts =
           await sendEngineRequest<OptionsResponse>("get_options");
         if (freshOpts && Array.isArray(freshOpts.catalog)) {
@@ -1785,9 +1801,14 @@ export function App() {
                 </div>
 
                 <div className="field">
-                  <span className="field-label">
-                    {getUiText("sec1.parentDir", lang)}
-                  </span>
+                  <div className="field-label-row">
+                    <span className="field-label">
+                      {getUiText("sec1.parentDir", lang)}
+                    </span>
+                    <span className="field-label-hint">
+                      {getUiText("sec1.parentDirHint", lang)}
+                    </span>
+                  </div>
                   <div className="folder-input-row">
                     <input
                       type="text"
@@ -1894,12 +1915,20 @@ export function App() {
                           i.id === "target" &&
                           i.key === "target.free_new_parent"
                       )) && (
-                      <div className="target-new-parent-hint">
-                        {tEngine(
-                          "target.free_new_parent",
-                          { path: targetDir, parent: normalizedParent },
-                          lang
-                        )}
+                      <div className="target-new-parent-note" role="status">
+                        <span className="info-icon-badge" aria-hidden="true">
+                          i
+                        </span>
+                        <span className="target-new-parent-body">
+                          <strong className="info-note-prefix">
+                            {getUiText("sec1.newFolderBadge", lang)}
+                          </strong>{" "}
+                          {tEngine(
+                            "target.free_new_parent",
+                            { path: targetDir, parent: normalizedParent },
+                            lang
+                          )}
+                        </span>
                       </div>
                     )}
                 </div>
@@ -2602,11 +2631,7 @@ export function App() {
                     {getUiText("sec5.title", lang)}
                   </span>
                   <div className="pill-row">
-                    {(
-                      (options.platform === "linux"
-                        ? ["warp", "editor", "finder"]
-                        : ["warp", "editor", "finder", "docker"]) as AppChoice[]
-                    ).map((app) => {
+                    {(["warp", "editor", "finder"] as AppChoice[]).map((app) => {
                       const active = draft.apps_to_open.includes(app);
                       const label = options.app_labels?.[app] || app;
                       return (
