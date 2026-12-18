@@ -22,6 +22,8 @@ export interface GithubConfig {
   push: boolean;
 }
 
+export type DockerPushTarget = "ghcr" | "dockerhub";
+
 export interface Draft {
   ecosystem: "python";
   based_on_preset: string | null;
@@ -33,7 +35,9 @@ export interface Draft {
   suggested_extra_packages: string[];
   folders: string[];
   github: GithubConfig;
-  docker_push: boolean;
+  docker_build: boolean;
+  docker_push: DockerPushTarget[];
+  docker_hub_user: string;
   apps_to_open: AppChoice[];
 }
 
@@ -176,6 +180,8 @@ export interface RunResult {
   project_path: string;
   repo_url: string | null;
   image_ref: string | null;
+  image_refs?: string[];
+  local_image?: string | null;
   failed_step: string | null;
   can_resume: boolean;
   warnings: string[];
@@ -186,8 +192,13 @@ export interface RunResult {
   };
 }
 
-export type MockScenario = "ok" | "warning" | "error" | "docker_not_running";
-export type MockRunMode = "success" | "partial_failure";
+export type MockScenario =
+  | "ok"
+  | "warning"
+  | "error"
+  | "docker_hub"
+  | "docker_not_running";
+export type MockRunMode = "success" | "docker" | "partial_failure";
 
 export type ChatClientKind = "config_file" | "cli";
 

@@ -4,6 +4,7 @@ import type {
   ChatClientInfo,
   ClientActionResponse,
   DerivedNames,
+  DockerPushTarget,
   Draft,
   InboxDraftSummary,
   ListClientsResponse,
@@ -52,6 +53,38 @@ export function getMockInbox(): InboxDraftSummary[] {
   );
 }
 
+export function normalizeDockerPush(raw: unknown): DockerPushTarget[] {
+  if (raw === true) return ["ghcr"];
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set<DockerPushTarget>();
+  for (const item of raw) {
+    if (item === "ghcr" || item === "dockerhub") {
+      valid.add(item);
+    }
+  }
+  const ordered: DockerPushTarget[] = [];
+  if (valid.has("ghcr")) ordered.push("ghcr");
+  if (valid.has("dockerhub")) ordered.push("dockerhub");
+  return ordered;
+}
+
+export function normalizeDraftDockerFields(rawDraft: Draft): Draft {
+  const push = normalizeDockerPush(
+    (rawDraft as unknown as { docker_push?: unknown }).docker_push
+  );
+  const buildRaw = Boolean(
+    (rawDraft as unknown as { docker_build?: unknown }).docker_build
+  );
+  const hubRaw = (rawDraft as unknown as { docker_hub_user?: unknown })
+    .docker_hub_user;
+  return {
+    ...rawDraft,
+    docker_push: push,
+    docker_build: push.length > 0 ? true : buildRaw,
+    docker_hub_user: typeof hubRaw === "string" ? hubRaw : "",
+  };
+}
+
 export function getMockDraft(draftId: string): LoadedDraft {
   const base = appMocks.get_draft as unknown as LoadedDraft;
   if (draftId === "mock-Q8m2LwAa_b7") {
@@ -84,7 +117,9 @@ export function getMockDraft(draftId: string): LoadedDraft {
           description: "Small FastAPI service for inspecting local datasets.",
           push: true,
         },
-        docker_push: false,
+        docker_build: false,
+        docker_push: [],
+        docker_hub_user: "",
         apps_to_open: ["warp", "editor", "finder"],
       },
     };
@@ -93,6 +128,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
   if (!Array.isArray(cloned.draft.extra_packages)) {
     cloned.draft.extra_packages = [];
   }
+  cloned.draft = normalizeDraftDockerFields(cloned.draft);
   return cloned;
 }
 
@@ -107,28 +143,15 @@ export function getMockCheckDraft(scenario: MockScenario): ReviewResponse {
       appMocks.check_draft_error as unknown as ReviewResponse
     );
   }
-  if (scenario === "docker_not_running") {
-    const base = structuredClone(
-      appMocks.check_draft_ok as unknown as ReviewResponse
+  if (scenario === "docker_hub") {
+    return structuredClone(
+      appMocks.check_draft_docker_hub as unknown as ReviewResponse
     );
-    const itemsWithoutApps = base.items.filter((i) => i.id !== "apps");
-    const appsItem = base.items.find((i) => i.id === "apps");
-    itemsWithoutApps.push({
-      id: "docker_image",
-      label: "Docker image",
-      status: "error",
-      key: "docker_image.not_running",
-      params: {},
-      detail: "Docker is not running. Start Docker Desktop or turn off Docker push.",
-    });
-    if (appsItem) itemsWithoutApps.push(appsItem);
-    return {
-      can_generate: false,
-      blocking_message:
-        "Docker is not running. Start Docker Desktop or turn off Docker push.",
-      blocking_item: "docker_image",
-      items: itemsWithoutApps,
-    };
+  }
+  if (scenario === "docker_not_running") {
+    return structuredClone(
+      appMocks.check_draft_docker_not_running as unknown as ReviewResponse
+    );
   }
   return structuredClone(appMocks.check_draft_ok as unknown as ReviewResponse);
 }
@@ -268,7 +291,9 @@ export function createEmptyDraft(
       description: "",
       push: true,
     },
-    docker_push: false,
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
     apps_to_open: [...settings.default_apps],
   };
 }
@@ -320,6 +345,66 @@ export async function runMockGenerate(
     await delay(ev.type === "output" ? 180 : 210);
   }
 
+  if (mode === "docker") {
+    const dockerEvents: RunEvent[] = [
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "build_docker_image",
+        state: "IMAGE_BUILT",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "build_docker_image",
+        stream: "stdout",
+        text: "docker build -t mein-tool:latest .",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "build_docker_image",
+        state: "IMAGE_BUILT",
+        status: "done",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "push_docker_image",
+        state: "IMAGE_PUSHED",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "push_docker_image",
+        stream: "stdout",
+        text: "Pushed ghcr.io/mock-user/mein-tool:latest and mockhub/mein-tool:latest",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "push_docker_image",
+        state: "IMAGE_PUSHED",
+        status: "done",
+      },
+    ];
+    for (const ev of dockerEvents) {
+      onEvent(ev);
+      await delay(190);
+    }
+    return structuredClone(
+      appMocks.generate_result_docker as unknown as RunResult
+    );
+  }
+
   return structuredClone(
     appMocks.generate_result_success as unknown as RunResult
   );
@@ -341,6 +426,7 @@ export async function runMockResume(
         { step: "init_git", status: "done" },
         { step: "create_github_repo", status: "pending" },
         { step: "push_initial_commit", status: "pending" },
+        { step: "build_docker_image", status: "skipped" },
         { step: "push_docker_image", status: "skipped" },
         { step: "open_apps", status: "pending" },
       ],

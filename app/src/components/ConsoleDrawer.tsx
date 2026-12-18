@@ -141,7 +141,10 @@ export function ConsoleDrawer({
               className="console-bar-btn"
               onClick={onBackToReview}
             >
-              {getUiText("run.backToReview", lang)}
+              {getUiText(
+                result.ok ? "run.editAsNewProject" : "run.backToReview",
+                lang
+              )}
             </button>
           )}
           <button
@@ -232,6 +235,38 @@ export function ConsoleDrawer({
                     )}
                   </div>
                 )}
+                {result.local_image && (
+                  <div>
+                    <span className="muted-tag">
+                      {getUiText("run.localImage", lang)}:
+                    </span>{" "}
+                    <span className="mono-inline">{result.local_image}</span>
+                  </div>
+                )}
+                {(() => {
+                  const refs =
+                    Array.isArray(result.image_refs) &&
+                    result.image_refs.length > 0
+                      ? result.image_refs
+                      : result.image_ref
+                        ? [result.image_ref]
+                        : [];
+                  if (refs.length === 0) return null;
+                  return (
+                    <div className="console-image-refs">
+                      <span className="muted-tag">
+                        {getUiText("run.pushedImages", lang)}:
+                      </span>
+                      <div className="console-image-ref-list">
+                        {refs.map((ref) => (
+                          <div key={ref} className="mono-inline">
+                            {ref}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="console-result-actions">

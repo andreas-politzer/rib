@@ -9,6 +9,7 @@ interface ReviewPanelProps {
   emptyReason?: string | null;
   lang: Language;
   isLocked: boolean;
+  isCompleted?: boolean;
   onRemoveFolder: (folder: string) => void;
   onGenerate: () => void;
   onBackToReview: () => void;
@@ -19,6 +20,7 @@ export function ReviewPanel({
   emptyReason,
   lang,
   isLocked,
+  isCompleted = false,
   onRemoveFolder,
   onGenerate,
   onBackToReview,
@@ -186,7 +188,10 @@ export function ReviewPanel({
             className="btn-secondary generate-btn"
             onClick={onBackToReview}
           >
-            {getUiText("run.backToReview", lang)}
+            {getUiText(
+              isCompleted ? "run.editAsNewProject" : "run.backToReview",
+              lang
+            )}
           </button>
         ) : (
           <button

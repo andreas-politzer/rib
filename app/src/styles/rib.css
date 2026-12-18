@@ -1754,6 +1754,54 @@ body,
   right: 8px;
 }
 
+/* Tab 3 Docker image section */
+.docker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background: rgba(6, 20, 48, 0.72);
+}
+
+.docker-disabled-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.docker-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.docker-hub-user-field {
+  margin-top: 2px;
+}
+
+.field-inline-error {
+  font-size: 11.5px;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.45);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+}
+
+.console-image-refs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.console-image-ref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 8px;
+}
+
 /* Below 1280px (tablet / mobile): single column and scrollable */
 @media (max-width: 1279px) {
   .app-frame {
@@ -1774,6 +1822,7 @@ body,
   }
   .option-cards-row,
   .option-cards-2,
+  .docker-options-grid,
   .pkg-categories,
   .field-grid-2 {
     grid-template-columns: 1fr;

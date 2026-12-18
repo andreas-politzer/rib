@@ -123,10 +123,14 @@ assert.equal(revConflict.error.code, "revision_conflict");
 assert.equal(typeof revConflict.error.details.current_revision, "number");
 assert.ok(revConflict.error.current_draft?.project_name);
 
-// 6. docker_not_running, packages.count_extra, & recipe error keys exist in en and de
+// 6. docker_image keys, packages.count_extra, & recipe/client error keys exist in en and de
 for (const key of [
   "packages.count_extra",
   "error.docker_not_running",
+  "docker_image.local",
+  "docker_image.ghcr",
+  "docker_image.dockerhub",
+  "docker_image.both",
   "docker_image.not_running",
   "error.recipe_not_found",
   "error.recipe_exists",
@@ -137,9 +141,23 @@ for (const key of [
   assert.ok(messages.en[key], `Missing en key: ${key}`);
   assert.ok(messages.de[key], `Missing de key: ${key}`);
 }
+assert.equal(messages.en["docker_image.ok"], undefined);
 assert.equal(mocks.app.get_options.limits.extra_packages_max, 20);
 
-// 7. Connect chat (Section 5.5) mocks & safety checks
+// 7. Docker v2 mocks (check_draft_docker_hub, check_draft_docker_not_running, generate_result_docker)
+assert.ok(Array.isArray(mocks.app.check_draft_docker_hub?.items));
+assert.ok(
+  mocks.app.check_draft_docker_hub.items.some(
+    (i) => i.id === "docker_image" && i.key === "docker_image.dockerhub"
+  )
+);
+assert.equal(mocks.app.check_draft_docker_not_running?.can_generate, false);
+assert.equal(mocks.app.check_draft_docker_not_running?.blocking_item, "docker_image");
+assert.ok(Array.isArray(mocks.app.generate_result_docker?.image_refs));
+assert.equal(mocks.app.generate_result_docker.image_refs.length, 2);
+assert.equal(mocks.app.generate_result_docker.local_image, "mein-tool:latest");
+
+// 8. Connect chat (Section 5.5) mocks & safety checks
 assert.ok(Array.isArray(mocks.app.list_clients?.clients));
 assert.ok(mocks.app.list_clients.clients.length >= 3);
 assert.equal(typeof mocks.app.list_clients.manual_config, "string");
