@@ -177,7 +177,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel) |
 | `check_draft` | Daten der Bestätigungsseite | `draft`, `target_dir` |
 | `generate` | Erzeugung starten | `draft_id`, `target_dir` |
-| `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id` |
+| `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id`; optional `docker_hub_user` (nur nach `docker_push_denied`: korrigiert den Hub-Namen, bevor es weitergeht) |
 | `list_recipes` | Rezepte mit Revision | |
 | `save_recipe` | Auswahl als Rezept speichern | `name`, `description`, `draft_id` |
 | `rename_recipe` | Rezept umbenennen | `recipe_id`, `name`, `description` |

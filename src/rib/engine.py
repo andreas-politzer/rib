@@ -317,7 +317,16 @@ class Engine:
         return runner.generate(draft_id, target_dir)
 
     def _resume(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
-        return runner.resume(self._field(message, "draft_id", str))
+        hub_user = message.get("docker_hub_user")
+        if hub_user is not None and not isinstance(hub_user, str):
+            raise RibError(
+                "invalid_request",
+                text("error.invalid_request"),
+                {"field": "docker_hub_user"},
+            )
+        return runner.resume(
+            self._field(message, "draft_id", str), docker_hub_user=hub_user
+        )
 
     def _check_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         target_dir = self._field(message, "target_dir", str)

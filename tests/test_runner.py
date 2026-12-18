@@ -458,3 +458,61 @@ def test_uv_missing_blocks_before_anything_happens(engine, tools, root):
     error = run(engine, "generate", draft_id, root)[-1]
     assert error["code"] == "step_failed"
     assert not (root / "mein-tool").exists()
+
+
+def test_resume_after_a_refused_push_can_correct_the_hub_name(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    first = result_of(run(engine, "generate", draft_id, root))
+    assert first["error"]["code"] == "docker_push_denied"
+    tools.fail.clear()
+    done = result_of(
+        run(
+            engine,
+            "resume",
+            draft_id,
+            root,
+            request_id="r2",
+            docker_hub_user=" Rightname ",
+        )
+    )
+    assert done["final_state"] == "COMPLETED"
+    assert done["image_ref"] == "rightname/mein-tool:latest"
+    assert any(
+        cmd[:2] == ("docker", "push") and "rightname/" in cmd[2]
+        for cmd in tools.commands
+    )
+
+
+def test_a_hub_name_is_only_corrected_when_the_push_stopped(engine, tools, root):
+    draft_id = open_draft(
+        engine, template_options={"dockerfile": True}, github={"create": False}
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    reply = run(
+        engine, "resume", draft_id, root, request_id="r2", docker_hub_user="rightname"
+    )
+    assert reply[-1]["code"] == "resume_not_possible"
+
+
+def test_a_wrong_hub_name_on_resume_is_refused_and_changes_nothing(engine, tools, root):
+    tools.fail[("docker", "push")] = (1, ["denied: requested access is denied"])
+    draft_id = open_draft(
+        engine,
+        template_options={"dockerfile": True},
+        github={"create": False},
+        docker_push=["dockerhub"],
+        docker_hub_user="hub4name",
+    )
+    result_of(run(engine, "generate", draft_id, root))
+    bad = run(engine, "resume", draft_id, root, request_id="r2", docker_hub_user="X!")
+    assert bad[-1]["code"] == "invalid_draft"
+    tools.fail.clear()
+    done = result_of(run(engine, "resume", draft_id, root, request_id="r3"))
+    assert "hub4name/" in done["image_ref"]

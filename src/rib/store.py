@@ -265,6 +265,23 @@ class DraftStore:
             self._write(record)
         return record
 
+    def correct_hub_user(self, draft_id: str, name: str) -> None:
+        """Change the Docker Hub name of a project whose Docker push stopped."""
+        with self._locked():
+            record = self._read(draft_id)
+            run = record.get("run")
+            draft = record["draft"]
+            if not (
+                record["status"] == FAILED_RESUMABLE
+                and isinstance(run, dict)
+                and run.get("failed_step") == "push_docker_image"
+                and "dockerhub" in draft.get("docker_push", [])
+            ):
+                raise RibError("resume_not_possible", text("error.resume_not_possible"))
+            draft["docker_hub_user"] = name
+            record["updated_at"] = _stamp(self._now())
+            self._write(record)
+
     def resume_run(self, draft_id: str) -> dict[str, Any]:
         """failed_resumable (or a run whose engine process is gone) -> running."""
         with self._locked():

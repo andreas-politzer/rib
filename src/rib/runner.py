@@ -17,6 +17,7 @@ from typing import Any
 
 from . import osenv
 from .check import Environment, check_draft, check_target, display_path
+from .draft import hub_user_name
 from .errors import RibError
 from .messages import text
 from .names import Names, derive_names, hub_reference
@@ -158,7 +159,13 @@ class Runner:
         self._progress("validate", "done")
         return self._execute(draft_id, draft, run, plan)
 
-    def resume(self, draft_id: str) -> dict[str, Any]:
+    def resume(
+        self, draft_id: str, *, docker_hub_user: str | None = None
+    ) -> dict[str, Any]:
+        """Continue after the last finished step. After a refused Docker push the Docker
+        Hub name may be corrected on the way (a typo is the usual cause)."""
+        if docker_hub_user is not None:
+            self.store.correct_hub_user(draft_id, hub_user_name(docker_hub_user))
         record = self.store.resume_run(draft_id)
         draft, run = record["draft"], record["run"]
         plan = planned_steps(draft, list(self.settings["default_apps"]))
