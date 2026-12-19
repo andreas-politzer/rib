@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AddonChipList } from "./components/AddonChipList";
 import {
   ConnectChatModal,
   type ClientActionOutcome,
@@ -212,6 +213,7 @@ export function App() {
   const [frontendAddonsFieldError, setFrontendAddonsFieldError] = useState<
     string | null
   >(null);
+  const [openAddonInfoKey, setOpenAddonInfoKey] = useState<string | null>(null);
   const [dockerFieldErrors, setDockerFieldErrors] = useState<
     Partial<Record<"docker_build" | "docker_push" | "docker_hub_user", string>>
   >({});
@@ -786,11 +788,13 @@ export function App() {
   useEffect(() => {
     if (anyModalOpen) {
       setInboxOpen(false);
+      setOpenAddonInfoKey(null);
     }
   }, [anyModalOpen]);
 
   useEffect(() => {
     setInboxOpen(false);
+    setOpenAddonInfoKey(null);
   }, [activeTab]);
   const outsideFixBlocked =
     !isDraftLocked && !anyModalOpen && isBlockedByOutsideFix(review);
@@ -1201,10 +1205,6 @@ export function App() {
 
   const availableAddons = options.addons ?? [];
   const activeAddonIds = draft.template_options.addons ?? [];
-  const activeAddons = useMemo(
-    () => availableAddons.filter((a) => activeAddonIds.includes(a.id)),
-    [availableAddons, activeAddonIds]
-  );
   const activeAddonAutoPackages = useMemo(
     () => collectAutoPackages(activeAddonIds, availableAddons),
     [activeAddonIds, availableAddons]
@@ -2036,13 +2036,6 @@ export function App() {
       ),
     [availableFrontendAddons, selectedFrameworkId]
   );
-  const activeFrontendAddons = useMemo(
-    () =>
-      matchingFrontendAddons.filter((a) =>
-        activeFrontendAddonIds.includes(a.id)
-      ),
-    [matchingFrontendAddons, activeFrontendAddonIds]
-  );
 
   const visibleRecipes = useMemo(
     () => filterPresetsForEcosystems(recipes, draft.ecosystems),
@@ -2642,6 +2635,20 @@ export function App() {
                               </div>
                             </div>
                           </label>
+                          {partId === "python" && isOn && (
+                            <AddonChipList
+                              namespace="python"
+                              items={availableAddons}
+                              selectedIds={activeAddonIds}
+                              lang={lang}
+                              groupAriaLabel={getUiText("sec1.addons", lang)}
+                              hint={getUiText("sec1.addonsHint", lang)}
+                              fieldError={addonsFieldError}
+                              openInfoKey={openAddonInfoKey}
+                              onToggleAddon={handleToggleAddon}
+                              onToggleInfo={setOpenAddonInfoKey}
+                            />
+                          )}
                           {partId === "frontend" &&
                             isOn &&
                             frontendFrameworks.length > 1 && (
@@ -2671,82 +2678,23 @@ export function App() {
                                 </select>
                               </div>
                             )}
-                          {partId === "frontend" &&
-                            isOn &&
-                            matchingFrontendAddons.length > 0 && (
-                              <div className="frontend-addons-block">
-                                <div
-                                  className="addons-chip-row frontend-addons-chip-row"
-                                  role="group"
-                                  aria-label={getUiText(
-                                    "sec1.frontendAddons",
-                                    lang
-                                  )}
-                                >
-                                  {matchingFrontendAddons.map((addon) => {
-                                    const isSelected =
-                                      activeFrontendAddonIds.includes(addon.id);
-                                    const labelText = resolveLocalized(
-                                      addon.label,
-                                      lang
-                                    );
-                                    const detailText = resolveLocalized(
-                                      addon.detail,
-                                      lang
-                                    );
-                                    return (
-                                      <label
-                                        key={addon.id}
-                                        className={`addon-chip ${
-                                          isSelected ? "is-selected" : ""
-                                        }`}
-                                        title={detailText}
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={isSelected}
-                                          onChange={() =>
-                                            handleToggleFrontendAddon(addon.id)
-                                          }
-                                        />
-                                        <span>
-                                          <span
-                                            className="addon-plus"
-                                            aria-hidden="true"
-                                          >
-                                            +{" "}
-                                          </span>
-                                          {labelText}
-                                        </span>
-                                      </label>
-                                    );
-                                  })}
-                                </div>
-                                {activeFrontendAddons.length > 0 && (
-                                  <div className="addons-adds-list">
-                                    {activeFrontendAddons.map((addon) => (
-                                      <p
-                                        key={addon.id}
-                                        className="addons-adds-item"
-                                      >
-                                        <strong>
-                                          {resolveLocalized(addon.label, lang)}:
-                                        </strong>{" "}
-                                        {resolveLocalized(addon.adds, lang)}
-                                      </p>
-                                    ))}
-                                  </div>
-                                )}
-                                {frontendAddonsFieldError && (
-                                  <div
-                                    className="field-inline-error"
-                                    role="alert"
-                                  >
-                                    {frontendAddonsFieldError}
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                          {partId === "frontend" && isOn && (
+                            <AddonChipList
+                              namespace="frontend"
+                              items={matchingFrontendAddons}
+                              selectedIds={activeFrontendAddonIds}
+                              lang={lang}
+                              groupAriaLabel={getUiText(
+                                "sec1.frontendAddons",
+                                lang
+                              )}
+                              hint={getUiText("sec1.frontendAddonsHint", lang)}
+                              fieldError={frontendAddonsFieldError}
+                              openInfoKey={openAddonInfoKey}
+                              onToggleAddon={handleToggleFrontendAddon}
+                              onToggleInfo={setOpenAddonInfoKey}
+                            />
+                          )}
                         </div>
                       );
                     })}
@@ -2766,64 +2714,6 @@ export function App() {
                         {getUiText("sec1.bothPartsNote", lang)}
                       </div>
                     )
-                  )}
-
-                  {pythonEnabled && (
-                    <>
-                      <div
-                        className="addons-chip-row"
-                        role="group"
-                        aria-label={getUiText("sec1.addons", lang)}
-                      >
-                        {availableAddons.map((addon) => {
-                          const isSelected = activeAddonIds.includes(addon.id);
-                          const labelText = resolveLocalized(addon.label, lang);
-                          const detailText = resolveLocalized(addon.detail, lang);
-                          return (
-                            <label
-                              key={addon.id}
-                              className={`addon-chip ${
-                                isSelected ? "is-selected" : ""
-                              }`}
-                              title={detailText}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => handleToggleAddon(addon.id)}
-                              />
-                              <span>
-                                <span className="addon-plus" aria-hidden="true">
-                                  +{" "}
-                                </span>
-                                {labelText}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                      {activeAddons.length === 0 ? (
-                        <div className="addons-hint">
-                          {getUiText("sec1.addonsHint", lang)}
-                        </div>
-                      ) : (
-                        <div className="addons-adds-list">
-                          {activeAddons.map((addon) => (
-                            <p key={addon.id} className="addons-adds-item">
-                              <strong>
-                                {resolveLocalized(addon.label, lang)}:
-                              </strong>{" "}
-                              {resolveLocalized(addon.adds, lang)}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                      {addonsFieldError && (
-                        <div className="field-inline-error" role="alert">
-                          {addonsFieldError}
-                        </div>
-                      )}
-                    </>
                   )}
                 </div>
 

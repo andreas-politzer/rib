@@ -626,22 +626,30 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     );
   }
   const appSrc = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const addonChipListSrc = readFileSync(
+    resolve(appRoot, "src/components/AddonChipList.tsx"),
+    "utf8"
+  );
   const baseHeadingIdx = appSrc.indexOf("addons-base-heading");
-  const chipRowIdx = appSrc.indexOf("addons-chip-row");
+  const chipListIdx = appSrc.indexOf("<AddonChipList");
   const projectNameIdx = appSrc.indexOf('getUiText("sec1.projectName"');
   assert.ok(baseHeadingIdx > 0, "App.tsx must render addons-base-heading");
-  assert.ok(chipRowIdx > baseHeadingIdx, "addons-base-heading must appear above addons-chip-row");
   assert.ok(
-    chipRowIdx < projectNameIdx,
-    "addons-chip-row must appear before the project name field on tab 1"
+    chipListIdx > baseHeadingIdx,
+    "addons-base-heading must appear above AddonChipList"
+  );
+  assert.ok(
+    chipListIdx < projectNameIdx,
+    "AddonChipList must appear before the project name field on tab 1"
+  );
+  assert.ok(
+    addonChipListSrc.includes("addons-chip-row") &&
+      addonChipListSrc.includes("resolveLocalized(openItem.adds, lang)"),
+    "AddonChipList.tsx must render addons-chip-row and localized adds text in its info popover"
   );
   assert.ok(
     !appSrc.includes("addon-chip is-base") && !appSrc.includes("checked disabled"),
     "There must be no disabled base chip in the add-ons row"
-  );
-  assert.ok(
-    appSrc.includes("resolveLocalized(addon.adds, lang)"),
-    "App.tsx must render localized addon.adds text for ticked add-ons"
   );
   assert.deepEqual(
     mocks.app.get_options.defaults.addons,
@@ -1480,6 +1488,48 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     consoleDrawerSrc.includes("console-bar-btn-primary"),
     "ConsoleDrawer bar must render New project button when run is completed"
+  );
+
+  // Verify shared AddonChipList component used for both Python and Frontend cards, with info popover and no inline adds list
+  const appSrc = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrc.includes('namespace="python"') &&
+      appSrc.includes('namespace="frontend"'),
+    "App.tsx must render AddonChipList for both Python and Frontend cards"
+  );
+  assert.ok(
+    !appSrc.includes("addons-adds-list"),
+    "App.tsx must not render always-visible addons-adds-list under chips"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"sec1.addonMoreAbout": "More about {label}"') &&
+      uiStringsSrc.includes('"sec1.addonMoreAbout": "Mehr zu {label}"'),
+    "uiStrings.ts must define sec1.addonMoreAbout in EN and DE"
+  );
+
+  // Verify renamed finished-run buttons and matching completedNotice banner (EN and DE)
+  assert.ok(
+    uiStringsSrc.includes('"run.newProjectBtn": "New project, empty"') &&
+      uiStringsSrc.includes('"run.newProjectBtn": "Neues Projekt, leer"'),
+    "run.newProjectBtn must use the renamed EN/DE texts"
+  );
+  assert.ok(
+    uiStringsSrc.includes(
+      '"run.editAsNewProject": "New project with these settings"'
+    ) &&
+      uiStringsSrc.includes(
+        '"run.editAsNewProject": "Neues Projekt mit diesen Einstellungen"'
+      ),
+    "run.editAsNewProject must use the renamed EN/DE texts"
+  );
+  assert.ok(
+    uiStringsSrc.includes(
+      "'New project with these settings' keeps these settings for the next project, 'New project, empty' starts empty."
+    ) &&
+      uiStringsSrc.includes(
+        "'Neues Projekt mit diesen Einstellungen' behält diese Einstellungen für das nächste Projekt, 'Neues Projekt, leer' beginnt leer."
+      ),
+    "header.completedNotice must match the renamed button labels in EN and DE"
   );
 }
 

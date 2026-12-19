@@ -2235,14 +2235,15 @@ body,
   font-size: 12.5px;
 }
 
-.frontend-addons-block {
+.card-addons-block {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   gap: 6px;
   margin-top: 8px;
 }
 
-.frontend-addons-chip-row {
+.card-addons-chip-row {
   padding-left: 8px;
 }
 
@@ -2264,8 +2265,8 @@ body,
 }
 
 .addons-chip-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 7px;
   padding-left: 10px;
@@ -2273,36 +2274,102 @@ body,
   border-left: 2px solid rgba(130, 200, 255, 0.35);
 }
 
-.addon-chip {
+.addon-chip-shell {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  min-width: 0;
   border-radius: var(--radius-md);
   border: 1px solid var(--panel-border);
   background: rgba(4, 14, 38, 0.62);
   color: var(--text-secondary);
   font-size: 12.5px;
   line-height: 1.25;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.addon-chip:hover {
+.addon-chip-shell:hover {
   border-color: var(--panel-border-strong);
 }
 
-.addon-chip input[type="checkbox"] {
+.addon-chip-shell.is-selected {
+  border-color: var(--accent);
+  background: rgba(59, 158, 255, 0.26);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.addon-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 7px 5px 9px;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.addon-chip-label input[type="checkbox"] {
   margin: 0;
   accent-color: var(--accent-strong);
   flex-shrink: 0;
 }
 
-.addon-chip.is-selected {
+.addon-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin: 0 6px 0 1px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(130, 200, 255, 0.45);
+  background: rgba(130, 200, 255, 0.12);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.addon-info-btn:hover,
+.addon-info-btn:focus-visible,
+.addon-info-btn.is-open {
   border-color: var(--accent);
-  background: rgba(59, 158, 255, 0.26);
+  background: rgba(59, 158, 255, 0.32);
   color: #ffffff;
-  font-weight: 500;
+  outline: none;
+}
+
+.addon-info-popover {
+  position: fixed;
+  z-index: 1200;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border-strong);
+  background: #081c44;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.addon-info-popover-title {
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.addon-info-popover-detail {
+  font-size: 11.5px;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.addon-info-popover-body {
+  margin: 0;
+  color: var(--text-secondary);
 }
 
 .addon-plus {
@@ -2314,24 +2381,6 @@ body,
   font-size: 11.5px;
   line-height: 1.38;
   color: var(--text-muted);
-}
-
-.addons-adds-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.addons-adds-item {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
-.addons-adds-item strong {
-  color: var(--text-primary);
-  font-weight: 600;
 }
 
 .pkg-chip.is-addon-auto {
