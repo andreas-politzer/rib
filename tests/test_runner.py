@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from helpers import REPO_URL, open_draft, result_of, run
 
 from rib.runner import (
@@ -641,3 +643,138 @@ def test_a_draft_cannot_be_reopened_once_the_project_exists(engine, tools, root)
     result_of(run(engine, "generate", draft_id, root))
     reply = run(engine, "reopen_draft", draft_id, root, request_id="r2")[-1]
     assert reply["code"] == "resume_not_possible"
+
+
+def test_a_draft_can_be_reopened_after_the_packages_failed(engine, tools, root):
+    tools.fail[("uv", "add")] = (1, ["No solution found when resolving dependencies"])
+    draft_id = open_draft(engine)
+    failed = result_of(run(engine, "generate", draft_id, root))
+    assert failed["failed_step"] == "install_packages"
+    assert (root / "mein-tool").exists()  # the half-made folder stays
+
+    reopened = run(engine, "reopen_draft", draft_id, root, request_id="r2")[-1]
+    assert reopened["type"] == "result"
+
+    del tools.fail[("uv", "add")]
+    again = result_of(
+        run(
+            engine,
+            "generate",
+            draft_id,
+            root,
+            request_id="g2",
+            target_dir=str(root / "mein-tool-2"),
+        )
+    )
+    assert again["final_state"] == "COMPLETED"
+
+
+def test_a_draft_cannot_be_reopened_once_github_was_touched(engine, tools, root):
+    tools.fail[("gh", "repo")] = (1, ["boom"])
+    draft_id = open_draft(engine)
+    failed = result_of(run(engine, "generate", draft_id, root))
+    assert failed["failed_step"] == "create_github_repo"
+    reply = run(engine, "reopen_draft", draft_id, root, request_id="r2")[-1]
+    assert reply["code"] == "resume_not_possible"
+
+
+def test_start_folder_is_the_parent_of_the_last_created_project(engine, root):
+    def offered():
+        reply = engine.handle({"v": 1, "id": "o1", "type": "get_options"})[0]
+        return reply["defaults"]["target_parent"]
+
+    assert offered() == str(root)
+    draft_id = open_draft(engine)
+    sub = root / "clients"
+    sub.mkdir()
+    run(engine, "generate", draft_id, root, target_dir=str(sub / "mein-tool"))
+    assert Path(offered()).expanduser() == sub
+
+
+def test_start_folder_ignores_a_folder_outside_the_root_or_gone(engine, root, tmp_path):
+    engine.state_path.write_text(f"last_parent: {tmp_path}\n", encoding="utf-8")
+    reply = engine.handle({"v": 1, "id": "o1", "type": "get_options"})[0]
+    assert reply["defaults"]["target_parent"] == str(root)
+    engine.state_path.write_text(f"last_parent: {root / 'gone'}\n", encoding="utf-8")
+    reply = engine.handle({"v": 1, "id": "o2", "type": "get_options"})[0]
+    assert reply["defaults"]["target_parent"] == str(root)
+
+
+def test_a_failed_run_does_not_change_the_start_folder(engine, root, tools):
+    draft_id = open_draft(engine)
+    sub = root / "clients"
+    sub.mkdir()
+    (sub / "mein-tool").mkdir()  # taken, so the run is refused
+    run(engine, "generate", draft_id, root, target_dir=str(sub / "mein-tool"))
+    reply = engine.handle({"v": 1, "id": "o1", "type": "get_options"})[0]
+    assert reply["defaults"]["target_parent"] == str(root)
+
+
+def test_the_same_folder_can_be_used_again_after_a_failed_package_install(
+    engine, tools, root
+):
+    tools.fail[("uv", "add")] = (1, ["No solution found"])
+    draft_id = open_draft(engine, extra_packages=["rich>=999"])
+    failed = result_of(run(engine, "generate", draft_id, root))
+    assert failed["failed_step"] == "install_packages"
+    target = root / "mein-tool"
+    marker = target / "pyproject.toml"
+    before = marker.read_text(encoding="utf-8")
+
+    run(engine, "reopen_draft", draft_id, root, request_id="r2")
+    update = engine.handle(
+        {"v": 1, "id": "u1", "type": "get_draft", "draft_id": draft_id}
+    )[-1]
+    draft = {**update["draft"], "extra_packages": []}
+    saved = engine.handle(
+        {
+            "v": 1,
+            "id": "u2",
+            "type": "update_draft",
+            "draft_id": draft_id,
+            "base_revision": update["revision"],
+            "draft": draft,
+        }
+    )[-1]
+    assert saved["type"] == "result"
+
+    review = engine.handle(
+        {
+            "v": 1,
+            "id": "c1",
+            "type": "check_draft",
+            "draft_id": draft_id,
+            "draft": draft,
+            "target_dir": str(target),
+        }
+    )[-1]
+    assert review["can_generate"] is True
+    assert review["items"][0]["key"] == "target.continue"
+
+    del tools.fail[("uv", "add")]
+    again = result_of(run(engine, "generate", draft_id, root, request_id="g2"))
+    assert again["final_state"] == "COMPLETED"
+    assert marker.read_text(encoding="utf-8") == before  # not rendered again
+
+
+def test_the_same_folder_is_refused_if_the_files_would_differ(engine, tools, root):
+    tools.fail[("uv", "add")] = (1, ["No solution found"])
+    draft_id = open_draft(engine)
+    result_of(run(engine, "generate", draft_id, root))
+    run(engine, "reopen_draft", draft_id, root, request_id="r2")
+    draft = engine.handle(
+        {"v": 1, "id": "u1", "type": "get_draft", "draft_id": draft_id}
+    )[-1]
+    changed = {**draft["draft"], "folders": ["data"]}
+    review = engine.handle(
+        {
+            "v": 1,
+            "id": "c1",
+            "type": "check_draft",
+            "draft_id": draft_id,
+            "draft": changed,
+            "target_dir": str(root / "mein-tool"),
+        }
+    )[-1]
+    assert review["can_generate"] is False
+    assert review["items"][0]["key"] == "target.exists"

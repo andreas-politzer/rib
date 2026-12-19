@@ -20,6 +20,7 @@ class FakeEnv:
         self.gh_ok = True
         self.docker_ok = True
         self.missing_apps: set[str] = set()
+        self.bad_requirements: set[str] = set()
         self.tree = {
             "name": "mein-tool",
             "type": "dir",
@@ -38,6 +39,12 @@ class FakeEnv:
 
     def gh_authenticated(self):
         return self.gh_ok
+
+    def unresolvable_requirements(self, requirements, python_version):
+        for item in requirements:
+            if item in self.bad_requirements:
+                return f"{item} was not found in the package registry"
+        return None
 
     def docker_running(self):
         return self.docker_ok
@@ -125,6 +132,24 @@ def test_everything_ok(env, root):
     assert packages["dev"] == ["ipykernel"]
     assert packages["inactive_suggestions"] == ["rich"]
     assert items_by_id(result)["filetree"]["detail"] == "1 files, 0 folders"
+
+
+def test_a_package_that_cannot_be_installed_blocks(env, root):
+    env.bad_requirements = {"kuchen"}
+    draft = {"project_name": "Mein Tool", "extra_packages": ["rich>=13", "kuchen"]}
+    result = check_draft(draft, str(root / "mein-tool"), env)
+    assert result["can_generate"] is False
+    assert result["blocking_item"] == "packages"
+    item = items_by_id(result)["packages"]
+    assert item["key"] == "packages.unresolvable"
+    assert item["params"]["reason"] == "kuchen was not found in the package registry"
+    assert "kuchen" in result["blocking_message"]
+
+
+def test_packages_are_only_checked_when_there_are_extras(env, root):
+    env.bad_requirements = {"pandas"}
+    draft = {"project_name": "Mein Tool", "catalog_packages": ["pandas"]}
+    assert check_draft(draft, str(root / "mein-tool"), env)["can_generate"] is True
 
 
 def test_existing_target_blocks(env, root):
@@ -363,3 +388,13 @@ def test_chosen_addons_show_on_the_review_page(env, root):
     assert mcp_only["detail"] == "On top of plain Python: MCP server"
     _, both_no_docker = addons_item(["mcp_server", "api"], False, "e")
     assert both_no_docker["key"] == "addons.list"
+
+
+def test_a_misspelled_package_gets_a_suggestion(env, root):
+    env.bad_requirements = {"lightgbn"}
+    draft = {"project_name": "Mein Tool", "extra_packages": ["lightgbn"]}
+    item = items_by_id(check_draft(draft, str(root / "mein-tool"), env))["packages"]
+    assert item["key"] == "packages.unresolvable_suggest"
+    assert item["params"]["suggestions"] == "lightgbm"
+    assert item["did_you_mean"] == ["lightgbm"]
+    assert "Did you mean lightgbm?" in item["detail"]

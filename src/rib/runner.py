@@ -26,6 +26,7 @@ from .render import (
     TEMPLATE_LICENSES,
     copier_answers,
     create_project_dir,
+    render_fingerprint,
 )
 from .store import COMPLETED, FAILED_RESUMABLE, OPEN, DraftStore
 from .tools import CommandResult, Tools
@@ -146,17 +147,28 @@ class Runner:
             )
         draft = record["draft"]
         plan = planned_steps(draft, list(self.settings["default_apps"]))
-        self._announce(plan, done=[])
+        continuation = self.store.get_continuation(draft_id)
+        # The folder of a failed package install is used again, without being rendered
+        # again, only if it is that folder and the files would be the same.
+        reuse = (
+            continuation is not None
+            and check_target(target_dir, self.env.project_root).path
+            == check_target(continuation["target_dir"], self.env.project_root).path
+            and continuation["fingerprint"] == render_fingerprint(draft)
+        )
+        self._announce(plan, done=["validate", "create_project"] if reuse else [])
         self._progress("validate", "started")
         try:
-            target = self._validate(draft, target_dir)
+            target = self._validate(draft, target_dir, continuation)
         except RibError:
             self._progress("validate", "failed")
             raise
         run_record = self.store.start_run(draft_id, str(target))
         run = run_record["run"]
         run["done"].append("validate")
-        run["state"] = STEP_STATES["validate"]
+        if reuse:
+            run["done"].append("create_project")
+        run["state"] = STEP_STATES["create_project" if reuse else "validate"]
         self.store.save_run(draft_id, run)
         self._progress("validate", "done")
         return self._execute(draft_id, draft, run, plan)
@@ -323,8 +335,13 @@ class Runner:
 
     # --- steps ----------------------------------------------------------------------
 
-    def _validate(self, draft: dict[str, Any], target_dir: str) -> Path:
-        report = check_draft(draft, target_dir, self.env)
+    def _validate(
+        self,
+        draft: dict[str, Any],
+        target_dir: str,
+        continuation: dict[str, str] | None = None,
+    ) -> Path:
+        report = check_draft(draft, target_dir, self.env, continuation)
         if not report["can_generate"]:
             blocking = next(
                 item

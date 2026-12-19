@@ -361,7 +361,12 @@ interface SaveRecipeModalProps {
   onSave: (
     name: string,
     description: string
-  ) => { ok: true } | { ok: false; code: string; fallbackMessage: string };
+  ) =>
+    | Promise<
+        { ok: true } | { ok: false; code: string; fallbackMessage: string }
+      >
+    | { ok: true }
+    | { ok: false; code: string; fallbackMessage: string };
   onClose: () => void;
 }
 
@@ -375,6 +380,7 @@ export function SaveRecipeModal({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const activeAddons = Array.isArray(draft.template_options.addons)
     ? draft.template_options.addons
@@ -396,23 +402,38 @@ export function SaveRecipeModal({
   if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
   if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");
 
-  function handleSubmit() {
-    if (!name.trim()) return;
-    const res = onSave(name.trim(), description.trim());
-    if (res.ok) {
-      setErrorMsg(null);
-      onClose();
-    } else {
-      setErrorMsg(tError(res.code, lang, res.fallbackMessage));
+  async function handleSubmit() {
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    try {
+      const res = await onSave(name.trim(), description.trim());
+      if (res.ok) {
+        setErrorMsg(null);
+        onClose();
+      } else {
+        setErrorMsg(tError(res.code, lang, res.fallbackMessage));
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
   return createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      onClick={() => {
+        if (!saving) onClose();
+      }}
+    >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>{getUiText("modal.saveRecipeTitle", lang)}</h3>
-          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            disabled={saving}
+            onClick={onClose}
+          >
             ×
           </button>
         </div>
@@ -489,14 +510,19 @@ export function SaveRecipeModal({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn-secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
             {getUiText("modal.cancel", lang)}
           </button>
           <button
             type="button"
             className="btn-primary"
-            disabled={!name.trim()}
-            onClick={handleSubmit}
+            disabled={!name.trim() || saving}
+            onClick={() => void handleSubmit()}
           >
             {getUiText("modal.save", lang)}
           </button>

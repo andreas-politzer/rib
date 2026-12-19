@@ -7,6 +7,7 @@ installed apps, the template revision, the file tree) comes in through the
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,8 @@ from .errors import RibError
 from .messages import text
 from .names import Names, derive_names, hub_reference
 from .osenv import MACOS, app_labels
+from .render import render_fingerprint
+from .suggest import did_you_mean
 
 MAX_NAME_BYTES = 255  # the longest name of one folder on the common file systems
 TargetState = Literal["free", "exists", "outside_root", "blocked"]
@@ -47,6 +50,10 @@ class Environment(Protocol):
     def gh_authenticated(self) -> bool: ...
 
     def docker_running(self) -> bool: ...
+
+    def unresolvable_requirements(
+        self, requirements: list[str], python_version: str
+    ) -> str | None: ...  # the reason, or None if fine or could not be found out
 
     def app_available(self, app: str) -> bool: ...
 
@@ -119,8 +126,10 @@ def _item(
     }
 
 
-def _target_item(target: TargetCheck) -> dict[str, Any]:
+def _target_item(target: TargetCheck, continuing: bool = False) -> dict[str, Any]:
     shown = display_path(target.path)
+    if target.state == "exists" and continuing:
+        return _item("target", "ok", "target.continue", path=shown)
     if target.state == "outside_root":
         return _item("target", "error", "target.outside_root", path=shown)
     if target.state == "exists":
@@ -214,6 +223,24 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     outside = draft["extra_packages"]
     if outside:
         extra["extra"] = list(outside)
+        reason = env.unresolvable_requirements(
+            [*runtime, *outside],
+            draft["template_options"].get("python_version") or catalog.DEFAULT_PYTHON,
+        )
+        if reason:
+            unknown = re.match(r"(\S+) was not found in the package registry", reason)
+            close = did_you_mean(unknown.group(1)) if unknown else []
+            extra["did_you_mean"] = close
+            extra["unknown_package"] = unknown.group(1) if unknown else None
+            return _item(
+                "packages",
+                "error",
+                "packages.unresolvable_suggest" if close else "packages.unresolvable",
+                extra,
+                reason=reason,
+                suggestions=", ".join(close),
+                count=len(chosen) + len(outside),
+            )
         return _item(
             "packages",
             "warning",
@@ -319,17 +346,33 @@ def _allow_missing_license(raw: Any) -> tuple[Any, bool]:
     return raw, False
 
 
-def check_draft(raw_draft: Any, target_dir: str, env: Environment) -> dict[str, Any]:
-    """Return the review page data. Raises `RibError` if the draft itself is invalid."""
+def check_draft(
+    raw_draft: Any,
+    target_dir: str,
+    env: Environment,
+    continue_from: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Return the review page data. Raises `RibError` if the draft itself is invalid.
+
+    `continue_from` (`target_dir` and `fingerprint` of a failed run whose project folder
+    exists) lets the same folder be used again, as long as nothing that decides which
+    files exist was changed."""
     checked, license_missing = _allow_missing_license(raw_draft)
     draft = validate_draft(
         checked, catalog_ids=set(env.catalog), preset_ids=set(env.preset_ids)
     )
     names = derive_names(draft["project_name"])
     target = check_target(target_dir, env.project_root)
+    continuing = (
+        continue_from is not None
+        and target.state == "exists"
+        and target.path
+        == check_target(continue_from["target_dir"], env.project_root).path
+        and continue_from["fingerprint"] == render_fingerprint(draft)
+    )
 
     items = [
-        _target_item(target),
+        _target_item(target, continuing),
         _template_item(draft, env),
         *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),

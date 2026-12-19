@@ -1303,6 +1303,10 @@
       "package_name": "mein_tool",
       "repo_name": "mein-tool"
     },
+    "suggest_packages": {
+      "_mock": true,
+      "suggestions": ["lightgbm", "lightning-utilities", "lightning"]
+    },
     "check_target_free": {
       "_mock": true,
       "target_dir": "~/Developer/mein-tool",

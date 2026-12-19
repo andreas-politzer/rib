@@ -62,13 +62,16 @@ jobs:
         run: |
           ENGINE=app/src-tauri/engine/rib-engine
           if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
-          # Settings, the draft inbox (file lock) and the options (programs on this system).
+          # Settings, the draft inbox (file lock), the options (programs on this system) and the package name list.
           OUT=$(printf '%s\n' \
             '{"v":1,"id":1,"type":"get_settings"}' \
             '{"v":1,"id":2,"type":"list_inbox"}' \
-            '{"v":1,"id":3,"type":"get_options"}' | "$ENGINE" engine)
+            '{"v":1,"id":3,"type":"get_options"}' \
+            '{"v":1,"id":4,"type":"suggest_packages","prefix":"xgb"}' | "$ENGINE" engine)
           echo "$OUT" | cut -c1-300
-          test "$(echo "$OUT" | grep -c '"ok": true')" = "3"
+          test "$(echo "$OUT" | grep -c '"ok": true')" = "4"
+          # The package name list is a data file of the bundle: it must be inside.
+          echo "$OUT" | grep -q xgboost
 
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/dmg
@@ -127,13 +130,16 @@ jobs:
         run: |
           ENGINE=app/src-tauri/engine/rib-engine
           if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
-          # Settings, the draft inbox (file lock) and the options (programs on this system).
+          # Settings, the draft inbox (file lock), the options (programs on this system) and the package name list.
           OUT=$(printf '%s\n' \
             '{"v":1,"id":1,"type":"get_settings"}' \
             '{"v":1,"id":2,"type":"list_inbox"}' \
-            '{"v":1,"id":3,"type":"get_options"}' | "$ENGINE" engine)
+            '{"v":1,"id":3,"type":"get_options"}' \
+            '{"v":1,"id":4,"type":"suggest_packages","prefix":"xgb"}' | "$ENGINE" engine)
           echo "$OUT" | cut -c1-300
-          test "$(echo "$OUT" | grep -c '"ok": true')" = "3"
+          test "$(echo "$OUT" | grep -c '"ok": true')" = "4"
+          # The package name list is a data file of the bundle: it must be inside.
+          echo "$OUT" | grep -q xgboost
 
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/dmg
@@ -202,13 +208,16 @@ jobs:
         run: |
           ENGINE=app/src-tauri/engine/rib-engine
           if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
-          # Settings, the draft inbox (file lock) and the options (programs on this system).
+          # Settings, the draft inbox (file lock), the options (programs on this system) and the package name list.
           OUT=$(printf '%s\n' \
             '{"v":1,"id":1,"type":"get_settings"}' \
             '{"v":1,"id":2,"type":"list_inbox"}' \
-            '{"v":1,"id":3,"type":"get_options"}' | "$ENGINE" engine)
+            '{"v":1,"id":3,"type":"get_options"}' \
+            '{"v":1,"id":4,"type":"suggest_packages","prefix":"xgb"}' | "$ENGINE" engine)
           echo "$OUT" | cut -c1-300
-          test "$(echo "$OUT" | grep -c '"ok": true')" = "3"
+          test "$(echo "$OUT" | grep -c '"ok": true')" = "4"
+          # The package name list is a data file of the bundle: it must be inside.
+          echo "$OUT" | grep -q xgboost
 
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/*
@@ -276,13 +285,16 @@ jobs:
         run: |
           ENGINE=app/src-tauri/engine/rib-engine
           if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
-          # Settings, the draft inbox (file lock) and the options (programs on this system).
+          # Settings, the draft inbox (file lock), the options (programs on this system) and the package name list.
           OUT=$(printf '%s\n' \
             '{"v":1,"id":1,"type":"get_settings"}' \
             '{"v":1,"id":2,"type":"list_inbox"}' \
-            '{"v":1,"id":3,"type":"get_options"}' | "$ENGINE" engine)
+            '{"v":1,"id":3,"type":"get_options"}' \
+            '{"v":1,"id":4,"type":"suggest_packages","prefix":"xgb"}' | "$ENGINE" engine)
           echo "$OUT" | cut -c1-300
-          test "$(echo "$OUT" | grep -c '"ok": true')" = "3"
+          test "$(echo "$OUT" | grep -c '"ok": true')" = "4"
+          # The package name list is a data file of the bundle: it must be inside.
+          echo "$OUT" | grep -q xgboost
 
       - name: List result
         run: ls -la app/src-tauri/target/release/bundle/nsis

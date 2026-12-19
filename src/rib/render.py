@@ -7,6 +7,8 @@ docker) runs from the engine, never from the template.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
 import tempfile
 from collections.abc import Mapping
@@ -18,7 +20,7 @@ from copier import run_copy
 from rib.catalog import DEFAULT_PYTHON
 from rib.draft import addons_of
 from rib.errors import RibError
-from rib.names import Names
+from rib.names import Names, derive_names
 
 # The template lives next to the source tree. Packaging (Tauri sidecar) will
 # need another lookup; until then `Engine` takes the directory as a parameter.
@@ -61,6 +63,16 @@ def copier_answers(
     if year is not None:
         answers["year"] = str(year)
     return answers
+
+
+def render_fingerprint(draft: Mapping[str, Any]) -> str:
+    """Identify everything in a draft that decides which files are created. Two drafts
+    with the same fingerprint give the same project folder; the packages, GitHub,
+    Docker and the apps to open are not part of it."""
+    answers = copier_answers(draft, derive_names(draft["project_name"]))
+    parts = {"answers": answers, "folders": list(draft["folders"])}
+    blob = json.dumps(parts, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
 def render_template(

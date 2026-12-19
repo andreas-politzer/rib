@@ -49,6 +49,14 @@ function isSafeHttpsUrl(url: string | null): url is string {
   return Boolean(url && url.startsWith("https://"));
 }
 
+const REOPENABLE_STEPS = new Set([
+  "validate",
+  "create_project",
+  "install_packages",
+  "verify_project",
+  "init_git",
+]);
+
 export function ConsoleDrawer({
   lang,
   expanded,
@@ -409,8 +417,8 @@ export function ConsoleDrawer({
                   ) : (
                     <>
                       {result.can_resume &&
-                        (result.failed_step === "create_project" ||
-                          result.failed_step === "validate") &&
+                        result.failed_step &&
+                        REOPENABLE_STEPS.has(result.failed_step) &&
                         onReopenDraft && (
                           <button
                             type="button"
@@ -424,8 +432,7 @@ export function ConsoleDrawer({
                         <button
                           type="button"
                           className={
-                            (result.failed_step === "create_project" ||
-                              result.failed_step === "validate") &&
+                            REOPENABLE_STEPS.has(result.failed_step) &&
                             onReopenDraft
                               ? "btn-secondary btn-sm"
                               : "btn-primary btn-sm"

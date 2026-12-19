@@ -46,6 +46,16 @@ export function getMockOptions(): OptionsResponse {
   return appMocks.get_options as unknown as OptionsResponse;
 }
 
+export function suggestMockPackages(prefix: string): string[] {
+  if (prefix.trim().length < 3) return [];
+  const raw = (
+    appMocks as unknown as {
+      suggest_packages?: { suggestions?: string[] };
+    }
+  ).suggest_packages?.suggestions;
+  return Array.isArray(raw) ? raw.slice(0, 8) : [];
+}
+
 export function getMockSettings(): AppSettings {
   return appMocks.get_settings as unknown as AppSettings;
 }
@@ -739,6 +749,14 @@ export async function runMockGenerate(
   );
 }
 
+const MOCK_REOPENABLE_STEPS = new Set([
+  "validate",
+  "create_project",
+  "install_packages",
+  "verify_project",
+  "init_git",
+]);
+
 export function reopenMockDraft(
   draftId: string | null,
   currentDraft: Draft,
@@ -748,8 +766,8 @@ export function reopenMockDraft(
   if (
     !prevResult ||
     prevResult.ok ||
-    (prevResult.failed_step !== "validate" &&
-      prevResult.failed_step !== "create_project")
+    !prevResult.failed_step ||
+    !MOCK_REOPENABLE_STEPS.has(prevResult.failed_step)
   ) {
     throw {
       code: "resume_not_possible",

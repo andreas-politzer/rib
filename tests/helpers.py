@@ -16,6 +16,7 @@ class FakeEnv:
         self.identity = True
         self.gh = True
         self.docker = True
+        self.bad_requirements = set()
         self.apps = set(apps)
 
     def template_revision(self):
@@ -29,6 +30,12 @@ class FakeEnv:
 
     def gh_authenticated(self):
         return self.gh
+
+    def unresolvable_requirements(self, requirements, python_version):
+        for item in requirements:
+            if item in self.bad_requirements:
+                return f"{item} was not found in the package registry"
+        return None
 
     def docker_running(self):
         return self.docker

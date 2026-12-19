@@ -17,7 +17,10 @@ interface ReviewPanelProps {
   isLocked: boolean;
   isCompleted?: boolean;
   forceBlocked?: boolean;
+  reopenedAfterFolderCreated?: boolean;
   onRemoveFolder: (folder: string) => void;
+  onApplyPackageSuggestion?: (unknownPackage: string, chosenName: string) => void;
+  onOpenSettings?: () => void;
   onGenerate: () => void;
   onBackToReview: () => void;
 }
@@ -30,7 +33,10 @@ export function ReviewPanel({
   isLocked,
   isCompleted = false,
   forceBlocked = false,
+  reopenedAfterFolderCreated = false,
   onRemoveFolder,
+  onApplyPackageSuggestion,
+  onOpenSettings,
   onGenerate,
   onBackToReview,
 }: ReviewPanelProps) {
@@ -50,6 +56,38 @@ export function ReviewPanel({
         availableAddons
       )
     : review?.blocking_message ?? null;
+
+  function renderDidYouMeanChips(item: ReviewItem | undefined) {
+    if (
+      isLocked ||
+      !item ||
+      item.id !== "packages" ||
+      !item.unknown_package ||
+      !Array.isArray(item.did_you_mean) ||
+      item.did_you_mean.length === 0 ||
+      !onApplyPackageSuggestion
+    ) {
+      return null;
+    }
+    const unknownName = item.unknown_package;
+    return (
+      <div className="review-extra did-you-mean-row">
+        <span className="did-you-mean-label">
+          {getUiText("review.replaceWith", lang)}
+        </span>
+        {item.did_you_mean.map((suggestion) => (
+          <button
+            key={suggestion}
+            type="button"
+            className="did-you-mean-chip mono-inline"
+            onClick={() => onApplyPackageSuggestion(unknownName, suggestion)}
+          >
+            {suggestion}
+          </button>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <aside className="panel review-panel">
@@ -178,6 +216,8 @@ export function ReviewPanel({
                   </div>
                 )}
 
+                {renderDidYouMeanChips(item)}
+
                 {item.id === "folders" &&
                   item.folders &&
                   item.folders.length > 0 && (
@@ -199,6 +239,26 @@ export function ReviewPanel({
                       ))}
                     </div>
                   )}
+
+                {item.id === "apps" &&
+                  item.key === "apps.none" &&
+                  !isLocked && (
+                    <div className="review-extra">
+                      {onOpenSettings ? (
+                        <button
+                          type="button"
+                          className="link-btn review-apps-empty-hint"
+                          onClick={onOpenSettings}
+                        >
+                          {getUiText("review.appsEmptyHint", lang)}
+                        </button>
+                      ) : (
+                        <span className="review-apps-empty-hint">
+                          {getUiText("review.appsEmptyHint", lang)}
+                        </span>
+                      )}
+                    </div>
+                  )}
               </div>
             );
           })}
@@ -211,6 +271,14 @@ export function ReviewPanel({
           <div className="blocking-banner" role="alert">
             <strong>{getUiText("review.blockedPrefix", lang)}</strong>{" "}
             {blockingText}
+            {renderDidYouMeanChips(blockingItemObj)}
+            {reopenedAfterFolderCreated &&
+              blockingItemObj?.id === "target" &&
+              blockingItemObj?.key === "target.exists" && (
+                <div className="blocking-banner-hint">
+                  {getUiText("review.reopenedFolderExistsHint", lang)}
+                </div>
+              )}
           </div>
         )}
         {isLocked ? (

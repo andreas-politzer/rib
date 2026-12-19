@@ -148,3 +148,36 @@ def test_apps_on_windows_are_found_by_program(tmp_path):
     found["wt"] = "C:/wt.exe"
     assert env.resolve("warp") == "windows-terminal"
     assert env.app_available("editor") is False
+
+
+def _env_answering(tmp_path, stderr, code, calls):
+    def run(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, code, stdout="", stderr=stderr)
+
+    return SystemEnvironment(
+        tmp_path / "Developer",
+        {},
+        run=run,
+        application_dirs=[tmp_path / "Applications"],
+        os_name="macos",
+    )
+
+
+def test_unresolvable_requirements_report_only_clear_reasons(tmp_path):
+    cases = {
+        "error: No solution found\n  cause: Because kuchen was not found in the package registry and you require kuchen, we can conclude": "kuchen was not found in the package registry",
+        "  cause: Because only rich<=15.0.0 is available and you require rich>=999, we can conclude": "only rich<=15.0.0 is available and you require rich>=999",
+        "error: Failed to fetch: https://pypi.org/simple/rich/": None,
+        "error: Failed to build `pandas==0.13.1`": None,
+    }
+    for stderr, expected in cases.items():
+        calls = []
+        env = _env_answering(tmp_path, stderr, 1, calls)
+        assert env.unresolvable_requirements(["kuchen"], "3.12") == expected
+        argv, kwargs = calls[0]
+        assert argv[:3] == ["uv", "pip", "compile"] and "--no-build" in argv
+        assert kwargs["input"] == "kuchen" and kwargs["shell"] is False
+        assert kwargs["timeout"] == 30
+    env = _env_answering(tmp_path, "", 0, [])
+    assert env.unresolvable_requirements(["rich"], "3.12") is None

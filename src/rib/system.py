@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
+import tempfile
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,14 @@ from .tools import which as find_program
 
 DOCKER_BUNDLE = "Docker.app"
 COMMAND_TIMEOUT_SECONDS = 10
+RESOLVE_TIMEOUT_SECONDS = 30
+# The only answers of `uv` that mean "this cannot be installed". Anything else (no
+# network, a package that needs building, ...) is not reported: the real run shows it.
+_UNSATISFIABLE = (
+    re.compile(r"(\S+ was not found in the package registry)"),
+    re.compile(r"(only [^\s,]+ is available and you require [^\s,]+)"),
+    re.compile(r"(there is no version of [^\s,]+ and you require [^\s,]+)"),
+)
 EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -100,6 +110,49 @@ class SystemEnvironment:
         # but not started. The check only runs when the draft asks for an image push.
         result = self._command(["docker", "info", "--format", "{{.ServerVersion}}"])
         return result is not None and result.returncode == 0
+
+    def unresolvable_requirements(
+        self, requirements: list[str], python_version: str
+    ) -> str | None:
+        """Let `uv` work out the packages without installing or building anything.
+        Returns what `uv` gives as the reason if one of them cannot be had (a wrong name
+        or version), otherwise None. No network or an unclear answer is also None, so
+        this never blocks on a guess."""
+        env = dict(os.environ)
+        env["PATH"] = os.pathsep.join([*search_path_extras(), env.get("PATH", "")])
+        argv = [
+            "uv",
+            "pip",
+            "compile",
+            "--quiet",
+            "--no-header",
+            "--no-build",
+            "--python-version",
+            python_version,
+            "-",
+        ]
+        try:
+            with tempfile.TemporaryDirectory(prefix="rib-check-") as cwd:
+                done = self._run(
+                    argv,
+                    input="\n".join(requirements),
+                    capture_output=True,
+                    text=True,
+                    timeout=RESOLVE_TIMEOUT_SECONDS,
+                    check=False,
+                    shell=False,
+                    env=env,
+                    cwd=cwd,
+                )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if done.returncode == 0:
+            return None
+        for pattern in _UNSATISFIABLE:
+            found = pattern.search(done.stderr or "")
+            if found:
+                return found.group(1)
+        return None
 
     def resolve(self, app: str) -> str | None:
         """The terminal (`warp`) or editor that will open: the chosen one if it is

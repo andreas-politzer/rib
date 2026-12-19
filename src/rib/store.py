@@ -25,6 +25,14 @@ from .oslock import exclusive, process_alive
 OPEN = "open"
 RUNNING = "running"
 FAILED_RESUMABLE = "failed_resumable"
+# Failed steps after which the inputs can still be changed: all of them run locally.
+REOPENABLE_STEPS = (
+    "validate",
+    "create_project",
+    "install_packages",
+    "verify_project",
+    "init_git",
+)
 COMPLETED = "completed"
 DISCARDED = "discarded"
 EXPIRED = "expired"
@@ -250,6 +258,7 @@ class DraftStore:
             if record["status"] != OPEN:
                 raise self._locked_error(record)
             record["status"] = RUNNING
+            record["continue"] = None
             record["updated_at"] = _stamp(self._now())
             record["run"] = {
                 "target_dir": target_dir,
@@ -265,25 +274,48 @@ class DraftStore:
             self._write(record)
         return record
 
-    def reopen(self, draft_id: str) -> dict[str, Any]:
-        """failed_resumable -> open, only when the run stopped before the project folder
-        existed (step validate or create_project): nothing was created, so the inputs can
-        be changed and a new run started. Returns the draft like `get`."""
+    def reopen(
+        self, draft_id: str, *, rendered_fingerprint: str | None = None
+    ) -> dict[str, Any]:
+        """failed_resumable -> open, only when the run stopped before anything left the
+        machine (step validate up to init_git): GitHub and Docker were not touched, so
+        the inputs can be changed and a new run started. If the project folder was
+        already created it stays and blocks the same target; the user picks another
+        folder or removes it. Only after a failed package install, where nothing in the
+        folder depends on the packages, the same folder can be used again as long as
+        the files stay the same: then `rendered_fingerprint` is kept as `continue`.
+        Returns the draft like `get`."""
         with self._locked():
             record = self._read(draft_id)
             run = record.get("run")
             if not (
                 record["status"] == FAILED_RESUMABLE
                 and isinstance(run, dict)
-                and run.get("failed_step") in ("validate", "create_project")
-                and "create_project" not in run.get("done", [])
+                and run.get("failed_step") in REOPENABLE_STEPS
             ):
                 raise RibError("resume_not_possible", text("error.resume_not_possible"))
             record["status"] = OPEN
+            record["continue"] = (
+                {"target_dir": run["target_dir"], "fingerprint": rendered_fingerprint}
+                if rendered_fingerprint and run.get("failed_step") == "install_packages"
+                else None
+            )
             record["run"] = None
             record["updated_at"] = _stamp(self._now())
             self._write(record)
             return self._view(record)
+
+    def get_continuation(self, draft_id: str) -> dict[str, str] | None:
+        """The folder of a failed package install that may be used again, or None."""
+        with self._locked():
+            record = self._read(draft_id)
+        cont = record.get("continue")
+        if record["status"] == OPEN and isinstance(cont, dict):
+            return {
+                "target_dir": cont["target_dir"],
+                "fingerprint": cont["fingerprint"],
+            }
+        return None
 
     def correct_image_push(
         self,

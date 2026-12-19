@@ -41,7 +41,7 @@ export const uiStrings = {
     "header.completedNotice": "Project created. 'Edit as new project' keeps these settings for the next project, 'New project' starts empty.",
 
     "tab.project": "1. Project",
-    "tab.blocks": "2. Blocks & Packages",
+    "tab.blocks": "2. Packages & Options",
     "tab.publish": "3. GitHub & Apps",
 
     "sec1.basePython": "Base: Python project",
@@ -130,6 +130,9 @@ export const uiStrings = {
     "review.blockedPrefix": "Blocked:",
     "review.publicBadge": "PUBLIC",
     "review.removeFolder": "Remove",
+    "review.appsEmptyHint": "Nothing is set to open. Choose default apps in Settings.",
+    "review.replaceWith": "Replace with:",
+    "review.reopenedFolderExistsHint": "This folder was made by the failed run. You can keep using it if only packages, GitHub, Docker or the apps to open change. If you change anything else, choose another name or parent folder, or remove the folder yourself. Rib never deletes anything.",
 
     "run.consoleTitle": "LIVE ENGINE CONSOLE (READ-ONLY)",
     "run.expand": "Expand console",
@@ -264,7 +267,7 @@ export const uiStrings = {
     "header.completedNotice": "Projekt erzeugt. 'Als neues Projekt bearbeiten' behält diese Einstellungen für das nächste Projekt, 'Neues Projekt' beginnt leer.",
 
     "tab.project": "1. Projekt",
-    "tab.blocks": "2. Bausteine & Pakete",
+    "tab.blocks": "2. Pakete & Optionen",
     "tab.publish": "3. GitHub & Öffnen",
 
     "sec1.basePython": "Grundlage: Python-Projekt",
@@ -353,6 +356,9 @@ export const uiStrings = {
     "review.blockedPrefix": "Gesperrt:",
     "review.publicBadge": "ÖFFENTLICH",
     "review.removeFolder": "Entfernen",
+    "review.appsEmptyHint": "Es ist nichts zum Öffnen eingestellt. Lege Standard-Programme in den Einstellungen fest.",
+    "review.replaceWith": "Ersetzen durch:",
+    "review.reopenedFolderExistsHint": "Dieser Ordner stammt aus dem fehlgeschlagenen Lauf. Du kannst ihn weiterverwenden, wenn sich nur Pakete, GitHub, Docker oder die zu öffnenden Programme ändern. Änderst du etwas anderes, wähle einen anderen Namen oder Elternordner oder lösche den Ordner selbst. Rib löscht nie etwas.",
 
     "run.consoleTitle": "LIVE-AUSGABE DER ENGINE (NUR LESEN)",
     "run.expand": "Konsole öffnen",

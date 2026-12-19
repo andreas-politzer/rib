@@ -30,6 +30,9 @@ class FakeEnv:
     def gh_authenticated(self):
         return True
 
+    def unresolvable_requirements(self, requirements, python_version):
+        return None
+
     def docker_running(self):
         return True
 
@@ -320,3 +323,10 @@ def test_the_addons_in_the_catalog_match_the_draft_rules():
         assert tuple(addon["auto_packages"]) == draft.ADDON_AUTO_PACKAGES[addon["id"]]
         assert set(addon["auto_packages"]) <= set(catalog.catalog_kinds())
     assert set(draft.ADDON_AUTO_PACKAGES) == set(draft.ADDONS)
+
+
+def test_suggest_packages_answers_from_the_offline_list(engine):
+    reply = call(engine, "suggest_packages", prefix="xgb")
+    assert reply["ok"] is True and reply["suggestions"][0] == "xgboost"
+    assert call(engine, "suggest_packages", prefix="xg")["suggestions"] == []
+    assert call(engine, "suggest_packages", prefix=5)["code"] == "invalid_request"

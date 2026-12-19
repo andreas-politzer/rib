@@ -45,7 +45,14 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 ## Run from source
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js and a Rust toolchain (Tauri).
+Requirements: [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js and a Rust toolchain (Tauri). The engine creates real projects on macOS, Linux and Windows in a weekly test run. Running the app from source has only been tried on macOS; on Linux and Windows it should work but has not been tried by hand.
+
+On Linux, Tauri also needs system libraries. On Debian and Ubuntu:
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+  libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf
+```
 
 Clone this repository to `~/Developer/rib`. The app looks for the engine in exactly that folder (or in the folder named by the environment variable `RIB_REPO`).
 
@@ -57,7 +64,7 @@ npm install
 npm run tauri dev
 ```
 
-The first start compiles the Rust part and takes a few minutes. To build the downloadable app yourself, run `npm run build:app` in the `app` folder.
+The first start compiles the Rust part and takes a few minutes. `npm run build:app` in the `app` folder builds the downloadable app for **macOS only** (`.app` and `.dmg`). The Linux and Windows files are built by the GitHub workflow `build-app.yml`; to get them, run that workflow in your own fork.
 
 ## Use it without the app
 
@@ -74,7 +81,7 @@ Rib never connects to a model itself. Your chat program starts Rib's MCP server,
 
 **In the app:** click **Connect chat**, pick your program and confirm. Rib adds one entry named `rib` to that program's settings, leaves everything else alone and keeps a backup copy next to the file. Supported: Claude Desktop, Claude Code and Gemini CLI. Quit and reopen the program afterwards (Claude Code: start a new session).
 
-**Other programs:** open **Other programs** in the same dialog and copy the snippet into your program's MCP settings. By hand it looks like this, with the full path to `uv` (programs with a window often do not see your shell's `PATH`):
+**Other programs:** open **Other programs** in the same dialog and copy the snippet into your program's MCP settings. By hand it looks like this, with the full path to `uv` (programs with a window often do not see your shell's `PATH`). The `--directory` path points to a clone of this repository, so it only works if you cloned it (see Run from source). If you only downloaded the app, use the **Connect chat** button above: it fills in the right command for you.
 
 ```json
 {
@@ -105,6 +112,7 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 
 - **VS Code and VSCodium show a Welcome tab** in the window Rib opens. The first `Cmd+W` closes only that tab and the second closes the window, which can look like two windows. It is one window. To get rid of the tab, untick "Show welcome page on startup" on the Welcome page.
 - Rib opens your apps in a fixed order: file manager, editor, terminal last, so the terminal ends up in front. On a single screen the windows lie on top of each other; the system decides where they go.
+- **Package name hints** ("did you mean ...?" and the suggestions while you type) come from an offline list of the 8,000 most downloaded PyPI projects, a snapshot of December 2026 taken from [top-pypi-packages](https://hugovk.github.io/top-pypi-packages/). Nothing is looked up online for them. Whether your extra packages can really be installed is checked with `uv` before anything is created.
 - **Terminal and editor are settings** (default `auto`: the first one that is installed). On a Mac that is Warp, then iTerm2, then Apple's Terminal; for the editor VSCodium, then VS Code, then Cursor. You can pick one in the settings. A program you picked but have not installed is not replaced; you get a warning.
 
 ## Safety rules
@@ -118,7 +126,7 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 
 - Done: engine with resumable steps, MCP server, Tauri app with review page and live console, presets, extra packages, German and English interface.
 - Done: a downloadable app for Apple Silicon Macs with the engine built in; Docker build and push to ghcr.io and Docker Hub.
-- Done: builds for Intel Macs and Linux, made on GitHub (Actions) together with the Apple Silicon build.
+- Done: builds for Intel Macs, Linux and Windows, made on GitHub (Actions) together with the Apple Silicon build.
 - Done: add-ons on top of a plain Python project (MCP server, API service).
 - Next: a project overview, React and TypeScript projects, a few tested combinations (for example API plus React), signed releases.
 

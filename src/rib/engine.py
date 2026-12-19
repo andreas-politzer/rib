@@ -14,14 +14,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import catalog, osenv
+from . import catalog, osenv, suggest
 from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
 from .errors import RibError
 from .messages import text
 from .names import derive_names
 from .recipes import RecipeBook
-from .render import DEFAULT_TEMPLATE_DIR
+from .render import DEFAULT_TEMPLATE_DIR, render_fingerprint
 from .runner import Runner
 from .settings import (
     default_drafts_dir,
@@ -30,6 +30,7 @@ from .settings import (
     load_settings,
     save_settings,
 )
+from .state import load_last_parent, save_last_parent
 from .store import DraftStore
 from .system import SystemEnvironment, template_revision
 from .tools import SubprocessTools, Tools
@@ -89,6 +90,7 @@ class Engine:
         clients: ClientBook | None = None,
     ) -> None:
         self.settings_path = settings_path or default_settings_path()
+        self.state_path = self.settings_path.with_name("state.yaml")
         self.recipes = recipes or RecipeBook(default_recipes_dir())
         self.store = store or DraftStore(
             default_drafts_dir(),
@@ -110,6 +112,7 @@ class Engine:
             "derive_names": self._derive_names,
             "check_target": self._check_target,
             "check_draft": self._check_draft,
+            "suggest_packages": self._suggest_packages,
             "list_recipes": self._list_recipes,
             "save_recipe": self._save_recipe,
             "rename_recipe": self._rename_recipe,
@@ -214,7 +217,9 @@ class Engine:
         settings = self._settings()
         env = self.env_factory(settings)
         options = catalog.options_for_app(
-            settings, env.template_revision(), self.recipes.presets()
+            {**settings, "project_root": self._start_folder(settings)},
+            env.template_revision(),
+            self.recipes.presets(),
         )
         os_name = getattr(env, "os_name", None) or osenv.detect()
         terminal = env.resolve("warp")
@@ -223,6 +228,24 @@ class Engine:
             "platform": os_name,
             "app_labels": osenv.app_labels(os_name, terminal, env.resolve("editor")),
         }
+
+    def _start_folder(self, settings: dict[str, Any]) -> str:
+        """The folder offered for the next project: the one used last, if it still
+        exists and lies inside the project root, otherwise the project root."""
+        root = Path(settings["project_root"]).expanduser()
+        remembered = load_last_parent(self.state_path)
+        if remembered:
+            parent = Path(remembered).expanduser()
+            try:
+                inside = parent.is_dir() and (
+                    parent.resolve() == root.resolve()
+                    or parent.resolve().is_relative_to(root.resolve())
+                )
+            except OSError:
+                inside = False
+            if inside:
+                return display_path(parent.resolve())
+        return settings["project_root"]
 
     def _get_settings(self, message: dict[str, Any]) -> dict[str, Any]:
         return self._settings()
@@ -242,7 +265,11 @@ class Engine:
         return self.store.get(self._field(message, "draft_id", str))
 
     def _reopen_draft(self, message: dict[str, Any]) -> dict[str, Any]:
-        return self.store.reopen(self._field(message, "draft_id", str))
+        draft_id = self._field(message, "draft_id", str)
+        draft = self.store.get(draft_id)["draft"]
+        return self.store.reopen(
+            draft_id, rendered_fingerprint=render_fingerprint(draft)
+        )
 
     def _update_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         if "draft_id" not in message:  # a new draft made in the app
@@ -323,7 +350,12 @@ class Engine:
     def _generate(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
         draft_id = self._field(message, "draft_id", str)
         target_dir = self._field(message, "target_dir", str)
-        return runner.generate(draft_id, target_dir)
+        result = runner.generate(draft_id, target_dir)
+        if result.get("ok"):
+            save_last_parent(
+                self.state_path, Path(target_dir).expanduser().resolve().parent
+            )
+        return result
 
     def _resume(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
         hub_user = message.get("docker_hub_user")
@@ -342,10 +374,23 @@ class Engine:
             docker_push=targets,
         )
 
+    def _suggest_packages(self, message: dict[str, Any]) -> dict[str, Any]:
+        prefix = self._field(message, "prefix", str)
+        if len(prefix) > 100:
+            raise _invalid("prefix is too long", field="prefix")
+        return {"suggestions": suggest.complete(prefix)}
+
     def _check_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         target_dir = self._field(message, "target_dir", str)
         env = self.env_factory(self._settings())
-        return check_draft(message.get("draft"), target_dir, env)
+        continue_from = None
+        draft_id = message.get("draft_id")
+        if isinstance(draft_id, str):
+            try:
+                continue_from = self.store.get_continuation(draft_id)
+            except RibError:
+                continue_from = None
+        return check_draft(message.get("draft"), target_dir, env, continue_from)
 
 
 def _read_line(stream: TextIO) -> str | None:

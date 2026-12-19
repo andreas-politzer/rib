@@ -164,6 +164,8 @@ export interface ReviewItem {
   dev?: string[];
   extra?: string[];
   inactive_suggestions?: string[];
+  did_you_mean?: string[];
+  unknown_package?: string | null;
   folders?: string[];
 }
 

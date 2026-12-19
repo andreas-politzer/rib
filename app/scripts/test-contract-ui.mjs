@@ -127,6 +127,9 @@ assert.ok(revConflict.error.current_draft?.project_name);
 // 6. docker_image keys, packages.count_extra, & recipe/client error keys exist in en and de
 for (const key of [
   "packages.count_extra",
+  "packages.unresolvable",
+  "packages.unresolvable_suggest",
+  "target.continue",
   "target.free_new_parent",
   "target.parent_is_file",
   "target.name_too_long",
@@ -317,6 +320,9 @@ for (const key of [
   "sec1.useAsProjectRoot",
   "header.scenario.target_parent_is_file",
   "header.scenario.target_name_too_long",
+  "review.appsEmptyHint",
+  "review.replaceWith",
+  "review.reopenedFolderExistsHint",
 ]) {
   const occurrences = uiStringsSrc.split(`"${key}"`).length - 1;
   assert.equal(
@@ -508,6 +514,58 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     mocks.app.get_options.defaults.addons,
     [],
     "Fresh state default addons must be empty (no add-on ticked)"
+  );
+}
+
+// 12. suggest_packages mock & did-you-mean package spec replacement
+{
+  assert.ok(
+    Array.isArray(mocks.app.suggest_packages?.suggestions) &&
+      mocks.app.suggest_packages.suggestions.length > 0,
+    "mocks.app.suggest_packages.suggestions must be a non-empty array"
+  );
+  const splitSpec = (raw) => {
+    const trimmed = raw.trim();
+    const idx = trimmed.search(/[[\]<>=!~]/);
+    return idx < 0
+      ? { name: trimmed, suffix: "" }
+      : { name: trimmed.slice(0, idx).trim(), suffix: trimmed.slice(idx) };
+  };
+  const normName = (n) => n.trim().toLowerCase().replace(/[-_.]+/g, "-");
+  const applyDym = (list, unknown, chosen) => {
+    const uNorm = normName(unknown);
+    const cNorm = normName(chosen);
+    const hasChosen = list.some((s) => normName(splitSpec(s).name) === cNorm);
+    const out = [];
+    for (const s of list) {
+      const { name, suffix } = splitSpec(s);
+      if (normName(name) === uNorm) {
+        if (!hasChosen) out.push(`${chosen}${suffix}`);
+        continue;
+      }
+      out.push(s);
+    }
+    return out;
+  };
+  assert.deepEqual(
+    applyDym(["lightgbn>=4", "rich"], "lightgbn", "lightgbm"),
+    ["lightgbm>=4", "rich"],
+    "Did-you-mean replacement must keep version suffix"
+  );
+  assert.deepEqual(
+    applyDym(["Light_GBN>=4", "rich"], "light-gbn", "lightgbm"),
+    ["lightgbm>=4", "rich"],
+    "Did-you-mean replacement must normalize PyPI separators (Light_GBN vs light-gbn) and keep version suffix"
+  );
+  assert.deepEqual(
+    applyDym(["my.pkg[extra]>=1.0"], "my-pkg", "my-other"),
+    ["my-other[extra]>=1.0"],
+    "Did-you-mean replacement must normalize dots (my.pkg vs my-pkg) and keep extras/version suffix"
+  );
+  assert.deepEqual(
+    applyDym(["Light_GBN>=4", "light_gbm"], "light-gbn", "light-gbm"),
+    ["light_gbm"],
+    "Did-you-mean replacement must remove wrong entry if normalized chosen name already exists"
   );
 }
 

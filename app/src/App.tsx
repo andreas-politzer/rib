@@ -12,7 +12,11 @@ import {
   getAutoPackageOwners,
   mergeCatalogPackages,
 } from "./engine/addonPackages";
-import { loadLastParentDir, saveLastParentDir } from "./engine/parentDirStorage";
+import {
+  applyDidYouMeanToExtraPackages,
+  replacePackageNameInSpec,
+  splitPackageSpec,
+} from "./engine/packageSpec";
 import {
   RecipesModal,
   SaveRecipeModal,
@@ -38,6 +42,7 @@ import {
   runMockGenerate,
   runMockResume,
   saveMockRecipe,
+  suggestMockPackages,
   updateMockDraft,
 } from "./engine/mockBridge";
 import {
@@ -121,6 +126,7 @@ export function App() {
     liveTauri ? [] : getMockInbox()
   );
   const [inboxOpen, setInboxOpen] = useState(false);
+  const inboxWrapperRef = useRef<HTMLDivElement | null>(null);
 
   const initialLoaded = useMemo(
     () => (liveTauri ? null : getMockDraft("mock-Zk3p9QxT_u1")),
@@ -143,6 +149,10 @@ export function App() {
 
   const [extraPkgInput, setExtraPkgInput] = useState("");
   const [extraPkgError, setExtraPkgError] = useState<string | null>(null);
+  const [pkgSuggestions, setPkgSuggestions] = useState<string[]>([]);
+  const [pkgSuggestOpen, setPkgSuggestOpen] = useState(false);
+  const [pkgSuggestIndex, setPkgSuggestIndex] = useState(-1);
+  const pkgSuggestSeqRef = useRef(0);
   const [userPickedPackages, setUserPickedPackages] = useState<string[]>(() =>
     deriveUserPickedPackages(
       draft.catalog_packages,
@@ -155,8 +165,9 @@ export function App() {
     Partial<Record<"docker_build" | "docker_push" | "docker_hub_user", string>>
   >({});
   const [parentDir, setParentDir] = useState<string>(
-    () => loadLastParentDir() || options.defaults.target_parent
+    () => options.defaults.target_parent
   );
+  const [parentDirEdited, setParentDirEdited] = useState(false);
   const [folderInput, setFolderInput] = useState("");
   const [readmeOpen, setReadmeOpen] = useState(
     Boolean(initialLoaded?.changed_fields.includes("readme_intro"))
@@ -207,6 +218,8 @@ export function App() {
   const [runResult, setRunResult] = useState<RunResult | null>(null);
   const [resumeHubUser, setResumeHubUser] = useState("");
   const [resumeHubError, setResumeHubError] = useState<string | null>(null);
+  const [reopenedAfterFolderCreated, setReopenedAfterFolderCreated] =
+    useState(false);
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
@@ -422,13 +435,8 @@ export function App() {
       setOptions(optRes);
       setSettings(setRes);
       setLang(setRes.language);
-      setParentDir(
-        (prev) =>
-          loadLastParentDir() ||
-          prev ||
-          optRes.defaults.target_parent ||
-          setRes.project_root
-      );
+      setParentDir(optRes.defaults.target_parent || setRes.project_root);
+      setParentDirEdited(false);
       if (Array.isArray(inboxRes.drafts)) setInbox(inboxRes.drafts);
       if (Array.isArray(recRes.recipes)) {
         const merged = recRes.recipes.map((r) => {
@@ -594,7 +602,7 @@ export function App() {
       default_apps: settings.default_apps.filter((a) => a !== "docker"),
     };
     setSettings(nextSettings);
-    saveLastParentDir(chosenRoot);
+    setParentDirEdited(false);
     if (liveTauri) {
       try {
         await sendEngineRequest("save_settings", { ...nextSettings });
@@ -628,10 +636,10 @@ export function App() {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       checkDraftInFlightRef.current = true;
-      sendEngineRequest<ReviewResponse>("check_draft", {
-        draft,
-        target_dir: targetDir,
-      })
+      const payload = activeDraftId
+        ? { draft, target_dir: targetDir, draft_id: activeDraftId }
+        : { draft, target_dir: targetDir };
+      sendEngineRequest<ReviewResponse>("check_draft", payload)
         .then((res) => {
           if (cancelled) return;
           if (res && Array.isArray(res.items)) {
@@ -662,6 +670,7 @@ export function App() {
     isDraftLocked,
     draft,
     targetDir,
+    activeDraftId,
     reviewRefreshNonce,
     lang,
     applyDockerFieldError,
@@ -674,6 +683,43 @@ export function App() {
     recipesModalOpen ||
     connectModalOpen ||
     saveRecipeModalOpen;
+
+  // Close Inbox popover on outside click, Escape, modal open, or tab switch
+  useEffect(() => {
+    if (!inboxOpen) return;
+    const onPointerDown = (ev: PointerEvent) => {
+      const target = ev.target as Node | null;
+      if (
+        target &&
+        inboxWrapperRef.current &&
+        inboxWrapperRef.current.contains(target)
+      ) {
+        return;
+      }
+      setInboxOpen(false);
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setInboxOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [inboxOpen]);
+
+  useEffect(() => {
+    if (anyModalOpen) {
+      setInboxOpen(false);
+    }
+  }, [anyModalOpen]);
+
+  useEffect(() => {
+    setInboxOpen(false);
+  }, [activeTab]);
   const dockerNotRunningBlocked =
     !isDraftLocked && !anyModalOpen && isBlockedByDockerNotRunning(review);
 
@@ -693,10 +739,10 @@ export function App() {
         return;
       }
       checkDraftInFlightRef.current = true;
-      sendEngineRequest<ReviewResponse>("check_draft", {
-        draft,
-        target_dir: targetDir,
-      })
+      const payload = activeDraftId
+        ? { draft, target_dir: targetDir, draft_id: activeDraftId }
+        : { draft, target_dir: targetDir };
+      sendEngineRequest<ReviewResponse>("check_draft", payload)
         .then((res) => {
           if (cancelled) return;
           if (res && Array.isArray(res.items)) {
@@ -739,7 +785,54 @@ export function App() {
       window.removeEventListener("focus", onFocus);
       cleanupTauriFocus();
     };
-  }, [liveTauri, engineStopped, dockerNotRunningBlocked, draft, targetDir]);
+  }, [
+    liveTauri,
+    engineStopped,
+    dockerNotRunningBlocked,
+    draft,
+    targetDir,
+    activeDraftId,
+  ]);
+
+  // Debounced offline autocomplete for the "add package" input (tab 2)
+  useEffect(() => {
+    const { name } = splitPackageSpec(extraPkgInput);
+    if (isDraftLocked || name.length < 3) {
+      pkgSuggestSeqRef.current += 1;
+      setPkgSuggestions([]);
+      setPkgSuggestIndex(-1);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const reqSeq = ++pkgSuggestSeqRef.current;
+      if (!liveTauri) {
+        setPkgSuggestions(suggestMockPackages(name));
+        setPkgSuggestIndex(-1);
+        return;
+      }
+      if (engineStopped) {
+        setPkgSuggestions([]);
+        setPkgSuggestIndex(-1);
+        return;
+      }
+      sendEngineRequest<{ suggestions?: string[] }>("suggest_packages", {
+        prefix: name,
+      })
+        .then((res) => {
+          if (reqSeq !== pkgSuggestSeqRef.current) return;
+          setPkgSuggestions(
+            Array.isArray(res?.suggestions) ? res.suggestions.slice(0, 8) : []
+          );
+          setPkgSuggestIndex(-1);
+        })
+        .catch(() => {
+          if (reqSeq !== pkgSuggestSeqRef.current) return;
+          setPkgSuggestions([]);
+          setPkgSuggestIndex(-1);
+        });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [extraPkgInput, liveTauri, engineStopped, isDraftLocked]);
 
   const groupedPackages = useMemo(() => {
     const query = pkgSearch.trim().toLowerCase();
@@ -802,6 +895,12 @@ export function App() {
         : getMockDraft(draftId);
 
       // Clear any previous completed/paused run state before loading the new draft
+      const failedStep = runResult?.failed_step ?? null;
+      const folderAlreadyCreated =
+        failedStep === "install_packages" ||
+        failedStep === "verify_project" ||
+        failedStep === "init_git";
+      setReopenedAfterFolderCreated(folderAlreadyCreated);
       setRunResult(null);
       setResumeHubUser("");
       setResumeHubError(null);
@@ -811,6 +910,7 @@ export function App() {
       setConsoleExpanded(false);
       setStartError(null);
       setConflictNotice(null);
+      setReopenedAfterFolderCreated(false);
 
       const defaultPy = options.defaults.python_version;
       const loadedPy = loaded.draft.template_options?.python_version;
@@ -888,6 +988,8 @@ export function App() {
     setActiveRevision(0);
     setChangedFields([]);
     setDraft(createEmptyDraft(options, settings));
+    setParentDir(options.defaults.target_parent || settings.project_root);
+    setParentDirEdited(false);
     setExtraPkgInput("");
     setExtraPkgError(null);
     setUserPickedPackages([]);
@@ -899,6 +1001,7 @@ export function App() {
     setRunResult(null);
     setResumeHubUser("");
     setResumeHubError(null);
+    setReopenedAfterFolderCreated(false);
     setSavedPresetName(null);
     setSteps([]);
     setConsoleLines([]);
@@ -1100,6 +1203,32 @@ export function App() {
       extra_packages: [...prev.extra_packages, clean],
     }));
     setExtraPkgInput("");
+    setPkgSuggestions([]);
+    setPkgSuggestOpen(false);
+    setPkgSuggestIndex(-1);
+  }
+
+  function applyPackageSuggestion(chosenName: string) {
+    setExtraPkgInput((prev) => replacePackageNameInSpec(prev, chosenName));
+    setExtraPkgError(null);
+    setPkgSuggestions([]);
+    setPkgSuggestOpen(false);
+    setPkgSuggestIndex(-1);
+  }
+
+  function handleApplyPackageSuggestion(
+    unknownPackage: string,
+    chosenName: string
+  ) {
+    if (isDraftLocked) return;
+    setDraft((prev) => ({
+      ...prev,
+      extra_packages: applyDidYouMeanToExtraPackages(
+        prev.extra_packages,
+        unknownPackage,
+        chosenName
+      ),
+    }));
   }
 
   function handleRemoveExtraPackage(pkgSpec: string) {
@@ -1214,10 +1343,27 @@ export function App() {
     }
   }
 
+  const refreshOptionsAfterRun = useCallback(async () => {
+    if (!liveTauri || engineStopped) return;
+    try {
+      const freshOpts = await sendEngineRequest<OptionsResponse>("get_options");
+      if (freshOpts && Array.isArray(freshOpts.catalog)) {
+        setOptions(freshOpts);
+        if (freshOpts.defaults?.target_parent) {
+          setParentDir(freshOpts.defaults.target_parent);
+          setParentDirEdited(false);
+        }
+      }
+    } catch {
+      // Keep current options if refresh fails
+    }
+  }, [liveTauri, engineStopped]);
+
   async function handleGenerate() {
     if (isDraftLocked) return;
     setStartError(null);
     setSavedPresetName(null);
+    setReopenedAfterFolderCreated(false);
     setConsoleExpanded(true);
     setIsRunning(true);
     setSteps([]);
@@ -1265,6 +1411,9 @@ export function App() {
         setRunResult(res);
         setResumeHubUser(draft.docker_hub_user);
         setResumeHubError(null);
+        if (res.ok) {
+          void refreshOptionsAfterRun();
+        }
       } catch (err) {
         const bErr = err as BridgeError;
         applyDockerFieldError(bErr);
@@ -1358,6 +1507,9 @@ export function App() {
         }
         setRunResult(res);
         setResumeHubError(null);
+        if (res.ok) {
+          void refreshOptionsAfterRun();
+        }
       } catch (err) {
         const bErr = err as BridgeError;
         const hubErr = hasHubOverride ? extractDockerHubResumeError(bErr) : null;
@@ -1467,6 +1619,12 @@ export function App() {
             : [],
         })
       );
+      const failedStep = runResult?.failed_step ?? null;
+      const folderAlreadyCreated =
+        failedStep === "install_packages" ||
+        failedStep === "verify_project" ||
+        failedStep === "init_git";
+      setReopenedAfterFolderCreated(folderAlreadyCreated);
       setRunResult(null);
       setResumeHubUser("");
       setResumeHubError(null);
@@ -1500,6 +1658,7 @@ export function App() {
     };
     setSettings(cleaned);
     setLang(cleaned.language);
+    let nextDefaultParent = cleaned.project_root;
     if (liveTauri) {
       try {
         await sendEngineRequest("save_settings", { ...cleaned });
@@ -1507,17 +1666,79 @@ export function App() {
           await sendEngineRequest<OptionsResponse>("get_options");
         if (freshOpts && Array.isArray(freshOpts.catalog)) {
           setOptions(freshOpts);
+          if (freshOpts.defaults?.target_parent) {
+            nextDefaultParent = freshOpts.defaults.target_parent;
+          }
         }
       } catch (err) {
         showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+        return;
       }
+    }
+    const newRoot = cleaned.project_root.replace(/\/+$/, "");
+    const curParent = parentDir.trim().replace(/\/+$/, "");
+    const curInsideNewRoot =
+      Boolean(curParent) &&
+      !curParent.includes("..") &&
+      (curParent === newRoot || curParent.startsWith(`${newRoot}/`));
+    if (!parentDirEdited || !curInsideNewRoot) {
+      setParentDir(nextDefaultParent);
+      setParentDirEdited(false);
     }
   }
 
-  function handleSaveNewRecipe(
+  async function handleSaveNewRecipe(
     name: string,
     description: string
-  ): { ok: true } | { ok: false; code: string; fallbackMessage: string } {
+  ): Promise<
+    { ok: true } | { ok: false; code: string; fallbackMessage: string }
+  > {
+    if (liveTauri) {
+      if (!activeDraftId) {
+        return {
+          ok: false,
+          code: "draft_not_found",
+          fallbackMessage: tError("draft_not_found", lang),
+        };
+      }
+      try {
+        const saved = await sendEngineRequest<{
+          recipe_id: string;
+          revision: string;
+        }>("save_recipe", {
+          name,
+          description,
+          draft_id: activeDraftId,
+        });
+        const nextRecipe: Preset = {
+          id: saved.recipe_id,
+          name,
+          description,
+          revision: saved.revision || options.template_revision,
+          built_in: false,
+          settings: {
+            template_options: structuredClone(draft.template_options),
+            catalog_packages: [...draft.catalog_packages],
+            folders: [...draft.folders],
+          },
+        };
+        setRecipes((prev) => [...prev, nextRecipe]);
+        setSavedPresetName(name);
+        showToast(
+          getUiText("modal.recipeSaved", lang, { id: saved.recipe_id }),
+          4000
+        );
+        return { ok: true };
+      } catch (err) {
+        const bErr = err as BridgeError;
+        return {
+          ok: false,
+          code: bErr.code || "internal_error",
+          fallbackMessage: translateBridgeOrEngineError(bErr, lang),
+        };
+      }
+    }
+
     const res = saveMockRecipe(recipes, name, options.template_revision);
     if (!res.ok) {
       return {
@@ -1525,15 +1746,6 @@ export function App() {
         code: res.error.code,
         fallbackMessage: res.error.message,
       };
-    }
-    if (liveTauri && activeDraftId) {
-      void sendEngineRequest("save_recipe", {
-        name,
-        description,
-        draft_id: activeDraftId,
-      }).catch((err) => {
-        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
-      });
     }
     const nextRecipe: Preset = {
       id: res.recipe_id,
@@ -1641,11 +1853,12 @@ export function App() {
               </span>
             )}
 
-            <div className="inbox-wrapper">
+            <div className="inbox-wrapper" ref={inboxWrapperRef}>
               <button
                 type="button"
                 className="btn-header"
                 disabled={isRunning}
+                aria-expanded={inboxOpen}
                 title={getUiText("header.inboxTooltip", lang)}
                 onClick={() => setInboxOpen((v) => !v)}
               >
@@ -1661,7 +1874,20 @@ export function App() {
               </button>
 
               {inboxOpen && (
-                <div className="inbox-popover">
+                <div className="inbox-popover" role="dialog">
+                  <div className="inbox-popover-head">
+                    <span className="inbox-popover-title">
+                      {getUiText("header.inbox", lang)}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm inbox-close-btn"
+                      aria-label={getUiText("modal.close", lang)}
+                      onClick={() => setInboxOpen(false)}
+                    >
+                      ×
+                    </button>
+                  </div>
                   {inbox.length === 0 ? (
                     <div className="inbox-empty">
                       {getUiText("header.inboxEmpty", lang)}
@@ -2140,9 +2366,8 @@ export function App() {
                       spellCheck={false}
                       value={parentDir}
                       onChange={(e) => {
-                        const val = e.target.value;
-                        setParentDir(val);
-                        saveLastParentDir(val);
+                        setParentDir(e.target.value);
+                        setParentDirEdited(true);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -2165,7 +2390,7 @@ export function App() {
                         const chosen = await pickFolderNative(parentDir);
                         if (chosen) {
                           setParentDir(chosen);
-                          saveLastParentDir(chosen);
+                          setParentDirEdited(true);
                           const nextTarget = `${chosen.replace(/\/+$/, "")}/${derived.folder_name}`;
                           void runCheckTarget(nextTarget, settings.project_root);
                         }
@@ -2201,7 +2426,7 @@ export function App() {
                           className="btn-ghost btn-sm"
                           onClick={() => {
                             setParentDir(settings.project_root);
-                            saveLastParentDir(settings.project_root);
+                            setParentDirEdited(false);
                             setReviewRefreshNonce((n) => n + 1);
                           }}
                         >
@@ -2589,35 +2814,103 @@ export function App() {
                   <span className="field-label">
                     {getUiText("sec3.addExtraLabel", lang)}
                   </span>
-                  <div className="folder-input-row">
-                    <input
-                      type="text"
-                      className={`input mono-inline ${
-                        extraPkgError ? "is-input-error" : ""
-                      }`}
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={extraPkgInput}
-                      placeholder={getUiText("sec3.addExtraPlaceholder", lang)}
-                      onChange={(e) => {
-                        setExtraPkgInput(e.target.value);
-                        if (extraPkgError) setExtraPkgError(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddExtraPackage();
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn-secondary choose-folder-btn"
-                      onClick={handleAddExtraPackage}
-                    >
-                      {getUiText("sec3.addExtraBtn", lang)}
-                    </button>
+                  <div className="extra-pkg-input-wrap">
+                    <div className="folder-input-row">
+                      <input
+                        type="text"
+                        className={`input mono-inline ${
+                          extraPkgError ? "is-input-error" : ""
+                        }`}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={extraPkgInput}
+                        placeholder={getUiText("sec3.addExtraPlaceholder", lang)}
+                        onFocus={() => setPkgSuggestOpen(true)}
+                        onBlur={() => {
+                          setPkgSuggestOpen(false);
+                          setPkgSuggestIndex(-1);
+                        }}
+                        onChange={(e) => {
+                          setExtraPkgInput(e.target.value);
+                          setPkgSuggestOpen(true);
+                          if (extraPkgError) setExtraPkgError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          const listVisible =
+                            pkgSuggestOpen &&
+                            extraPkgInput.trim().length > 0 &&
+                            pkgSuggestions.length > 0;
+                          if (listVisible && e.key === "ArrowDown") {
+                            e.preventDefault();
+                            setPkgSuggestIndex((i) =>
+                              i + 1 < pkgSuggestions.length ? i + 1 : 0
+                            );
+                            return;
+                          }
+                          if (listVisible && e.key === "ArrowUp") {
+                            e.preventDefault();
+                            setPkgSuggestIndex((i) =>
+                              i > 0 ? i - 1 : pkgSuggestions.length - 1
+                            );
+                            return;
+                          }
+                          if (listVisible && e.key === "Escape") {
+                            e.preventDefault();
+                            setPkgSuggestOpen(false);
+                            setPkgSuggestIndex(-1);
+                            return;
+                          }
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (
+                              listVisible &&
+                              pkgSuggestIndex >= 0 &&
+                              pkgSuggestions[pkgSuggestIndex]
+                            ) {
+                              applyPackageSuggestion(
+                                pkgSuggestions[pkgSuggestIndex]
+                              );
+                            } else {
+                              handleAddExtraPackage();
+                            }
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn-secondary choose-folder-btn"
+                        onClick={handleAddExtraPackage}
+                      >
+                        {getUiText("sec3.addExtraBtn", lang)}
+                      </button>
+                    </div>
+                    {pkgSuggestOpen &&
+                      extraPkgInput.trim().length > 0 &&
+                      pkgSuggestions.length > 0 && (
+                        <ul className="pkg-suggest-list" role="listbox">
+                          {pkgSuggestions.map((name, idx) => (
+                            <li
+                              key={name}
+                              role="option"
+                              aria-selected={idx === pkgSuggestIndex}
+                            >
+                              <button
+                                type="button"
+                                className={`pkg-suggest-item mono-inline ${
+                                  idx === pkgSuggestIndex ? "is-active" : ""
+                                }`}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  applyPackageSuggestion(name);
+                                }}
+                              >
+                                {name}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                   </div>
                   {extraPkgError && (
                     <div className="outside-root-error" role="alert">
@@ -3015,7 +3308,10 @@ export function App() {
           isLocked={isDraftLocked}
           isCompleted={runResult?.ok === true}
           forceBlocked={Boolean(blockedTargetReason) || isTargetOutsideRoot}
+          reopenedAfterFolderCreated={reopenedAfterFolderCreated}
           onRemoveFolder={handleRemoveFolder}
+          onApplyPackageSuggestion={handleApplyPackageSuggestion}
+          onOpenSettings={() => setSettingsModalOpen(true)}
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
         />
