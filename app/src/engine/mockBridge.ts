@@ -1,5 +1,11 @@
 import mockResponses from "../data/mock_responses.json";
 import { collectAutoPackages } from "./addonPackages";
+import {
+  getDefaultFrontendFramework,
+  hasFrontendEcosystem,
+  hasPythonEcosystem,
+  normalizeEcosystems,
+} from "./ecosystems";
 import type {
   AppSettings,
   ChatClientInfo,
@@ -82,16 +88,29 @@ export function normalizeDockerPush(raw: unknown): DockerPushTarget[] {
 }
 
 export function normalizeDraftDockerFields(rawDraft: Draft): Draft {
-  const push = normalizeDockerPush(
-    (rawDraft as unknown as { docker_push?: unknown }).docker_push
+  const rawRecord = { ...rawDraft } as Record<string, unknown>;
+  const ecosystems = normalizeEcosystems(
+    rawRecord.ecosystems,
+    rawRecord.ecosystem
   );
-  const buildRaw = Boolean(
-    (rawDraft as unknown as { docker_build?: unknown }).docker_build
-  );
-  const hubRaw = (rawDraft as unknown as { docker_hub_user?: unknown })
-    .docker_hub_user;
+  delete rawRecord.ecosystem;
+
+  const push = normalizeDockerPush(rawRecord.docker_push);
+  const buildRaw = Boolean(rawRecord.docker_build);
+  const hubRaw = rawRecord.docker_hub_user;
+  const feOn = ecosystems.includes("frontend");
+  const rawFw = rawDraft.template_options?.frontend_framework;
   return {
-    ...rawDraft,
+    ...(rawRecord as unknown as Draft),
+    ecosystems,
+    template_options: {
+      ...rawDraft.template_options,
+      frontend_framework: feOn
+        ? typeof rawFw === "string" && rawFw.trim().length > 0
+          ? rawFw
+          : "react"
+        : null,
+    },
     docker_push: push,
     docker_build: push.length > 0 ? true : buildRaw,
     docker_hub_user: typeof hubRaw === "string" ? hubRaw : "",
@@ -108,7 +127,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
       source: "chat",
       changed_fields: [],
       draft: {
-        ecosystem: "python",
+        ecosystems: ["python"],
         based_on_preset: "data-analysis",
         project_name: "Daten Labor",
         readme_intro: "Small FastAPI service for inspecting local datasets.",
@@ -119,6 +138,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
           dockerfile: true,
           agents_md: true,
           precommit: false,
+          frontend_framework: null,
         },
         catalog_packages: ["fastapi", "uvicorn", "pydantic", "httpx"],
         extra_packages: [],
@@ -226,6 +246,16 @@ export function getMockCheckDraft(
       appMocks.check_draft_docker_not_running as unknown as ReviewResponse
     );
   }
+  if (scenario === "frontend") {
+    return structuredClone(
+      appMocks.check_draft_frontend as unknown as ReviewResponse
+    );
+  }
+  if (scenario === "frontend_node_too_old") {
+    return structuredClone(
+      appMocks.check_draft_frontend_node_too_old as unknown as ReviewResponse
+    );
+  }
   if (
     scenario === "target_parent_is_file" ||
     scenario === "target_name_too_long"
@@ -257,6 +287,13 @@ export function getMockCheckDraft(
     appMocks.check_draft_ok as unknown as ReviewResponse
   );
   if (draft) {
+    const pyOn = hasPythonEcosystem(draft);
+    const feOn = hasFrontendEcosystem(draft);
+    if (!pyOn && feOn) {
+      return structuredClone(
+        appMocks.check_draft_frontend as unknown as ReviewResponse
+      );
+    }
     const opts = getMockOptions();
     const activeAddons = Array.isArray(draft.template_options.addons)
       ? draft.template_options.addons
@@ -322,6 +359,18 @@ export function getMockCheckDraft(
         okResp.items.unshift(addonItem);
       }
     }
+    if (feOn) {
+      const feReview = appMocks.check_draft_frontend as unknown as ReviewResponse;
+      const feItem = feReview.items.find((i) => i.id === "frontend");
+      if (feItem && !okResp.items.some((i) => i.id === "frontend")) {
+        const pkgIdx = okResp.items.findIndex((i) => i.id === "packages");
+        if (pkgIdx >= 0) {
+          okResp.items.splice(pkgIdx + 1, 0, structuredClone(feItem));
+        } else {
+          okResp.items.push(structuredClone(feItem));
+        }
+      }
+    }
   }
   return okResp;
 }
@@ -344,6 +393,7 @@ export function getMockInitialRecipes(): Preset[] {
       settings: match
         ? structuredClone(match.settings)
         : {
+            ecosystems: ["python"],
             template_options: {
               python_version: "3.12",
               ci: true,
@@ -351,6 +401,7 @@ export function getMockInitialRecipes(): Preset[] {
               agents_md: true,
               precommit: false,
               addons: [],
+              frontend_framework: null,
             },
             catalog_packages: ["pandas", "altair", "python-dotenv"],
             folders: ["data"],
@@ -444,18 +495,22 @@ export function createEmptyDraft(
   options: OptionsResponse,
   settings: AppSettings
 ): Draft {
+  const ecosystems = normalizeEcosystems(options.defaults.ecosystems);
+  const pyOn = ecosystems.includes("python");
+  const feOn = ecosystems.includes("frontend");
   return {
-    ecosystem: "python",
+    ecosystems,
     based_on_preset: null,
     project_name: "",
     readme_intro: "",
     template_options: {
-      python_version: options.defaults.python_version,
-      addons: [...(options.defaults.addons ?? [])],
+      python_version: pyOn ? options.defaults.python_version : "",
+      addons: pyOn ? [...(options.defaults.addons ?? [])] : [],
       ci: false,
       dockerfile: false,
       agents_md: false,
       precommit: false,
+      frontend_framework: feOn ? getDefaultFrontendFramework(options) : null,
     },
     catalog_packages: [],
     extra_packages: [],
@@ -671,7 +726,9 @@ export async function runMockGenerate(
           { step: "validate", status: "pending" },
           { step: "create_project", status: "pending" },
           { step: "install_packages", status: "pending" },
+          { step: "install_frontend", status: "skipped" },
           { step: "verify_project", status: "pending" },
+          { step: "verify_frontend", status: "skipped" },
           { step: "init_git", status: "pending" },
           { step: "create_github_repo", status: "skipped" },
           { step: "push_initial_commit", status: "skipped" },
@@ -846,7 +903,9 @@ export async function runMockResume(
           { step: "validate", status: "done" },
           { step: "create_project", status: "done" },
           { step: "install_packages", status: "done" },
+          { step: "install_frontend", status: "skipped" },
           { step: "verify_project", status: "done" },
+          { step: "verify_frontend", status: "skipped" },
           { step: "init_git", status: "done" },
           { step: "create_github_repo", status: "done" },
           { step: "push_initial_commit", status: "done" },
@@ -916,7 +975,9 @@ export async function runMockResume(
         { step: "validate", status: "done" },
         { step: "create_project", status: "done" },
         { step: "install_packages", status: "done" },
+        { step: "install_frontend", status: "skipped" },
         { step: "verify_project", status: "done" },
+        { step: "verify_frontend", status: "skipped" },
         { step: "init_git", status: "done" },
         { step: "create_github_repo", status: "pending" },
         { step: "push_initial_commit", status: "pending" },

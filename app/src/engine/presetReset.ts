@@ -1,11 +1,21 @@
 import type { Draft } from "../types/contract";
+import { hasFrontendEcosystem, hasPythonEcosystem } from "./ecosystems";
 import { deriveNamesFromRule } from "./mockBridge";
 
 export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft {
+  const pyOn = hasPythonEcosystem(draft);
+  const feOn = hasFrontendEcosystem(draft);
   const hasDockerIntention =
-    draft.docker_build ||
-    (Array.isArray(draft.docker_push) && draft.docker_push.length > 0);
+    pyOn &&
+    (draft.docker_build ||
+      (Array.isArray(draft.docker_push) && draft.docker_push.length > 0));
   const nextTemplateOptions = structuredClone(emptyDefaults.template_options);
+  nextTemplateOptions.python_version = pyOn
+    ? emptyDefaults.template_options.python_version
+    : "";
+  nextTemplateOptions.frontend_framework = feOn
+    ? draft.template_options.frontend_framework || "react"
+    : null;
   if (hasDockerIntention) {
     nextTemplateOptions.dockerfile = true;
   }
@@ -13,7 +23,7 @@ export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft 
     ...draft,
     based_on_preset: null,
     template_options: nextTemplateOptions,
-    catalog_packages: [...emptyDefaults.catalog_packages],
+    catalog_packages: pyOn ? [...emptyDefaults.catalog_packages] : [],
     folders: [...emptyDefaults.folders],
   };
 }

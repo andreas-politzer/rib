@@ -10,6 +10,14 @@ export type EditorChoice = "auto" | "codium" | "code" | "cursor";
 
 export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
+export type Ecosystem = "python" | "frontend";
+
+export interface FrontendFramework {
+  id: string;
+  label: LocalizedText;
+  node_min: string;
+}
+
 export interface TemplateOptions {
   python_version: string;
   addons: string[];
@@ -17,6 +25,7 @@ export interface TemplateOptions {
   dockerfile: boolean;
   agents_md: boolean;
   precommit?: boolean;
+  frontend_framework: string | null;
 }
 
 export interface GithubConfig {
@@ -31,7 +40,7 @@ export interface GithubConfig {
 export type DockerPushTarget = "ghcr" | "dockerhub";
 
 export interface Draft {
-  ecosystem: "python";
+  ecosystems: Ecosystem[];
   based_on_preset: string | null;
   project_name: string;
   readme_intro: string;
@@ -56,6 +65,7 @@ export interface CatalogPackage {
 }
 
 export interface PresetSettings {
+  ecosystems?: Ecosystem[];
   template_options: TemplateOptions;
   catalog_packages: string[];
   folders: string[];
@@ -92,6 +102,8 @@ export interface OptionsResponse {
     target_parent: string;
     python_version: string;
     addons: string[];
+    ecosystems?: Ecosystem[];
+    frontend_framework?: string | null;
   };
   languages: Language[];
   default_language: Language;
@@ -100,6 +112,7 @@ export interface OptionsResponse {
   always_included: AlwaysIncludedItem[];
   template_revision: string;
   addons: AddOn[];
+  frontend_frameworks?: FrontendFramework[];
 }
 
 export interface AppSettings {
@@ -230,6 +243,8 @@ export type MockScenario =
   | "error"
   | "docker_hub"
   | "docker_not_running"
+  | "frontend"
+  | "frontend_node_too_old"
   | "target_parent_is_file"
   | "target_name_too_long";
 export type MockRunMode =

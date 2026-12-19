@@ -612,3 +612,40 @@ def test_two_addons_share_a_package_once():
         "httpx",
         "pydantic",
     ]
+
+
+def test_frontend_only_draft_as_the_app_sends_it():
+    # contract 2: what the form sends while the python part is switched off
+    result = validate_draft(
+        {
+            "project_name": "Mein Tool",
+            "ecosystems": ["frontend"],
+            "template_options": {
+                "python_version": None,
+                "addons": [],
+                "precommit": False,
+                "dockerfile": False,
+                "frontend_framework": "react",
+            },
+            "catalog_packages": [],
+            "suggested_extra_packages": [],
+            "extra_packages": [],
+            "docker_build": False,
+            "docker_push": [],
+            "docker_hub_user": "",
+        }
+    )
+    assert result["ecosystems"] == ["frontend"]
+    assert result["template_options"]["python_version"] is None
+
+
+def test_frontend_only_rejects_an_empty_python_version():
+    with pytest.raises(RibError) as caught:
+        validate_draft(
+            {
+                "project_name": "Mein Tool",
+                "ecosystems": ["frontend"],
+                "template_options": {"python_version": ""},
+            }
+        )
+    assert caught.value.code == "invalid_draft"

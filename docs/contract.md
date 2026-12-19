@@ -70,6 +70,21 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - Bei `invalid_draft` zu den Docker-Feldern trägt `details` zusätzlich `reason_key`, einen Nachrichtenschlüssel aus `messages.json` (`draft.docker_needs_dockerfile`, `draft.docker_ghcr_needs_github`, `draft.docker_hub_user_required`, `draft.docker_hub_user_invalid`, `draft.docker_targets_invalid`, `draft.option_needs_python`, `draft.option_needs_frontend`). Die App zeigt den übersetzten Text und fällt ohne Schlüssel auf `details.reason` (Englisch) zurück.
 - Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
 - Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, `dockerfile`, dazu `catalog_packages`, `suggested_extra_packages`, `extra_packages`, `docker_build`, `docker_push`, `docker_hub_user`. Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit und Dockerfile decken nur Python ab.
+
+- Was die App bei `ecosystems: ["frontend"]` sendet (ausgeblendete Python-Felder, damit beim Umschalten kein Fehler entsteht):
+
+  | Feld | Wert |
+  |---|---|
+  | `template_options.python_version` | `null` (oder weglassen). Nie `""`: ein leerer Text ist ungültig (`must look like 3.12`), jeder gesetzte Wert wird abgelehnt. |
+  | `template_options.addons` | `[]` |
+  | `template_options.precommit`, `template_options.dockerfile` | `false` |
+  | `catalog_packages`, `suggested_extra_packages`, `extra_packages` | `[]` |
+  | `docker_build` | `false` |
+  | `docker_push` | `[]` |
+  | `docker_hub_user` | `""` (leer; das Feld ist ein Text, kein `null`) |
+  | `template_options.frontend_framework` | `"react"` (weggelassen oder `null` setzt die Engine selbst auf `"react"`) |
+
+  Beim Zurückschalten auf `python` setzt die App `python_version` wieder auf `defaults.python_version`. `null` bedeutet bei vorhandenem `python`: Standard der Vorlage.
 - `template_options.frontend_framework` gibt es nur mit `frontend` (sonst `invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`). Heute ist nur `react` zulässig, die Liste kommt aus `get_options.frontend_frameworks` (`{ id, label, node_min }`). Jedes Rahmenwerk bringt sein eigenes Prüfwerkzeug und seine Mindestversion von Node mit.
 - `github.visibility = "public"` verlangt `github.license`.
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.

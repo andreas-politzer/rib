@@ -8,6 +8,7 @@ import type {
   AppSettings,
   Draft,
   EditorChoice,
+  FrontendFramework,
   Language,
   Platform,
   Preset,
@@ -255,103 +256,109 @@ export function RecipesModal({
           <p className="recipes-modal-hint">
             {getUiText("modal.recipesHint", lang)}
           </p>
-          {recipes.map((recipe) => {
-            const name = resolveLocalized(recipe.name, lang);
-            const desc = resolveLocalized(recipe.description, lang);
-            const isEditing = editingId === recipe.id;
+          {recipes.length === 0 ? (
+            <p className="recipes-empty-own-hint">
+              {getUiText("modal.recipesNoneMatching", lang)}
+            </p>
+          ) : (
+            recipes.map((recipe) => {
+              const name = resolveLocalized(recipe.name, lang);
+              const desc = resolveLocalized(recipe.description, lang);
+              const isEditing = editingId === recipe.id;
 
-            return (
-              <div key={recipe.id} className="recipe-row">
-                {isEditing ? (
-                  <div className="recipe-edit-form">
-                    <input
-                      type="text"
-                      className="input"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      className="input"
-                      value={editDesc}
-                      onChange={(e) => setEditDesc(e.target.value)}
-                    />
-                    <div className="recipe-actions">
-                      <button
-                        type="button"
-                        className="btn-primary btn-sm"
-                        onClick={() => {
-                          onRename(recipe.id, editName.trim() || name, editDesc.trim());
-                          setEditingId(null);
-                        }}
-                      >
-                        {getUiText("modal.save", lang)}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        onClick={() => setEditingId(null)}
-                      >
-                        {getUiText("modal.cancel", lang)}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="recipe-info">
-                      <div className="recipe-title-line">
-                        <strong>{name}</strong>
-                        {activePresetId && recipe.id === activePresetId && (
-                          <span className="loaded-badge">
-                            {getUiText("modal.recipeActive", lang)}
-                          </span>
-                        )}
-                        <span className="badge-subtle">
-                          {recipe.built_in
-                            ? getUiText("modal.recipeBuiltIn", lang)
-                            : getUiText("modal.recipeCustom", lang)}
-                        </span>
-                        <span className="mono-inline muted-text">
-                          {recipe.revision}
-                        </span>
+              return (
+                <div key={recipe.id} className="recipe-row">
+                  {isEditing ? (
+                    <div className="recipe-edit-form">
+                      <input
+                        type="text"
+                        className="input"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        className="input"
+                        value={editDesc}
+                        onChange={(e) => setEditDesc(e.target.value)}
+                      />
+                      <div className="recipe-actions">
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          onClick={() => {
+                            onRename(recipe.id, editName.trim() || name, editDesc.trim());
+                            setEditingId(null);
+                          }}
+                        >
+                          {getUiText("modal.save", lang)}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => setEditingId(null)}
+                        >
+                          {getUiText("modal.cancel", lang)}
+                        </button>
                       </div>
-                      <div className="recipe-desc">{desc}</div>
                     </div>
-                    <div className="recipe-actions">
-                      <button
-                        type="button"
-                        className="btn-primary btn-sm"
-                        onClick={() => {
-                          onLoad(recipe);
-                          onClose();
-                        }}
-                      >
-                        {getUiText("modal.recipeUse", lang)}
-                      </button>
-                      {!recipe.built_in && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn-secondary btn-sm"
-                            onClick={() => startEdit(recipe)}
-                          >
-                            {getUiText("modal.recipeRename", lang)}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost btn-sm danger-text"
-                            onClick={() => onDelete(recipe.id)}
-                          >
-                            {getUiText("modal.recipeDelete", lang)}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
+                  ) : (
+                    <>
+                      <div className="recipe-info">
+                        <div className="recipe-title-line">
+                          <strong>{name}</strong>
+                          {activePresetId && recipe.id === activePresetId && (
+                            <span className="loaded-badge">
+                              {getUiText("modal.recipeActive", lang)}
+                            </span>
+                          )}
+                          <span className="badge-subtle">
+                            {recipe.built_in
+                              ? getUiText("modal.recipeBuiltIn", lang)
+                              : getUiText("modal.recipeCustom", lang)}
+                          </span>
+                          <span className="mono-inline muted-text">
+                            {recipe.revision}
+                          </span>
+                        </div>
+                        <div className="recipe-desc">{desc}</div>
+                      </div>
+                      <div className="recipe-actions">
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          onClick={() => {
+                            onLoad(recipe);
+                            onClose();
+                          }}
+                        >
+                          {getUiText("modal.recipeUse", lang)}
+                        </button>
+                        {!recipe.built_in && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => startEdit(recipe)}
+                            >
+                              {getUiText("modal.recipeRename", lang)}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost btn-sm danger-text"
+                              onClick={() => onDelete(recipe.id)}
+                            >
+                              {getUiText("modal.recipeDelete", lang)}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })
+          )}
           {!hasOwnPresets && (
             <p className="recipes-empty-own-hint">
               {getUiText("modal.recipesNoCustomHint", lang)}
@@ -374,6 +381,7 @@ interface SaveRecipeModalProps {
   lang: Language;
   draft: Draft;
   availableAddons: AddOn[];
+  frontendFrameworks?: FrontendFramework[];
   onSave: (
     name: string,
     description: string
@@ -390,6 +398,7 @@ export function SaveRecipeModal({
   lang,
   draft,
   availableAddons,
+  frontendFrameworks = [],
   onSave,
   onClose,
 }: SaveRecipeModalProps) {
@@ -398,6 +407,8 @@ export function SaveRecipeModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const hasPy = draft.ecosystems.includes("python");
+  const hasFe = draft.ecosystems.includes("frontend");
   const activeAddons = Array.isArray(draft.template_options.addons)
     ? draft.template_options.addons
     : [];
@@ -405,19 +416,30 @@ export function SaveRecipeModal({
     const found = availableAddons.find((a) => a.id === id);
     return found ? resolveLocalized(found.label, lang) : id;
   });
+  const fwObj = frontendFrameworks.find(
+    (fw) => fw.id === draft.template_options.frontend_framework
+  );
+  const fwLabel = fwObj
+    ? resolveLocalized(fwObj.label, lang)
+    : draft.template_options.frontend_framework || "React + TypeScript";
 
-  const enabledOptions: string[] = [
-    `Python ${draft.template_options.python_version}`,
-  ];
-  if (addonLabels.length > 0) {
+  const partLabels: string[] = [];
+  if (hasPy) partLabels.push(getUiText("sec1.partPython", lang));
+  if (hasFe) partLabels.push(`${getUiText("sec1.partFrontend", lang)} (${fwLabel})`);
+
+  const enabledOptions: string[] = [];
+  if (hasPy && draft.template_options.python_version) {
+    enabledOptions.push(`Python ${draft.template_options.python_version}`);
+  }
+  if (hasPy && addonLabels.length > 0) {
     enabledOptions.push(
       `${getUiText("sec1.addons", lang)}: ${addonLabels.join(", ")}`
     );
   }
   if (draft.template_options.ci) enabledOptions.push("ci.yml");
-  if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
+  if (hasPy && draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
   if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");
-  if (draft.template_options.precommit) {
+  if (hasPy && draft.template_options.precommit) {
     enabledOptions.push(getUiText("sec2.optPrecommit", lang));
   }
 
@@ -498,20 +520,32 @@ export function SaveRecipeModal({
             </div>
             <div className="recipe-scope-line">
               <span className="muted-tag">
-                {getUiText("modal.recipeScopeOptions", lang)}:
+                {getUiText("modal.recipeScopeParts", lang)}:
               </span>{" "}
-              <span className="mono-inline">{enabledOptions.join(", ")}</span>
+              <span className="mono-inline">{partLabels.join(", ")}</span>
             </div>
             <div className="recipe-scope-line">
               <span className="muted-tag">
-                {getUiText("modal.recipeScopePackages", lang)}:
+                {getUiText("modal.recipeScopeOptions", lang)}:
               </span>{" "}
               <span className="mono-inline">
-                {draft.catalog_packages.length > 0
-                  ? draft.catalog_packages.join(", ")
+                {enabledOptions.length > 0
+                  ? enabledOptions.join(", ")
                   : getUiText("modal.recipeScopeNone", lang)}
               </span>
             </div>
+            {hasPy && (
+              <div className="recipe-scope-line">
+                <span className="muted-tag">
+                  {getUiText("modal.recipeScopePackages", lang)}:
+                </span>{" "}
+                <span className="mono-inline">
+                  {draft.catalog_packages.length > 0
+                    ? draft.catalog_packages.join(", ")
+                    : getUiText("modal.recipeScopeNone", lang)}
+                </span>
+              </div>
+            )}
             <div className="recipe-scope-line">
               <span className="muted-tag">
                 {getUiText("modal.recipeScopeFolders", lang)}:
