@@ -1,0 +1,17 @@
+{% set router = 'react_router' in frontend_addons %}import { cleanup, {% if router %}fireEvent, {% endif %}render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+import App from "./App";
+
+afterEach(cleanup);
+
+test("the app renders", () => {
+  render(<App />);
+  expect(screen.getByRole("button")).toBeTruthy();
+});
+{% if router %}
+test("a link opens the second page", () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("link", { name: "About" }));
+  expect(screen.getByText("About this project")).toBeTruthy();
+});
+{% endif -%}

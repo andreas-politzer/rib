@@ -27,7 +27,9 @@ Frontend, in `{{ frontend_dir }}/`:
 
 {% if python %}- Source code lives in `src/{{ package }}/`, tests in `tests/`.
 {% endif %}{% if frontend %}- Frontend source code lives in `{{ frontend_dir + "/" if frontend_dir else "" }}src/`, tests sit next to it as `*.test.tsx`.
-{% endif %}- Never commit secrets or `.env` files.
+{% if "react_router" in frontend_addons %}- Pages are routes in `App.tsx` (React Router); add a `<Route>` and a `<Link>` for a new page.
+{% endif %}{% if "tailwind" in frontend_addons %}- Styling uses Tailwind CSS: put utility classes on the elements instead of writing new CSS.
+{% endif %}{% endif %}- Never commit secrets or `.env` files.
 - Keep changes small and run the checks above before every commit.
 {% if "mcp_server" in addons %}- Never print to standard output in the server: it is the MCP channel. Use `logging`.
 {% endif %}

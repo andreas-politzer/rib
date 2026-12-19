@@ -88,6 +88,17 @@ def draft_schema(
                         "uniqueItems": True,
                         "default": [],
                     },
+                    "frontend_addons": {
+                        "description": (
+                            "Only with the frontend part. Extra parts of the "
+                            "frontend: 'react_router' (several pages with links), "
+                            "'tailwind' (Tailwind CSS). Omit for plain React."
+                        ),
+                        "type": "array",
+                        "items": {"enum": list(rules.FRONTEND_ADDONS)},
+                        "uniqueItems": True,
+                        "default": [],
+                    },
                     "frontend_framework": {
                         "description": (
                             "Only with the frontend part. Omit to use the default."

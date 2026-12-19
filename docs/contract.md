@@ -47,6 +47,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `agents_md` | Wahrheitswert | `false` |
 | `precommit` | Wahrheitswert | `false` |
 | `frontend_framework` | Text oder null | `null` (mit `frontend`: `"react"`) |
+| `frontend_addons` | Liste von Texten, IDs aus `frontend_addons` (Abschnitt 1.5) | `[]` |
 
 `github`:
 
@@ -78,6 +79,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
   |---|---|
   | `template_options.python_version` | `null` (oder weglassen). Nie `""`: ein leerer Text ist ungültig (`must look like 3.12`), jeder gesetzte Wert wird abgelehnt. |
   | `template_options.addons` | `[]` |
+  | `template_options.frontend_addons` | die gewählten IDs aus `get_options.frontend_addons`, ohne `frontend` immer `[]` |
   | `template_options.precommit`, `template_options.dockerfile` | `false` |
   | `catalog_packages`, `suggested_extra_packages`, `extra_packages` | `[]` |
   | `docker_build` | `false` |
@@ -111,6 +113,22 @@ Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt
 - Ein unbekannter Baustein ergibt `invalid_draft` (`details.field = "template_options.addons"`).
 - Die Bestätigungsseite zeigt gewählte Bausteine als eigenen Eintrag `addons` (Abschnitt 5.3); mit `dockerfile` und `api` sagt er, dass das Image die API startet.
 - **Probelauf:** Er steckt im Ablauf: `verify_project` führt `pytest` aus, und beim Baustein `mcp_server` startet dieser Test den Server wirklich. Ein Server, der nicht startet, lässt die Erzeugung mit `step_failed` (Schritt `verify_project`) scheitern. Der CI-Probelauf (`tests/test_probe_real.py`) erzeugt reines Python, jeden Baustein allein und alle Bausteine zusammen, also N + 2 Läufe: die Zahl wächst mit den Bausteinen, nicht mit den Kombinationen.
+
+### 1.5 Frontend-Bausteine (`template_options.frontend_addons`)
+
+Wie `addons` für Python, aber für den Teil `frontend`. Die Grundlage ist immer React mit TypeScript, Vite, Vitest und Biome. `frontend_addons` ist eine Liste von IDs und ein **eigenes Feld**: `addons` bleibt rein Python, alte Entwürfe und Rezepte ändern sich nicht.
+
+Bausteine in 0.7.0:
+- `react_router`: Paket `react-router`, ein Router in `App.tsx` mit Startseite und Info-Seite samt Links, ein Test, der durch einen Link klickt. Braucht Node 22.22 oder neuer.
+- `tailwind`: Pakete `tailwindcss` und `@tailwindcss/vite` (Entwicklungspakete), das Vite-Plugin, `@import "tailwindcss";` in `index.css` und Tailwind-Klassen in der Beispielseite.
+
+Regeln:
+- Ohne `frontend` ist ein nicht leeres `frontend_addons` ungültig (`invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`); eine leere Liste ist erlaubt. Eine unbekannte ID, eine Python-ID oder ein Baustein, der zum gewählten `frontend_framework` nicht passt, ist `invalid_draft` mit `details.field = "template_options.frontend_addons"`. Die Engine sortiert die Liste in der Reihenfolge des Katalogs; eine doppelte ID zählt einmal (wie bei `addons`).
+- `get_options` und `get_template_options` liefern `frontend_addons`: Liste von `{ id, label, detail, adds, frameworks, node_min }`. `label`, `detail`, `adds` verhalten sich wie bei `addons` (`LocalizedText` in der App, nur Englisch im Chat). `frameworks` sind die `id`s aus `frontend_frameworks`, mit denen der Baustein läuft (heute immer `["react"]`); die App zeigt einen Baustein nur, wenn das gewählte Rahmenwerk dabei ist, und entfernt gewählte Bausteine, die nach einem Wechsel des Rahmenwerks nicht mehr passen. `node_min` ist die Mindestversion von Node für diesen Baustein oder `null`. `get_options.defaults.frontend_addons` ist `[]`.
+- **Node:** Die Mindestversion fürs Projekt ist die höchste aus dem Rahmenwerk und den gewählten Bausteinen. Sie steht in `package.json` (`engines`), in der README und in der Prüfseite (Eintrag `frontend`). Die Engine liest nie eine Zahl aus der App.
+- Bausteine bringen npm-Pakete über die `package.json` der Vorlage mit; eine eigene Paketliste und `catalog_packages` gelten nicht für das Frontend.
+- Die Oberfläche zeigt die Bausteine in der Karte „Frontend“, nur mit dem Teil `frontend`. Ohne `frontend` sendet die App `frontend_addons: []`. Das Chat-Schema (Teil A) kennt das Feld, mit den IDs als Aufzählung.
+- Die Texte der AGENTS.md (`agents_md`) nennen die gewählten Bausteine, damit ein Programmiermodell Seiten als Routen anlegt und mit Klassen gestaltet.
 
 ## 2. Statusobjekte
 
@@ -162,6 +180,7 @@ Antwort:
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
 | `addons` | Bausteine: `id`, `ecosystem`, `label`, `detail`, `adds`, `auto_packages` (Abschnitt 1.4) |
+| `frontend_addons` | Bausteine des Frontends: `id`, `label`, `detail`, `adds`, `frameworks`, `node_min` (Abschnitt 1.5) |
 | `frontend_frameworks` | Rahmenwerke des Frontends: `id`, `label`, `node_min` (Mindestversion von Node, aus den Versionen der Vorlage) |
 | `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
 | `presets` | Rezepte: `id`, `name`, `description`, `settings` |
@@ -280,7 +299,8 @@ Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, 
 | `target` | Zielpfad, frei oder belegt |
 | `template` | Commit-Hash der Vorlage; Hinweis, falls ein Rezept von einer älteren Revision stammt |
 | `addons` | nur wenn mindestens ein Baustein gewählt ist. `params.addons` ist die **Liste der IDs** (zum Beispiel `["mcp_server", "api"]`); die App setzt daraus die Namen in ihrer Sprache aus `get_options.addons[].label` zusammen (durch Komma getrennt) und trägt sie in den Platzhalter `{addons}` ein. Das englische `detail` nennt die englischen Namen. Schlüssel: `addons.list`; mit `dockerfile` und `api` zusätzlich `addons.list_docker_api` (Image startet die API) und, wenn auch `mcp_server` gewählt ist, `addons.list_docker_api_mcp` (der MCP-Server läuft nicht im Image). Status immer `ok` |
-| `frontend` | nur mit `frontend`: Werkzeugprüfung für Node und npm. Status `ok` (Schlüssel `frontend.ok`, Parameter `node`, `npm`), oder `error` mit `frontend.node_missing` (Parameter `required`), `frontend.node_too_old` (Parameter `found`, `required`) oder `frontend.npm_missing`. Die Mindestversion kommt aus `get_options.frontend_frameworks[].node_min`, nicht aus der App. Eine nicht lesbare Version blockiert nie. Die Texte sagen, dass die Seite von selbst erneut prüft: die App prüft bei diesen drei Schlüsseln wie bei `docker_image.not_running` alle 3 Sekunden und beim Fokus erneut. Die Pakete des Frontends stehen in `package.json` im Dateibaum, eine eigene Paketliste gibt es in Stufe 1 nicht |
+| `frontend` | nur mit `frontend`: Werkzeugprüfung für Node und npm. Status `ok` (Schlüssel `frontend.ok`, Parameter `node`, `npm`), oder `error` mit `frontend.node_missing` (Parameter `required`), `frontend.node_too_old` (Parameter `found`, `required`) oder `frontend.npm_missing`. Die Mindestversion ist die höchste aus `get_options.frontend_frameworks[].node_min` und den `node_min` der gewählten Frontend-Bausteine (Abschnitt 1.5), nicht eine Zahl der App. Eine nicht lesbare Version blockiert nie. Die Texte sagen, dass die Seite von selbst erneut prüft: die App prüft bei diesen drei Schlüsseln wie bei `docker_image.not_running` alle 3 Sekunden und beim Fokus erneut. Die Pakete des Frontends stehen in `package.json` im Dateibaum, eine eigene Paketliste gibt es in Stufe 1 nicht |
+| `frontend_addons` | nur wenn mindestens ein Frontend-Baustein gewählt ist (Abschnitt 1.5). Wie `addons`: `params.addons` ist die **Liste der IDs**, die App setzt die Namen aus `get_options.frontend_addons[].label` zusammen und trägt sie in `{addons}` ein; das englische `detail` nennt die englischen Namen. Schlüssel: `frontend_addons.list` (Text: „Zusätzlich zu reinem React: {addons}"). Label `label.frontend_addons` (EN „Frontend add-ons", DE „Frontend-Bausteine"). Status immer `ok`. Steht direkt nach `frontend` |
 | `filetree` | Dateibaum, aufklappbar. Das Frontend fragt mit Verzögerung beim Tippen, die Engine rechnet im Temp-Ordner |
 | `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev`, dazu `extra` (Pakete außerhalb des Katalogs, nur wenn vorhanden). Status `warning` mit Schlüssel `packages.count_extra` (Parameter `count`, `outside`), sobald `extra_packages` nicht leer ist, sonst `ok`. Ist `extra_packages` nicht leer, lässt die Engine `uv pip compile --no-build` die Laufzeitpakete des Katalogs und die Zusatzpakete in einem Wegwerf-Ordner auflösen (nichts wird installiert oder gebaut, höchstens 30 Sekunden). Meldet `uv` ein klares Nein (Paket unbekannt oder die Version gibt es nicht), ist der Status `error` mit Schlüssel `packages.unresolvable` (Parameter `reason` mit dem englischen Satz von `uv`, `count`) und `can_generate` ist `false`. Ist das Paket unbekannt und steht ein ähnlicher Name in der Offline-Liste, lautet der Schlüssel `packages.unresolvable_suggest` (zusätzlich Parameter `suggestions`, kommagetrennt). Der Eintrag trägt dann außerdem `did_you_mean` (Liste, höchstens 3) und `unknown_package` (der Name, der nicht gefunden wurde). Kein Netz oder eine andere Antwort von `uv` meldet nichts und blockiert nichts |
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |

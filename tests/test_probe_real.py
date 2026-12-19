@@ -3,9 +3,10 @@
 Off by default. Set RIB_PROBE=1 to run them; the "Probe add-ons" workflow does that on
 Linux, macOS and Windows. The runs are: plain Python, each add-on alone, and all
 add-ons together. That is N + 2 runs and grows with the add-ons, not with every
-combination. Two more runs cover the frontend part (it needs Node and npm): the
-frontend alone, and Python with the API next to the frontend. A project that does not
-start or fails its own checks fails here.
+combination. More runs cover the frontend part (it needs Node and npm): the
+frontend alone, each frontend add-on alone, both together, and Python with the API
+next to the frontend. A project that does not start or fails its own checks fails
+here.
 """
 
 import io
@@ -15,7 +16,7 @@ import os
 import pytest
 
 from rib import catalog
-from rib.draft import ADDONS
+from rib.draft import ADDONS, FRONTEND_ADDONS
 from rib.engine import Engine
 from rib.newcmd import run_new
 from rib.recipes import RecipeBook
@@ -91,6 +92,32 @@ def test_a_real_frontend_only_project_passes_its_checks(tmp_path):
     assert (project / "package-lock.json").exists(), text
     assert not (project / "pyproject.toml").exists()
     assert not (project / "src" / "probe_frontend").exists()
+
+
+FRONTEND_RUNS = [[addon] for addon in FRONTEND_ADDONS] + [list(FRONTEND_ADDONS)]
+
+
+@pytest.mark.parametrize("addons", FRONTEND_RUNS, ids=lambda addons: "+".join(addons))
+def test_a_real_frontend_project_with_addons_passes_its_checks(addons, tmp_path):
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": ["frontend"],
+            "project_name": "Probe fe " + " ".join(addons).replace("_", " "),
+            "template_options": {"frontend_addons": addons, "ci": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / "package-lock.json").exists(), text
+    package = json.loads((project / "package.json").read_text(encoding="utf-8"))
+    dependencies = {**package["dependencies"], **package["devDependencies"]}
+    assert ("react-router" in dependencies) == ("react_router" in addons), text
+    assert ("tailwindcss" in dependencies) == ("tailwind" in addons), text
+    styles = [
+        path.read_text(encoding="utf-8") for path in (project / "dist").rglob("*.css")
+    ]
+    # Tailwind only writes the classes the code uses: the build must contain one.
+    assert any("bg-blue-600" in css for css in styles) == ("tailwind" in addons), text
 
 
 def test_a_real_project_with_python_and_frontend_passes_its_checks(tmp_path):

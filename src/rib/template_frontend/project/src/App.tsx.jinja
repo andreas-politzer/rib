@@ -1,14 +1,40 @@
-import { useState } from "react";
-
-export default function App() {
-  const [count, setCount] = useState(0);
+{% set tw = 'tailwind' in frontend_addons %}{% set router = 'react_router' in frontend_addons %}import { useState } from "react";
+{% if router %}import { BrowserRouter, Link, Route, Routes } from "react-router";
+{% endif %}
+{% if router %}function Home() {
+{% else %}export default function App() {
+{% endif %}  const [count, setCount] = useState(0);
 
   return (
-    <main>
-      <h1>{{ slug }}</h1>
-      <button type="button" onClick={() => setCount((value) => value + 1)}>
+    <main{% if tw %} className="p-8"{% endif %}>
+      <h1{% if tw %} className="text-2xl font-bold"{% endif %}>{{ slug }}</h1>
+      {% if tw %}<button
+        type="button"
+        className="rounded bg-blue-600 px-3 py-1 text-white"
+        onClick={() => setCount((value) => value + 1)}
+      >{% else %}<button type="button" onClick={() => setCount((value) => value + 1)}>{% endif %}
         Clicked {count} times
       </button>
     </main>
   );
 }
+{% if router %}
+function About() {
+  return <p{% if tw %} className="p-8"{% endif %}>About this project</p>;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <nav{% if tw %} className="flex gap-4 p-4"{% endif %}>
+        <Link to="/">Home</Link>
+        <Link to="/about">About</Link>
+      </nav>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/about" element={<About />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+{% endif -%}

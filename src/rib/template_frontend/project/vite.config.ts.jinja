@@ -1,8 +1,9 @@
-import react from "@vitejs/plugin-react";
+{% if 'tailwind' in frontend_addons %}import tailwindcss from "@tailwindcss/vite";
+{% endif %}import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(){% if 'tailwind' in frontend_addons %}, tailwindcss(){% endif %}],
 {% if api_proxy %}  server: {
     proxy: {
       // Requests to /api/... go to the API of this project (uv run <name>-api).

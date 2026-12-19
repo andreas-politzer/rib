@@ -73,6 +73,7 @@ def build_server(engine: Engine | None = None) -> MCPServer:
                 options["python_versions"],
             ),
             "addons": options["addons"],
+            "frontend_addons": options["frontend_addons"],
             "frontend_frameworks": options["frontend_frameworks"],
             "catalog": options["catalog"],
             "presets": options["presets"],

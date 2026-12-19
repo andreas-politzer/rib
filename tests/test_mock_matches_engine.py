@@ -60,3 +60,27 @@ def test_catalog_texts_are_bilingual_in_the_app_and_english_in_the_mcp():
 def test_settings_have_a_language_with_english_default():
     assert MOCK["app"]["get_settings"]["language"] == "en"
     assert MOCK["app"]["get_options"]["default_language"] == "en"
+
+
+def test_the_frontend_pages_use_known_keys_and_params():
+    en = catalog()["en"]
+    names = [name for name in MOCK["app"] if name.startswith("check_draft_frontend")]
+    assert "check_draft_frontend_addons" in names
+    for name in names:
+        for item in MOCK["app"][name]["items"]:
+            assert item["key"] in en, item["key"]
+            assert set(item["params"]) == set(PLACEHOLDER.findall(en[item["key"]])), (
+                item["key"]
+            )
+            assert item["label"] == en[f"label.{item['id']}"]
+
+
+def test_the_mock_frontend_addons_are_the_real_ones():
+    from rib import catalog as real
+
+    real_addons = real._data()["frontend_addons"]
+    assert MOCK["app"]["get_options"]["frontend_addons"] == real_addons
+    assert MOCK["app"]["get_options"]["defaults"]["frontend_addons"] == []
+    chat = MOCK["mcp"]["get_template_options"]["frontend_addons"]
+    assert [entry["id"] for entry in chat] == [entry["id"] for entry in real_addons]
+    assert all(isinstance(entry["label"], str) for entry in chat)

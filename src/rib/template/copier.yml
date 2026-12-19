@@ -28,6 +28,9 @@ uv_build_range:
 addons:
   type: yaml
   default: []
+frontend_addons:
+  type: yaml
+  default: []
 ci:
   type: bool
   default: false

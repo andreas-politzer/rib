@@ -27,6 +27,7 @@ def test_minimal_draft_gets_all_defaults():
         "template_options": {
             "python_version": None,
             "addons": [],
+            "frontend_addons": [],
             "ci": False,
             "dockerfile": False,
             "agents_md": False,

@@ -74,7 +74,11 @@ def copier_answers(
         "python": "python" in ecosystems,
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),
-        "node_min": node_min(options.get("frontend_framework") or "react"),
+        "frontend_addons": list(options.get("frontend_addons") or []),
+        "node_min": node_min(
+            options.get("frontend_framework") or "react",
+            options.get("frontend_addons") or [],
+        ),
         "api_proxy": "python" in ecosystems
         and "frontend" in ecosystems
         and "api" in addons_of(options),

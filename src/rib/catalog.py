@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import draft as draft_rules
+from .frontend import at_least
 from .messages import DEFAULT_LANGUAGE, LANGUAGES
 
 
@@ -91,10 +92,12 @@ def options_for_app(
             "target_parent": settings["project_root"],
             "python_version": _default_python(settings["python_versions"]),
             "addons": [],
+            "frontend_addons": [],
             "ecosystems": [],
             "frontend_framework": draft_rules.DEFAULT_FRONTEND_FRAMEWORK,
         },
         "addons": data["addons"],
+        "frontend_addons": data["frontend_addons"],
         "frontend_frameworks": data["frontend_frameworks"],
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,
@@ -123,6 +126,7 @@ def options_for_model(
         "python_versions": list(settings["python_versions"]),
         "python_default": data["defaults"]["python_version"],
         "addons": data["addons"],
+        "frontend_addons": data["frontend_addons"],
         "frontend_frameworks": data["frontend_frameworks"],
         "catalog": data["catalog"],
         "presets": data["presets"],
@@ -132,15 +136,29 @@ def options_for_model(
     }
 
 
-def node_min(framework: str) -> str:
-    """The oldest Node that the framework's tools run on (a version text)."""
+def node_min(framework: str, frontend_addons: Sequence[str] = ()) -> str:
+    """The oldest Node that the framework's tools and the chosen frontend add-ons run
+    on: the highest of their minimum versions (a version text)."""
+    needs: list[str] = []
     for entry in _data()["frontend_frameworks"]:
         if entry["id"] == framework:
-            return entry["node_min"]
-    raise KeyError(framework)
+            needs.append(entry["node_min"])
+    if not needs:
+        raise KeyError(framework)
+    for entry in _data()["frontend_addons"]:
+        if entry["id"] in frontend_addons and entry["node_min"]:
+            needs.append(entry["node_min"])
+    highest = needs[0]
+    for candidate in needs[1:]:
+        if at_least(candidate, highest):
+            highest = candidate
+    return highest
 
 
 def addon_labels(addon_ids: Sequence[str]) -> list[str]:
-    """English names of the given add-ons, in the order given."""
-    names = {entry["id"]: entry["label"]["en"] for entry in _data()["addons"]}
+    """English names of the given add-ons (Python or frontend), in the order given."""
+    names = {
+        entry["id"]: entry["label"]["en"]
+        for entry in [*_data()["addons"], *_data()["frontend_addons"]]
+    }
     return [names[addon] for addon in addon_ids if addon in names]

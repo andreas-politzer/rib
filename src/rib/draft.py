@@ -25,6 +25,12 @@ MAX_FOLDER_DEPTH = 3
 ECOSYSTEMS = ("python", "frontend")
 FRONTEND_FRAMEWORKS = ("react",)
 DEFAULT_FRONTEND_FRAMEWORK = "react"
+# Add-ons of the frontend part (docs/contract.md, section 1.5): id -> the frameworks
+# they work with. The texts live in catalog.json; a test keeps both in step.
+FRONTEND_ADDONS: dict[str, tuple[str, ...]] = {
+    "react_router": ("react",),
+    "tailwind": ("react",),
+}
 # The old single value `ecosystem` is still read (as ["python"]) but never written.
 LEGACY_TOP_LEVEL_FIELDS = frozenset({"ecosystem"})
 TOP_LEVEL_FIELDS = frozenset(
@@ -56,6 +62,7 @@ TEMPLATE_FIELDS = frozenset(
         "agents_md",
         "precommit",
         "frontend_framework",
+        "frontend_addons",
     }
 )
 # Drafts and recipes from Rib 0.4.0 still carry `kind`. It is translated, never rejected.
@@ -223,6 +230,36 @@ def _with_addon_packages(addons: list[str], chosen: list[str]) -> list[str]:
     return [*auto, *(item for item in chosen if item not in auto)]
 
 
+def _frontend_addons(
+    obj: dict[str, Any], ecosystems: list[str] | None, framework: str | None
+) -> list[str]:
+    raw = obj.get("frontend_addons")
+    if raw is None:
+        return []
+    items = _string_list(raw, "template_options.frontend_addons", 16)
+    if items and "frontend" not in (ecosystems or ["python"]):
+        _fail(
+            "invalid_draft",
+            "template_options.frontend_addons",
+            "only applies to the frontend part",
+            "draft.option_needs_frontend",
+        )
+    for item in items:
+        if item not in FRONTEND_ADDONS:
+            _fail(
+                "invalid_draft",
+                "template_options.frontend_addons",
+                f"'{item}' is not one of: {', '.join(FRONTEND_ADDONS)}",
+            )
+        if framework and framework not in FRONTEND_ADDONS[item]:
+            _fail(
+                "invalid_draft",
+                "template_options.frontend_addons",
+                f"'{item}' does not work with {framework}",
+            )
+    return [addon for addon in FRONTEND_ADDONS if addon in items]
+
+
 def _template_options(
     value: Any, ecosystems: list[str] | None = None
 ) -> dict[str, Any]:
@@ -257,6 +294,7 @@ def _template_options(
     return {
         "python_version": version,
         "addons": _addons(obj),
+        "frontend_addons": _frontend_addons(obj, ecosystems, framework),
         "ci": _bool(obj, "ci", False, "template_options"),
         "dockerfile": _bool(obj, "dockerfile", False, "template_options"),
         "agents_md": _bool(obj, "agents_md", False, "template_options"),

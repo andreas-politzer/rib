@@ -19,6 +19,9 @@ description:
 node_min:
   type: str
   default: "22.12.0"
+frontend_addons:
+  type: yaml
+  default: []
 api_proxy:
   type: bool
   default: false

@@ -16,17 +16,20 @@
   },
   "dependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1"{% if 'react_router' in frontend_addons %},
+    "react-router": "^8.5.5"{% endif %}
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.11",{% if 'tailwind' in frontend_addons %}
+    "@tailwindcss/vite": "^4.3.5",{% endif %}
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "jsdom": "^31.3.0",
+    "jsdom": "^31.3.0",{% if 'tailwind' in frontend_addons %}
+    "tailwindcss": "^4.3.5",{% endif %}
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

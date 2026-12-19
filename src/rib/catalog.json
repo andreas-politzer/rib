@@ -506,5 +506,45 @@
       },
       "node_min": "22.12.0"
     }
+  ],
+  "frontend_addons": [
+    {
+      "id": "react_router",
+      "label": {
+        "en": "React Router",
+        "de": "React Router"
+      },
+      "detail": {
+        "en": "Several pages with links between them",
+        "de": "Mehrere Seiten mit Links dazwischen"
+      },
+      "frameworks": [
+        "react"
+      ],
+      "node_min": "22.22.0",
+      "adds": {
+        "en": "Adds the package react-router, a router in App.tsx with a home page and an about page and links between them, and a test that clicks through. It needs a newer Node than plain React.",
+        "de": "Fügt das Paket react-router, einen Router in App.tsx mit einer Startseite und einer Info-Seite samt Links sowie einen Test hinzu, der durchklickt. Er braucht ein neueres Node als reines React."
+      }
+    },
+    {
+      "id": "tailwind",
+      "label": {
+        "en": "Tailwind CSS",
+        "de": "Tailwind CSS"
+      },
+      "detail": {
+        "en": "Styling with utility classes",
+        "de": "Gestaltung mit Hilfsklassen"
+      },
+      "frameworks": [
+        "react"
+      ],
+      "node_min": null,
+      "adds": {
+        "en": "Adds the packages tailwindcss and @tailwindcss/vite, the Vite plugin, the import in index.css, and Tailwind classes in the example page.",
+        "de": "Fügt die Pakete tailwindcss und @tailwindcss/vite, das Vite-Plugin, den Import in index.css und Tailwind-Klassen in der Beispielseite hinzu."
+      }
+    }
   ]
 }

@@ -473,6 +473,28 @@
         "folders_max": 20,
         "folders_depth_max": 3
       },
+      "frontend_addons": [
+        {
+          "id": "react_router",
+          "label": "React Router",
+          "detail": "Several pages with links between them",
+          "frameworks": [
+            "react"
+          ],
+          "node_min": "22.22.0",
+          "adds": "Adds the package react-router, a router in App.tsx with a home page and an about page and links between them, and a test that clicks through. It needs a newer Node than plain React."
+        },
+        {
+          "id": "tailwind",
+          "label": "Tailwind CSS",
+          "detail": "Styling with utility classes",
+          "frameworks": [
+            "react"
+          ],
+          "node_min": null,
+          "adds": "Adds the packages tailwindcss and @tailwindcss/vite, the Vite plugin, the import in index.css, and Tailwind classes in the example page."
+        }
+      ],
       "frontend_frameworks": [
         {
           "id": "react",
@@ -590,7 +612,8 @@
         "python_version": "3.12",
         "addons": [],
         "ecosystems": [],
-        "frontend_framework": "react"
+        "frontend_framework": "react",
+        "frontend_addons": []
       },
       "addons": [
         {
@@ -1274,6 +1297,46 @@
         "folders_depth_max": 3
       },
       "template_revision": "mock-a1b2c3d",
+      "frontend_addons": [
+        {
+          "id": "react_router",
+          "label": {
+            "en": "React Router",
+            "de": "React Router"
+          },
+          "detail": {
+            "en": "Several pages with links between them",
+            "de": "Mehrere Seiten mit Links dazwischen"
+          },
+          "frameworks": [
+            "react"
+          ],
+          "node_min": "22.22.0",
+          "adds": {
+            "en": "Adds the package react-router, a router in App.tsx with a home page and an about page and links between them, and a test that clicks through. It needs a newer Node than plain React.",
+            "de": "Fügt das Paket react-router, einen Router in App.tsx mit einer Startseite und einer Info-Seite samt Links sowie einen Test hinzu, der durchklickt. Er braucht ein neueres Node als reines React."
+          }
+        },
+        {
+          "id": "tailwind",
+          "label": {
+            "en": "Tailwind CSS",
+            "de": "Tailwind CSS"
+          },
+          "detail": {
+            "en": "Styling with utility classes",
+            "de": "Gestaltung mit Hilfsklassen"
+          },
+          "frameworks": [
+            "react"
+          ],
+          "node_min": null,
+          "adds": {
+            "en": "Adds the packages tailwindcss and @tailwindcss/vite, the Vite plugin, the import in index.css, and Tailwind classes in the example page.",
+            "de": "Fügt die Pakete tailwindcss und @tailwindcss/vite, das Vite-Plugin, den Import in index.css und Tailwind-Klassen in der Beispielseite hinzu."
+          }
+        }
+      ],
       "frontend_frameworks": [
         {
           "id": "react",
@@ -3292,6 +3355,377 @@
             "required": "22.12.0"
           },
           "detail": "Node.js 20.19.0 is too old. The frontend needs version 22.12.0 or newer. Update it from nodejs.org; this page checks again by itself."
+        },
+        {
+          "id": "folders",
+          "label": "Extra folders",
+          "status": "ok",
+          "key": "folders.list",
+          "params": {
+            "folders": "data, notebooks"
+          },
+          "detail": "data, notebooks",
+          "folders": [
+            "data",
+            "notebooks"
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "status": "ok",
+          "key": "git.ok",
+          "params": {},
+          "detail": "git init and one commit (user.name and user.email found)"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "status": "ok",
+          "key": "github.private_push",
+          "params": {
+            "repo": "mein-tool"
+          },
+          "detail": "Repository mein-tool, private, push the first commit",
+          "highlight": false
+        },
+        {
+          "id": "apps",
+          "label": "Open afterwards",
+          "status": "ok",
+          "key": "apps.ok",
+          "params": {
+            "apps": "Warp, Editor"
+          },
+          "detail": "Warp, Editor"
+        }
+      ]
+    },
+    "check_draft_frontend_addons": {
+      "_mock": true,
+      "can_generate": true,
+      "blocking_message": null,
+      "blocking_item": null,
+      "items": [
+        {
+          "id": "target",
+          "label": "Target folder",
+          "status": "ok",
+          "key": "target.free",
+          "params": {
+            "path": "~/Developer/mein-tool"
+          },
+          "detail": "~/Developer/mein-tool (free)"
+        },
+        {
+          "id": "template",
+          "label": "Template",
+          "status": "ok",
+          "key": "template.ok",
+          "params": {
+            "revision": "mock-a1b2c3d"
+          },
+          "detail": "Revision mock-a1b2c3d"
+        },
+        {
+          "id": "filetree",
+          "label": "File tree",
+          "status": "ok",
+          "key": "filetree.ok",
+          "params": {
+            "files": 14,
+            "folders": 3
+          },
+          "detail": "14 files, 3 folders",
+          "tree": {
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [
+              {
+                "name": ".github",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "workflows",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "ci.yml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "src",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "App.test.tsx",
+                    "type": "file"
+                  },
+                  {
+                    "name": "App.tsx",
+                    "type": "file"
+                  },
+                  {
+                    "name": "index.css",
+                    "type": "file"
+                  },
+                  {
+                    "name": "main.tsx",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": ".gitignore",
+                "type": "file"
+              },
+              {
+                "name": "README.md",
+                "type": "file"
+              },
+              {
+                "name": "biome.json",
+                "type": "file"
+              },
+              {
+                "name": "index.html",
+                "type": "file"
+              },
+              {
+                "name": "package.json",
+                "type": "file"
+              },
+              {
+                "name": "tsconfig.app.json",
+                "type": "file"
+              },
+              {
+                "name": "tsconfig.json",
+                "type": "file"
+              },
+              {
+                "name": "tsconfig.node.json",
+                "type": "file"
+              },
+              {
+                "name": "vite.config.ts",
+                "type": "file"
+              }
+            ]
+          }
+        },
+        {
+          "id": "frontend",
+          "label": "Frontend",
+          "status": "ok",
+          "key": "frontend.ok",
+          "params": {
+            "node": "22.24.0",
+            "npm": "10.9.2"
+          },
+          "detail": "Node 22.24.0 and npm 10.9.2 are installed."
+        },
+        {
+          "id": "frontend_addons",
+          "label": "Frontend add-ons",
+          "status": "ok",
+          "key": "frontend_addons.list",
+          "params": {
+            "addons": [
+              "react_router",
+              "tailwind"
+            ]
+          },
+          "detail": "On top of plain React: React Router, Tailwind CSS"
+        },
+        {
+          "id": "folders",
+          "label": "Extra folders",
+          "status": "ok",
+          "key": "folders.list",
+          "params": {
+            "folders": "data, notebooks"
+          },
+          "detail": "data, notebooks",
+          "folders": [
+            "data",
+            "notebooks"
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "status": "ok",
+          "key": "git.ok",
+          "params": {},
+          "detail": "git init and one commit (user.name and user.email found)"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "status": "ok",
+          "key": "github.private_push",
+          "params": {
+            "repo": "mein-tool"
+          },
+          "detail": "Repository mein-tool, private, push the first commit",
+          "highlight": false
+        },
+        {
+          "id": "apps",
+          "label": "Open afterwards",
+          "status": "ok",
+          "key": "apps.ok",
+          "params": {
+            "apps": "Warp, Editor"
+          },
+          "detail": "Warp, Editor"
+        }
+      ]
+    },
+    "check_draft_frontend_addons_node_too_old": {
+      "_mock": true,
+      "can_generate": false,
+      "blocking_message": "Node.js 22.14.0 is too old. The frontend needs version 22.22.0 or newer. Update it from nodejs.org; this page checks again by itself.",
+      "blocking_item": "frontend",
+      "items": [
+        {
+          "id": "target",
+          "label": "Target folder",
+          "status": "ok",
+          "key": "target.free",
+          "params": {
+            "path": "~/Developer/mein-tool"
+          },
+          "detail": "~/Developer/mein-tool (free)"
+        },
+        {
+          "id": "template",
+          "label": "Template",
+          "status": "ok",
+          "key": "template.ok",
+          "params": {
+            "revision": "mock-a1b2c3d"
+          },
+          "detail": "Revision mock-a1b2c3d"
+        },
+        {
+          "id": "filetree",
+          "label": "File tree",
+          "status": "ok",
+          "key": "filetree.ok",
+          "params": {
+            "files": 14,
+            "folders": 3
+          },
+          "detail": "14 files, 3 folders",
+          "tree": {
+            "name": "mein-tool",
+            "type": "dir",
+            "children": [
+              {
+                "name": ".github",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "workflows",
+                    "type": "dir",
+                    "children": [
+                      {
+                        "name": "ci.yml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "src",
+                "type": "dir",
+                "children": [
+                  {
+                    "name": "App.test.tsx",
+                    "type": "file"
+                  },
+                  {
+                    "name": "App.tsx",
+                    "type": "file"
+                  },
+                  {
+                    "name": "index.css",
+                    "type": "file"
+                  },
+                  {
+                    "name": "main.tsx",
+                    "type": "file"
+                  }
+                ]
+              },
+              {
+                "name": ".gitignore",
+                "type": "file"
+              },
+              {
+                "name": "README.md",
+                "type": "file"
+              },
+              {
+                "name": "biome.json",
+                "type": "file"
+              },
+              {
+                "name": "index.html",
+                "type": "file"
+              },
+              {
+                "name": "package.json",
+                "type": "file"
+              },
+              {
+                "name": "tsconfig.app.json",
+                "type": "file"
+              },
+              {
+                "name": "tsconfig.json",
+                "type": "file"
+              },
+              {
+                "name": "tsconfig.node.json",
+                "type": "file"
+              },
+              {
+                "name": "vite.config.ts",
+                "type": "file"
+              }
+            ]
+          }
+        },
+        {
+          "id": "frontend",
+          "label": "Frontend",
+          "status": "error",
+          "key": "frontend.node_too_old",
+          "params": {
+            "found": "22.14.0",
+            "required": "22.22.0"
+          },
+          "detail": "Node.js 22.14.0 is too old. The frontend needs version 22.22.0 or newer. Update it from nodejs.org; this page checks again by itself."
+        },
+        {
+          "id": "frontend_addons",
+          "label": "Frontend add-ons",
+          "status": "ok",
+          "key": "frontend_addons.list",
+          "params": {
+            "addons": [
+              "react_router"
+            ]
+          },
+          "detail": "On top of plain React: React Router"
         },
         {
           "id": "folders",

@@ -277,10 +277,24 @@ def _folders_item(draft: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _frontend_addons_item(draft: dict[str, Any]) -> dict[str, Any]:
+    """Like `_addons_item`: `params.addons` holds the IDs for the app."""
+    addons = draft["template_options"]["frontend_addons"]
+    return _item(
+        "frontend_addons",
+        "ok",
+        "frontend_addons.list",
+        addons=list(addons),
+        detail_params={"addons": ", ".join(catalog.addon_labels(addons))},
+    )
+
+
 def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     """Node and npm for the frontend part. An unreadable version never blocks."""
-    framework = draft["template_options"]["frontend_framework"]
-    required = catalog.node_min(framework)
+    options = draft["template_options"]
+    required = catalog.node_min(
+        options["frontend_framework"], options["frontend_addons"]
+    )
     node = env.node_version()
     if node is None:
         return _item("frontend", "error", "frontend.node_missing", required=required)
@@ -447,6 +461,11 @@ def check_draft(
         _filetree_item(draft, names, env),
         *([_packages_item(draft, env)] if "python" in draft["ecosystems"] else []),
         *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),
+        *(
+            [_frontend_addons_item(draft)]
+            if draft["template_options"]["frontend_addons"]
+            else []
+        ),
         _folders_item(draft),
         _git_item(env),
         _github_item(draft, env, license_missing),
