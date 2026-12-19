@@ -7,6 +7,17 @@ import {
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
+  filterPresetsForEcosystems,
+  getDefaultFrontendFramework,
+  hasAnyPythonOnlySelection,
+  hasFrontendEcosystem,
+  hasPythonEcosystem,
+  normalizeEcosystems,
+  presetFitsEcosystems,
+  sanitizeDraftForEngine,
+  toggleEcosystemInDraft,
+} from "./engine/ecosystems";
+import {
   applyDockerStage,
   applyGithubCreateToDraft,
   deriveDockerStage,
@@ -83,6 +94,7 @@ import type {
   ClientActionResponse,
   DockerPushTarget,
   Draft,
+  Ecosystem,
   InboxDraftSummary,
   Language,
   LicenseOption,
@@ -117,6 +129,24 @@ function translateBridgeOrEngineError(err: BridgeError, lang: Language): string 
     const path =
       typeof detailsObj.path === "string" ? detailsObj.path : "~/Developer/rib";
     return getUiText(`bridge.${err.code}` as UiKey, lang, { path });
+  }
+  if (
+    err.code === "invalid_draft" &&
+    err.details &&
+    typeof err.details === "object" &&
+    !Array.isArray(err.details)
+  ) {
+    const det = err.details as { reason_key?: unknown; reason?: unknown };
+    if (
+      typeof det.reason_key === "string" &&
+      det.reason_key.trim().length > 0
+    ) {
+      const fallback =
+        typeof det.reason === "string" && det.reason.trim().length > 0
+          ? det.reason
+          : err.message;
+      return tEngine(det.reason_key, undefined, lang, fallback);
+    }
   }
   return tError(err.code, lang, err.message);
 }
@@ -197,7 +227,11 @@ export function App() {
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<
-    "remove_preset" | "reset_options" | null
+    | { type: "remove_preset" }
+    | { type: "reset_options" }
+    | { type: "disable_python"; clearUnfitPreset: boolean }
+    | { type: "disable_frontend_unfit_preset" }
+    | null
   >(null);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -651,9 +685,10 @@ export function App() {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       checkDraftInFlightRef.current = true;
+      const draftPayload = sanitizeDraftForEngine(draft);
       const payload = activeDraftId
-        ? { draft, target_dir: targetDir, draft_id: activeDraftId }
-        : { draft, target_dir: targetDir };
+        ? { draft: draftPayload, target_dir: targetDir, draft_id: activeDraftId }
+        : { draft: draftPayload, target_dir: targetDir };
       sendEngineRequest<ReviewResponse>("check_draft", payload)
         .then((res) => {
           if (cancelled) return;
@@ -755,9 +790,10 @@ export function App() {
         return;
       }
       checkDraftInFlightRef.current = true;
+      const draftPayload = sanitizeDraftForEngine(draft);
       const payload = activeDraftId
-        ? { draft, target_dir: targetDir, draft_id: activeDraftId }
-        : { draft, target_dir: targetDir };
+        ? { draft: draftPayload, target_dir: targetDir, draft_id: activeDraftId }
+        : { draft: draftPayload, target_dir: targetDir };
       sendEngineRequest<ReviewResponse>("check_draft", payload)
         .then((res) => {
           if (cancelled) return;
@@ -929,20 +965,33 @@ export function App() {
       setReopenedAfterFolderCreated(false);
 
       const defaultPy = options.defaults.python_version;
+      const defaultFw = getDefaultFrontendFramework(options);
+      const loadedEco = normalizeEcosystems(
+        loaded.draft.ecosystems,
+        (loaded.draft as unknown as { ecosystem?: unknown }).ecosystem
+      );
+      const loadedPyOn = loadedEco.includes("python");
+      const loadedFeOn = loadedEco.includes("frontend");
       const loadedPy = loaded.draft.template_options?.python_version;
-      const loadedAddons = Array.isArray(loaded.draft.template_options?.addons)
-        ? loaded.draft.template_options.addons
+      const loadedFw = loaded.draft.template_options?.frontend_framework;
+      const loadedAddons =
+        loadedPyOn && Array.isArray(loaded.draft.template_options?.addons)
+          ? loaded.draft.template_options.addons
+          : [];
+      const loadedUserPicked = loadedPyOn
+        ? deriveUserPickedPackages(
+            loaded.draft.catalog_packages ?? [],
+            loadedAddons,
+            options.addons ?? []
+          )
         : [];
-      const loadedUserPicked = deriveUserPickedPackages(
-        loaded.draft.catalog_packages ?? [],
-        loadedAddons,
-        options.addons ?? []
-      );
-      const mergedCatalogPkgs = mergeCatalogPackages(
-        loadedAddons,
-        loadedUserPicked,
-        options.addons ?? []
-      );
+      const mergedCatalogPkgs = loadedPyOn
+        ? mergeCatalogPackages(
+            loadedAddons,
+            loadedUserPicked,
+            options.addons ?? []
+          )
+        : [];
 
       setActiveDraftId(loaded.draft_id);
       setActiveRevision(loaded.revision);
@@ -950,24 +999,34 @@ export function App() {
       setUserPickedPackages(loadedUserPicked);
       setAddonsFieldError(null);
       setDraft(
-        normalizeDraftDockerFields({
-          ...loaded.draft,
-          template_options: {
-            ...loaded.draft.template_options,
-            python_version:
-              typeof loadedPy === "string" && loadedPy.trim().length > 0
-                ? loadedPy
-                : defaultPy,
-            addons: loadedAddons,
-          },
-          catalog_packages: mergedCatalogPkgs,
-          extra_packages: Array.isArray(loaded.draft.extra_packages)
-            ? loaded.draft.extra_packages
-            : [],
-          apps_to_open: Array.isArray(loaded.draft.apps_to_open)
-            ? loaded.draft.apps_to_open.filter((a) => a !== "docker")
-            : [],
-        })
+        sanitizeDraftForEngine(
+          normalizeDraftDockerFields({
+            ...loaded.draft,
+            ecosystems: loadedEco,
+            template_options: {
+              ...loaded.draft.template_options,
+              python_version: loadedPyOn
+                ? typeof loadedPy === "string" && loadedPy.trim().length > 0
+                  ? loadedPy
+                  : defaultPy
+                : null,
+              addons: loadedAddons,
+              frontend_framework: loadedFeOn
+                ? typeof loadedFw === "string" && loadedFw.trim().length > 0
+                  ? loadedFw
+                  : defaultFw
+                : null,
+            },
+            catalog_packages: mergedCatalogPkgs,
+            extra_packages:
+              loadedPyOn && Array.isArray(loaded.draft.extra_packages)
+                ? loaded.draft.extra_packages
+                : [],
+            apps_to_open: Array.isArray(loaded.draft.apps_to_open)
+              ? loaded.draft.apps_to_open.filter((a) => a !== "docker")
+              : [],
+          })
+        )
       );
       setExtraPkgError(null);
       setDockerFieldErrors({});
@@ -1047,10 +1106,7 @@ export function App() {
 
     if (liveTauri) {
       try {
-        const draftToSave: Draft = {
-          ...draft,
-          apps_to_open: draft.apps_to_open.filter((a) => a !== "docker"),
-        };
+        const draftToSave = sanitizeDraftForEngine(draft);
         const res = await sendEngineRequest<{ revision: number }>(
           "update_draft",
           {
@@ -1173,17 +1229,31 @@ export function App() {
       nextUserPicked,
       availableAddons
     );
+    const defaultFw = getDefaultFrontendFramework(options);
     setUserPickedPackages(nextUserPicked);
-    setDraft((prev) => ({
-      ...prev,
-      based_on_preset: recipe.id,
-      template_options: {
-        ...structuredClone(recipe.settings.template_options),
-        addons: recipeAddons,
-      },
-      catalog_packages: mergedPkgs,
-      folders: [...recipe.settings.folders],
-    }));
+    setDraft((prev) => {
+      const pyOn = hasPythonEcosystem(prev);
+      const feOn = hasFrontendEcosystem(prev);
+      const recipeTpl = structuredClone(recipe.settings.template_options);
+      return sanitizeDraftForEngine({
+        ...prev,
+        based_on_preset: recipe.id,
+        template_options: {
+          ...recipeTpl,
+          python_version: pyOn
+            ? recipeTpl.python_version || options.defaults.python_version
+            : null,
+          addons: pyOn ? recipeAddons : [],
+          frontend_framework: feOn
+            ? recipeTpl.frontend_framework ||
+              prev.template_options.frontend_framework ||
+              defaultFw
+            : null,
+        },
+        catalog_packages: pyOn ? mergedPkgs : [],
+        folders: [...recipe.settings.folders],
+      });
+    });
   }
 
   function isLightValidExtraPackage(spec: string): boolean {
@@ -1275,7 +1345,7 @@ export function App() {
           {
             draft_id: activeDraftId,
             base_revision: activeRevision,
-            draft: nextDraft,
+            draft: sanitizeDraftForEngine(nextDraft),
           }
         );
         setActiveRevision(res.revision);
@@ -1395,10 +1465,7 @@ export function App() {
 
     if (liveTauri) {
       try {
-        const draftToRun: Draft = {
-          ...draft,
-          apps_to_open: draft.apps_to_open.filter((a) => a !== "docker"),
-        };
+        const draftToRun = sanitizeDraftForEngine(draft);
         let draftIdToRun = activeDraftId;
         if (!draftIdToRun) {
           const saved = await sendEngineRequest<{
@@ -1595,20 +1662,33 @@ export function App() {
           : reopenMockDraft(activeDraftId, draft, activeRevision, runResult);
 
       const defaultPy = options.defaults.python_version;
+      const defaultFw = getDefaultFrontendFramework(options);
+      const reopenedEco = normalizeEcosystems(
+        reopened.draft.ecosystems,
+        (reopened.draft as unknown as { ecosystem?: unknown }).ecosystem
+      );
+      const reopenedPyOn = reopenedEco.includes("python");
+      const reopenedFeOn = reopenedEco.includes("frontend");
       const loadedPy = reopened.draft.template_options?.python_version;
-      const reopenedAddons = Array.isArray(reopened.draft.template_options?.addons)
-        ? reopened.draft.template_options.addons
+      const loadedFw = reopened.draft.template_options?.frontend_framework;
+      const reopenedAddons =
+        reopenedPyOn && Array.isArray(reopened.draft.template_options?.addons)
+          ? reopened.draft.template_options.addons
+          : [];
+      const reopenedUserPicked = reopenedPyOn
+        ? deriveUserPickedPackages(
+            reopened.draft.catalog_packages ?? [],
+            reopenedAddons,
+            options.addons ?? []
+          )
         : [];
-      const reopenedUserPicked = deriveUserPickedPackages(
-        reopened.draft.catalog_packages ?? [],
-        reopenedAddons,
-        options.addons ?? []
-      );
-      const mergedCatalogPkgs = mergeCatalogPackages(
-        reopenedAddons,
-        reopenedUserPicked,
-        options.addons ?? []
-      );
+      const mergedCatalogPkgs = reopenedPyOn
+        ? mergeCatalogPackages(
+            reopenedAddons,
+            reopenedUserPicked,
+            options.addons ?? []
+          )
+        : [];
 
       setActiveDraftId(reopened.draft_id);
       setActiveRevision(reopened.revision);
@@ -1616,24 +1696,34 @@ export function App() {
       setUserPickedPackages(reopenedUserPicked);
       setAddonsFieldError(null);
       setDraft(
-        normalizeDraftDockerFields({
-          ...reopened.draft,
-          template_options: {
-            ...reopened.draft.template_options,
-            python_version:
-              typeof loadedPy === "string" && loadedPy.trim().length > 0
-                ? loadedPy
-                : defaultPy,
-            addons: reopenedAddons,
-          },
-          catalog_packages: mergedCatalogPkgs,
-          extra_packages: Array.isArray(reopened.draft.extra_packages)
-            ? reopened.draft.extra_packages
-            : [],
-          apps_to_open: Array.isArray(reopened.draft.apps_to_open)
-            ? reopened.draft.apps_to_open.filter((a) => a !== "docker")
-            : [],
-        })
+        sanitizeDraftForEngine(
+          normalizeDraftDockerFields({
+            ...reopened.draft,
+            ecosystems: reopenedEco,
+            template_options: {
+              ...reopened.draft.template_options,
+              python_version: reopenedPyOn
+                ? typeof loadedPy === "string" && loadedPy.trim().length > 0
+                  ? loadedPy
+                  : defaultPy
+                : null,
+              addons: reopenedAddons,
+              frontend_framework: reopenedFeOn
+                ? typeof loadedFw === "string" && loadedFw.trim().length > 0
+                  ? loadedFw
+                  : defaultFw
+                : null,
+            },
+            catalog_packages: mergedCatalogPkgs,
+            extra_packages:
+              reopenedPyOn && Array.isArray(reopened.draft.extra_packages)
+                ? reopened.draft.extra_packages
+                : [],
+            apps_to_open: Array.isArray(reopened.draft.apps_to_open)
+              ? reopened.draft.apps_to_open.filter((a) => a !== "docker")
+              : [],
+          })
+        )
       );
       const failedStep = runResult?.failed_step ?? null;
       const folderAlreadyCreated =
@@ -1733,6 +1823,7 @@ export function App() {
           revision: saved.revision || options.template_revision,
           built_in: false,
           settings: {
+            ecosystems: [...draft.ecosystems],
             template_options: structuredClone(draft.template_options),
             catalog_packages: [...draft.catalog_packages],
             folders: [...draft.folders],
@@ -1770,6 +1861,7 @@ export function App() {
       revision: res.revision,
       built_in: false,
       settings: {
+        ecosystems: [...draft.ecosystems],
         template_options: structuredClone(draft.template_options),
         catalog_packages: [...draft.catalog_packages],
         folders: [...draft.folders],
@@ -1847,6 +1939,29 @@ export function App() {
     (item) => item.draft_id !== activeDraftId
   ).length;
 
+  const pythonEnabled = hasPythonEcosystem(draft);
+  const frontendEnabled = hasFrontendEcosystem(draft);
+  const frontendFrameworks = options.frontend_frameworks ?? [
+    {
+      id: "react",
+      label: { en: "React + TypeScript", de: "React + TypeScript" },
+      node_min: "22.12.0",
+    },
+  ];
+  const defaultFrontendFramework = getDefaultFrontendFramework(options);
+  const activeFrameworkObj =
+    frontendFrameworks.find(
+      (fw) => fw.id === draft.template_options.frontend_framework
+    ) ?? frontendFrameworks[0];
+  const activeFrameworkLabel = activeFrameworkObj
+    ? resolveLocalized(activeFrameworkObj.label, lang)
+    : "React + TypeScript";
+
+  const visibleRecipes = useMemo(
+    () => filterPresetsForEcosystems(recipes, draft.ecosystems),
+    [recipes, draft.ecosystems]
+  );
+
   const activePreset = useMemo(() => {
     if (!draft.based_on_preset) return null;
     return recipes.find((r) => r.id === draft.based_on_preset) ?? null;
@@ -1859,6 +1974,61 @@ export function App() {
     ? resolveLocalized(activePreset.description, lang).trim() || undefined
     : undefined;
 
+  function applyEcosystemToggle(part: Ecosystem, clearUnfitPreset = false) {
+    setDraft((prev) => {
+      let next = toggleEcosystemInDraft(
+        prev,
+        part,
+        options.defaults.python_version,
+        defaultFrontendFramework
+      );
+      if (clearUnfitPreset) {
+        const empty = createEmptyDraft(options, settings);
+        next = clearPresetFromDraft(next, empty);
+      }
+      return sanitizeDraftForEngine(next);
+    });
+    if (part === "python" && pythonEnabled) {
+      setUserPickedPackages([]);
+      setAddonsFieldError(null);
+      setExtraPkgInput("");
+      setExtraPkgError(null);
+      setDockerFieldErrors({});
+    } else if (clearUnfitPreset) {
+      setUserPickedPackages([]);
+      setAddonsFieldError(null);
+    }
+    setReviewRefreshNonce((n) => n + 1);
+  }
+
+  function handleToggleEcosystem(part: Ecosystem) {
+    if (isDraftLocked) return;
+    const isCurrentlyOn = draft.ecosystems.includes(part);
+    if (isCurrentlyOn && draft.ecosystems.length <= 1) {
+      return;
+    }
+    if (isCurrentlyOn) {
+      const nextEcosystems = draft.ecosystems.filter((e) => e !== part);
+      const presetBecomesUnfit = Boolean(
+        activePreset && !presetFitsEcosystems(activePreset, nextEcosystems)
+      );
+      if (part === "python") {
+        if (presetBecomesUnfit) {
+          setConfirmDialog({ type: "disable_python", clearUnfitPreset: true });
+          return;
+        }
+        if (hasAnyPythonOnlySelection(draft)) {
+          setConfirmDialog({ type: "disable_python", clearUnfitPreset: false });
+          return;
+        }
+      } else if (presetBecomesUnfit) {
+        setConfirmDialog({ type: "disable_frontend_unfit_preset" });
+        return;
+      }
+    }
+    applyEcosystemToggle(part, false);
+  }
+
   function executeRemovePreset() {
     const empty = createEmptyDraft(options, settings);
     setDraft((prev) => clearPresetFromDraft(prev, empty));
@@ -1869,7 +2039,7 @@ export function App() {
 
   function handleRequestRemovePreset() {
     if (isDraftLocked) return;
-    setConfirmDialog("remove_preset");
+    setConfirmDialog({ type: "remove_preset" });
   }
 
   function executeResetOptions() {
@@ -1994,17 +2164,19 @@ export function App() {
             <select
               className="header-select"
               aria-label={getUiText("header.recipeLoad", lang)}
-              disabled={isDraftLocked}
+              disabled={isDraftLocked || visibleRecipes.length === 0}
               value=""
               onChange={(e) => {
-                const found = recipes.find((r) => r.id === e.target.value);
+                const found = visibleRecipes.find(
+                  (r) => r.id === e.target.value
+                );
                 if (found) handleLoadRecipe(found);
               }}
             >
               <option value="" disabled>
                 {getUiText("header.recipeLoad", lang)}
               </option>
-              {recipes.map((r) => (
+              {visibleRecipes.map((r) => (
                 <option key={r.id} value={r.id}>
                   {draft.based_on_preset === r.id ? "✓ " : ""}
                   {resolveLocalized(r.name, lang)}
@@ -2058,7 +2230,7 @@ export function App() {
               className="btn-header"
               disabled={isRunning || isDraftLocked}
               title={getUiText("header.resetOptionsTooltip", lang)}
-              onClick={() => setConfirmDialog("reset_options")}
+              onClick={() => setConfirmDialog({ type: "reset_options" })}
             >
               {getUiText("header.resetOptions", lang)}
             </button>
@@ -2092,6 +2264,12 @@ export function App() {
                   </option>
                   <option value="docker_not_running">
                     {getUiText("header.scenario.docker_not_running", lang)}
+                  </option>
+                  <option value="frontend">
+                    {getUiText("header.scenario.frontend", lang)}
+                  </option>
+                  <option value="frontend_node_too_old">
+                    {getUiText("header.scenario.frontend_node_too_old", lang)}
                   </option>
                   <option value="target_parent_is_file">
                     {getUiText("header.scenario.target_parent_is_file", lang)}
@@ -2172,7 +2350,7 @@ export function App() {
                 onClick={() => setActiveTab("blocks")}
               >
                 {getUiText("tab.blocks", lang)}
-                {draft.catalog_packages.length > 0 && (
+                {pythonEnabled && draft.catalog_packages.length > 0 && (
                   <span className="tab-count">
                     {draft.catalog_packages.length}
                   </span>
@@ -2262,18 +2440,20 @@ export function App() {
                   setUserPickedPackages(conflictUserPicked);
                   setAddonsFieldError(null);
                   setDraft(
-                    normalizeDraftDockerFields({
-                      ...conflictNotice.currentDraft,
-                      template_options: {
-                        ...conflictNotice.currentDraft.template_options,
-                        addons: conflictAddons,
-                      },
-                      catalog_packages: mergeCatalogPackages(
-                        conflictAddons,
-                        conflictUserPicked,
-                        options.addons ?? []
-                      ),
-                    })
+                    sanitizeDraftForEngine(
+                      normalizeDraftDockerFields({
+                        ...conflictNotice.currentDraft,
+                        template_options: {
+                          ...conflictNotice.currentDraft.template_options,
+                          addons: conflictAddons,
+                        },
+                        catalog_packages: mergeCatalogPackages(
+                          conflictAddons,
+                          conflictUserPicked,
+                          options.addons ?? []
+                        ),
+                      })
+                    )
                   );
                   setActiveRevision(conflictNotice.currentRevision);
                   setConflictNotice(null);
@@ -2306,63 +2486,151 @@ export function App() {
                     addonsFieldError ? "is-field-error" : ""
                   }`}
                 >
-                  <div className="addons-base-heading">
-                    {getUiText("sec1.basePython", lang)}
-                  </div>
-                  <div
-                    className="addons-chip-row"
-                    role="group"
-                    aria-label={getUiText("sec1.addons", lang)}
-                  >
-                    {availableAddons.map((addon) => {
-                      const isSelected = activeAddonIds.includes(addon.id);
-                      const labelText = resolveLocalized(addon.label, lang);
-                      const detailText = resolveLocalized(addon.detail, lang);
-                      return (
-                        <label
-                          key={addon.id}
-                          className={`addon-chip ${
-                            isSelected ? "is-selected" : ""
-                          }`}
-                          title={detailText}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleToggleAddon(addon.id)}
-                          />
-                          <span>
-                            <span className="addon-plus" aria-hidden="true">
-                              +{" "}
+                  <div className="ecosystem-parts-header">
+                    <span className="addons-base-heading">
+                      {getUiText("sec1.projectParts", lang)}
+                    </span>
+                    <div
+                      className="ecosystem-parts-row"
+                      role="group"
+                      aria-label={getUiText("sec1.projectParts", lang)}
+                    >
+                      {(
+                        [
+                          ["python", "sec1.partPython"],
+                          ["frontend", "sec1.partFrontend"],
+                        ] as Array<[Ecosystem, UiKey]>
+                      ).map(([partId, labelKey]) => {
+                        const isOn = draft.ecosystems.includes(partId);
+                        const isLastRemaining =
+                          isOn && draft.ecosystems.length <= 1;
+                        return (
+                          <button
+                            key={partId}
+                            type="button"
+                            role="switch"
+                            aria-checked={isOn}
+                            disabled={isLastRemaining}
+                            title={
+                              isLastRemaining
+                                ? getUiText("sec1.partLastRequired", lang)
+                                : undefined
+                            }
+                            className={`ecosystem-part-btn ${
+                              isOn ? "is-active" : ""
+                            } ${isLastRemaining ? "is-locked-last" : ""}`}
+                            onClick={() => handleToggleEcosystem(partId)}
+                          >
+                            <span
+                              className="ecosystem-part-check"
+                              aria-hidden="true"
+                            >
+                              {isOn ? "✓" : "+"}
                             </span>
-                            {labelText}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  {activeAddons.length === 0 ? (
-                    <div className="addons-hint">
-                      {getUiText("sec1.addonsHint", lang)}
+                            <span>{getUiText(labelKey, lang)}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  ) : (
-                    <div className="addons-adds-list">
-                      {activeAddons.map((addon) => (
-                        <p key={addon.id} className="addons-adds-item">
-                          <strong>{resolveLocalized(addon.label, lang)}:</strong>{" "}
-                          {resolveLocalized(addon.adds, lang)}
-                        </p>
-                      ))}
+                  </div>
+
+                  {frontendEnabled && (
+                    <div className="frontend-framework-row">
+                      <span className="muted-tag">
+                        {getUiText("sec1.partFrontend", lang)}:
+                      </span>
+                      {frontendFrameworks.length > 1 ? (
+                        <select
+                          className="input frontend-framework-select"
+                          aria-label={getUiText("sec1.frontendFramework", lang)}
+                          value={
+                            draft.template_options.frontend_framework ||
+                            defaultFrontendFramework
+                          }
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              template_options: {
+                                ...prev.template_options,
+                                frontend_framework: e.target.value,
+                              },
+                            }))
+                          }
+                        >
+                          {frontendFrameworks.map((fw) => (
+                            <option key={fw.id} value={fw.id}>
+                              {resolveLocalized(fw.label, lang)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="frontend-framework-text">
+                          {activeFrameworkLabel}
+                        </span>
+                      )}
                     </div>
                   )}
-                  {addonsFieldError && (
-                    <div className="field-inline-error" role="alert">
-                      {addonsFieldError}
-                    </div>
+
+                  {pythonEnabled && (
+                    <>
+                      <div
+                        className="addons-chip-row"
+                        role="group"
+                        aria-label={getUiText("sec1.addons", lang)}
+                      >
+                        {availableAddons.map((addon) => {
+                          const isSelected = activeAddonIds.includes(addon.id);
+                          const labelText = resolveLocalized(addon.label, lang);
+                          const detailText = resolveLocalized(addon.detail, lang);
+                          return (
+                            <label
+                              key={addon.id}
+                              className={`addon-chip ${
+                                isSelected ? "is-selected" : ""
+                              }`}
+                              title={detailText}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleAddon(addon.id)}
+                              />
+                              <span>
+                                <span className="addon-plus" aria-hidden="true">
+                                  +{" "}
+                                </span>
+                                {labelText}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {activeAddons.length === 0 ? (
+                        <div className="addons-hint">
+                          {getUiText("sec1.addonsHint", lang)}
+                        </div>
+                      ) : (
+                        <div className="addons-adds-list">
+                          {activeAddons.map((addon) => (
+                            <p key={addon.id} className="addons-adds-item">
+                              <strong>
+                                {resolveLocalized(addon.label, lang)}:
+                              </strong>{" "}
+                              {resolveLocalized(addon.adds, lang)}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                      {addonsFieldError && (
+                        <div className="field-inline-error" role="alert">
+                          {addonsFieldError}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
-                <div className="field-grid-2">
+                <div className={pythonEnabled ? "field-grid-2" : ""}>
                   <label className="field">
                     <span className="field-label">
                       {getUiText("sec1.projectName", lang)}
@@ -2390,36 +2658,38 @@ export function App() {
                     />
                   </label>
 
-                  <label className="field">
-                    <span className="field-label">
-                      {getUiText("sec1.pythonVersion", lang)}
-                    </span>
-                    <select
-                      className="input"
-                      value={
-                        draft.template_options.python_version ||
-                        options.defaults.python_version
-                      }
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          template_options: {
-                            ...prev.template_options,
-                            python_version: e.target.value,
-                          },
-                        }))
-                      }
-                    >
-                      {(settings.python_versions.length > 0
-                        ? settings.python_versions
-                        : [options.defaults.python_version]
-                      ).map((v) => (
-                        <option key={v} value={v}>
-                          Python {v}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {pythonEnabled && (
+                    <label className="field">
+                      <span className="field-label">
+                        {getUiText("sec1.pythonVersion", lang)}
+                      </span>
+                      <select
+                        className="input"
+                        value={
+                          draft.template_options.python_version ||
+                          options.defaults.python_version
+                        }
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            template_options: {
+                              ...prev.template_options,
+                              python_version: e.target.value,
+                            },
+                          }))
+                        }
+                      >
+                        {(settings.python_versions.length > 0
+                          ? settings.python_versions
+                          : [options.defaults.python_version]
+                        ).map((v) => (
+                          <option key={v} value={v}>
+                            Python {v}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
 
                 <div className="field">
@@ -2531,12 +2801,14 @@ export function App() {
                     </span>{" "}
                     <span className="mono-inline">{derived.folder_name}</span>
                   </span>
-                  <span>
-                    <span className="muted-tag">
-                      {getUiText("sec1.derivedPackage", lang)}:
-                    </span>{" "}
-                    <span className="mono-inline">{derived.package_name}</span>
-                  </span>
+                  {pythonEnabled && (
+                    <span>
+                      <span className="muted-tag">
+                        {getUiText("sec1.derivedPackage", lang)}:
+                      </span>{" "}
+                      <span className="mono-inline">{derived.package_name}</span>
+                    </span>
+                  )}
                   <span>
                     <span className="muted-tag">
                       {getUiText("sec1.targetDir", lang)}:
@@ -2684,30 +2956,38 @@ export function App() {
 
             {activeTab === "blocks" && (
               <div className="tab-content">
-                <div className="always-box">
-                  <button
-                    type="button"
-                    className="always-toggle"
-                    onClick={() => setAlwaysOpen((v) => !v)}
-                  >
-                    {alwaysOpen ? "▾" : "▸"}{" "}
-                    {getUiText("sec2.alwaysIncludedToggle", lang, {
-                      count: options.always_included.length,
-                    })}
-                  </button>
-                  {alwaysOpen && (
-                    <div className="always-grid">
-                      {options.always_included.map((item) => (
-                        <div key={item.id} className="always-item">
-                          <strong>{resolveLocalized(item.label, lang)}</strong>
-                          <span>{resolveLocalized(item.detail, lang)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {pythonEnabled && (
+                  <div className="always-box">
+                    <button
+                      type="button"
+                      className="always-toggle"
+                      onClick={() => setAlwaysOpen((v) => !v)}
+                    >
+                      {alwaysOpen ? "▾" : "▸"}{" "}
+                      {getUiText("sec2.alwaysIncludedToggle", lang, {
+                        count: options.always_included.length,
+                      })}
+                    </button>
+                    {alwaysOpen && (
+                      <div className="always-grid">
+                        {options.always_included.map((item) => (
+                          <div key={item.id} className="always-item">
+                            <strong>
+                              {resolveLocalized(item.label, lang)}
+                            </strong>
+                            <span>{resolveLocalized(item.detail, lang)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
-                <div className="option-cards-row">
+                <div
+                  className={
+                    pythonEnabled ? "option-cards-row" : "option-cards-2"
+                  }
+                >
                   <label className="toggle-card compact-card">
                     <input
                       type="checkbox"
@@ -2727,7 +3007,14 @@ export function App() {
                         {getUiText("sec2.optCi", lang)}
                       </div>
                       <div className="toggle-hint">
-                        {getUiText("sec2.optCiHint", lang)}
+                        {getUiText(
+                          pythonEnabled && frontendEnabled
+                            ? "sec2.optCiHintBoth"
+                            : frontendEnabled
+                              ? "sec2.optCiHintFrontend"
+                              : "sec2.optCiHint",
+                          lang
+                        )}
                       </div>
                     </div>
                   </label>
@@ -2756,31 +3043,35 @@ export function App() {
                     </div>
                   </label>
 
-                  <label className="toggle-card compact-card">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(draft.template_options.precommit)}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          template_options: {
-                            ...prev.template_options,
-                            precommit: e.target.checked,
-                          },
-                        }))
-                      }
-                    />
-                    <div>
-                      <div className="toggle-title">
-                        {getUiText("sec2.optPrecommit", lang)}
+                  {pythonEnabled && (
+                    <label className="toggle-card compact-card">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.template_options.precommit)}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            template_options: {
+                              ...prev.template_options,
+                              precommit: e.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      <div>
+                        <div className="toggle-title">
+                          {getUiText("sec2.optPrecommit", lang)}
+                        </div>
+                        <div className="toggle-hint">
+                          {getUiText("sec2.optPrecommitHint", lang)}
+                        </div>
                       </div>
-                      <div className="toggle-hint">
-                        {getUiText("sec2.optPrecommitHint", lang)}
-                      </div>
-                    </div>
-                  </label>
+                    </label>
+                  )}
                 </div>
 
+                {pythonEnabled && (
+                  <>
                 <div className="pkg-toolbar">
                   <span className="field-label">
                     {getUiText("sec3.packagesTitle", lang)} (
@@ -3040,6 +3331,8 @@ export function App() {
                     </div>
                   </div>
                 )}
+                  </>
+                )}
               </div>
             )}
 
@@ -3192,6 +3485,7 @@ export function App() {
                   </div>
                 )}
 
+                {pythonEnabled && (
                 <div className="docker-section">
                   <span className="field-label">
                     {getUiText("sec4.dockerTitle", lang)}
@@ -3349,6 +3643,7 @@ export function App() {
                       </label>
                     )}
                 </div>
+                )}
 
                 <div className="apps-section">
                   <span className="field-label">
@@ -3439,7 +3734,7 @@ export function App() {
       {recipesModalOpen && (
         <RecipesModal
           lang={lang}
-          recipes={recipes}
+          recipes={visibleRecipes}
           activePresetId={draft.based_on_preset}
           onLoad={handleLoadRecipe}
           onRename={handleRenameRecipe}
@@ -3463,12 +3758,13 @@ export function App() {
           lang={lang}
           draft={draft}
           availableAddons={availableAddons}
+          frontendFrameworks={frontendFrameworks}
           onSave={handleSaveNewRecipe}
           onClose={() => setSaveRecipeModalOpen(false)}
         />
       )}
 
-      {confirmDialog === "remove_preset" && (
+      {confirmDialog?.type === "remove_preset" && (
         <ConfirmModal
           title={getUiText("modal.removePresetTitle", lang)}
           message={getUiText("modal.removePresetText", lang)}
@@ -3482,7 +3778,7 @@ export function App() {
         />
       )}
 
-      {confirmDialog === "reset_options" && (
+      {confirmDialog?.type === "reset_options" && (
         <ConfirmModal
           title={getUiText("modal.resetOptionsTitle", lang)}
           message={getUiText("modal.resetOptionsText", lang)}
@@ -3491,6 +3787,50 @@ export function App() {
           onConfirm={() => {
             setConfirmDialog(null);
             executeResetOptions();
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "disable_python" && (
+        <ConfirmModal
+          title={getUiText(
+            confirmDialog.clearUnfitPreset
+              ? "modal.removePresetTitle"
+              : "modal.disablePythonTitle",
+            lang
+          )}
+          message={getUiText(
+            confirmDialog.clearUnfitPreset
+              ? "modal.removePresetText"
+              : "modal.disablePythonText",
+            lang
+          )}
+          confirmLabel={getUiText(
+            confirmDialog.clearUnfitPreset
+              ? "modal.removePresetConfirm"
+              : "modal.disablePythonConfirm",
+            lang
+          )}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const clearPreset = confirmDialog.clearUnfitPreset;
+            setConfirmDialog(null);
+            applyEcosystemToggle("python", clearPreset);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "disable_frontend_unfit_preset" && (
+        <ConfirmModal
+          title={getUiText("modal.removePresetTitle", lang)}
+          message={getUiText("modal.removePresetText", lang)}
+          confirmLabel={getUiText("modal.removePresetConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            setConfirmDialog(null);
+            applyEcosystemToggle("frontend", true);
           }}
           onCancel={() => setConfirmDialog(null)}
         />

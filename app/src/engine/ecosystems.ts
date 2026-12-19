@@ -70,7 +70,7 @@ export function clearPythonOnlyFields(draft: Draft): Draft {
     ...draft,
     template_options: {
       ...draft.template_options,
-      python_version: "",
+      python_version: null,
       addons: [],
       precommit: false,
       dockerfile: false,
@@ -124,7 +124,9 @@ export function toggleEcosystemInDraft(
       template_options: {
         ...draft.template_options,
         python_version:
-          draft.template_options.python_version?.trim() || defaultPythonVersion,
+          (typeof draft.template_options.python_version === "string" &&
+            draft.template_options.python_version.trim()) ||
+          defaultPythonVersion,
       },
     };
   }

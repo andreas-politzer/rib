@@ -504,7 +504,7 @@ export function createEmptyDraft(
     project_name: "",
     readme_intro: "",
     template_options: {
-      python_version: pyOn ? options.defaults.python_version : "",
+      python_version: pyOn ? options.defaults.python_version : null,
       addons: pyOn ? [...(options.defaults.addons ?? [])] : [],
       ci: false,
       dockerfile: false,

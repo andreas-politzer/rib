@@ -294,7 +294,10 @@
       "detail": {
         "en": "Packages and environment with uv, lock file uv.lock.",
         "de": "Pakete und Umgebung mit uv, Sperrdatei uv.lock."
-      }
+      },
+      "parts": [
+        "python"
+      ]
     },
     {
       "id": "src",
@@ -305,7 +308,10 @@
       "detail": {
         "en": "Code lives in src/<package_name>/.",
         "de": "Code liegt in src/<paketname>/."
-      }
+      },
+      "parts": [
+        "python"
+      ]
     },
     {
       "id": "pytest",
@@ -316,7 +322,10 @@
       "detail": {
         "en": "An example test is included.",
         "de": "Ein Beispieltest ist dabei."
-      }
+      },
+      "parts": [
+        "python"
+      ]
     },
     {
       "id": "ruff",
@@ -327,7 +336,10 @@
       "detail": {
         "en": "Checks and formats the code.",
         "de": "Prüft und formatiert den Code."
-      }
+      },
+      "parts": [
+        "python"
+      ]
     },
     {
       "id": "ty",
@@ -338,7 +350,10 @@
       "detail": {
         "en": "Type checker.",
         "de": "Typprüfer."
-      }
+      },
+      "parts": [
+        "python"
+      ]
     },
     {
       "id": "gitignore",
@@ -349,18 +364,11 @@
       "detail": {
         "en": "Secrets and caches stay out of Git.",
         "de": "Geheimnisse und Caches landen nicht im Git."
-      }
-    },
-    {
-      "id": "env_example",
-      "label": {
-        "en": ".env.example",
-        "de": ".env.example"
       },
-      "detail": {
-        "en": "Template for settings.",
-        "de": "Vorlage für Einstellungen."
-      }
+      "parts": [
+        "python",
+        "frontend"
+      ]
     },
     {
       "id": "readme",
@@ -371,7 +379,53 @@
       "detail": {
         "en": "With your intro.",
         "de": "Mit deinem Einschub."
-      }
+      },
+      "parts": [
+        "python",
+        "frontend"
+      ]
+    },
+    {
+      "id": "vite",
+      "label": {
+        "en": "Vite + React + TypeScript",
+        "de": "Vite + React + TypeScript"
+      },
+      "detail": {
+        "en": "Dev server and build with a typed React starter.",
+        "de": "Entwicklungsserver und Build mit typisiertem React-Start."
+      },
+      "parts": [
+        "frontend"
+      ]
+    },
+    {
+      "id": "vitest",
+      "label": {
+        "en": "Vitest with one test",
+        "de": "Vitest mit einem Test"
+      },
+      "detail": {
+        "en": "An example component test is included.",
+        "de": "Ein Beispieltest für eine Komponente ist dabei."
+      },
+      "parts": [
+        "frontend"
+      ]
+    },
+    {
+      "id": "biome",
+      "label": {
+        "en": "Biome",
+        "de": "Biome"
+      },
+      "detail": {
+        "en": "Checks and formats the code (npm run lint).",
+        "de": "Prüft und formatiert den Code (npm run lint)."
+      },
+      "parts": [
+        "frontend"
+      ]
     }
   ],
   "addons": [

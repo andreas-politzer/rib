@@ -68,6 +68,8 @@ for (const scenario of [
   "check_draft_warning",
   "check_draft_error",
   "check_draft_addons",
+  "check_draft_frontend",
+  "check_draft_frontend_node_too_old",
 ]) {
   const resp = mocks.app[scenario];
   for (const item of resp.items) {
@@ -160,6 +162,13 @@ for (const key of [
   "addons.list",
   "addons.list_docker_api",
   "addons.list_docker_api_mcp",
+  "draft.option_needs_python",
+  "draft.option_needs_frontend",
+  "label.frontend",
+  "frontend.ok",
+  "frontend.node_missing",
+  "frontend.node_too_old",
+  "frontend.npm_missing",
 ]) {
   assert.ok(messages.en[key], `Missing en key: ${key}`);
   assert.ok(messages.de[key], `Missing de key: ${key}`);
@@ -245,20 +254,29 @@ assert.ok(
   "ConnectChatModal must never use dangerouslySetInnerHTML"
 );
 
-// 9. Auto-recheck when blocked by an outside fix (docker_image.not_running or docker_image.ghcr_scope_missing)
-const OUTSIDE_FIX_KEYS = new Set([
+// 9. Auto-recheck when blocked by an outside fix (docker_image or frontend)
+const OUTSIDE_FIX_DOCKER_KEYS = new Set([
   "docker_image.not_running",
   "docker_image.ghcr_scope_missing",
+]);
+const OUTSIDE_FIX_FRONTEND_KEYS = new Set([
+  "frontend.node_missing",
+  "frontend.node_too_old",
+  "frontend.npm_missing",
 ]);
 
 function isBlockedByOutsideFix(review) {
   if (!review || review.can_generate) return false;
-  return review.items.some(
-    (item) =>
-      item.id === "docker_image" &&
-      item.status === "error" &&
-      OUTSIDE_FIX_KEYS.has(item.key)
-  );
+  return review.items.some((item) => {
+    if (item.status !== "error") return false;
+    if (item.id === "docker_image") {
+      return OUTSIDE_FIX_DOCKER_KEYS.has(item.key);
+    }
+    if (item.id === "frontend") {
+      return OUTSIDE_FIX_FRONTEND_KEYS.has(item.key);
+    }
+    return false;
+  });
 }
 
 assert.equal(isBlockedByOutsideFix(mocks.app.check_draft_docker_not_running), true);
@@ -272,6 +290,40 @@ assert.equal(
     ],
   }),
   true
+);
+assert.equal(
+  isBlockedByOutsideFix(mocks.app.check_draft_frontend_node_too_old),
+  true,
+  "frontend.node_too_old must trigger polling"
+);
+assert.equal(
+  isBlockedByOutsideFix({
+    can_generate: false,
+    blocking_item: "frontend",
+    blocking_message: "node missing",
+    items: [
+      { id: "frontend", status: "error", key: "frontend.node_missing", params: { required: "22.12.0" }, detail: "" },
+    ],
+  }),
+  true,
+  "frontend.node_missing must trigger polling"
+);
+assert.equal(
+  isBlockedByOutsideFix({
+    can_generate: false,
+    blocking_item: "frontend",
+    blocking_message: "npm missing",
+    items: [
+      { id: "frontend", status: "error", key: "frontend.npm_missing", params: {}, detail: "" },
+    ],
+  }),
+  true,
+  "frontend.npm_missing must trigger polling"
+);
+assert.equal(
+  isBlockedByOutsideFix(mocks.app.check_draft_frontend),
+  false,
+  "frontend.ok must NOT trigger polling"
 );
 assert.equal(
   isBlockedByOutsideFix({
@@ -782,7 +834,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   };
 
   const empty = {
-    ecosystem: "python",
+    ecosystems: ["python"],
     based_on_preset: null,
     project_name: "",
     readme_intro: "",
@@ -793,6 +845,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       dockerfile: false,
       agents_md: false,
       precommit: false,
+      frontend_framework: null,
     },
     catalog_packages: [],
     extra_packages: [],
@@ -875,6 +928,237 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// 15. Frontend ecosystem: draft ecosystems, python-only reset, preset filtering, and 12 steps
+{
+  const expectedSteps = [
+    "validate",
+    "create_project",
+    "install_packages",
+    "install_frontend",
+    "verify_project",
+    "verify_frontend",
+    "init_git",
+    "create_github_repo",
+    "push_initial_commit",
+    "build_docker_image",
+    "push_docker_image",
+    "open_apps",
+  ];
+
+  // Verify mock_responses generate_events_success steps order and count
+  const initStepEvent = mocks.app.generate_events_success.lines.find(
+    (l) => l.type === "progress" && Array.isArray(l.steps)
+  );
+  assert.ok(initStepEvent, "generate_events_success must include initial steps");
+  assert.deepEqual(
+    initStepEvent.steps.map((s) => s.step),
+    expectedSteps,
+    "generate_events_success steps must match contract order"
+  );
+
+  // Verify all step labels exist in uiStrings.ts (EN and DE)
+  for (const stepName of expectedSteps) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"step\\.${stepName}":`, "g")
+    );
+    assert.equal(
+      matches?.length,
+      2,
+      `uiStrings.ts must define step.${stepName} in both EN and DE`
+    );
+  }
+
+  // Verify hard-coded steps arrays in mockBridge.ts all include install_frontend and verify_frontend
+  const mockBridgeSrc = readFileSync(
+    resolve(appRoot, "src/engine/mockBridge.ts"),
+    "utf8"
+  );
+  const stepBlocks = [
+    ...mockBridgeSrc.matchAll(/steps:\s*\[([\s\S]*?)\]/g),
+  ];
+  assert.ok(
+    stepBlocks.length >= 3,
+    "mockBridge.ts must have at least 3 hard-coded steps arrays"
+  );
+  for (const [, block] of stepBlocks) {
+    const stepNames = [...block.matchAll(/step:\s*"([^"]+)"/g)].map(
+      (m) => m[1]
+    );
+    assert.deepEqual(
+      stepNames,
+      expectedSteps,
+      "Every hard-coded steps array in mockBridge.ts must match the 12 contract steps"
+    );
+  }
+
+  // Verify get_options has frontend_frameworks and defaults.ecosystems
+  assert.ok(
+    Array.isArray(mocks.app.get_options.frontend_frameworks) &&
+      mocks.app.get_options.frontend_frameworks.length >= 1,
+    "get_options.frontend_frameworks must be non-empty"
+  );
+  assert.equal(mocks.app.get_options.frontend_frameworks[0].id, "react");
+  assert.deepEqual(mocks.app.get_options.defaults.ecosystems, ["python"]);
+
+  // Verify ecosystems helper rules (mirror of src/engine/ecosystems.ts)
+  const ECOSYSTEM_ORDER = ["python", "frontend"];
+  const normalizeEco = (raw, legacy) => {
+    const set = new Set();
+    if (Array.isArray(raw)) {
+      for (const x of raw) {
+        if (x === "python" || x === "frontend") set.add(x);
+      }
+    } else if (legacy === "python" || legacy === "frontend") {
+      set.add(legacy);
+    }
+    const ordered = ECOSYSTEM_ORDER.filter((e) => set.has(e));
+    return ordered.length > 0 ? ordered : ["python"];
+  };
+  const clearPy = (d) => ({
+    ...d,
+    template_options: {
+      ...d.template_options,
+      python_version: null,
+      addons: [],
+      precommit: false,
+      dockerfile: false,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+  });
+  const toggleEco = (d, part) => {
+    const cur = normalizeEco(d.ecosystems);
+    if (cur.includes(part)) {
+      if (cur.length <= 1) return d;
+      const nextEco = cur.filter((e) => e !== part);
+      if (part === "python") return clearPy({ ...d, ecosystems: nextEco });
+      return {
+        ...d,
+        ecosystems: nextEco,
+        template_options: { ...d.template_options, frontend_framework: null },
+      };
+    }
+    const nextEco = ECOSYSTEM_ORDER.filter(
+      (e) => cur.includes(e) || e === part
+    );
+    if (part === "python") {
+      return {
+        ...d,
+        ecosystems: nextEco,
+        template_options: {
+          ...d.template_options,
+          python_version: d.template_options.python_version || "3.12",
+        },
+      };
+    }
+    return {
+      ...d,
+      ecosystems: nextEco,
+      template_options: {
+        ...d.template_options,
+        frontend_framework: d.template_options.frontend_framework || "react",
+      },
+    };
+  };
+
+  let testDraft = {
+    ecosystems: ["python"],
+    template_options: {
+      python_version: "3.12",
+      addons: ["api"],
+      ci: true,
+      dockerfile: true,
+      agents_md: true,
+      precommit: true,
+      frontend_framework: null,
+    },
+    catalog_packages: ["fastapi", "uvicorn", "httpx", "pandas"],
+    extra_packages: ["rich>=13"],
+    suggested_extra_packages: ["click"],
+    docker_build: true,
+    docker_push: ["ghcr", "dockerhub"],
+    docker_hub_user: "mockhub",
+  };
+
+  // Last remaining ecosystem cannot be turned off
+  assert.deepEqual(toggleEco(testDraft, "python").ecosystems, ["python"]);
+
+  // Turning frontend on sets frontend_framework to "react"
+  testDraft = toggleEco(testDraft, "frontend");
+  assert.deepEqual(testDraft.ecosystems, ["python", "frontend"]);
+  assert.equal(testDraft.template_options.frontend_framework, "react");
+
+  // Turning python off clears all python-only fields (python_version must be null, never "")
+  const frontendOnly = toggleEco(testDraft, "python");
+  assert.deepEqual(frontendOnly.ecosystems, ["frontend"]);
+  assert.equal(frontendOnly.template_options.python_version, null);
+  assert.notEqual(frontendOnly.template_options.python_version, "");
+  assert.deepEqual(frontendOnly.template_options.addons, []);
+  assert.equal(frontendOnly.template_options.precommit, false);
+  assert.equal(frontendOnly.template_options.dockerfile, false);
+  assert.equal(frontendOnly.template_options.ci, true);
+  assert.equal(frontendOnly.template_options.agents_md, true);
+  assert.equal(frontendOnly.template_options.frontend_framework, "react");
+  assert.deepEqual(frontendOnly.catalog_packages, []);
+  assert.deepEqual(frontendOnly.extra_packages, []);
+  assert.deepEqual(frontendOnly.suggested_extra_packages, []);
+  assert.equal(frontendOnly.docker_build, false);
+  assert.deepEqual(frontendOnly.docker_push, []);
+  assert.equal(frontendOnly.docker_hub_user, "");
+
+  // Cannot turn off the last remaining frontend part
+  assert.deepEqual(toggleEco(frontendOnly, "frontend").ecosystems, ["frontend"]);
+
+  // Turning python back on restores default python_version, then turning frontend off clears frontend_framework
+  const bothAgain = toggleEco(frontendOnly, "python");
+  assert.equal(bothAgain.template_options.python_version, "3.12");
+  const pythonOnlyAgain = toggleEco(bothAgain, "frontend");
+  assert.deepEqual(pythonOnlyAgain.ecosystems, ["python"]);
+  assert.equal(pythonOnlyAgain.template_options.frontend_framework, null);
+
+  // Preset filtering by ecosystems
+  const samplePresets = [
+    { id: "data-analysis", settings: { ecosystems: ["python"] } },
+    { id: "react-starter", settings: { ecosystems: ["frontend"] } },
+    { id: "fullstack", settings: { ecosystems: ["python", "frontend"] } },
+    { id: "legacy-preset", settings: {} },
+  ];
+  const filterPresets = (list, draftEco) =>
+    list.filter((p) =>
+      normalizeEco(p.settings.ecosystems).every((e) => draftEco.includes(e))
+    );
+  assert.deepEqual(
+    filterPresets(samplePresets, ["python"]).map((p) => p.id),
+    ["data-analysis", "legacy-preset"]
+  );
+  assert.deepEqual(
+    filterPresets(samplePresets, ["frontend"]).map((p) => p.id),
+    ["react-starter"]
+  );
+  assert.deepEqual(
+    filterPresets(samplePresets, ["python", "frontend"]).map((p) => p.id),
+    ["data-analysis", "react-starter", "fullstack", "legacy-preset"]
+  );
+
+  // Verify Draft type and mockBridge do not send legacy `ecosystem:` field
+  const contractTsSrc = readFileSync(
+    resolve(appRoot, "src/types/contract.ts"),
+    "utf8"
+  );
+  assert.ok(
+    contractTsSrc.includes("ecosystems: Ecosystem[];"),
+    "Draft interface must use ecosystems: Ecosystem[]"
+  );
+  assert.ok(
+    !mockBridgeSrc.includes('ecosystem: "python"'),
+    "mockBridge.ts must not construct drafts with legacy ecosystem field"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, docker_not_running auto-recheck, console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
 );

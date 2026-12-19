@@ -23,7 +23,9 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 Each add-on installs the packages it needs and gets its own start command (`<project>-mcp`, `<project>-api`). Tick an add-on directly on the first tab. The built-in preset "Data analysis starter" fills in data packages and the data and notebook folders; your own presets are saved from a finished project ("Save as preset") and can be loaded, renamed and deleted. The label "Based on: ..." shows which preset the form started from, its cross removes it again, and "Reset options" in the header sets everything except the project name back. A weekly workflow creates one real project for the plain case, for each add-on alone and for all of them together, on Linux, macOS and Windows, and runs its checks, so a library that changes under us shows up quickly.
 
-Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
+**Project parts.** A project has a Python part, a frontend part, or both. The frontend part is React with TypeScript on Vite, with Vitest for tests and Biome for checks and formatting (npm scripts `dev`, `build`, `test`, `lint`). With both parts, Python stays in the project root and the frontend lives in `frontend/`; with the API add-on the dev server forwards `/api` to the API service. CI runs one job per part. Pre-commit, the Dockerfile, add-ons and the package catalog belong to the Python part only; a draft that sets them without Python is rejected with a clear message. The frontend part needs Node.js 22.12 or newer and npm, which the review page checks before anything is created. Vue and Svelte are planned, one at a time.
+
+*Not in a release yet: the frontend part is on the development branch and comes with the next version.*
 
 ## Download
 
@@ -37,7 +39,7 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 | Linux, other distributions | `Rib_0.5.3_amd64.AppImage` |
 | Windows 10 and 11 | `Rib_0.5.3_x64-setup.exe` |
 
-- You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
+- You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects (from the next version on) also need Node.js 22.12 or newer. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
 - **Linux:** install the `.deb` with `sudo apt install ./Rib_0.5.3_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.5.3_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
@@ -45,7 +47,7 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 ## Run from source
 
-Requirements: [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js and a Rust toolchain (Tauri). The engine creates real projects on macOS, Linux and Windows in a weekly test run. Running the app from source has only been tried on macOS; on Linux and Windows it should work but has not been tried by hand.
+Requirements: [uv](https://docs.astral.sh/uv/), Git, and for the app Node.js (22.12 or newer) and a Rust toolchain (Tauri). The engine creates real projects on macOS, Linux and Windows in a weekly test run. Running the app from source has only been tried on macOS; on Linux and Windows it should work but has not been tried by hand.
 
 On Linux, Tauri also needs system libraries. On Debian and Ubuntu:
 
@@ -129,7 +131,8 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: a downloadable app for Apple Silicon Macs with the engine built in; Docker build and push to ghcr.io and Docker Hub.
 - Done: builds for Intel Macs, Linux and Windows, made on GitHub (Actions) together with the Apple Silicon build.
 - Done: add-ons on top of a plain Python project (MCP server, API service).
-- Next: a project overview, React and TypeScript projects, a few tested combinations (for example API plus React), signed releases.
+- Done on the development branch, not released yet: React and TypeScript as a second project part, alone or together with Python (including API plus React).
+- Next: a project overview, Vue and Svelte, npm package selection, a Tauri desktop project, signed releases.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 

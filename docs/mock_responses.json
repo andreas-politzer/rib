@@ -12,17 +12,25 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "ecosystem",
+          "ecosystems",
           "project_name",
           "template_options",
           "github"
         ],
         "properties": {
-          "ecosystem": {
-            "enum": [
+          "ecosystems": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "python",
+                "frontend"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
               "python"
-            ],
-            "default": "python"
+            ]
           },
           "based_on_preset": {
             "type": [
@@ -165,17 +173,16 @@
       "addons": [
         {
           "id": "mcp_server",
-          "ecosystem": "python",
           "auto_packages": [
             "mcp"
           ],
           "label": "MCP server",
           "detail": "A server that AI tools connect to",
-          "adds": "Adds server.py with one example tool, the mcp package, the start command <project>-mcp, a test, and a README section on connecting it to an AI tool."
+          "adds": "Adds server.py with one example tool, the mcp package, the start command <project>-mcp, a test, and a README section on connecting it to an AI tool.",
+          "ecosystem": "python"
         },
         {
           "id": "api",
-          "ecosystem": "python",
           "auto_packages": [
             "fastapi",
             "uvicorn",
@@ -183,7 +190,8 @@
           ],
           "label": "API service",
           "detail": "A small web API with FastAPI",
-          "adds": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API."
+          "adds": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
+          "ecosystem": "python"
         }
       ],
       "catalog": [
@@ -357,42 +365,84 @@
         {
           "id": "uv",
           "label": "uv project",
-          "detail": "Packages and environment with uv, lock file uv.lock."
+          "detail": "Packages and environment with uv, lock file uv.lock.",
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "src",
           "label": "src layout",
-          "detail": "Code lives in src/<package_name>/."
+          "detail": "Code lives in src/<package_name>/.",
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "pytest",
           "label": "pytest with one test",
-          "detail": "An example test is included."
+          "detail": "An example test is included.",
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "ruff",
           "label": "Ruff",
-          "detail": "Checks and formats the code."
+          "detail": "Checks and formats the code.",
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "ty",
           "label": "ty",
-          "detail": "Type checker."
+          "detail": "Type checker.",
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "gitignore",
           "label": ".gitignore with .env",
-          "detail": "Secrets and caches stay out of Git."
-        },
-        {
-          "id": "env_example",
-          "label": ".env.example",
-          "detail": "Template for settings."
+          "detail": "Secrets and caches stay out of Git.",
+          "parts": [
+            "python",
+            "frontend"
+          ]
         },
         {
           "id": "readme",
           "label": "README.md",
-          "detail": "With your intro."
+          "detail": "With your intro.",
+          "parts": [
+            "python",
+            "frontend"
+          ]
+        },
+        {
+          "id": "vite",
+          "label": "Vite + React + TypeScript",
+          "detail": "Dev server and build with a typed React starter.",
+          "parts": [
+            "frontend"
+          ]
+        },
+        {
+          "id": "vitest",
+          "label": "Vitest with one test",
+          "detail": "An example component test is included.",
+          "parts": [
+            "frontend"
+          ]
+        },
+        {
+          "id": "biome",
+          "label": "Biome",
+          "detail": "Checks and formats the code (npm run lint).",
+          "parts": [
+            "frontend"
+          ]
         }
       ],
       "limits": {
@@ -444,7 +494,6 @@
           "current_revision": 3
         },
         "current_draft": {
-          "ecosystem": "python",
           "based_on_preset": null,
           "project_name": "Mein Tool",
           "readme_intro": "Ein kleines Werkzeug zum Ausprobieren.",
@@ -480,6 +529,9 @@
           "apps_to_open": [
             "warp",
             "editor"
+          ],
+          "ecosystems": [
+            "python"
           ]
         }
       }
@@ -530,7 +582,6 @@
       "addons": [
         {
           "id": "mcp_server",
-          "ecosystem": "python",
           "label": {
             "en": "MCP server",
             "de": "MCP-Server"
@@ -545,11 +596,11 @@
           "adds": {
             "en": "Adds server.py with one example tool, the mcp package, the start command <project>-mcp, a test, and a README section on connecting it to an AI tool.",
             "de": "Fügt server.py mit einem Beispiel-Werkzeug, das Paket mcp, den Startbefehl <projekt>-mcp, einen Test und einen README-Abschnitt zum Anbinden an ein KI-Werkzeug hinzu."
-          }
+          },
+          "ecosystem": "python"
         },
         {
           "id": "api",
-          "ecosystem": "python",
           "label": {
             "en": "API service",
             "de": "API-Dienst"
@@ -566,7 +617,8 @@
           "adds": {
             "en": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
             "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi, uvicorn und httpx, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
-          }
+          },
+          "ecosystem": "python"
         }
       ],
       "languages": [
@@ -871,7 +923,10 @@
           "detail": {
             "en": "Packages and environment with uv, lock file uv.lock.",
             "de": "Pakete und Umgebung mit uv, Sperrdatei uv.lock."
-          }
+          },
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "src",
@@ -882,7 +937,10 @@
           "detail": {
             "en": "Code lives in src/<package_name>/.",
             "de": "Code liegt in src/<paketname>/."
-          }
+          },
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "pytest",
@@ -893,7 +951,10 @@
           "detail": {
             "en": "An example test is included.",
             "de": "Ein Beispieltest ist dabei."
-          }
+          },
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "ruff",
@@ -904,7 +965,10 @@
           "detail": {
             "en": "Checks and formats the code.",
             "de": "Prüft und formatiert den Code."
-          }
+          },
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "ty",
@@ -915,7 +979,10 @@
           "detail": {
             "en": "Type checker.",
             "de": "Typprüfer."
-          }
+          },
+          "parts": [
+            "python"
+          ]
         },
         {
           "id": "gitignore",
@@ -926,18 +993,11 @@
           "detail": {
             "en": "Secrets and caches stay out of Git.",
             "de": "Geheimnisse und Caches landen nicht im Git."
-          }
-        },
-        {
-          "id": "env_example",
-          "label": {
-            "en": ".env.example",
-            "de": ".env.example"
           },
-          "detail": {
-            "en": "Template for settings.",
-            "de": "Vorlage für Einstellungen."
-          }
+          "parts": [
+            "python",
+            "frontend"
+          ]
         },
         {
           "id": "readme",
@@ -948,7 +1008,53 @@
           "detail": {
             "en": "With your intro.",
             "de": "Mit deinem Einschub."
-          }
+          },
+          "parts": [
+            "python",
+            "frontend"
+          ]
+        },
+        {
+          "id": "vite",
+          "label": {
+            "en": "Vite + React + TypeScript",
+            "de": "Vite + React + TypeScript"
+          },
+          "detail": {
+            "en": "Dev server and build with a typed React starter.",
+            "de": "Entwicklungsserver und Build mit typisiertem React-Start."
+          },
+          "parts": [
+            "frontend"
+          ]
+        },
+        {
+          "id": "vitest",
+          "label": {
+            "en": "Vitest with one test",
+            "de": "Vitest mit einem Test"
+          },
+          "detail": {
+            "en": "An example component test is included.",
+            "de": "Ein Beispieltest für eine Komponente ist dabei."
+          },
+          "parts": [
+            "frontend"
+          ]
+        },
+        {
+          "id": "biome",
+          "label": {
+            "en": "Biome",
+            "de": "Biome"
+          },
+          "detail": {
+            "en": "Checks and formats the code (npm run lint).",
+            "de": "Prüft und formatiert den Code (npm run lint)."
+          },
+          "parts": [
+            "frontend"
+          ]
         }
       ],
       "schema": {
@@ -956,17 +1062,25 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "ecosystem",
+          "ecosystems",
           "project_name",
           "template_options",
           "github"
         ],
         "properties": {
-          "ecosystem": {
-            "enum": [
+          "ecosystems": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "python",
+                "frontend"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
               "python"
-            ],
-            "default": "python"
+            ]
           },
           "based_on_preset": {
             "type": [
@@ -1184,7 +1298,6 @@
         "readme_intro"
       ],
       "draft": {
-        "ecosystem": "python",
         "based_on_preset": "data-analysis",
         "project_name": "Mein Tool",
         "readme_intro": "Ein kleines Werkzeug zum Ausprobieren. Es liest CSV-Dateien und zeigt eine Auswertung.",
@@ -1222,6 +1335,9 @@
         "apps_to_open": [
           "warp",
           "editor"
+        ],
+        "ecosystems": [
+          "python"
         ]
       }
     },
@@ -1282,10 +1398,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 10,
+            "files": 9,
             "folders": 7
           },
-          "detail": "10 files, 7 folders",
+          "detail": "9 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1351,10 +1467,6 @@
                     "type": "file"
                   }
                 ]
-              },
-              {
-                "name": ".env.example",
-                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -1486,10 +1598,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 10,
+            "files": 9,
             "folders": 7
           },
-          "detail": "10 files, 7 folders",
+          "detail": "9 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1555,10 +1667,6 @@
                     "type": "file"
                   }
                 ]
-              },
-              {
-                "name": ".env.example",
-                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -1678,10 +1786,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 10,
+            "files": 9,
             "folders": 7
           },
-          "detail": "10 files, 7 folders",
+          "detail": "9 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1747,10 +1855,6 @@
                     "type": "file"
                   }
                 ]
-              },
-              {
-                "name": ".env.example",
-                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -1877,10 +1981,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 10,
+            "files": 9,
             "folders": 7
           },
-          "detail": "10 files, 7 folders",
+          "detail": "9 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1946,10 +2050,6 @@
                     "type": "file"
                   }
                 ]
-              },
-              {
-                "name": ".env.example",
-                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -2451,10 +2551,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 10,
+            "files": 9,
             "folders": 7
           },
-          "detail": "10 files, 7 folders",
+          "detail": "9 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -2520,10 +2620,6 @@
                     "type": "file"
                   }
                 ]
-              },
-              {
-                "name": ".env.example",
-                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -2653,10 +2749,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 10,
+            "files": 9,
             "folders": 7
           },
-          "detail": "10 files, 7 folders",
+          "detail": "9 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -2722,10 +2818,6 @@
                     "type": "file"
                   }
                 ]
-              },
-              {
-                "name": ".env.example",
-                "type": "file"
               },
               {
                 "name": ".gitignore",

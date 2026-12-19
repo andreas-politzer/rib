@@ -19,7 +19,7 @@ export interface FrontendFramework {
 }
 
 export interface TemplateOptions {
-  python_version: string;
+  python_version: string | null;
   addons: string[];
   ci: boolean;
   dockerfile: boolean;

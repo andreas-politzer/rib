@@ -12,7 +12,7 @@ export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft 
   const nextTemplateOptions = structuredClone(emptyDefaults.template_options);
   nextTemplateOptions.python_version = pyOn
     ? emptyDefaults.template_options.python_version
-    : "";
+    : null;
   nextTemplateOptions.frontend_framework = feOn
     ? draft.template_options.frontend_framework || "react"
     : null;
