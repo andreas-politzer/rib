@@ -107,7 +107,7 @@ def test_schema_has_the_same_fields_and_limits_as_the_rules():
     assert set(props["template_options"]["properties"]) == rules.TEMPLATE_FIELDS
     assert set(props["github"]["properties"]) == rules.GITHUB_FIELDS
     assert set(schema["required"]) == {
-        "ecosystem",
+        "ecosystems",
         "project_name",
         "template_options",
         "github",
@@ -139,7 +139,7 @@ def test_schema_defaults_match_the_normalised_draft():
     )
     props = schema["properties"]
     for field in (
-        "ecosystem",
+        "ecosystems",
         "based_on_preset",
         "readme_intro",
         "catalog_packages",

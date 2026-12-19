@@ -22,9 +22,14 @@ MAX_ACTIVE_EXTRA = 20
 MAX_FOLDERS = 20
 MAX_FOLDER_DEPTH = 3
 
+ECOSYSTEMS = ("python", "frontend")
+FRONTEND_FRAMEWORKS = ("react",)
+DEFAULT_FRONTEND_FRAMEWORK = "react"
+# The old single value `ecosystem` is still read (as ["python"]) but never written.
+LEGACY_TOP_LEVEL_FIELDS = frozenset({"ecosystem"})
 TOP_LEVEL_FIELDS = frozenset(
     {
-        "ecosystem",
+        "ecosystems",
         "based_on_preset",
         "project_name",
         "readme_intro",
@@ -43,7 +48,15 @@ TOP_LEVEL_FIELDS = frozenset(
 # Only a person in the app may set these. A chat can suggest packages, never activate them.
 APP_ONLY_FIELDS = frozenset({"extra_packages"})
 TEMPLATE_FIELDS = frozenset(
-    {"python_version", "addons", "ci", "dockerfile", "agents_md", "precommit"}
+    {
+        "python_version",
+        "addons",
+        "ci",
+        "dockerfile",
+        "agents_md",
+        "precommit",
+        "frontend_framework",
+    }
 )
 # Drafts and recipes from Rib 0.4.0 still carry `kind`. It is translated, never rejected.
 LEGACY_TEMPLATE_FIELDS = frozenset({"kind"})
@@ -210,7 +223,9 @@ def _with_addon_packages(addons: list[str], chosen: list[str]) -> list[str]:
     return [*auto, *(item for item in chosen if item not in auto)]
 
 
-def _template_options(value: Any) -> dict[str, Any]:
+def _template_options(
+    value: Any, ecosystems: list[str] | None = None
+) -> dict[str, Any]:
     obj = _object(value, "template_options", TEMPLATE_FIELDS | LEGACY_TEMPLATE_FIELDS)
     version = obj.get("python_version")
     if version is not None:
@@ -221,6 +236,24 @@ def _template_options(value: Any) -> dict[str, Any]:
                 "template_options.python_version",
                 "must look like 3.12",
             )
+    framework = obj.get("frontend_framework")
+    if framework is not None:
+        framework = _text(framework, "template_options.frontend_framework", 20)
+    if "frontend" in (ecosystems or ["python"]):
+        framework = framework or DEFAULT_FRONTEND_FRAMEWORK
+        if framework not in FRONTEND_FRAMEWORKS:
+            _fail(
+                "invalid_draft",
+                "template_options.frontend_framework",
+                f"'{framework}' is not supported",
+            )
+    elif framework:
+        _fail(
+            "invalid_draft",
+            "template_options.frontend_framework",
+            "only applies to the frontend part",
+            "draft.option_needs_frontend",
+        )
     return {
         "python_version": version,
         "addons": _addons(obj),
@@ -228,7 +261,49 @@ def _template_options(value: Any) -> dict[str, Any]:
         "dockerfile": _bool(obj, "dockerfile", False, "template_options"),
         "agents_md": _bool(obj, "agents_md", False, "template_options"),
         "precommit": _bool(obj, "precommit", False, "template_options"),
+        "frontend_framework": framework,
     }
+
+
+FRONTEND_DIR = "frontend"
+
+
+def _ecosystems(draft: dict[str, Any]) -> list[str]:
+    """The parts of the project (contract 1): `python`, `frontend`, or both."""
+    if "ecosystems" not in draft:
+        if draft.get("ecosystem", "python") != "python":
+            _fail("invalid_draft", "ecosystem", "only python is supported")
+        return ["python"]
+    items = _string_list(draft["ecosystems"], "ecosystems", len(ECOSYSTEMS) + 4)
+    if not items:
+        _fail("invalid_draft", "ecosystems", "needs at least one entry")
+    if len(set(items)) != len(items):
+        _fail("invalid_draft", "ecosystems", "contains duplicates")
+    for item in items:
+        if item not in ECOSYSTEMS:
+            _fail("invalid_draft", "ecosystems", f"'{item}' is not supported")
+    return [name for name in ECOSYSTEMS if name in items]
+
+
+def _python_fields_unused(
+    template_options: dict[str, Any], other: dict[str, Any]
+) -> None:
+    """Without the python part, its options must be empty (contract 2)."""
+    fields = {
+        "template_options.python_version": template_options["python_version"],
+        "template_options.addons": template_options["addons"],
+        "template_options.precommit": template_options["precommit"],
+        "template_options.dockerfile": template_options["dockerfile"],
+        **other,
+    }
+    for field, value in fields.items():
+        if value:
+            _fail(
+                "invalid_draft",
+                field,
+                "only applies to the python part",
+                "draft.option_needs_python",
+            )
 
 
 def _catalog_packages(value: Any, catalog_ids: Collection[str] | None) -> list[str]:
@@ -389,7 +464,7 @@ def validate_draft(
     if not isinstance(draft, dict):
         _fail("invalid_draft", "draft", "must be an object")
     _scan_secrets(draft, "draft")
-    unknown = sorted(set(draft) - TOP_LEVEL_FIELDS)
+    unknown = sorted(set(draft) - TOP_LEVEL_FIELDS - LEGACY_TOP_LEVEL_FIELDS)
     if unknown:
         _fail(
             "invalid_draft",
@@ -397,8 +472,7 @@ def validate_draft(
             f"unknown field(s): {', '.join(map(str, unknown))}",
         )
 
-    if draft.get("ecosystem", "python") != "python":
-        _fail("invalid_draft", "ecosystem", "only python is supported")
+    ecosystems = _ecosystems(draft)
 
     preset = draft.get("based_on_preset")
     if preset is not None:
@@ -412,13 +486,38 @@ def validate_draft(
     names = derive_names(project_name)
 
     github = _github(draft.get("github"), names.repo)
-    template_options = _template_options(draft.get("template_options"))
+    template_options = _template_options(draft.get("template_options"), ecosystems)
     docker_push = _docker_push(draft.get("docker_push", False))
     docker_build = draft.get("docker_build", False)
     if not isinstance(docker_build, bool):
         _fail("invalid_draft", "docker_build", "must be true or false")
     docker_build = docker_build or bool(docker_push)
     docker_hub_user = _hub_user(draft.get("docker_hub_user", ""))
+    catalog_packages = _with_addon_packages(
+        template_options["addons"],
+        _catalog_packages(draft.get("catalog_packages"), catalog_ids),
+    )
+    suggested = _extra_packages(draft.get("suggested_extra_packages"))
+    extra = _extra_packages(
+        draft.get("extra_packages"), "extra_packages", MAX_ACTIVE_EXTRA
+    )
+    folders = _folders(draft.get("folders"))
+    if "python" not in ecosystems:
+        _python_fields_unused(
+            template_options,
+            {
+                "catalog_packages": catalog_packages,
+                "suggested_extra_packages": suggested,
+                "extra_packages": extra,
+                "docker_build": docker_build,
+                "docker_push": docker_push,
+                "docker_hub_user": docker_hub_user,
+            },
+        )
+    elif "frontend" in ecosystems and any(
+        item.split("/")[0] == FRONTEND_DIR for item in folders
+    ):
+        _fail("invalid_draft", "folders", f"'{FRONTEND_DIR}' is reserved")
     if docker_build and not template_options["dockerfile"]:
         _fail(
             "invalid_draft",
@@ -442,22 +541,15 @@ def validate_draft(
         )
 
     return {
-        "ecosystem": "python",
+        "ecosystems": ecosystems,
         "based_on_preset": preset,
         "project_name": project_name,
         "readme_intro": _text(draft.get("readme_intro", ""), "readme_intro", MAX_TEXT),
         "template_options": template_options,
-        "catalog_packages": _with_addon_packages(
-            template_options["addons"],
-            _catalog_packages(draft.get("catalog_packages"), catalog_ids),
-        ),
-        "suggested_extra_packages": _extra_packages(
-            draft.get("suggested_extra_packages")
-        ),
-        "extra_packages": _extra_packages(
-            draft.get("extra_packages"), "extra_packages", MAX_ACTIVE_EXTRA
-        ),
-        "folders": _folders(draft.get("folders")),
+        "catalog_packages": catalog_packages,
+        "suggested_extra_packages": suggested,
+        "extra_packages": extra,
+        "folders": folders,
         "github": github,
         "docker_build": docker_build,
         "docker_push": docker_push,

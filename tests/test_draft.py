@@ -20,7 +20,7 @@ def code_of(draft, **kwargs):
 def test_minimal_draft_gets_all_defaults():
     result = check({"project_name": "Mein Tool"})
     assert result == {
-        "ecosystem": "python",
+        "ecosystems": ["python"],
         "based_on_preset": None,
         "project_name": "Mein Tool",
         "readme_intro": "",
@@ -31,6 +31,7 @@ def test_minimal_draft_gets_all_defaults():
             "dockerfile": False,
             "agents_md": False,
             "precommit": False,
+            "frontend_framework": None,
         },
         "catalog_packages": [],
         "suggested_extra_packages": [],
@@ -80,10 +81,77 @@ def test_project_name_is_required_and_checked():
     assert code_of({"project_name": "test"}) == "reserved_name"
 
 
-def test_only_python():
+def test_the_old_single_ecosystem_is_still_read():
+    assert check({"project_name": "Mein Tool", "ecosystem": "python"})[
+        "ecosystems"
+    ] == ["python"]
     assert (
         code_of({"project_name": "Mein Tool", "ecosystem": "node"}) == "invalid_draft"
     )
+
+
+def test_ecosystems_are_ordered_and_checked():
+    both = check({"project_name": "Mein Tool", "ecosystems": ["frontend", "python"]})
+    assert both["ecosystems"] == ["python", "frontend"]
+    assert both["template_options"]["frontend_framework"] == "react"
+    for bad in ([], ["node"], ["python", "python"], "python"):
+        assert code_of({"project_name": "Mein Tool", "ecosystems": bad}) == (
+            "invalid_draft"
+        )
+
+
+def error_of(draft, **kwargs):
+    with pytest.raises(RibError) as error:
+        validate_draft(draft, **kwargs)
+    return error.value.details
+
+
+def test_frontend_only_has_no_python_options():
+    only = {"project_name": "Mein Tool", "ecosystems": ["frontend"]}
+    result = check({**only, "template_options": {"ci": True, "agents_md": True}})
+    assert result["ecosystems"] == ["frontend"]
+    assert result["template_options"]["frontend_framework"] == "react"
+    for options, field in (
+        ({"addons": ["api"]}, "template_options.addons"),
+        ({"precommit": True}, "template_options.precommit"),
+        ({"dockerfile": True}, "template_options.dockerfile"),
+        ({"python_version": "3.12"}, "template_options.python_version"),
+    ):
+        details = error_of({**only, "template_options": options})
+        assert details["field"] == field
+        assert details["reason_key"] == "draft.option_needs_python"
+    for extra, field in (
+        ({"catalog_packages": ["pandas"]}, "catalog_packages"),
+        ({"extra_packages": ["rich"]}, "extra_packages"),
+        ({"suggested_extra_packages": ["rich"]}, "suggested_extra_packages"),
+        ({"docker_hub_user": "someone"}, "docker_hub_user"),
+    ):
+        details = error_of({**only, **extra}, catalog_ids={"pandas"})
+        assert details["field"] == field
+        assert details["reason_key"] == "draft.option_needs_python"
+
+
+def test_the_framework_belongs_to_the_frontend_part():
+    details = error_of(
+        {
+            "project_name": "Mein Tool",
+            "template_options": {"frontend_framework": "react"},
+        }
+    )
+    assert details["reason_key"] == "draft.option_needs_frontend"
+    both = {"project_name": "Mein Tool", "ecosystems": ["python", "frontend"]}
+    assert (
+        code_of({**both, "template_options": {"frontend_framework": "vue"}})
+        == "invalid_draft"
+    )
+
+
+def test_python_and_frontend_together_reserve_the_frontend_folder():
+    both = {"project_name": "Mein Tool", "ecosystems": ["python", "frontend"]}
+    assert code_of({**both, "folders": ["frontend/extra"]}) == "invalid_draft"
+    assert check({**both, "folders": ["data"]})["folders"] == ["data"]
+    python_only = {"project_name": "Mein Tool", "folders": ["frontend"]}
+    assert check(python_only)["folders"] == ["frontend"]
 
 
 def test_credentials_are_rejected_everywhere():

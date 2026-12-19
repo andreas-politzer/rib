@@ -32,9 +32,19 @@ def draft_schema(
         ),
         "type": "object",
         "additionalProperties": False,
-        "required": ["ecosystem", "project_name", "template_options", "github"],
+        "required": ["ecosystems", "project_name", "template_options", "github"],
         "properties": {
-            "ecosystem": {"enum": ["python"], "default": "python"},
+            "ecosystems": {
+                "description": (
+                    "The parts of the project: 'python', 'frontend' (React and "
+                    "TypeScript), or both. At least one."
+                ),
+                "type": "array",
+                "items": {"enum": list(rules.ECOSYSTEMS)},
+                "minItems": 1,
+                "uniqueItems": True,
+                "default": ["python"],
+            },
             "based_on_preset": {
                 "description": "ID of a recipe. Fields in the draft override the recipe.",
                 "enum": [*sorted(preset_ids), None],
@@ -77,6 +87,13 @@ def draft_schema(
                         "items": {"enum": list(rules.ADDONS)},
                         "uniqueItems": True,
                         "default": [],
+                    },
+                    "frontend_framework": {
+                        "description": (
+                            "Only with the frontend part. Omit to use the default."
+                        ),
+                        "enum": [*rules.FRONTEND_FRAMEWORKS, None],
+                        "default": None,
                     },
                     "ci": {**boolean, "description": "GitHub Actions workflow."},
                     "dockerfile": {

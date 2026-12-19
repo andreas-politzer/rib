@@ -88,7 +88,9 @@
     "error.client_not_found": "This chat program was not found on this computer.",
     "error.client_config_invalid": "The program's settings file is not valid JSON, so Rib did not touch it.",
     "error.client_write_failed": "The settings file could not be written.",
-    "error.client_command_failed": "The program's own command failed."
+    "error.client_command_failed": "The program's own command failed.",
+    "draft.option_needs_python": "This option belongs to the Python part. Switch Python on or clear the option.",
+    "draft.option_needs_frontend": "This option belongs to the frontend part. Switch the frontend on or clear the option."
   },
   "de": {
     "label.target": "Zielordner",
@@ -179,6 +181,8 @@
     "error.client_not_found": "Dieses Chat-Programm wurde auf diesem Rechner nicht gefunden.",
     "error.client_config_invalid": "Die Einstellungsdatei des Programms ist kein gültiges JSON, deshalb hat Rib sie nicht angefasst.",
     "error.client_write_failed": "Die Einstellungsdatei konnte nicht geschrieben werden.",
-    "error.client_command_failed": "Der eigene Befehl des Programms ist fehlgeschlagen."
+    "error.client_command_failed": "Der eigene Befehl des Programms ist fehlgeschlagen.",
+    "draft.option_needs_python": "Diese Option gehört zum Python-Teil. Schalte Python ein oder setze die Option zurück.",
+    "draft.option_needs_frontend": "Diese Option gehört zum Frontend-Teil. Schalte das Frontend ein oder setze die Option zurück."
   }
 }
