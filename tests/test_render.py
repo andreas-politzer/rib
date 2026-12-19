@@ -64,6 +64,7 @@ def test_default_python_version_and_no_license():
 def test_minimal_project(tmp_path):
     target = render(tmp_path, make_draft())
     assert files_in(target) == {
+        ".env.example",
         ".gitignore",
         ".python-version",
         "README.md",

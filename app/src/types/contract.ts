@@ -84,6 +84,7 @@ export interface AlwaysIncludedItem {
   id: string;
   label: LocalizedText;
   detail: LocalizedText;
+  parts?: Ecosystem[];
 }
 
 export interface AddOn {

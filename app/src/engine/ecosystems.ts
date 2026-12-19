@@ -1,4 +1,5 @@
 import type {
+  AlwaysIncludedItem,
   Draft,
   Ecosystem,
   OptionsResponse,
@@ -159,6 +160,20 @@ export function filterPresetsForEcosystems(
   draftEcosystems: Ecosystem[]
 ): Preset[] {
   return presets.filter((p) => presetFitsEcosystems(p, draftEcosystems));
+}
+
+export function filterAlwaysIncludedForEcosystems(
+  items: AlwaysIncludedItem[],
+  draftEcosystems: Ecosystem[]
+): AlwaysIncludedItem[] {
+  const normalizedDraft = normalizeEcosystems(draftEcosystems);
+  return items.filter((item) => {
+    const parts =
+      Array.isArray(item.parts) && item.parts.length > 0
+        ? item.parts
+        : (["python"] as Ecosystem[]);
+    return parts.some((part) => normalizedDraft.includes(part));
+  });
 }
 
 export function sanitizeDraftForEngine(draft: Draft): Draft {

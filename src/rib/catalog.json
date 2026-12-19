@@ -371,6 +371,20 @@
       ]
     },
     {
+      "id": "env_example",
+      "label": {
+        "en": ".env.example",
+        "de": ".env.example"
+      },
+      "detail": {
+        "en": "Template with placeholders for secrets; the real .env stays out of Git.",
+        "de": "Vorlage mit Platzhaltern für Geheimnisse; die echte .env bleibt aus Git."
+      },
+      "parts": [
+        "python"
+      ]
+    },
+    {
       "id": "readme",
       "label": {
         "en": "README.md",

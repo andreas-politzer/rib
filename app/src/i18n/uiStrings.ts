@@ -48,6 +48,7 @@ export const uiStrings = {
     "tab.project": "1. Project",
     "tab.blocks": "2. Packages & Options",
     "tab.publish": "3. GitHub, Docker & Apps",
+    "tab.publishNoDocker": "3. GitHub & Apps",
 
     "sec1.projectParts": "Project parts",
     "sec1.partPython": "Python",
@@ -306,6 +307,7 @@ export const uiStrings = {
     "tab.project": "1. Projekt",
     "tab.blocks": "2. Pakete & Optionen",
     "tab.publish": "3. GitHub, Docker & Öffnen",
+    "tab.publishNoDocker": "3. GitHub & Öffnen",
 
     "sec1.projectParts": "Projektteile",
     "sec1.partPython": "Python",

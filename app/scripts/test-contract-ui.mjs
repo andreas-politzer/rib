@@ -1144,6 +1144,46 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     ["data-analysis", "react-starter", "fullstack", "legacy-preset"]
   );
 
+  // Verify always_included items carry `parts` and filter cleanly by ecosystems
+  const alwaysItems = mocks.app.get_options.always_included;
+  assert.ok(Array.isArray(alwaysItems) && alwaysItems.length > 0);
+  for (const item of alwaysItems) {
+    assert.ok(
+      Array.isArray(item.parts) && item.parts.length > 0,
+      `always_included item '${item.id}' must define non-empty parts`
+    );
+  }
+  const filterAlways = (items, eco) =>
+    items.filter((it) => it.parts.some((p) => eco.includes(p)));
+  const pyOnlyAlways = filterAlways(alwaysItems, ["python"]);
+  const feOnlyAlways = filterAlways(alwaysItems, ["frontend"]);
+  const bothAlways = filterAlways(alwaysItems, ["python", "frontend"]);
+  assert.ok(
+    pyOnlyAlways.some((i) => i.id === "uv") &&
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
+    "python-only always_included must include python items and exclude frontend-only items"
+  );
+  assert.ok(
+    feOnlyAlways.length > 0 &&
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python"),
+    "frontend-only always_included must include frontend/shared items and exclude python-only items"
+  );
+  assert.equal(
+    bothAlways.length,
+    alwaysItems.length,
+    "python+frontend always_included must include all items"
+  );
+
+  // Verify tab.publishNoDocker exists in EN and DE
+  assert.ok(
+    uiStringsSrc.includes('"tab.publishNoDocker": "3. GitHub & Apps"'),
+    "uiStrings.ts must define EN tab.publishNoDocker"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"tab.publishNoDocker": "3. GitHub & Öffnen"'),
+    "uiStrings.ts must define DE tab.publishNoDocker"
+  );
+
   // Verify Draft type and mockBridge do not send legacy `ecosystem:` field
   const contractTsSrc = readFileSync(
     resolve(appRoot, "src/types/contract.ts"),

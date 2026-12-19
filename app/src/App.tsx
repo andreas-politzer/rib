@@ -7,6 +7,7 @@ import {
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
+  filterAlwaysIncludedForEcosystems,
   filterPresetsForEcosystems,
   getDefaultFrontendFramework,
   hasAnyPythonOnlySelection,
@@ -1962,6 +1963,15 @@ export function App() {
     [recipes, draft.ecosystems]
   );
 
+  const visibleAlwaysIncluded = useMemo(
+    () =>
+      filterAlwaysIncludedForEcosystems(
+        options.always_included,
+        draft.ecosystems
+      ),
+    [options.always_included, draft.ecosystems]
+  );
+
   const activePreset = useMemo(() => {
     if (!draft.based_on_preset) return null;
     return recipes.find((r) => r.id === draft.based_on_preset) ?? null;
@@ -2363,7 +2373,10 @@ export function App() {
                 className={`tab-btn ${activeTab === "publish" ? "is-active" : ""}`}
                 onClick={() => setActiveTab("publish")}
               >
-                {getUiText("tab.publish", lang)}
+                {getUiText(
+                  pythonEnabled ? "tab.publish" : "tab.publishNoDocker",
+                  lang
+                )}
               </button>
             </div>
 
@@ -2956,7 +2969,7 @@ export function App() {
 
             {activeTab === "blocks" && (
               <div className="tab-content">
-                {pythonEnabled && (
+                {visibleAlwaysIncluded.length > 0 && (
                   <div className="always-box">
                     <button
                       type="button"
@@ -2965,12 +2978,12 @@ export function App() {
                     >
                       {alwaysOpen ? "▾" : "▸"}{" "}
                       {getUiText("sec2.alwaysIncludedToggle", lang, {
-                        count: options.always_included.length,
+                        count: visibleAlwaysIncluded.length,
                       })}
                     </button>
                     {alwaysOpen && (
                       <div className="always-grid">
-                        {options.always_included.map((item) => (
+                        {visibleAlwaysIncluded.map((item) => (
                           <div key={item.id} className="always-item">
                             <strong>
                               {resolveLocalized(item.label, lang)}

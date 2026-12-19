@@ -412,6 +412,14 @@
           ]
         },
         {
+          "id": "env_example",
+          "label": ".env.example",
+          "detail": "Template with placeholders for secrets; the real .env stays out of Git.",
+          "parts": [
+            "python"
+          ]
+        },
+        {
           "id": "readme",
           "label": "README.md",
           "detail": "With your intro.",
@@ -1000,6 +1008,20 @@
           ]
         },
         {
+          "id": "env_example",
+          "label": {
+            "en": ".env.example",
+            "de": ".env.example"
+          },
+          "detail": {
+            "en": "Template with placeholders for secrets; the real .env stays out of Git.",
+            "de": "Vorlage mit Platzhaltern für Geheimnisse; die echte .env bleibt aus Git."
+          },
+          "parts": [
+            "python"
+          ]
+        },
+        {
           "id": "readme",
           "label": {
             "en": "README.md",
@@ -1398,10 +1420,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 9,
+            "files": 10,
             "folders": 7
           },
-          "detail": "9 files, 7 folders",
+          "detail": "10 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1467,6 +1489,10 @@
                     "type": "file"
                   }
                 ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -1598,10 +1624,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 9,
+            "files": 10,
             "folders": 7
           },
-          "detail": "9 files, 7 folders",
+          "detail": "10 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1667,6 +1693,10 @@
                     "type": "file"
                   }
                 ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -1786,10 +1816,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 9,
+            "files": 10,
             "folders": 7
           },
-          "detail": "9 files, 7 folders",
+          "detail": "10 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -1855,6 +1885,10 @@
                     "type": "file"
                   }
                 ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -1981,10 +2015,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 9,
+            "files": 10,
             "folders": 7
           },
-          "detail": "9 files, 7 folders",
+          "detail": "10 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -2050,6 +2084,10 @@
                     "type": "file"
                   }
                 ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -2551,10 +2589,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 9,
+            "files": 10,
             "folders": 7
           },
-          "detail": "9 files, 7 folders",
+          "detail": "10 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -2620,6 +2658,10 @@
                     "type": "file"
                   }
                 ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
               },
               {
                 "name": ".gitignore",
@@ -2749,10 +2791,10 @@
           "status": "ok",
           "key": "filetree.ok",
           "params": {
-            "files": 9,
+            "files": 10,
             "folders": 7
           },
-          "detail": "9 files, 7 folders",
+          "detail": "10 files, 7 folders",
           "tree": {
             "name": "mein-tool",
             "type": "dir",
@@ -2818,6 +2860,10 @@
                     "type": "file"
                   }
                 ]
+              },
+              {
+                "name": ".env.example",
+                "type": "file"
               },
               {
                 "name": ".gitignore",
