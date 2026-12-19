@@ -12,6 +12,8 @@ on:
       - "src/rib/template_frontend/**"
       - "src/rib/catalog.json"
       - "src/rib/draft.py"
+      - "src/rib/render.py"
+      - ".gitattributes"
       - "tests/test_probe_real.py"
       - ".github/workflows/probe-addons.yml"
   schedule:
