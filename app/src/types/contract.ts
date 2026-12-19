@@ -18,6 +18,15 @@ export interface FrontendFramework {
   node_min: string;
 }
 
+export interface FrontendAddon {
+  id: string;
+  label: LocalizedText;
+  detail: LocalizedText;
+  adds: LocalizedText;
+  frameworks: string[];
+  node_min: string | null;
+}
+
 export interface TemplateOptions {
   python_version: string | null;
   addons: string[];
@@ -26,6 +35,7 @@ export interface TemplateOptions {
   agents_md: boolean;
   precommit?: boolean;
   frontend_framework: string | null;
+  frontend_addons?: string[];
 }
 
 export interface GithubConfig {
@@ -105,6 +115,7 @@ export interface OptionsResponse {
     addons: string[];
     ecosystems?: Ecosystem[];
     frontend_framework?: string | null;
+    frontend_addons?: string[];
   };
   languages: Language[];
   default_language: Language;
@@ -114,6 +125,7 @@ export interface OptionsResponse {
   template_revision: string;
   addons: AddOn[];
   frontend_frameworks?: FrontendFramework[];
+  frontend_addons?: FrontendAddon[];
 }
 
 export interface AppSettings {
@@ -246,6 +258,8 @@ export type MockScenario =
   | "docker_not_running"
   | "frontend"
   | "frontend_node_too_old"
+  | "frontend_addons"
+  | "frontend_addons_node_too_old"
   | "target_parent_is_file"
   | "target_name_too_long";
 export type MockRunMode =

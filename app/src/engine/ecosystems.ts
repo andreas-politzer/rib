@@ -2,6 +2,7 @@ import type {
   AlwaysIncludedItem,
   Draft,
   Ecosystem,
+  FrontendAddon,
   OptionsResponse,
   Preset,
 } from "../types/contract";
@@ -95,6 +96,50 @@ export function clearPythonOnlyFields(draft: Draft): Draft {
   };
 }
 
+export function filterFrontendAddonsForFramework(
+  addons: FrontendAddon[],
+  frameworkId: string | null | undefined
+): FrontendAddon[] {
+  if (!frameworkId) return [];
+  return addons.filter(
+    (a) => Array.isArray(a.frameworks) && a.frameworks.includes(frameworkId)
+  );
+}
+
+export function changeFrontendFrameworkInDraft(
+  draft: Draft,
+  nextFramework: string,
+  availableFrontendAddons: FrontendAddon[]
+): Draft {
+  const allowedIds = new Set(
+    filterFrontendAddonsForFramework(availableFrontendAddons, nextFramework).map(
+      (a) => a.id
+    )
+  );
+  const currentAddons = Array.isArray(draft.template_options.frontend_addons)
+    ? draft.template_options.frontend_addons
+    : [];
+  const nextAddons = currentAddons.filter((id) => allowedIds.has(id));
+  return {
+    ...draft,
+    template_options: {
+      ...draft.template_options,
+      frontend_framework: nextFramework,
+      frontend_addons: nextAddons,
+    },
+  };
+}
+
+export function formatNodeMinDisplay(nodeMin: string | null | undefined): string {
+  if (!nodeMin || !nodeMin.trim()) return "22.12";
+  const trimmed = nodeMin.trim();
+  const parts = trimmed.split(".");
+  if (parts.length === 3 && parts[2] === "0") {
+    return `${parts[0]}.${parts[1]}`;
+  }
+  return trimmed;
+}
+
 export function toggleEcosystemInDraft(
   draft: Draft,
   part: Ecosystem,
@@ -118,6 +163,7 @@ export function toggleEcosystemInDraft(
       template_options: {
         ...draft.template_options,
         frontend_framework: null,
+        frontend_addons: [],
       },
     };
   }
@@ -145,6 +191,9 @@ export function toggleEcosystemInDraft(
       ...draft.template_options,
       frontend_framework:
         draft.template_options.frontend_framework || defaultFramework,
+      frontend_addons: Array.isArray(draft.template_options.frontend_addons)
+        ? [...draft.template_options.frontend_addons]
+        : [],
     },
   };
 }
@@ -195,6 +244,10 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
   const pyOn = ecosystems.includes("python");
   const feOn = ecosystems.includes("frontend");
 
+  const rawFrontendAddons = Array.isArray(draft.template_options.frontend_addons)
+    ? Array.from(new Set(draft.template_options.frontend_addons))
+    : [];
+
   const base: Draft = {
     ...(rawRecord as unknown as Draft),
     ecosystems,
@@ -204,6 +257,7 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
       frontend_framework: feOn
         ? draft.template_options.frontend_framework || "react"
         : null,
+      frontend_addons: feOn ? rawFrontendAddons : [],
     },
   };
 

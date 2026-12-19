@@ -1,13 +1,18 @@
 import messagesData from "../data/messages.json";
-import type { AddOn, Language, LocalizedText } from "../types/contract";
+import type { Language, LocalizedText } from "../types/contract";
 
 const messages = messagesData as Record<Language, Record<string, string>>;
+
+export interface LabeledItem {
+  id: string;
+  label: LocalizedText;
+}
 
 function formatParamValue(
   key: string,
   value: string | number | string[],
   lang: Language,
-  availableAddons?: AddOn[]
+  availableAddons?: LabeledItem[]
 ): string {
   if (Array.isArray(value)) {
     if (key === "addons" && availableAddons && availableAddons.length > 0) {
@@ -27,7 +32,7 @@ function interpolate(
   template: string,
   params: Record<string, string | number | string[]> | undefined,
   lang: Language,
-  availableAddons?: AddOn[]
+  availableAddons?: LabeledItem[]
 ): string {
   if (!params) return template;
   let result = template;
@@ -50,7 +55,7 @@ export function tEngine(
   params: Record<string, string | number | string[]> | undefined,
   lang: Language,
   fallbackDetail?: string,
-  availableAddons?: AddOn[]
+  availableAddons?: LabeledItem[]
 ): string {
   const dict = messages[lang] ?? messages.en;
   const template = dict[key] ?? messages.en[key];

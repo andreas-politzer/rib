@@ -8,6 +8,7 @@ import type {
   AppSettings,
   Draft,
   EditorChoice,
+  FrontendAddon,
   FrontendFramework,
   Language,
   Platform,
@@ -381,6 +382,7 @@ interface SaveRecipeModalProps {
   lang: Language;
   draft: Draft;
   availableAddons: AddOn[];
+  availableFrontendAddons?: FrontendAddon[];
   frontendFrameworks?: FrontendFramework[];
   onSave: (
     name: string,
@@ -398,6 +400,7 @@ export function SaveRecipeModal({
   lang,
   draft,
   availableAddons,
+  availableFrontendAddons = [],
   frontendFrameworks = [],
   onSave,
   onClose,
@@ -414,6 +417,13 @@ export function SaveRecipeModal({
     : [];
   const addonLabels = activeAddons.map((id) => {
     const found = availableAddons.find((a) => a.id === id);
+    return found ? resolveLocalized(found.label, lang) : id;
+  });
+  const activeFeAddons = Array.isArray(draft.template_options.frontend_addons)
+    ? draft.template_options.frontend_addons
+    : [];
+  const feAddonLabels = activeFeAddons.map((id) => {
+    const found = availableFrontendAddons.find((a) => a.id === id);
     return found ? resolveLocalized(found.label, lang) : id;
   });
   const fwObj = frontendFrameworks.find(
@@ -434,6 +444,11 @@ export function SaveRecipeModal({
   if (hasPy && addonLabels.length > 0) {
     enabledOptions.push(
       `${getUiText("sec1.addons", lang)}: ${addonLabels.join(", ")}`
+    );
+  }
+  if (hasFe && feAddonLabels.length > 0) {
+    enabledOptions.push(
+      `${getUiText("sec1.frontendAddons", lang)}: ${feAddonLabels.join(", ")}`
     );
   }
   if (draft.template_options.ci) enabledOptions.push("ci.yml");

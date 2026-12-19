@@ -100,6 +100,7 @@ export function normalizeDraftDockerFields(rawDraft: Draft): Draft {
   const hubRaw = rawRecord.docker_hub_user;
   const feOn = ecosystems.includes("frontend");
   const rawFw = rawDraft.template_options?.frontend_framework;
+  const rawFeAddons = rawDraft.template_options?.frontend_addons;
   return {
     ...(rawRecord as unknown as Draft),
     ecosystems,
@@ -110,6 +111,10 @@ export function normalizeDraftDockerFields(rawDraft: Draft): Draft {
           ? rawFw
           : "react"
         : null,
+      frontend_addons:
+        feOn && Array.isArray(rawFeAddons)
+          ? Array.from(new Set(rawFeAddons))
+          : [],
     },
     docker_push: push,
     docker_build: push.length > 0 ? true : buildRaw,
@@ -256,6 +261,16 @@ export function getMockCheckDraft(
       appMocks.check_draft_frontend_node_too_old as unknown as ReviewResponse
     );
   }
+  if (scenario === "frontend_addons") {
+    return structuredClone(
+      appMocks.check_draft_frontend_addons as unknown as ReviewResponse
+    );
+  }
+  if (scenario === "frontend_addons_node_too_old") {
+    return structuredClone(
+      appMocks.check_draft_frontend_addons_node_too_old as unknown as ReviewResponse
+    );
+  }
   if (
     scenario === "target_parent_is_file" ||
     scenario === "target_name_too_long"
@@ -289,12 +304,45 @@ export function getMockCheckDraft(
   if (draft) {
     const pyOn = hasPythonEcosystem(draft);
     const feOn = hasFrontendEcosystem(draft);
+    const opts = getMockOptions();
+    const activeFeAddons = Array.isArray(draft.template_options.frontend_addons)
+      ? draft.template_options.frontend_addons
+      : [];
+    const buildFrontendAddonsItem = () => {
+      if (activeFeAddons.length === 0) return null;
+      const ordered = (opts.frontend_addons ?? []).filter((a) =>
+        activeFeAddons.includes(a.id)
+      );
+      const ids = ordered.map((a) => a.id);
+      if (ids.length === 0) return null;
+      const labels = ordered
+        .map((a) => resolveAddonEnLabel(a.label))
+        .join(", ");
+      return {
+        id: "frontend_addons",
+        label: "Frontend add-ons",
+        status: "ok" as const,
+        key: "frontend_addons.list",
+        params: { addons: ids },
+        detail: `On top of plain React: ${labels}`,
+      };
+    };
+
     if (!pyOn && feOn) {
-      return structuredClone(
+      const feOnlyResp = structuredClone(
         appMocks.check_draft_frontend as unknown as ReviewResponse
       );
+      const feAddonItem = buildFrontendAddonsItem();
+      if (feAddonItem) {
+        const feIdx = feOnlyResp.items.findIndex((i) => i.id === "frontend");
+        if (feIdx >= 0) {
+          feOnlyResp.items.splice(feIdx + 1, 0, feAddonItem);
+        } else {
+          feOnlyResp.items.push(feAddonItem);
+        }
+      }
+      return feOnlyResp;
     }
-    const opts = getMockOptions();
     const activeAddons = Array.isArray(draft.template_options.addons)
       ? draft.template_options.addons
       : [];
@@ -368,6 +416,15 @@ export function getMockCheckDraft(
           okResp.items.splice(pkgIdx + 1, 0, structuredClone(feItem));
         } else {
           okResp.items.push(structuredClone(feItem));
+        }
+      }
+      const feAddonItem = buildFrontendAddonsItem();
+      if (feAddonItem && !okResp.items.some((i) => i.id === "frontend_addons")) {
+        const feIdx = okResp.items.findIndex((i) => i.id === "frontend");
+        if (feIdx >= 0) {
+          okResp.items.splice(feIdx + 1, 0, feAddonItem);
+        } else {
+          okResp.items.push(feAddonItem);
         }
       }
     }
@@ -511,6 +568,7 @@ export function createEmptyDraft(
       agents_md: false,
       precommit: false,
       frontend_framework: feOn ? getDefaultFrontendFramework(options) : null,
+      frontend_addons: feOn ? [...(options.defaults.frontend_addons ?? [])] : [],
     },
     catalog_packages: [],
     extra_packages: [],

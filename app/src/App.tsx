@@ -8,8 +8,11 @@ import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
   canSendDraftToEngine,
+  changeFrontendFrameworkInDraft,
   filterAlwaysIncludedForEcosystems,
+  filterFrontendAddonsForFramework,
   filterPresetsForEcosystems,
+  formatNodeMinDisplay,
   getDefaultFrontendFramework,
   getPresetEcosystems,
   hasAnyPythonOnlySelection,
@@ -206,6 +209,9 @@ export function App() {
     )
   );
   const [addonsFieldError, setAddonsFieldError] = useState<string | null>(null);
+  const [frontendAddonsFieldError, setFrontendAddonsFieldError] = useState<
+    string | null
+  >(null);
   const [dockerFieldErrors, setDockerFieldErrors] = useState<
     Partial<Record<"docker_build" | "docker_push" | "docker_hub_user", string>>
   >({});
@@ -294,6 +300,18 @@ export function App() {
         reason?: unknown;
         reason_key?: unknown;
       };
+      if (det.field === "template_options.frontend_addons") {
+        const fallbackReason =
+          typeof det.reason === "string" && det.reason.trim().length > 0
+            ? det.reason
+            : bErr.message;
+        const reasonText =
+          typeof det.reason_key === "string" && det.reason_key.trim().length > 0
+            ? tEngine(det.reason_key, undefined, lang, fallbackReason)
+            : fallbackReason;
+        setFrontendAddonsFieldError(reasonText);
+        return true;
+      }
       if (det.field === "template_options.addons") {
         const fallbackReason =
           typeof det.reason === "string" && det.reason.trim().length > 0
@@ -1020,6 +1038,11 @@ export function App() {
                   ? loadedFw
                   : defaultFw
                 : null,
+              frontend_addons:
+                loadedFeOn &&
+                Array.isArray(loaded.draft.template_options?.frontend_addons)
+                  ? [...loaded.draft.template_options.frontend_addons]
+                  : [],
             },
             catalog_packages: mergedCatalogPkgs,
             extra_packages:
@@ -1073,6 +1096,7 @@ export function App() {
     setExtraPkgError(null);
     setUserPickedPackages([]);
     setAddonsFieldError(null);
+    setFrontendAddonsFieldError(null);
     setDockerFieldErrors({});
     setStartError(null);
     setConflictNotice(null);
@@ -1186,6 +1210,35 @@ export function App() {
     [activeAddonIds, availableAddons]
   );
 
+  const availableFrontendAddons = options.frontend_addons ?? [];
+  const activeFrontendAddonIds = draft.template_options.frontend_addons ?? [];
+
+  function handleToggleFrontendAddon(addonId: string) {
+    if (isDraftLocked) return;
+    setFrontendAddonsFieldError(null);
+    setDraft((prev) => {
+      const current = Array.isArray(prev.template_options.frontend_addons)
+        ? prev.template_options.frontend_addons
+        : [];
+      const exists = current.includes(addonId);
+      const nextRaw = exists
+        ? current.filter((id) => id !== addonId)
+        : [...current, addonId];
+      const knownOrder = availableFrontendAddons
+        .map((a) => a.id)
+        .filter((id) => nextRaw.includes(id));
+      const unknown = nextRaw.filter((id) => !knownOrder.includes(id));
+      const nextFeAddons = Array.from(new Set([...knownOrder, ...unknown]));
+      return {
+        ...prev,
+        template_options: {
+          ...prev.template_options,
+          frontend_addons: nextFeAddons,
+        },
+      };
+    });
+  }
+
   function handleToggleAddon(addonId: string) {
     if (isDraftLocked) return;
     setAddonsFieldError(null);
@@ -1257,6 +1310,10 @@ export function App() {
               prev.template_options.frontend_framework ||
               defaultFw
             : null,
+          frontend_addons:
+            feOn && Array.isArray(recipeTpl.frontend_addons)
+              ? [...recipeTpl.frontend_addons]
+              : [],
         },
         catalog_packages: pyOn ? mergedPkgs : [],
         folders: [...recipe.settings.folders],
@@ -1721,6 +1778,11 @@ export function App() {
                   ? loadedFw
                   : defaultFw
                 : null,
+              frontend_addons:
+                reopenedFeOn &&
+                Array.isArray(reopened.draft.template_options?.frontend_addons)
+                  ? [...reopened.draft.template_options.frontend_addons]
+                  : [],
             },
             catalog_packages: mergedCatalogPkgs,
             extra_packages:
@@ -1958,6 +2020,29 @@ export function App() {
     },
   ];
   const defaultFrontendFramework = getDefaultFrontendFramework(options);
+  const selectedFrameworkId =
+    draft.template_options.frontend_framework || defaultFrontendFramework;
+  const selectedFrameworkObj =
+    frontendFrameworks.find((fw) => fw.id === selectedFrameworkId) ??
+    frontendFrameworks[0];
+  const frontendNodeMinDisplay = formatNodeMinDisplay(
+    selectedFrameworkObj?.node_min
+  );
+  const matchingFrontendAddons = useMemo(
+    () =>
+      filterFrontendAddonsForFramework(
+        availableFrontendAddons,
+        selectedFrameworkId
+      ),
+    [availableFrontendAddons, selectedFrameworkId]
+  );
+  const activeFrontendAddons = useMemo(
+    () =>
+      matchingFrontendAddons.filter((a) =>
+        activeFrontendAddonIds.includes(a.id)
+      ),
+    [matchingFrontendAddons, activeFrontendAddonIds]
+  );
 
   const visibleRecipes = useMemo(
     () => filterPresetsForEcosystems(recipes, draft.ecosystems),
@@ -2281,6 +2366,15 @@ export function App() {
                   <option value="frontend_node_too_old">
                     {getUiText("header.scenario.frontend_node_too_old", lang)}
                   </option>
+                  <option value="frontend_addons">
+                    {getUiText("header.scenario.frontend_addons", lang)}
+                  </option>
+                  <option value="frontend_addons_node_too_old">
+                    {getUiText(
+                      "header.scenario.frontend_addons_node_too_old",
+                      lang
+                    )}
+                  </option>
                   <option value="target_parent_is_file">
                     {getUiText("header.scenario.target_parent_is_file", lang)}
                   </option>
@@ -2523,62 +2617,137 @@ export function App() {
                     ).map(([partId, titleKey, descKey]) => {
                       const isOn = draft.ecosystems.includes(partId);
                       return (
-                        <label
+                        <div
                           key={partId}
                           className={`toggle-card ecosystem-part-card ${
                             isOn ? "is-active" : ""
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={isOn}
-                            onChange={() => handleToggleEcosystem(partId)}
-                          />
-                          <div className="ecosystem-part-body">
-                            <div className="toggle-title">
-                              {getUiText(titleKey, lang)}
+                          <label className="ecosystem-part-toggle-row">
+                            <input
+                              type="checkbox"
+                              checked={isOn}
+                              onChange={() => handleToggleEcosystem(partId)}
+                            />
+                            <div className="ecosystem-part-body">
+                              <div className="toggle-title">
+                                {getUiText(titleKey, lang)}
+                              </div>
+                              <div className="toggle-hint">
+                                {partId === "frontend"
+                                  ? getUiText(descKey, lang, {
+                                      node_min: frontendNodeMinDisplay,
+                                    })
+                                  : getUiText(descKey, lang)}
+                              </div>
                             </div>
-                            <div className="toggle-hint">
-                              {getUiText(descKey, lang)}
-                            </div>
-                            {partId === "frontend" &&
-                              isOn &&
-                              frontendFrameworks.length > 1 && (
-                                <div
-                                  className="frontend-framework-inline"
-                                  onClick={(e) => e.stopPropagation()}
+                          </label>
+                          {partId === "frontend" &&
+                            isOn &&
+                            frontendFrameworks.length > 1 && (
+                              <div className="frontend-framework-inline">
+                                <select
+                                  className="input frontend-framework-select"
+                                  aria-label={getUiText(
+                                    "sec1.frontendFramework",
+                                    lang
+                                  )}
+                                  value={selectedFrameworkId}
+                                  onChange={(e) =>
+                                    setDraft((prev) =>
+                                      changeFrontendFrameworkInDraft(
+                                        prev,
+                                        e.target.value,
+                                        availableFrontendAddons
+                                      )
+                                    )
+                                  }
                                 >
-                                  <select
-                                    className="input frontend-framework-select"
-                                    aria-label={getUiText(
-                                      "sec1.frontendFramework",
+                                  {frontendFrameworks.map((fw) => (
+                                    <option key={fw.id} value={fw.id}>
+                                      {resolveLocalized(fw.label, lang)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          {partId === "frontend" &&
+                            isOn &&
+                            matchingFrontendAddons.length > 0 && (
+                              <div className="frontend-addons-block">
+                                <div
+                                  className="addons-chip-row frontend-addons-chip-row"
+                                  role="group"
+                                  aria-label={getUiText(
+                                    "sec1.frontendAddons",
+                                    lang
+                                  )}
+                                >
+                                  {matchingFrontendAddons.map((addon) => {
+                                    const isSelected =
+                                      activeFrontendAddonIds.includes(addon.id);
+                                    const labelText = resolveLocalized(
+                                      addon.label,
                                       lang
-                                    )}
-                                    value={
-                                      draft.template_options
-                                        .frontend_framework ||
-                                      defaultFrontendFramework
-                                    }
-                                    onChange={(e) =>
-                                      setDraft((prev) => ({
-                                        ...prev,
-                                        template_options: {
-                                          ...prev.template_options,
-                                          frontend_framework: e.target.value,
-                                        },
-                                      }))
-                                    }
-                                  >
-                                    {frontendFrameworks.map((fw) => (
-                                      <option key={fw.id} value={fw.id}>
-                                        {resolveLocalized(fw.label, lang)}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    );
+                                    const detailText = resolveLocalized(
+                                      addon.detail,
+                                      lang
+                                    );
+                                    return (
+                                      <label
+                                        key={addon.id}
+                                        className={`addon-chip ${
+                                          isSelected ? "is-selected" : ""
+                                        }`}
+                                        title={detailText}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={isSelected}
+                                          onChange={() =>
+                                            handleToggleFrontendAddon(addon.id)
+                                          }
+                                        />
+                                        <span>
+                                          <span
+                                            className="addon-plus"
+                                            aria-hidden="true"
+                                          >
+                                            +{" "}
+                                          </span>
+                                          {labelText}
+                                        </span>
+                                      </label>
+                                    );
+                                  })}
                                 </div>
-                              )}
-                          </div>
-                        </label>
+                                {activeFrontendAddons.length > 0 && (
+                                  <div className="addons-adds-list">
+                                    {activeFrontendAddons.map((addon) => (
+                                      <p
+                                        key={addon.id}
+                                        className="addons-adds-item"
+                                      >
+                                        <strong>
+                                          {resolveLocalized(addon.label, lang)}:
+                                        </strong>{" "}
+                                        {resolveLocalized(addon.adds, lang)}
+                                      </p>
+                                    ))}
+                                  </div>
+                                )}
+                                {frontendAddonsFieldError && (
+                                  <div
+                                    className="field-inline-error"
+                                    role="alert"
+                                  >
+                                    {frontendAddonsFieldError}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                        </div>
                       );
                     })}
                   </div>
@@ -3710,6 +3879,7 @@ export function App() {
           }
           lang={lang}
           availableAddons={availableAddons}
+          availableFrontendAddons={availableFrontendAddons}
           isLocked={isDraftLocked}
           isCompleted={runResult?.ok === true}
           forceBlocked={
@@ -3723,6 +3893,7 @@ export function App() {
           onOpenSettings={() => setSettingsModalOpen(true)}
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
+          onNewProject={handleStartFresh}
         />
       </main>
 
@@ -3792,6 +3963,7 @@ export function App() {
           lang={lang}
           draft={draft}
           availableAddons={availableAddons}
+          availableFrontendAddons={availableFrontendAddons}
           frontendFrameworks={frontendFrameworks}
           onSave={handleSaveNewRecipe}
           onClose={() => setSaveRecipeModalOpen(false)}

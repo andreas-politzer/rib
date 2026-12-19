@@ -3,6 +3,7 @@ import { tEngine, tLabel } from "../i18n/translate";
 import { getUiText } from "../i18n/uiStrings";
 import type {
   AddOn,
+  FrontendAddon,
   Language,
   ReviewItem,
   ReviewResponse,
@@ -14,6 +15,7 @@ interface ReviewPanelProps {
   emptyReason?: string | null;
   lang: Language;
   availableAddons?: AddOn[];
+  availableFrontendAddons?: FrontendAddon[];
   isLocked: boolean;
   isCompleted?: boolean;
   forceBlocked?: boolean;
@@ -23,6 +25,7 @@ interface ReviewPanelProps {
   onOpenSettings?: () => void;
   onGenerate: () => void;
   onBackToReview: () => void;
+  onNewProject?: () => void;
 }
 
 export function ReviewPanel({
@@ -30,6 +33,7 @@ export function ReviewPanel({
   emptyReason,
   lang,
   availableAddons = [],
+  availableFrontendAddons = [],
   isLocked,
   isCompleted = false,
   forceBlocked = false,
@@ -39,8 +43,11 @@ export function ReviewPanel({
   onOpenSettings,
   onGenerate,
   onBackToReview,
+  onNewProject,
 }: ReviewPanelProps) {
   const [treeExpanded, setTreeExpanded] = useState(false);
+
+  const allAddonLabels = [...availableAddons, ...availableFrontendAddons];
 
   const blockingItemObj: ReviewItem | undefined =
     review && review.blocking_item
@@ -53,7 +60,7 @@ export function ReviewPanel({
         blockingItemObj.params,
         lang,
         blockingItemObj.detail,
-        availableAddons
+        allAddonLabels
       )
     : review?.blocking_message ?? null;
 
@@ -114,7 +121,9 @@ export function ReviewPanel({
               item.params,
               lang,
               item.detail,
-              availableAddons
+              item.id === "frontend_addons"
+                ? availableFrontendAddons
+                : allAddonLabels
             );
             const isHighlighted = Boolean(item.highlight);
             const isNewParentInfo =
@@ -282,16 +291,35 @@ export function ReviewPanel({
           </div>
         )}
         {isLocked ? (
-          <button
-            type="button"
-            className="btn-secondary generate-btn"
-            onClick={onBackToReview}
-          >
-            {getUiText(
-              isCompleted ? "run.editAsNewProject" : "run.backToReview",
-              lang
-            )}
-          </button>
+          isCompleted && onNewProject ? (
+            <div className="review-footer-actions">
+              <button
+                type="button"
+                className="btn-primary generate-btn"
+                onClick={onNewProject}
+              >
+                {getUiText("run.newProjectBtn", lang)}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary generate-btn"
+                onClick={onBackToReview}
+              >
+                {getUiText("run.editAsNewProject", lang)}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn-secondary generate-btn"
+              onClick={onBackToReview}
+            >
+              {getUiText(
+                isCompleted ? "run.editAsNewProject" : "run.backToReview",
+                lang
+              )}
+            </button>
+          )
         ) : (
           <button
             type="button"

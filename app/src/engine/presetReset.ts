@@ -16,6 +16,7 @@ export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft 
   nextTemplateOptions.frontend_framework = feOn
     ? draft.template_options.frontend_framework || "react"
     : null;
+  nextTemplateOptions.frontend_addons = [];
   if (hasDockerIntention) {
     nextTemplateOptions.dockerfile = true;
   }

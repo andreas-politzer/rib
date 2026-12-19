@@ -70,6 +70,8 @@ for (const scenario of [
   "check_draft_addons",
   "check_draft_frontend",
   "check_draft_frontend_node_too_old",
+  "check_draft_frontend_addons",
+  "check_draft_frontend_addons_node_too_old",
 ]) {
   const resp = mocks.app[scenario];
   for (const item of resp.items) {
@@ -165,6 +167,8 @@ for (const key of [
   "draft.option_needs_python",
   "draft.option_needs_frontend",
   "label.frontend",
+  "label.frontend_addons",
+  "frontend_addons.list",
   "frontend.ok",
   "frontend.node_missing",
   "frontend.node_too_old",
@@ -324,6 +328,16 @@ assert.equal(
   isBlockedByOutsideFix(mocks.app.check_draft_frontend),
   false,
   "frontend.ok must NOT trigger polling"
+);
+assert.equal(
+  isBlockedByOutsideFix(mocks.app.check_draft_frontend_addons_node_too_old),
+  true,
+  "check_draft_frontend_addons_node_too_old must trigger polling"
+);
+assert.equal(
+  isBlockedByOutsideFix(mocks.app.check_draft_frontend_addons),
+  false,
+  "check_draft_frontend_addons (ok) must NOT trigger polling"
 );
 assert.equal(
   isBlockedByOutsideFix({
@@ -1359,6 +1373,113 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     !mockBridgeSrc.includes('ecosystem: "python"'),
     "mockBridge.ts must not construct drafts with legacy ecosystem field"
+  );
+}
+
+// 16. Frontend add-ons (react_router, tailwind), dynamic node_min, mock flows, and New project button on completed run
+{
+  const feAddons = mocks.app.get_options.frontend_addons;
+  assert.ok(Array.isArray(feAddons) && feAddons.length >= 2);
+  assert.deepEqual(mocks.app.get_options.defaults.frontend_addons, []);
+  const rr = feAddons.find((a) => a.id === "react_router");
+  const tw = feAddons.find((a) => a.id === "tailwind");
+  assert.ok(rr && rr.node_min === "22.22.0" && rr.frameworks.includes("react"));
+  assert.ok(tw && tw.node_min === null && tw.frameworks.includes("react"));
+
+  // Framework change drops add-ons that do not support the new framework
+  const changeFw = (currentIds, nextFw, catalog) => {
+    const allowed = new Set(
+      catalog.filter((a) => a.frameworks.includes(nextFw)).map((a) => a.id)
+    );
+    return currentIds.filter((id) => allowed.has(id));
+  };
+  assert.deepEqual(changeFw(["react_router", "tailwind"], "react", feAddons), [
+    "react_router",
+    "tailwind",
+  ]);
+  assert.deepEqual(changeFw(["react_router", "tailwind"], "vue", feAddons), []);
+
+  // Mock flow 1: frontend only + both add-ons (check_draft_frontend_addons)
+  const feAddonsReview = mocks.app.check_draft_frontend_addons;
+  assert.equal(feAddonsReview.can_generate, true);
+  const feAddonsItem = feAddonsReview.items.find(
+    (i) => i.id === "frontend_addons"
+  );
+  assert.ok(feAddonsItem);
+  assert.deepEqual(feAddonsItem.params.addons, ["react_router", "tailwind"]);
+  assert.equal(
+    feAddonsReview.items.some((i) => i.id === "packages" || i.id === "addons"),
+    false
+  );
+  const resolvedEn = feAddonsItem.params.addons
+    .map((id) => feAddons.find((a) => a.id === id)?.label.en ?? id)
+    .join(", ");
+  const resolvedDe = feAddonsItem.params.addons
+    .map((id) => feAddons.find((a) => a.id === id)?.label.de ?? id)
+    .join(", ");
+  assert.equal(
+    messages.en["frontend_addons.list"].replace("{addons}", resolvedEn),
+    "On top of plain React: React Router, Tailwind CSS"
+  );
+  assert.equal(
+    messages.de["frontend_addons.list"].replace("{addons}", resolvedDe),
+    "Zusätzlich zu reinem React: React Router, Tailwind CSS"
+  );
+
+  // Mock flow 2: frontend only + React Router with Node too old (22.22.0 required)
+  const feAddonsTooOld = mocks.app.check_draft_frontend_addons_node_too_old;
+  assert.equal(feAddonsTooOld.can_generate, false);
+  assert.equal(feAddonsTooOld.blocking_item, "frontend");
+  const feCheckItem = feAddonsTooOld.items.find((i) => i.id === "frontend");
+  assert.equal(feCheckItem?.params?.required, "22.22.0");
+  const feTooOldAddonsItem = feAddonsTooOld.items.find(
+    (i) => i.id === "frontend_addons"
+  );
+  assert.deepEqual(feTooOldAddonsItem?.params?.addons, ["react_router"]);
+
+  // Mock flow 3: both parts + Tailwind only (verify frontend_addons does not mix into Python addons)
+  const bothTailwindDraft = {
+    ecosystems: ["python", "frontend"],
+    template_options: {
+      python_version: "3.12",
+      addons: [],
+      frontend_framework: "react",
+      frontend_addons: ["tailwind"],
+    },
+  };
+  assert.deepEqual(bothTailwindDraft.template_options.addons, []);
+  assert.deepEqual(bothTailwindDraft.template_options.frontend_addons, [
+    "tailwind",
+  ]);
+
+  // Dynamic node_min in sec1.partFrontendDesc (no hard-coded 22.12 in uiStrings.ts)
+  const feDescLines = uiStringsSrc
+    .split("\n")
+    .filter((l) => l.includes('"sec1.partFrontendDesc"'));
+  assert.equal(feDescLines.length, 2);
+  for (const line of feDescLines) {
+    assert.ok(
+      line.includes("{node_min}") && !line.includes("22.12"),
+      "sec1.partFrontendDesc must use {node_min} placeholder, not hard-coded 22.12"
+    );
+  }
+
+  // ReviewPanel and ConsoleDrawer expose New project button on completed runs
+  const reviewPanelSrc = readFileSync(
+    resolve(appRoot, "src/components/ReviewPanel.tsx"),
+    "utf8"
+  );
+  const consoleDrawerSrc = readFileSync(
+    resolve(appRoot, "src/components/ConsoleDrawer.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    reviewPanelSrc.includes('getUiText("run.newProjectBtn", lang)'),
+    "ReviewPanel must render New project button when run is completed"
+  );
+  assert.ok(
+    consoleDrawerSrc.includes("console-bar-btn-primary"),
+    "ConsoleDrawer bar must render New project button when run is completed"
   );
 }
 

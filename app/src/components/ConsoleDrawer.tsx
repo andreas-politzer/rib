@@ -232,6 +232,15 @@ export function ConsoleDrawer({
         </div>
 
         <div className="console-drawer-right">
+          {!isRunning && result && result.ok && (
+            <button
+              type="button"
+              className="console-bar-btn console-bar-btn-primary"
+              onClick={onReset}
+            >
+              {getUiText("run.newProjectBtn", lang)}
+            </button>
+          )}
           {!isRunning && result && (
             <button
               type="button"
