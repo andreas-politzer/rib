@@ -991,14 +991,18 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     );
   }
 
-  // Verify get_options has frontend_frameworks and defaults.ecosystems
+  // Verify get_options has frontend_frameworks and defaults.ecosystems = []
   assert.ok(
     Array.isArray(mocks.app.get_options.frontend_frameworks) &&
       mocks.app.get_options.frontend_frameworks.length >= 1,
     "get_options.frontend_frameworks must be non-empty"
   );
   assert.equal(mocks.app.get_options.frontend_frameworks[0].id, "react");
-  assert.deepEqual(mocks.app.get_options.defaults.ecosystems, ["python"]);
+  assert.deepEqual(
+    mocks.app.get_options.defaults.ecosystems,
+    [],
+    "get_options.defaults.ecosystems must be [] (no preselection)"
+  );
 
   // Verify ecosystems helper rules (mirror of src/engine/ecosystems.ts)
   const ECOSYSTEM_ORDER = ["python", "frontend"];
@@ -1008,12 +1012,14 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       for (const x of raw) {
         if (x === "python" || x === "frontend") set.add(x);
       }
-    } else if (legacy === "python" || legacy === "frontend") {
-      set.add(legacy);
+      return ECOSYSTEM_ORDER.filter((e) => set.has(e));
     }
-    const ordered = ECOSYSTEM_ORDER.filter((e) => set.has(e));
-    return ordered.length > 0 ? ordered : ["python"];
+    if (legacy === "python" || legacy === "frontend") {
+      return [legacy];
+    }
+    return [];
   };
+  const canSendToEngine = (d) => Array.isArray(d.ecosystems) && d.ecosystems.length > 0;
   const clearPy = (d) => ({
     ...d,
     template_options: {
@@ -1033,7 +1039,6 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const toggleEco = (d, part) => {
     const cur = normalizeEco(d.ecosystems);
     if (cur.includes(part)) {
-      if (cur.length <= 1) return d;
       const nextEco = cur.filter((e) => e !== part);
       if (part === "python") return clearPy({ ...d, ecosystems: nextEco });
       return {
@@ -1065,6 +1070,34 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     };
   };
 
+  // Fresh draft starts empty; empty list never falls back to ["python"], only legacy `ecosystem` does
+  assert.deepEqual(normalizeEco([]), []);
+  assert.deepEqual(normalizeEco(undefined, "python"), ["python"]);
+  const freshDraft = {
+    ecosystems: normalizeEco(mocks.app.get_options.defaults.ecosystems),
+    template_options: {
+      python_version: null,
+      addons: [],
+      ci: false,
+      dockerfile: false,
+      agents_md: false,
+      precommit: false,
+      frontend_framework: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+  };
+  assert.deepEqual(freshDraft.ecosystems, []);
+  assert.equal(
+    canSendToEngine(freshDraft),
+    false,
+    "Engine must not be called while ecosystems is []"
+  );
+
   let testDraft = {
     ecosystems: ["python"],
     template_options: {
@@ -1084,13 +1117,17 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     docker_hub_user: "mockhub",
   };
 
-  // Last remaining ecosystem cannot be turned off
-  assert.deepEqual(toggleEco(testDraft, "python").ecosystems, ["python"]);
+  // Turning off the last remaining part is allowed and yields ecosystems: []
+  const switchedAllOff = toggleEco(testDraft, "python");
+  assert.deepEqual(switchedAllOff.ecosystems, []);
+  assert.equal(switchedAllOff.template_options.python_version, null);
+  assert.equal(canSendToEngine(switchedAllOff), false);
 
   // Turning frontend on sets frontend_framework to "react"
   testDraft = toggleEco(testDraft, "frontend");
   assert.deepEqual(testDraft.ecosystems, ["python", "frontend"]);
   assert.equal(testDraft.template_options.frontend_framework, "react");
+  assert.equal(canSendToEngine(testDraft), true);
 
   // Turning python off clears all python-only fields (python_version must be null, never "")
   const frontendOnly = toggleEco(testDraft, "python");
@@ -1110,8 +1147,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(frontendOnly.docker_push, []);
   assert.equal(frontendOnly.docker_hub_user, "");
 
-  // Cannot turn off the last remaining frontend part
-  assert.deepEqual(toggleEco(frontendOnly, "frontend").ecosystems, ["frontend"]);
+  // Turning off the last remaining frontend part yields [] and resets frontend_framework to null
+  const emptyAgain = toggleEco(frontendOnly, "frontend");
+  assert.deepEqual(emptyAgain.ecosystems, []);
+  assert.equal(emptyAgain.template_options.frontend_framework, null);
+  assert.equal(canSendToEngine(emptyAgain), false);
 
   // Turning python back on restores default python_version, then turning frontend off clears frontend_framework
   const bothAgain = toggleEco(frontendOnly, "python");
@@ -1120,17 +1160,28 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(pythonOnlyAgain.ecosystems, ["python"]);
   assert.equal(pythonOnlyAgain.template_options.frontend_framework, null);
 
-  // Preset filtering by ecosystems
+  // Preset filtering by ecosystems: empty selection shows ALL presets; loading one sets ecosystems
   const samplePresets = [
     { id: "data-analysis", settings: { ecosystems: ["python"] } },
     { id: "react-starter", settings: { ecosystems: ["frontend"] } },
     { id: "fullstack", settings: { ecosystems: ["python", "frontend"] } },
     { id: "legacy-preset", settings: {} },
   ];
-  const filterPresets = (list, draftEco) =>
-    list.filter((p) =>
-      normalizeEco(p.settings.ecosystems).every((e) => draftEco.includes(e))
+  const getPresetEco = (p) => {
+    const n = normalizeEco(p.settings.ecosystems);
+    return n.length > 0 ? n : ["python"];
+  };
+  const filterPresets = (list, draftEco) => {
+    if (draftEco.length === 0) return list;
+    return list.filter((p) =>
+      getPresetEco(p).every((e) => draftEco.includes(e))
     );
+  };
+  assert.deepEqual(
+    filterPresets(samplePresets, []).map((p) => p.id),
+    ["data-analysis", "react-starter", "fullstack", "legacy-preset"],
+    "Empty selection must show all presets"
+  );
   assert.deepEqual(
     filterPresets(samplePresets, ["python"]).map((p) => p.id),
     ["data-analysis", "legacy-preset"]
@@ -1143,6 +1194,45 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     filterPresets(samplePresets, ["python", "frontend"]).map((p) => p.id),
     ["data-analysis", "react-starter", "fullstack", "legacy-preset"]
   );
+  // Applying a preset onto an empty draft adopts the preset's ecosystems
+  const appliedFromEmpty = {
+    ...freshDraft,
+    ecosystems: getPresetEco(samplePresets[1]),
+  };
+  assert.deepEqual(appliedFromEmpty.ecosystems, ["frontend"]);
+
+  // Three frameworks mock (react, vue, svelte): select appears inside Frontend card only when ticked
+  const threeFrameworks = [
+    { id: "react", label: { en: "React + TypeScript", de: "React + TypeScript" }, node_min: "22.12.0" },
+    { id: "vue", label: { en: "Vue + TypeScript", de: "Vue + TypeScript" }, node_min: "22.12.0" },
+    { id: "svelte", label: { en: "Svelte + TypeScript", de: "Svelte + TypeScript" }, node_min: "22.12.0" },
+  ];
+  const shouldShowFrameworkSelect = (draftEco, frameworks) =>
+    draftEco.includes("frontend") && frameworks.length > 1;
+  assert.equal(shouldShowFrameworkSelect([], threeFrameworks), false);
+  assert.equal(shouldShowFrameworkSelect(["python"], threeFrameworks), false);
+  assert.equal(shouldShowFrameworkSelect(["frontend"], threeFrameworks), true);
+  assert.equal(
+    shouldShowFrameworkSelect(["frontend"], mocks.app.get_options.frontend_frameworks),
+    false,
+    "Single framework must not show a select"
+  );
+  const vueDraft = {
+    ...frontendOnly,
+    template_options: {
+      ...frontendOnly.template_options,
+      frontend_framework: "vue",
+    },
+  };
+  assert.equal(vueDraft.template_options.frontend_framework, "vue");
+  const svelteDraft = {
+    ...frontendOnly,
+    template_options: {
+      ...frontendOnly.template_options,
+      frontend_framework: "svelte",
+    },
+  };
+  assert.equal(svelteDraft.template_options.frontend_framework, "svelte");
 
   // Verify always_included items carry `parts` and filter cleanly by ecosystems
   const alwaysItems = mocks.app.get_options.always_included;
@@ -1174,7 +1264,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "python+frontend always_included must include all items"
   );
 
-  // Verify tab.publishNoDocker exists in EN and DE
+  // Verify tab.publishNoDocker and tab.optionsNoPackages exist in EN and DE
   assert.ok(
     uiStringsSrc.includes('"tab.publishNoDocker": "3. GitHub & Apps"'),
     "uiStrings.ts must define EN tab.publishNoDocker"
@@ -1182,6 +1272,79 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     uiStringsSrc.includes('"tab.publishNoDocker": "3. GitHub & Öffnen"'),
     "uiStrings.ts must define DE tab.publishNoDocker"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"tab.optionsNoPackages": "2. Options"'),
+    "uiStrings.ts must define EN tab.optionsNoPackages"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"tab.optionsNoPackages": "2. Optionen"'),
+    "uiStrings.ts must define DE tab.optionsNoPackages"
+  );
+
+  // Verify part card strings and updated addonsHint exist in both EN and DE (sec1.partLastRequired removed)
+  assert.ok(
+    !uiStringsSrc.includes('"sec1.partLastRequired"'),
+    "sec1.partLastRequired must be removed"
+  );
+  for (const key of [
+    "sec1.projectParts",
+    "sec1.partPython",
+    "sec1.partPythonDesc",
+    "sec1.partFrontend",
+    "sec1.partFrontendDesc",
+    "sec1.bothPartsNote",
+    "sec1.choosePartPrompt",
+    "sec1.addonsHint",
+    "run.quietHint",
+    "run.quietHint.install_packages",
+    "run.quietHint.install_frontend",
+    "run.quietHint.verify",
+    "run.quietHint.docker",
+  ]) {
+    const matches = uiStringsSrc.match(new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g"));
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in both EN and DE`);
+  }
+
+  // Verify step-specific quiet hint mapping (Docker text ONLY for Docker steps)
+  const getQuietHintKey = (stepName) => {
+    switch (stepName) {
+      case "install_packages":
+        return "run.quietHint.install_packages";
+      case "install_frontend":
+        return "run.quietHint.install_frontend";
+      case "verify_project":
+      case "verify_frontend":
+        return "run.quietHint.verify";
+      case "build_docker_image":
+      case "push_docker_image":
+        return "run.quietHint.docker";
+      default:
+        return "run.quietHint";
+    }
+  };
+  assert.equal(getQuietHintKey("install_packages"), "run.quietHint.install_packages");
+  assert.equal(getQuietHintKey("install_frontend"), "run.quietHint.install_frontend");
+  assert.equal(getQuietHintKey("verify_project"), "run.quietHint.verify");
+  assert.equal(getQuietHintKey("verify_frontend"), "run.quietHint.verify");
+  assert.equal(getQuietHintKey("build_docker_image"), "run.quietHint.docker");
+  assert.equal(getQuietHintKey("push_docker_image"), "run.quietHint.docker");
+  for (const otherStep of ["validate", "create_project", "init_git", "create_github_repo", "push_initial_commit", "open_apps", null]) {
+    assert.equal(getQuietHintKey(otherStep), "run.quietHint");
+  }
+  const nonDockerQuietLines = uiStringsSrc
+    .split("\n")
+    .filter(
+      (l) =>
+        (l.includes('"run.quietHint":') ||
+          l.includes('"run.quietHint.install_packages":') ||
+          l.includes('"run.quietHint.install_frontend":') ||
+          l.includes('"run.quietHint.verify":'))
+    )
+    .join(" ");
+  assert.ok(
+    !/docker/i.test(nonDockerQuietLines),
+    "Non-Docker quiet hints must never mention Docker"
   );
 
   // Verify Draft type and mockBridge do not send legacy `ecosystem:` field

@@ -2179,77 +2179,48 @@ body,
   line-height: 1.25;
 }
 
-.ecosystem-parts-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.ecosystem-parts-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-}
-
-.ecosystem-part-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--panel-border);
-  background: rgba(4, 14, 38, 0.62);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.25;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ecosystem-part-btn:hover:not(:disabled) {
-  border-color: var(--panel-border-strong);
-  color: var(--text-primary);
-}
-
-.ecosystem-part-btn.is-active {
-  border-color: var(--accent);
-  background: rgba(59, 158, 255, 0.28);
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.ecosystem-part-btn.is-locked-last {
-  opacity: 0.82;
-  cursor: not-allowed;
-}
-
-.ecosystem-part-check {
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.frontend-framework-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.ecosystem-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  padding-left: 10px;
-  margin-left: 2px;
-  border-left: 2px solid rgba(130, 200, 255, 0.35);
-  font-size: 12.5px;
+  align-items: stretch;
 }
 
-.frontend-framework-text {
-  color: var(--text-primary);
+.ecosystem-part-card {
+  height: 100%;
+  background: rgba(4, 14, 38, 0.56);
+}
+
+.ecosystem-part-card.is-active {
+  border-color: var(--accent);
+  background: rgba(59, 158, 255, 0.2);
+}
+
+.ecosystem-part-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.ecosystem-parts-note {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--text-muted);
+}
+
+.ecosystem-parts-note.is-choose-prompt {
+  color: var(--accent);
   font-weight: 500;
+}
+
+.frontend-framework-inline {
+  margin-top: 7px;
 }
 
 .frontend-framework-select {
-  width: auto;
-  min-width: 180px;
+  width: 100%;
+  max-width: 220px;
   padding: 4px 8px;
   font-size: 12.5px;
 }

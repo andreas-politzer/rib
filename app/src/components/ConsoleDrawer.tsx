@@ -45,6 +45,23 @@ function getStepLabel(stepName: string, lang: Language): string {
   return translated === key ? stepName : translated;
 }
 
+export function getQuietHintKey(stepName: string | null | undefined): UiKey {
+  switch (stepName) {
+    case "install_packages":
+      return "run.quietHint.install_packages";
+    case "install_frontend":
+      return "run.quietHint.install_frontend";
+    case "verify_project":
+    case "verify_frontend":
+      return "run.quietHint.verify";
+    case "build_docker_image":
+    case "push_docker_image":
+      return "run.quietHint.docker";
+    default:
+      return "run.quietHint";
+  }
+}
+
 function isSafeHttpsUrl(url: string | null): url is string {
   return Boolean(url && url.startsWith("https://"));
 }
@@ -133,6 +150,10 @@ export function ConsoleDrawer({
   const errorDetailText = result?.error
     ? formatErrorDetails(result.error.details)
     : null;
+
+  const activeStepName =
+    steps.find((s) => s.status === "started")?.step ?? null;
+  const quietHintKey = getQuietHintKey(activeStepName);
 
   const statusTag = isRunning
     ? "LIVE"
@@ -255,7 +276,7 @@ export function ConsoleDrawer({
             )}
             {isRunning && showQuietHint && (
               <div className="console-line stream-quiet" role="status">
-                [rib] {getUiText("run.quietHint", lang)}
+                [rib] {getUiText(quietHintKey, lang)}
               </div>
             )}
             <div ref={consoleEndRef} />

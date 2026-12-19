@@ -353,3 +353,9 @@ def test_suggest_packages_answers_from_the_offline_list(engine):
     assert reply["ok"] is True and reply["suggestions"][0] == "xgboost"
     assert call(engine, "suggest_packages", prefix="xg")["suggestions"] == []
     assert call(engine, "suggest_packages", prefix=5)["code"] == "invalid_request"
+
+
+def test_app_defaults_have_no_part_preselected(engine):
+    reply = call(engine, "get_options")
+    assert reply["defaults"]["ecosystems"] == []
+    assert reply["defaults"]["frontend_framework"] == "react"

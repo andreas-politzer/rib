@@ -71,6 +71,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
 - Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, `dockerfile`, dazu `catalog_packages`, `suggested_extra_packages`, `extra_packages`, `docker_build`, `docker_push`, `docker_hub_user`. Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit und Dockerfile decken nur Python ab.
 
+- **Keine Vorauswahl in der App:** `get_options.defaults.ecosystems` ist `[]`. Ein frisches Formular hat keinen Teil angehakt; die App zeigt dann "Wähle mindestens einen Teil", sperrt „Weiter zur Prüfung“ und ruft `check_draft` und `update_draft` erst auf, wenn mindestens ein Teil gewählt ist. Die Engine verlangt weiterhin mindestens einen Eintrag in `ecosystems` (leer ist `invalid_draft`); die leere Liste ist nur ein Zustand im Formular und wird nie gesendet. Entwürfe aus dem Chat haben immer mindestens einen Teil (Schema-Standard `["python"]`).
 - Was die App bei `ecosystems: ["frontend"]` sendet (ausgeblendete Python-Felder, damit beim Umschalten kein Fehler entsteht):
 
   | Feld | Wert |

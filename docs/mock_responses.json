@@ -582,9 +582,7 @@
         "target_parent": "~/Developer",
         "python_version": "3.12",
         "addons": [],
-        "ecosystems": [
-          "python"
-        ],
+        "ecosystems": [],
         "frontend_framework": "react"
       },
       "addons": [

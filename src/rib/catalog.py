@@ -91,7 +91,7 @@ def options_for_app(
             "target_parent": settings["project_root"],
             "python_version": _default_python(settings["python_versions"]),
             "addons": [],
-            "ecosystems": ["python"],
+            "ecosystems": [],
             "frontend_framework": draft_rules.DEFAULT_FRONTEND_FRAMEWORK,
         },
         "addons": data["addons"],

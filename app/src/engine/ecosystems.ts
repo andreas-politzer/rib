@@ -19,11 +19,21 @@ export function normalizeEcosystems(
         found.add(item);
       }
     }
-  } else if (legacyEcosystem === "python" || legacyEcosystem === "frontend") {
-    found.add(legacyEcosystem);
+    return ECOSYSTEM_ORDER.filter((e) => found.has(e));
   }
-  const ordered = ECOSYSTEM_ORDER.filter((e) => found.has(e));
-  return ordered.length > 0 ? ordered : ["python"];
+  if (legacyEcosystem === "python" || legacyEcosystem === "frontend") {
+    return [legacyEcosystem];
+  }
+  return [];
+}
+
+export function canSendDraftToEngine(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  const list = Array.isArray(draftOrEcosystems)
+    ? draftOrEcosystems
+    : draftOrEcosystems.ecosystems;
+  return list.length > 0;
 }
 
 export function hasPythonEcosystem(
@@ -95,9 +105,6 @@ export function toggleEcosystemInDraft(
   const isCurrentlyOn = current.includes(part);
 
   if (isCurrentlyOn) {
-    if (current.length <= 1) {
-      return draft;
-    }
     const nextEcosystems = current.filter((e) => e !== part);
     if (part === "python") {
       return clearPythonOnlyFields({
@@ -143,7 +150,8 @@ export function toggleEcosystemInDraft(
 }
 
 export function getPresetEcosystems(preset: Preset): Ecosystem[] {
-  return normalizeEcosystems(preset.settings?.ecosystems);
+  const normalized = normalizeEcosystems(preset.settings?.ecosystems);
+  return normalized.length > 0 ? normalized : ["python"];
 }
 
 export function presetFitsEcosystems(
@@ -151,6 +159,7 @@ export function presetFitsEcosystems(
   draftEcosystems: Ecosystem[]
 ): boolean {
   const normalizedDraft = normalizeEcosystems(draftEcosystems);
+  if (normalizedDraft.length === 0) return true;
   const presetEcosystems = getPresetEcosystems(preset);
   return presetEcosystems.every((e) => normalizedDraft.includes(e));
 }
@@ -159,7 +168,9 @@ export function filterPresetsForEcosystems(
   presets: Preset[],
   draftEcosystems: Ecosystem[]
 ): Preset[] {
-  return presets.filter((p) => presetFitsEcosystems(p, draftEcosystems));
+  const normalizedDraft = normalizeEcosystems(draftEcosystems);
+  if (normalizedDraft.length === 0) return presets;
+  return presets.filter((p) => presetFitsEcosystems(p, normalizedDraft));
 }
 
 export function filterAlwaysIncludedForEcosystems(
@@ -167,6 +178,7 @@ export function filterAlwaysIncludedForEcosystems(
   draftEcosystems: Ecosystem[]
 ): AlwaysIncludedItem[] {
   const normalizedDraft = normalizeEcosystems(draftEcosystems);
+  if (normalizedDraft.length === 0) return [];
   return items.filter((item) => {
     const parts =
       Array.isArray(item.parts) && item.parts.length > 0

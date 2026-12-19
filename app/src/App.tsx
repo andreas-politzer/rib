@@ -7,9 +7,11 @@ import {
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
+  canSendDraftToEngine,
   filterAlwaysIncludedForEcosystems,
   filterPresetsForEcosystems,
   getDefaultFrontendFramework,
+  getPresetEcosystems,
   hasAnyPythonOnlySelection,
   hasFrontendEcosystem,
   hasPythonEcosystem,
@@ -346,7 +348,7 @@ export function App() {
   }, [normalizedParent, normalizedRoot]);
 
   const review = useMemo(() => {
-    if (!draft.project_name.trim()) {
+    if (!canSendDraftToEngine(draft) || !draft.project_name.trim()) {
       return null;
     }
     return liveTauri ? liveReview : getMockCheckDraft(mockScenario, draft);
@@ -678,7 +680,7 @@ export function App() {
   // Contract D2: re-run immediately whenever reviewRefreshNonce bumps (e.g. "Back to review")
   useEffect(() => {
     if (!liveTauri || engineStopped || isDraftLocked) return;
-    if (!draft.project_name.trim()) {
+    if (!canSendDraftToEngine(draft) || !draft.project_name.trim()) {
       setLiveReview(null);
       setLiveReviewError(null);
       return;
@@ -780,6 +782,7 @@ export function App() {
       !liveTauri ||
       engineStopped ||
       !outsideFixBlocked ||
+      !canSendDraftToEngine(draft) ||
       !draft.project_name.trim()
     ) {
       return;
@@ -1103,7 +1106,7 @@ export function App() {
   }
 
   async function handleSaveDraft(simulateConflict = false) {
-    if (!activeDraftId || isDraftLocked) return;
+    if (!activeDraftId || isDraftLocked || !canSendDraftToEngine(draft)) return;
 
     if (liveTauri) {
       try {
@@ -1231,13 +1234,17 @@ export function App() {
       availableAddons
     );
     const defaultFw = getDefaultFrontendFramework(options);
+    const presetEcosystems = getPresetEcosystems(recipe);
     setUserPickedPackages(nextUserPicked);
     setDraft((prev) => {
-      const pyOn = hasPythonEcosystem(prev);
-      const feOn = hasFrontendEcosystem(prev);
+      const nextEcosystems =
+        prev.ecosystems.length === 0 ? presetEcosystems : prev.ecosystems;
+      const pyOn = nextEcosystems.includes("python");
+      const feOn = nextEcosystems.includes("frontend");
       const recipeTpl = structuredClone(recipe.settings.template_options);
       return sanitizeDraftForEngine({
         ...prev,
+        ecosystems: nextEcosystems,
         based_on_preset: recipe.id,
         template_options: {
           ...recipeTpl,
@@ -1339,7 +1346,7 @@ export function App() {
     };
     setDraft(nextDraft);
 
-    if (liveTauri && activeDraftId) {
+    if (liveTauri && activeDraftId && canSendDraftToEngine(nextDraft)) {
       try {
         const res = await sendEngineRequest<{ revision: number }>(
           "update_draft",
@@ -1447,7 +1454,7 @@ export function App() {
   }, [liveTauri, engineStopped]);
 
   async function handleGenerate() {
-    if (isDraftLocked) return;
+    if (isDraftLocked || !canSendDraftToEngine(draft)) return;
     setStartError(null);
     setSavedPresetName(null);
     setReopenedAfterFolderCreated(false);
@@ -1940,6 +1947,7 @@ export function App() {
     (item) => item.draft_id !== activeDraftId
   ).length;
 
+  const hasSelectedPart = canSendDraftToEngine(draft);
   const pythonEnabled = hasPythonEcosystem(draft);
   const frontendEnabled = hasFrontendEcosystem(draft);
   const frontendFrameworks = options.frontend_frameworks ?? [
@@ -1950,13 +1958,6 @@ export function App() {
     },
   ];
   const defaultFrontendFramework = getDefaultFrontendFramework(options);
-  const activeFrameworkObj =
-    frontendFrameworks.find(
-      (fw) => fw.id === draft.template_options.frontend_framework
-    ) ?? frontendFrameworks[0];
-  const activeFrameworkLabel = activeFrameworkObj
-    ? resolveLocalized(activeFrameworkObj.label, lang)
-    : "React + TypeScript";
 
   const visibleRecipes = useMemo(
     () => filterPresetsForEcosystems(recipes, draft.ecosystems),
@@ -2014,13 +2015,12 @@ export function App() {
   function handleToggleEcosystem(part: Ecosystem) {
     if (isDraftLocked) return;
     const isCurrentlyOn = draft.ecosystems.includes(part);
-    if (isCurrentlyOn && draft.ecosystems.length <= 1) {
-      return;
-    }
     if (isCurrentlyOn) {
       const nextEcosystems = draft.ecosystems.filter((e) => e !== part);
       const presetBecomesUnfit = Boolean(
-        activePreset && !presetFitsEcosystems(activePreset, nextEcosystems)
+        activePreset &&
+          (nextEcosystems.length === 0 ||
+            !presetFitsEcosystems(activePreset, nextEcosystems))
       );
       if (part === "python") {
         if (presetBecomesUnfit) {
@@ -2359,7 +2359,10 @@ export function App() {
                 className={`tab-btn ${activeTab === "blocks" ? "is-active" : ""}`}
                 onClick={() => setActiveTab("blocks")}
               >
-                {getUiText("tab.blocks", lang)}
+                {getUiText(
+                  pythonEnabled ? "tab.blocks" : "tab.optionsNoPackages",
+                  lang
+                )}
                 {pythonEnabled && draft.catalog_packages.length > 0 && (
                   <span className="tab-count">
                     {draft.catalog_packages.length}
@@ -2416,6 +2419,7 @@ export function App() {
                     <button
                       type="button"
                       className="link-btn"
+                      disabled={!hasSelectedPart}
                       onClick={() => void handleSaveDraft(false)}
                     >
                       {getUiText("header.draftSave", lang)}
@@ -2499,89 +2503,100 @@ export function App() {
                     addonsFieldError ? "is-field-error" : ""
                   }`}
                 >
-                  <div className="ecosystem-parts-header">
-                    <span className="addons-base-heading">
-                      {getUiText("sec1.projectParts", lang)}
-                    </span>
-                    <div
-                      className="ecosystem-parts-row"
-                      role="group"
-                      aria-label={getUiText("sec1.projectParts", lang)}
-                    >
-                      {(
+                  <div className="addons-base-heading">
+                    {getUiText("sec1.projectParts", lang)}
+                  </div>
+                  <div
+                    className="ecosystem-cards-grid"
+                    role="group"
+                    aria-label={getUiText("sec1.projectParts", lang)}
+                  >
+                    {(
+                      [
+                        ["python", "sec1.partPython", "sec1.partPythonDesc"],
                         [
-                          ["python", "sec1.partPython"],
-                          ["frontend", "sec1.partFrontend"],
-                        ] as Array<[Ecosystem, UiKey]>
-                      ).map(([partId, labelKey]) => {
-                        const isOn = draft.ecosystems.includes(partId);
-                        const isLastRemaining =
-                          isOn && draft.ecosystems.length <= 1;
-                        return (
-                          <button
-                            key={partId}
-                            type="button"
-                            role="switch"
-                            aria-checked={isOn}
-                            disabled={isLastRemaining}
-                            title={
-                              isLastRemaining
-                                ? getUiText("sec1.partLastRequired", lang)
-                                : undefined
-                            }
-                            className={`ecosystem-part-btn ${
-                              isOn ? "is-active" : ""
-                            } ${isLastRemaining ? "is-locked-last" : ""}`}
-                            onClick={() => handleToggleEcosystem(partId)}
-                          >
-                            <span
-                              className="ecosystem-part-check"
-                              aria-hidden="true"
-                            >
-                              {isOn ? "✓" : "+"}
-                            </span>
-                            <span>{getUiText(labelKey, lang)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                          "frontend",
+                          "sec1.partFrontend",
+                          "sec1.partFrontendDesc",
+                        ],
+                      ] as Array<[Ecosystem, UiKey, UiKey]>
+                    ).map(([partId, titleKey, descKey]) => {
+                      const isOn = draft.ecosystems.includes(partId);
+                      return (
+                        <label
+                          key={partId}
+                          className={`toggle-card ecosystem-part-card ${
+                            isOn ? "is-active" : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isOn}
+                            onChange={() => handleToggleEcosystem(partId)}
+                          />
+                          <div className="ecosystem-part-body">
+                            <div className="toggle-title">
+                              {getUiText(titleKey, lang)}
+                            </div>
+                            <div className="toggle-hint">
+                              {getUiText(descKey, lang)}
+                            </div>
+                            {partId === "frontend" &&
+                              isOn &&
+                              frontendFrameworks.length > 1 && (
+                                <div
+                                  className="frontend-framework-inline"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <select
+                                    className="input frontend-framework-select"
+                                    aria-label={getUiText(
+                                      "sec1.frontendFramework",
+                                      lang
+                                    )}
+                                    value={
+                                      draft.template_options
+                                        .frontend_framework ||
+                                      defaultFrontendFramework
+                                    }
+                                    onChange={(e) =>
+                                      setDraft((prev) => ({
+                                        ...prev,
+                                        template_options: {
+                                          ...prev.template_options,
+                                          frontend_framework: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                  >
+                                    {frontendFrameworks.map((fw) => (
+                                      <option key={fw.id} value={fw.id}>
+                                        {resolveLocalized(fw.label, lang)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                          </div>
+                        </label>
+                      );
+                    })}
                   </div>
 
-                  {frontendEnabled && (
-                    <div className="frontend-framework-row">
-                      <span className="muted-tag">
-                        {getUiText("sec1.partFrontend", lang)}:
-                      </span>
-                      {frontendFrameworks.length > 1 ? (
-                        <select
-                          className="input frontend-framework-select"
-                          aria-label={getUiText("sec1.frontendFramework", lang)}
-                          value={
-                            draft.template_options.frontend_framework ||
-                            defaultFrontendFramework
-                          }
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              template_options: {
-                                ...prev.template_options,
-                                frontend_framework: e.target.value,
-                              },
-                            }))
-                          }
-                        >
-                          {frontendFrameworks.map((fw) => (
-                            <option key={fw.id} value={fw.id}>
-                              {resolveLocalized(fw.label, lang)}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className="frontend-framework-text">
-                          {activeFrameworkLabel}
-                        </span>
-                      )}
+                  {!hasSelectedPart ? (
+                    <div
+                      className="ecosystem-parts-note is-choose-prompt"
+                      role="status"
+                    >
+                      {getUiText("sec1.choosePartPrompt", lang)}
                     </div>
+                  ) : (
+                    pythonEnabled &&
+                    frontendEnabled && (
+                      <div className="ecosystem-parts-note">
+                        {getUiText("sec1.bothPartsNote", lang)}
+                      </div>
+                    )
                   )}
 
                   {pythonEnabled && (
@@ -3687,15 +3702,21 @@ export function App() {
         <ReviewPanel
           review={review}
           emptyReason={
-            !draft.project_name.trim()
-              ? getUiText("review.emptyPrompt", lang)
-              : liveReviewError
+            !hasSelectedPart
+              ? getUiText("sec1.choosePartPrompt", lang)
+              : !draft.project_name.trim()
+                ? getUiText("review.emptyPrompt", lang)
+                : liveReviewError
           }
           lang={lang}
           availableAddons={availableAddons}
           isLocked={isDraftLocked}
           isCompleted={runResult?.ok === true}
-          forceBlocked={Boolean(blockedTargetReason) || isTargetOutsideRoot}
+          forceBlocked={
+            !hasSelectedPart ||
+            Boolean(blockedTargetReason) ||
+            isTargetOutsideRoot
+          }
           reopenedAfterFolderCreated={reopenedAfterFolderCreated}
           onRemoveFolder={handleRemoveFolder}
           onApplyPackageSuggestion={handleApplyPackageSuggestion}
