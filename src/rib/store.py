@@ -30,9 +30,13 @@ REOPENABLE_STEPS = (
     "validate",
     "create_project",
     "install_packages",
+    "install_frontend",
     "verify_project",
+    "verify_frontend",
     "init_git",
 )
+# A failed package install may use the same folder again (contract 1.4, Reopen).
+REUSABLE_FOLDER_STEPS = ("install_packages", "install_frontend")
 COMPLETED = "completed"
 DISCARDED = "discarded"
 EXPIRED = "expired"
@@ -297,7 +301,8 @@ class DraftStore:
             record["status"] = OPEN
             record["continue"] = (
                 {"target_dir": run["target_dir"], "fingerprint": rendered_fingerprint}
-                if rendered_fingerprint and run.get("failed_step") == "install_packages"
+                if rendered_fingerprint
+                and run.get("failed_step") in REUSABLE_FOLDER_STEPS
                 else None
             )
             record["run"] = None

@@ -24,6 +24,7 @@ uv run --with pyinstaller python -m PyInstaller \
   --noconfirm --name rib-engine --onedir \
   --paths "$NATIVE_ROOT/src" \
   --add-data "$NATIVE_ROOT/src/rib/template${SEP}rib/template" \
+  --add-data "$NATIVE_ROOT/src/rib/template_frontend${SEP}rib/template_frontend" \
   --add-data "$NATIVE_ROOT/src/rib/catalog.json${SEP}rib" \
   --add-data "$NATIVE_ROOT/src/rib/messages.json${SEP}rib" \
   --add-data "$NATIVE_ROOT/src/rib/top_packages.txt${SEP}rib" \

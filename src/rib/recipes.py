@@ -14,7 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from . import catalog
-from .draft import MAX_DESCRIPTION, TEMPLATE_FIELDS, mask_secrets, modern_options
+from .draft import (
+    ECOSYSTEMS,
+    MAX_DESCRIPTION,
+    TEMPLATE_FIELDS,
+    mask_secrets,
+    modern_options,
+)
 from .errors import RibError
 from .fsutil import atomic_write_text
 from .messages import text
@@ -73,6 +79,14 @@ def _clean_text(value: Any, field: str, limit: int, *, required: bool) -> str:
     return value
 
 
+def _valid_ecosystems(value: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(item in ECOSYSTEMS for item in value)
+    )
+
+
 def _valid_file(data: Any, recipe_id: str) -> bool:
     if not isinstance(data, dict) or set(data) != _FILE_KEYS or data["id"] != recipe_id:
         return False
@@ -82,7 +96,8 @@ def _valid_file(data: Any, recipe_id: str) -> bool:
         and isinstance(data["description"], str)
         and isinstance(data["revision"], str)
         and isinstance(settings, dict)
-        and set(settings) == _SETTINGS_KEYS
+        and set(settings) - {"ecosystems"} == _SETTINGS_KEYS
+        and _valid_ecosystems(settings.get("ecosystems", ["python"]))
         and isinstance(settings["template_options"], dict)
         and isinstance(settings["catalog_packages"], list)
         and isinstance(settings["folders"], list)
@@ -111,6 +126,8 @@ class RecipeBook:
                 continue
             if _valid_file(data, path.stem):
                 settings = data["settings"]
+                # Recipes from before the frontend part are Python recipes.
+                settings.setdefault("ecosystems", ["python"])
                 settings["template_options"] = modern_options(
                     settings["template_options"]
                 )
@@ -173,6 +190,7 @@ class RecipeBook:
                 },
                 "catalog_packages": list(draft["catalog_packages"]),
                 "folders": list(draft["folders"]),
+                "ecosystems": list(draft["ecosystems"]),
             },
         }
         self._write(recipe_id, data)

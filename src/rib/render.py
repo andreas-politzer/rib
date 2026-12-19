@@ -17,7 +17,7 @@ from typing import Any
 
 from copier import run_copy
 
-from rib.catalog import DEFAULT_PYTHON
+from rib.catalog import DEFAULT_PYTHON, node_min
 from rib.draft import addons_of
 from rib.errors import RibError
 from rib.names import Names, derive_names
@@ -25,6 +25,20 @@ from rib.names import Names, derive_names
 # The template lives next to the source tree. Packaging (Tauri sidecar) will
 # need another lookup; until then `Engine` takes the directory as a parameter.
 DEFAULT_TEMPLATE_DIR = Path(__file__).resolve().parent / "template"
+
+FRONTEND_DIR = "frontend"
+API_PORT = "8000"
+
+
+def frontend_template_dir(template_dir: Path) -> Path:
+    """The frontend template lies next to the Python template (`template_frontend`)."""
+    return template_dir.with_name(f"{template_dir.name}_frontend")
+
+
+def frontend_dir_of(ecosystems: list[str]) -> str:
+    """Where the frontend files go: the project root, or `frontend/` next to Python."""
+    return FRONTEND_DIR if "python" in ecosystems and "frontend" in ecosystems else ""
+
 
 # Licenses whose text the template itself carries. The others are written by
 # the engine from GitHub's license texts (see the runner).
@@ -44,6 +58,7 @@ def copier_answers(
     """Map a validated draft to the answers of `template/copier.yml`."""
     options = draft["template_options"]
     github = draft["github"]
+    ecosystems = draft.get("ecosystems") or ["python"]
     answers: dict[str, Any] = {
         "project_name": draft["project_name"],
         "slug": names.slug,
@@ -56,6 +71,14 @@ def copier_answers(
         "dockerfile": bool(options.get("dockerfile")),
         "agents_md": bool(options.get("agents_md")),
         "precommit": bool(options.get("precommit")),
+        "python": "python" in ecosystems,
+        "frontend": "frontend" in ecosystems,
+        "frontend_dir": frontend_dir_of(ecosystems),
+        "node_min": node_min(options.get("frontend_framework") or "react"),
+        "api_proxy": "python" in ecosystems
+        and "frontend" in ecosystems
+        and "api" in addons_of(options),
+        "api_port": API_PORT,
         "license": github.get("license") or "none",
         "copyright_holder": copyright_holder,
     }
@@ -99,6 +122,18 @@ def render_template(
         ) from exc
 
 
+def render_project(template_dir: Path, root: Path, answers: Mapping[str, Any]) -> None:
+    """Render the whole project into `root` (which must not exist yet): the main
+    template, then the frontend template into the project root or `frontend/`."""
+    render_template(template_dir, root, answers)
+    if answers.get("frontend"):
+        render_template(
+            frontend_template_dir(template_dir),
+            root / str(answers.get("frontend_dir") or ""),
+            answers,
+        )
+
+
 def add_extra_folders(project_dir: Path, folders: list[str]) -> None:
     """Create each extra folder with a `.gitkeep` (paths were validated)."""
     for relative in folders:
@@ -128,7 +163,7 @@ def create_project_dir(
     staging = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX, dir=target.parent))
     try:
         rendered = staging / "project"
-        render_template(template_dir, rendered, answers)
+        render_project(template_dir, rendered, answers)
         add_extra_folders(rendered, folders)
         rendered.rename(target)
     finally:
@@ -146,7 +181,7 @@ def preview_tree(
     answers = copier_answers(draft, names, copyright_holder=copyright_holder)
     with tempfile.TemporaryDirectory(prefix="rib-preview-") as scratch:
         root = Path(scratch) / names.folder
-        render_template(template_dir, root, answers)
+        render_project(template_dir, root, answers)
         add_extra_folders(root, list(draft.get("folders") or []))
         license_key = answers["license"]
         if license_key != "none" and license_key not in TEMPLATE_LICENSES:

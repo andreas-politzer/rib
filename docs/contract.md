@@ -11,7 +11,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 - Alle Texte sind reiner Text. Das Frontend zeigt sie nie als HTML an.
 - Keine Zugangsdaten in Textfeldern. Muster wie `ghp_`, `github_pat_`, `sk-` werden abgelehnt (`invalid_text`).
 - Das Frontend pflegt keine eigene Optionsliste. Alles kommt aus `get_options` (Teil B) beziehungsweise `get_template_options` (Teil A).
-- `ecosystem` ist in v1 immer `python`.
+- `ecosystems` ist eine Liste aus `python` und `frontend` (mindestens ein Eintrag). Das alte Feld `ecosystem: "python"` wird weiter gelesen und als `["python"]` behandelt, Antworten enthalten es nie.
 - Der Zielpfad (`target_dir`) kommt nie aus einem Chat-Entwurf, nur aus der App (Teil B).
 - Die App ist zweisprachig (Englisch und Deutsch), Standard ist Englisch. Die Engine liefert Schlüssel, die App übersetzt (Abschnitt 10).
 
@@ -19,7 +19,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 
 | Feld | Typ | Pflicht | Standard | Regeln |
 |---|---|---|---|---|
-| `ecosystem` | `"python"` | ja | `"python"` | nur `python` zulässig |
+| `ecosystems` | Liste von Texten | ja | `["python"]` | Werte `python` und `frontend`, mindestens einer, keine Doppelten. Die Engine liefert sie in der Reihenfolge `python`, `frontend`. `frontend` ist die Oberfläche (React und TypeScript); bei beiden Teilen liegt Python im Hauptordner und das Frontend in `frontend/`, sonst liegt der jeweils einzige Teil im Hauptordner (`frontend_dir`, abgeleitet) |
 | `based_on_preset` | Text oder null | nein | null | ID eines Rezepts; Felder im Entwurf überschreiben das Rezept |
 | `project_name` | Text | ja | | 2 bis 50 Zeichen, Ableitung der Namen siehe Abschnitt 4 |
 | `readme_intro` | Text | nein | `""` | bis 2000 Zeichen, reiner Text |
@@ -46,6 +46,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `dockerfile` | Wahrheitswert | `false` |
 | `agents_md` | Wahrheitswert | `false` |
 | `precommit` | Wahrheitswert | `false` |
+| `frontend_framework` | Text oder null | `null` (mit `frontend`: `"react"`) |
 
 `github`:
 
@@ -60,14 +61,16 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 
 ### 1.2 `folders` (vorläufig)
 
-Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: relativer Pfad, nur `a-z`, `0-9`, `_`, `-` und `/`, höchstens 3 Ebenen, höchstens 20 Einträge, keine Dopplungen, kein `..`, kein führender `/`. Verboten sind die Namen `.git`, `.github`, `.venv`, `src`, `tests`. Auf der Bestätigungsseite ist jeder Ordner einzeln abwählbar. Das Feld ist noch nicht im Architekturplan eingetragen.
+Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: relativer Pfad, nur `a-z`, `0-9`, `_`, `-` und `/`, höchstens 3 Ebenen, höchstens 20 Einträge, keine Dopplungen, kein `..`, kein führender `/`. Verboten sind die Namen `.git`, `.github`, `.venv`, `src`, `tests`, und bei beiden Teilen auch `frontend`. Auf der Bestätigungsseite ist jeder Ordner einzeln abwählbar. Das Feld ist noch nicht im Architekturplan eingetragen.
 
 ### 1.3 Semantische Regeln
 
 - Jedes Docker-Ziel (`docker_build = true` oder nicht leeres `docker_push`) verlangt `template_options.dockerfile = true`, sonst `invalid_draft` (`details.field` ist `docker_push` bzw. `docker_build`).
 - `docker_push` mit `ghcr` verlangt `github.create = true`, mit `dockerhub` ein gültiges `docker_hub_user` (`details.field = "docker_hub_user"`), sonst `invalid_draft`.
-- Bei `invalid_draft` zu den Docker-Feldern trägt `details` zusätzlich `reason_key`, einen Nachrichtenschlüssel aus `messages.json` (`draft.docker_needs_dockerfile`, `draft.docker_ghcr_needs_github`, `draft.docker_hub_user_required`, `draft.docker_hub_user_invalid`, `draft.docker_targets_invalid`). Die App zeigt den übersetzten Text und fällt ohne Schlüssel auf `details.reason` (Englisch) zurück.
+- Bei `invalid_draft` zu den Docker-Feldern trägt `details` zusätzlich `reason_key`, einen Nachrichtenschlüssel aus `messages.json` (`draft.docker_needs_dockerfile`, `draft.docker_ghcr_needs_github`, `draft.docker_hub_user_required`, `draft.docker_hub_user_invalid`, `draft.docker_targets_invalid`, `draft.option_needs_python`, `draft.option_needs_frontend`). Die App zeigt den übersetzten Text und fällt ohne Schlüssel auf `details.reason` (Englisch) zurück.
 - Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
+- Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, `dockerfile`, dazu `catalog_packages`, `suggested_extra_packages`, `extra_packages`, `docker_build`, `docker_push`, `docker_hub_user`. Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit und Dockerfile decken nur Python ab.
+- `template_options.frontend_framework` gibt es nur mit `frontend` (sonst `invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`). Heute ist nur `react` zulässig, die Liste kommt aus `get_options.frontend_frameworks` (`{ id, label, node_min }`). Jedes Rahmenwerk bringt sein eigenes Prüfwerkzeug und seine Mindestversion von Node mit.
 - `github.visibility = "public"` verlangt `github.license`.
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
@@ -116,8 +119,10 @@ Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt
 |---|---|---|---|
 | `validate` | Vorprüfung | `VALIDATED` | nein |
 | `create_project` | Ordner anlegen, Vorlage erzeugen | `LOCAL_CREATED` | nein |
-| `install_packages` | `uv add`, `uv lock`, `uv sync` | `PACKAGES_INSTALLED` | nein |
-| `verify_project` | pytest, Ruff, `ty` | `VERIFIED` | nein |
+| `install_packages` | `uv add`, `uv lock`, `uv sync` | `PACKAGES_INSTALLED` | ja (`python`) |
+| `install_frontend` | `npm install` im Frontend-Ordner (erzeugt `package-lock.json`, wird mit eingecheckt) | `PACKAGES_INSTALLED` | ja (`frontend`) |
+| `verify_project` | pytest, Ruff, `ty` | `VERIFIED` | ja (`python`) |
+| `verify_frontend` | `npm run lint` (Biome), `npm test` (Vitest), `npm run build` | `VERIFIED` | ja (`frontend`) |
 | `init_git` | `git init`, erster Commit; mit `precommit` danach `uv run pre-commit install` für Commit und Push (Fehler dabei sind nur eine Warnung) | `GIT_COMMITTED` | nein |
 | `create_github_repo` | `gh repo create` | `GITHUB_CREATED` | ja (`github.create`) |
 | `push_initial_commit` | Push des ersten Commits | `GIT_PUSHED` | ja (`github.push`) |
@@ -141,6 +146,7 @@ Antwort:
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
 | `addons` | Bausteine: `id`, `ecosystem`, `label`, `detail`, `adds`, `auto_packages` (Abschnitt 1.4) |
+| `frontend_frameworks` | Rahmenwerke des Frontends: `id`, `label`, `node_min` (Mindestversion von Node, aus den Versionen der Vorlage) |
 | `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
 | `presets` | Rezepte: `id`, `name`, `description`, `settings` |
 | `always_included` | Liste der immer enthaltenen Bausteine mit je einem Satz Klartext |
@@ -189,7 +195,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 
 | `type` | Zweck | Wichtige Felder |
 |---|---|---|
-| `get_options` | Schema, `addons`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
+| `get_options` | Schema, `addons`, `frontend_frameworks`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
@@ -222,7 +228,7 @@ Antworten der Rezept-Nachrichten (alle mit `ok: true`):
 | `rename_recipe` | `recipe_id` (die ID bleibt gleich, nur Name und Beschreibung ändern sich) |
 | `delete_recipe` | `recipe_id` |
 
-Ein eigenes Rezept speichert nur `template_options`, `catalog_packages` und `folders` aus dem Entwurf, nie Namen, Texte, Pfade oder GitHub-Angaben. Die ID ergibt sich aus dem Namen (Abschnitt 4, wie bei Projektnamen). `save_recipe` überschreibt nie: ein vorhandener Name ergibt `recipe_exists`. Eingebaute Rezepte lassen sich nicht umbenennen oder löschen (`recipe_built_in`). `get_options` liefert eigene Rezepte zusätzlich in `presets` (mit `settings`, `built_in: false`), eingebaute tragen `built_in: true`.
+Ein eigenes Rezept speichert nur `template_options`, `catalog_packages`, `folders` und `ecosystems` aus dem Entwurf (alte Rezepte ohne `ecosystems` gelten als `["python"]`; die App bietet nur Rezepte an, deren `ecosystems` alle im Entwurf stehen), nie Namen, Texte, Pfade oder GitHub-Angaben. Die ID ergibt sich aus dem Namen (Abschnitt 4, wie bei Projektnamen). `save_recipe` überschreibt nie: ein vorhandener Name ergibt `recipe_exists`. Eingebaute Rezepte lassen sich nicht umbenennen oder löschen (`recipe_built_in`). `get_options` liefert eigene Rezepte zusätzlich in `presets` (mit `settings`, `built_in: false`), eingebaute tragen `built_in: true`.
 
 ### 5.2 Antworten und Ereignisse (Engine zu App)
 
@@ -251,13 +257,14 @@ Jeder Eintrag hat `id`, `status`, `key`, `params`, dazu `label` und `detail` als
 
 `public` ohne Lizenz ist ein roter Eintrag `github` mit `key = github.license_required`, kein Fehler der Anfrage, weil die App erst `public` und dann die Lizenz wählt.
 
-Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, `folders`, `git`, `github`, `docker_image`, `apps`.
+Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, `frontend`, `folders`, `git`, `github`, `docker_image`, `apps`. `addons`, `packages` und `docker_image` erscheinen nur mit `python`, `frontend` nur mit `frontend`.
 
 | `id` | Inhalt |
 |---|---|
 | `target` | Zielpfad, frei oder belegt |
 | `template` | Commit-Hash der Vorlage; Hinweis, falls ein Rezept von einer älteren Revision stammt |
 | `addons` | nur wenn mindestens ein Baustein gewählt ist. `params.addons` ist die **Liste der IDs** (zum Beispiel `["mcp_server", "api"]`); die App setzt daraus die Namen in ihrer Sprache aus `get_options.addons[].label` zusammen (durch Komma getrennt) und trägt sie in den Platzhalter `{addons}` ein. Das englische `detail` nennt die englischen Namen. Schlüssel: `addons.list`; mit `dockerfile` und `api` zusätzlich `addons.list_docker_api` (Image startet die API) und, wenn auch `mcp_server` gewählt ist, `addons.list_docker_api_mcp` (der MCP-Server läuft nicht im Image). Status immer `ok` |
+| `frontend` | nur mit `frontend`: Werkzeugprüfung für Node und npm. Status `ok` (Schlüssel `frontend.ok`, Parameter `node`, `npm`), oder `error` mit `frontend.node_missing` (Parameter `required`), `frontend.node_too_old` (Parameter `found`, `required`) oder `frontend.npm_missing`. Die Mindestversion kommt aus `get_options.frontend_frameworks[].node_min`, nicht aus der App. Eine nicht lesbare Version blockiert nie. Die Texte sagen, dass die Seite von selbst erneut prüft: die App prüft bei diesen drei Schlüsseln wie bei `docker_image.not_running` alle 3 Sekunden und beim Fokus erneut. Die Pakete des Frontends stehen in `package.json` im Dateibaum, eine eigene Paketliste gibt es in Stufe 1 nicht |
 | `filetree` | Dateibaum, aufklappbar. Das Frontend fragt mit Verzögerung beim Tippen, die Engine rechnet im Temp-Ordner |
 | `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev`, dazu `extra` (Pakete außerhalb des Katalogs, nur wenn vorhanden). Status `warning` mit Schlüssel `packages.count_extra` (Parameter `count`, `outside`), sobald `extra_packages` nicht leer ist, sonst `ok`. Ist `extra_packages` nicht leer, lässt die Engine `uv pip compile --no-build` die Laufzeitpakete des Katalogs und die Zusatzpakete in einem Wegwerf-Ordner auflösen (nichts wird installiert oder gebaut, höchstens 30 Sekunden). Meldet `uv` ein klares Nein (Paket unbekannt oder die Version gibt es nicht), ist der Status `error` mit Schlüssel `packages.unresolvable` (Parameter `reason` mit dem englischen Satz von `uv`, `count`) und `can_generate` ist `false`. Ist das Paket unbekannt und steht ein ähnlicher Name in der Offline-Liste, lautet der Schlüssel `packages.unresolvable_suggest` (zusätzlich Parameter `suggestions`, kommagetrennt). Der Eintrag trägt dann außerdem `did_you_mean` (Liste, höchstens 3) und `unknown_package` (der Name, der nicht gefunden wurde). Kein Netz oder eine andere Antwort von `uv` meldet nichts und blockiert nichts |
 | `folders` | Liste der Zusatzordner, jeder einzeln abwählbar |
@@ -313,7 +320,7 @@ Regeln:
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
 
-Die Liste `steps` enthält immer alle neun Schritte in fester Reihenfolge, jeder mit `status`: `pending` (läuft noch), `skipped` (in diesem Lauf nicht vorgesehen) oder `done` (bei `resume`: schon erledigt). Danach folgen je Schritt `progress`-Ereignisse mit `started`, `done` oder `failed` und dazwischen `output`-Zeilen. Der Lauf endet mit genau einem `result`.
+Die Liste `steps` enthält immer alle elf Schritte in fester Reihenfolge, jeder mit `status`: `pending` (läuft noch), `skipped` (in diesem Lauf nicht vorgesehen) oder `done` (bei `resume`: schon erledigt). Danach folgen je Schritt `progress`-Ereignisse mit `started`, `done` oder `failed` und dazwischen `output`-Zeilen. Der Lauf endet mit genau einem `result`.
 
 Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `output` mit `stream: "stderr"` ist nicht automatisch ein Fehler: `uv` schreibt seine normale Fortschrittsausgabe dorthin. Das Frontend färbt `stderr` deshalb nicht rot. Ein Fehler zeigt sich an `progress` mit `failed` und am `result`.
 
@@ -347,6 +354,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `git_identity_missing` | `user.name` oder `user.email` fehlt |
 | `gh_not_authenticated` | `gh` nicht angemeldet |
 | `docker_push_denied` | die Registry hat den Upload abgelehnt (Ausgabe enthält `denied`, `unauthorized`, `insufficient_scope` oder `authentication required`): Anmeldung (Docker Desktop oder `docker login`) oder Hub-Benutzername prüfen. Der Lauf bleibt fortsetzbar (`image_push_pending`), `details` wie bei `step_failed` |
+| `node_unavailable` | `frontend` gewünscht, aber Node oder npm fehlt oder Node ist zu alt (`details.item` ist `frontend`; der Text nennt Version und Mindestversion) |
 | `docker_not_running` | ein Docker-Image gewünscht (`docker_build` oder `docker_push`), aber Docker läuft nicht oder fehlt |
 | `repo_name_taken` | GitHub-Name schon vergeben |
 | `license_required` | öffentlich ohne Lizenz |

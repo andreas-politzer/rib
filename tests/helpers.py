@@ -53,6 +53,15 @@ class FakeEnv:
     def docker_running(self):
         return self.docker
 
+    node = "v22.14.0"
+    npm = "10.9.2"
+
+    def node_version(self):
+        return self.node
+
+    def npm_version(self):
+        return self.npm
+
     terminal_id = "warp"
     editor_id = "codium"
 

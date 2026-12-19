@@ -91,8 +91,11 @@ def options_for_app(
             "target_parent": settings["project_root"],
             "python_version": _default_python(settings["python_versions"]),
             "addons": [],
+            "ecosystems": ["python"],
+            "frontend_framework": draft_rules.DEFAULT_FRONTEND_FRAMEWORK,
         },
         "addons": data["addons"],
+        "frontend_frameworks": data["frontend_frameworks"],
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,
         "catalog": data["catalog"],
@@ -120,12 +123,21 @@ def options_for_model(
         "python_versions": list(settings["python_versions"]),
         "python_default": data["defaults"]["python_version"],
         "addons": data["addons"],
+        "frontend_frameworks": data["frontend_frameworks"],
         "catalog": data["catalog"],
         "presets": data["presets"],
         "always_included": data["always_included"],
         "limits": data["limits"],
         "template_revision": template_revision,
     }
+
+
+def node_min(framework: str) -> str:
+    """The oldest Node that the framework's tools run on (a version text)."""
+    for entry in _data()["frontend_frameworks"]:
+        if entry["id"] == framework:
+            return entry["node_min"]
+    raise KeyError(framework)
 
 
 def addon_labels(addon_ids: Sequence[str]) -> list[str]:

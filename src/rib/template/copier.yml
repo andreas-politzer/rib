@@ -40,6 +40,21 @@ agents_md:
 precommit:
   type: bool
   default: false
+python:
+  type: bool
+  default: true
+frontend:
+  type: bool
+  default: false
+frontend_dir:
+  type: str
+  default: ""
+node_min:
+  type: str
+  default: "22.12.0"
+api_proxy:
+  type: bool
+  default: false
 license:
   type: str
   default: "none"

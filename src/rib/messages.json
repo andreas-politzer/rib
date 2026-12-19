@@ -90,7 +90,12 @@
     "error.client_write_failed": "The settings file could not be written.",
     "error.client_command_failed": "The program's own command failed.",
     "draft.option_needs_python": "This option belongs to the Python part. Switch Python on or clear the option.",
-    "draft.option_needs_frontend": "This option belongs to the frontend part. Switch the frontend on or clear the option."
+    "draft.option_needs_frontend": "This option belongs to the frontend part. Switch the frontend on or clear the option.",
+    "label.frontend": "Frontend",
+    "frontend.ok": "Node {node} and npm {npm} are installed.",
+    "frontend.node_missing": "Node.js is not installed. The frontend needs version {required} or newer. Install it from nodejs.org; this page checks again by itself.",
+    "frontend.node_too_old": "Node.js {found} is too old. The frontend needs version {required} or newer. Update it from nodejs.org; this page checks again by itself.",
+    "frontend.npm_missing": "npm is not installed. It comes with Node.js. Reinstall Node.js from nodejs.org; this page checks again by itself."
   },
   "de": {
     "label.target": "Zielordner",
@@ -183,6 +188,11 @@
     "error.client_write_failed": "Die Einstellungsdatei konnte nicht geschrieben werden.",
     "error.client_command_failed": "Der eigene Befehl des Programms ist fehlgeschlagen.",
     "draft.option_needs_python": "Diese Option gehört zum Python-Teil. Schalte Python ein oder setze die Option zurück.",
-    "draft.option_needs_frontend": "Diese Option gehört zum Frontend-Teil. Schalte das Frontend ein oder setze die Option zurück."
+    "draft.option_needs_frontend": "Diese Option gehört zum Frontend-Teil. Schalte das Frontend ein oder setze die Option zurück.",
+    "label.frontend": "Frontend",
+    "frontend.ok": "Node {node} und npm {npm} sind installiert.",
+    "frontend.node_missing": "Node.js ist nicht installiert. Das Frontend braucht Version {required} oder neuer. Installiere es von nodejs.org; diese Seite prüft von selbst erneut.",
+    "frontend.node_too_old": "Node.js {found} ist zu alt. Das Frontend braucht Version {required} oder neuer. Aktualisiere es von nodejs.org; diese Seite prüft von selbst erneut.",
+    "frontend.npm_missing": "npm ist nicht installiert. Es kommt mit Node.js. Installiere Node.js von nodejs.org neu; diese Seite prüft von selbst erneut."
   }
 }

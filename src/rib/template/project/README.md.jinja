@@ -1,9 +1,21 @@
 # {{ project_name }}
 
-{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% else %}A new Python project.{% endif %}
+{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif python and frontend %}A new project with a Python backend and a React frontend.{% elif frontend %}A new React and TypeScript project.{% else %}A new Python project.{% endif %}
+{% set frontend_commands %}Needs Node.js {{ node_min }} or newer.
 
+```bash
+{% if frontend_dir %}cd {{ frontend_dir }}
+{% endif %}npm install
+npm run dev
+npm test
+npm run lint
+npm run build
+```
+{% if api_proxy %}
+While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `uv run {{ slug }}-api` in the project root.
+{% endif %}{% endset %}
 ## Getting started
-
+{% if python %}
 ```bash
 uv sync
 uv run pytest
@@ -11,7 +23,8 @@ uv run ruff check .
 uv run ty check
 {% if addons | length == 0 %}uv run {{ slug }}
 {% endif %}```
-{% if precommit %}
+{% endif %}{% if frontend and not python %}
+{{ frontend_commands }}{% endif %}{% if precommit %}
 Pre-commit hooks run Ruff on every commit and the tests before every push. Rib
 installed them in this repository. In a fresh clone, install them once:
 
@@ -56,7 +69,12 @@ uv run {{ slug }}-api
 
 Then open http://127.0.0.1:8000/docs. The route `/health` answers `{"status": "ok"}`.
 Set `HOST` and `PORT` to change the address.
-{% endif %}{% if license != "none" %}
+{% endif %}{% if frontend and python %}
+## Frontend
+
+In the folder `{{ frontend_dir }}/`.
+
+{{ frontend_commands }}{% endif %}{% if license != "none" %}
 ## License
 
 {{ license }}

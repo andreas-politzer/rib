@@ -62,6 +62,15 @@ class FakeEnv:
     def docker_running(self):
         return self.docker_ok
 
+    node = "v22.14.0"
+    npm = "10.9.2"
+
+    def node_version(self):
+        return self.node
+
+    def npm_version(self):
+        return self.npm
+
     terminal_id = "warp"
     editor_id = "codium"
 
@@ -482,3 +491,55 @@ def test_docker_sign_ins_that_look_wrong_only_warn(env, root):
         docker_item(env, root, docker_push=[], docker_build=True)["key"]
         == "docker_image.local"
     )
+
+
+def frontend_item(env, **draft):
+    result = check_draft(
+        {"project_name": "Mein Tool", "ecosystems": ["frontend"], **draft},
+        str(env.project_root / "mein-tool"),
+        env,
+    )
+    return result, next(item for item in result["items"] if item["id"] == "frontend")
+
+
+def test_frontend_checks_node_and_npm(tmp_path):
+    env = FakeEnv(tmp_path)
+    result, item = frontend_item(env)
+    assert item["status"] == "ok"
+    assert item["key"] == "frontend.ok"
+    assert item["params"] == {"node": "22.14.0", "npm": "10.9.2"}
+    ids = [entry["id"] for entry in result["items"]]
+    assert "packages" not in ids and "addons" not in ids
+
+
+def test_frontend_blocks_without_a_good_node(tmp_path):
+    env = FakeEnv(tmp_path)
+    env.node = None
+    result, item = frontend_item(env)
+    assert (item["status"], item["key"]) == ("error", "frontend.node_missing")
+    assert item["params"] == {"required": "22.12.0"}
+    assert result["can_generate"] is False
+    assert result["blocking_item"] == "frontend"
+
+    env.node = "v20.19.0"
+    result, item = frontend_item(env)
+    assert item["key"] == "frontend.node_too_old"
+    assert item["params"] == {"found": "20.19.0", "required": "22.12.0"}
+
+    env.node = "v22.12.0"
+    env.npm = None
+    assert frontend_item(env)[1]["key"] == "frontend.npm_missing"
+
+
+def test_an_unreadable_node_version_does_not_block(tmp_path):
+    env = FakeEnv(tmp_path)
+    env.node = "something odd"
+    assert frontend_item(env)[1]["status"] == "ok"
+
+
+def test_python_only_projects_have_no_frontend_item(tmp_path):
+    env = FakeEnv(tmp_path)
+    result = check_draft(
+        {"project_name": "Mein Tool"}, str(env.project_root / "mein-tool"), env
+    )
+    assert "frontend" not in [item["id"] for item in result["items"]]

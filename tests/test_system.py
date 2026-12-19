@@ -276,3 +276,23 @@ def test_a_credential_helper_is_asked_only_to_list(tmp_path, monkeypatch):
     assert [call[0] for call in run.calls] == [["docker-credential-desktop", "list"]]
     (folder / "config.json").write_text(json.dumps({"credsStore": "../evil"}))
     assert make(tmp_path)[0].docker_logins() is None
+
+
+def test_node_and_npm_versions_are_read_and_cached(tmp_path):
+    env, run = make(
+        tmp_path,
+        {
+            ("node", "--version"): (0, "v22.12.0\n"),
+            ("npm", "--version"): (0, "10.9.2\n"),
+        },
+    )
+    assert env.node_version() == "v22.12.0"
+    assert env.npm_version() == "10.9.2"
+    env.node_version()
+    assert [call[0] for call in run.calls].count(["node", "--version"]) == 1
+
+
+def test_missing_node_is_none(tmp_path):
+    env, _run = make(tmp_path, {("node", "--version"): FileNotFoundError("node")})
+    assert env.node_version() is None
+    assert env.npm_version() is None

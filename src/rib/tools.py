@@ -79,6 +79,14 @@ def which(name: str) -> str | None:
     return shutil.which(name, path=command_environment()["PATH"])
 
 
+def program(name: str) -> str:
+    """How to start a program that may be a script. On Windows `npm` is `npm.cmd`, which
+    a program cannot start by its bare name, so the full path is used there."""
+    if sys.platform != "win32":
+        return name
+    return which(name) or name
+
+
 def command_environment() -> dict[str, str]:
     """The environment for child programs.
 

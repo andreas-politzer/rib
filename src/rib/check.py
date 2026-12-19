@@ -16,6 +16,7 @@ from typing import Any, Literal, Protocol
 from . import catalog
 from .draft import validate_draft
 from .errors import RibError
+from .frontend import at_least
 from .messages import text
 from .names import Names, derive_names, hub_reference
 from .osenv import MACOS, app_labels
@@ -50,6 +51,10 @@ class Environment(Protocol):
     def gh_authenticated(self) -> bool: ...
 
     def docker_running(self) -> bool: ...
+
+    def node_version(self) -> str | None: ...  # None: Node is not installed
+
+    def npm_version(self) -> str | None: ...
 
     def gh_token_scopes(self) -> set[str] | None: ...  # None: cannot be told
 
@@ -272,6 +277,29 @@ def _folders_item(draft: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
+    """Node and npm for the frontend part. An unreadable version never blocks."""
+    framework = draft["template_options"]["frontend_framework"]
+    required = catalog.node_min(framework)
+    node = env.node_version()
+    if node is None:
+        return _item("frontend", "error", "frontend.node_missing", required=required)
+    if at_least(node, required) is False:
+        return _item(
+            "frontend",
+            "error",
+            "frontend.node_too_old",
+            found=node.lstrip("v"),
+            required=required,
+        )
+    npm = env.npm_version()
+    if npm is None:
+        return _item("frontend", "error", "frontend.npm_missing")
+    return _item(
+        "frontend", "ok", "frontend.ok", node=node.lstrip("v"), npm=npm.lstrip("v")
+    )
+
+
 def _git_item(env: Environment) -> dict[str, Any]:
     if env.git_identity_ok():
         return _item("git", "ok", "git.ok")
@@ -417,7 +445,8 @@ def check_draft(
         _template_item(draft, env),
         *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),
-        _packages_item(draft, env),
+        *([_packages_item(draft, env)] if "python" in draft["ecosystems"] else []),
+        *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),
         _folders_item(draft),
         _git_item(env),
         _github_item(draft, env, license_missing),

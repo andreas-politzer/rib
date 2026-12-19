@@ -80,6 +80,7 @@ def test_template_options_follow_the_contract(server, engine, tmp_path):
         "template_revision",
         "schema",
         "addons",
+        "frontend_frameworks",
         "catalog",
         "presets",
         "always_included",

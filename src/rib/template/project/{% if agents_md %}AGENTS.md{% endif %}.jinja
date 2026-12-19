@@ -4,17 +4,30 @@
 
 {% endif %}## Commands
 
-- Install: `uv sync`
+{% if python %}{% if frontend %}Python, in the project root:
+
+{% endif %}- Install: `uv sync`
 - Test: `uv run pytest`
 - Lint and format: `uv run ruff check .` and `uv run ruff format .`
 - Types: `uv run ty check`
 {% if precommit %}- Hooks: Ruff runs on every commit, `uv run pytest -q` before every push (`.pre-commit-config.yaml`)
 {% endif %}- Add a package: `uv add <name>` (development only: `uv add --dev <name>`)
+{% endif %}{% if frontend %}{% if python %}
+Frontend, in `{{ frontend_dir }}/`:
 
+{% endif %}{% if frontend_dir %}- Go to the folder first: `cd {{ frontend_dir }}`
+{% endif %}- Install: `npm install`
+- Run: `npm run dev`
+- Test: `npm test`
+- Lint and format: `npm run lint` and `npm run format` (Biome; do not add ESLint or Prettier)
+- Build: `npm run build`
+- Add a package: `npm install <name>` (development only: `npm install -D <name>`)
+{% endif %}
 ## Rules
 
-- Source code lives in `src/{{ package }}/`, tests in `tests/`.
-- Never commit secrets or `.env` files.
+{% if python %}- Source code lives in `src/{{ package }}/`, tests in `tests/`.
+{% endif %}{% if frontend %}- Frontend source code lives in `{{ frontend_dir + "/" if frontend_dir else "" }}src/`, tests sit next to it as `*.test.tsx`.
+{% endif %}- Never commit secrets or `.env` files.
 - Keep changes small and run the checks above before every commit.
 {% if "mcp_server" in addons %}- Never print to standard output in the server: it is the MCP channel. Use `logging`.
 {% endif %}

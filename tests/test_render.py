@@ -301,3 +301,85 @@ def test_no_pre_commit_files_by_default(tmp_path):
     assert ".pre-commit-config.yaml" not in files_in(target)
     assert "pre-commit" not in (target / "README.md").read_text()
     assert "Hooks:" not in (target / "AGENTS.md").read_text()
+
+
+FRONTEND_FILES = {
+    "biome.json",
+    "index.html",
+    "package.json",
+    "vite.config.ts",
+    "tsconfig.json",
+    "tsconfig.app.json",
+    "tsconfig.node.json",
+    "src/App.tsx",
+    "src/App.test.tsx",
+    "src/index.css",
+    "src/main.tsx",
+}
+
+
+def test_a_frontend_only_project_has_no_python_files(tmp_path):
+    target = render(
+        tmp_path,
+        make_draft(
+            ecosystems=["frontend"], template_options={"ci": True, "agents_md": True}
+        ),
+    )
+    files = files_in(target)
+    assert FRONTEND_FILES <= files
+    assert {".github/workflows/ci.yml", "AGENTS.md", "README.md", ".gitignore"} <= files
+    assert not {"pyproject.toml", ".python-version"} & files
+    assert not any(name.startswith(("src/mein_tool", "tests/")) for name in files)
+    assert "node_modules/" in (target / ".gitignore").read_text()
+    package = (target / "package.json").read_text()
+    assert '"name": "mein-tool"' in package
+    assert '"node": ">=22.12.0"' in package
+    ci = (target / ".github/workflows/ci.yml").read_text()
+    assert "working-directory: ." in ci and "uv sync" not in ci
+    assert "package-lock.json" in ci
+    readme = (target / "README.md").read_text()
+    assert "npm install" in readme and "uv sync" not in readme
+    assert "cd frontend" not in readme
+
+
+def test_next_to_python_the_frontend_lives_in_its_own_folder(tmp_path):
+    target = render(
+        tmp_path,
+        make_draft(
+            ecosystems=["python", "frontend"],
+            template_options={"addons": ["api"], "ci": True, "agents_md": True},
+        ),
+    )
+    files = files_in(target)
+    assert {f"frontend/{name}" for name in FRONTEND_FILES} <= files
+    assert {"pyproject.toml", "src/mein_tool/api.py", "tests/test_smoke.py"} <= files
+    assert "package.json" not in files
+    config = (target / "frontend/vite.config.ts").read_text()
+    assert '"/api"' in config and "127.0.0.1:8000" in config
+    ci = (target / ".github/workflows/ci.yml").read_text()
+    assert "working-directory: frontend" in ci
+    assert "cache-dependency-path: frontend/package-lock.json" in ci
+    assert "uv run pytest" in ci
+    assert "cd frontend" in (target / "README.md").read_text()
+
+
+def test_the_proxy_needs_the_api_and_the_frontend_together(tmp_path):
+    without_api = render(tmp_path, make_draft(ecosystems=["python", "frontend"]))
+    assert "proxy" not in (without_api / "frontend/vite.config.ts").read_text()
+
+
+def test_the_frontend_template_is_part_of_the_revision(tmp_path):
+    from rib.system import template_revision
+
+    before = template_revision(DEFAULT_TEMPLATE_DIR)
+    copy = tmp_path / "template"
+    import shutil
+
+    shutil.copytree(DEFAULT_TEMPLATE_DIR, copy)
+    shutil.copytree(
+        DEFAULT_TEMPLATE_DIR.with_name("template_frontend"),
+        tmp_path / "template_frontend",
+    )
+    assert template_revision(copy) == before
+    (tmp_path / "template_frontend" / "project" / "src" / "index.css").write_text("x")
+    assert template_revision(copy) != before

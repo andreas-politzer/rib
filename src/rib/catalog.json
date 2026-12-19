@@ -277,6 +277,9 @@
         "folders": [
           "data",
           "notebooks"
+        ],
+        "ecosystems": [
+          "python"
         ]
       }
     }
@@ -411,6 +414,16 @@
         "en": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
         "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi, uvicorn und httpx, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
       }
+    }
+  ],
+  "frontend_frameworks": [
+    {
+      "id": "react",
+      "label": {
+        "en": "React + TypeScript",
+        "de": "React + TypeScript"
+      },
+      "node_min": "22.12.0"
     }
   ]
 }

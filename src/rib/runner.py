@@ -26,10 +26,11 @@ from .render import (
     TEMPLATE_LICENSES,
     copier_answers,
     create_project_dir,
+    frontend_dir_of,
     render_fingerprint,
 )
 from .store import COMPLETED, FAILED_RESUMABLE, OPEN, DraftStore
-from .tools import CommandResult, Tools
+from .tools import CommandResult, Tools, program
 from .tools import which as find_program
 
 Emit = Callable[[dict[str, Any]], None]
@@ -38,7 +39,9 @@ STEPS = (
     "validate",
     "create_project",
     "install_packages",
+    "install_frontend",
     "verify_project",
+    "verify_frontend",
     "init_git",
     "create_github_repo",
     "push_initial_commit",
@@ -50,7 +53,9 @@ STEP_STATES = {
     "validate": "VALIDATED",
     "create_project": "LOCAL_CREATED",
     "install_packages": "PACKAGES_INSTALLED",
+    "install_frontend": "PACKAGES_INSTALLED",
     "verify_project": "VERIFIED",
+    "verify_frontend": "VERIFIED",
     "init_git": "GIT_COMMITTED",
     "create_github_repo": "GITHUB_CREATED",
     "push_initial_commit": "GIT_PUSHED",
@@ -71,6 +76,9 @@ _BLOCKING_CODES = {
     "github.license_required": "license_required",
     "github.not_authenticated": "gh_not_authenticated",
     "docker_image.not_running": "docker_not_running",
+    "frontend.node_missing": "node_unavailable",
+    "frontend.node_too_old": "node_unavailable",
+    "frontend.npm_missing": "node_unavailable",
 }
 _REPO_URL = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 _UV_VERSION = re.compile(r"uv (\d+)\.(\d+)\.(\d+)")
@@ -91,7 +99,12 @@ def planned_steps(draft: Mapping[str, Any], default_apps: list[str]) -> list[str
     """The steps that really run for this draft (the others are `skipped`)."""
     github = draft["github"]
     apps = draft.get("apps_to_open")
+    ecosystems = draft.get("ecosystems") or ["python"]
     wanted = {
+        "install_packages": "python" in ecosystems,
+        "verify_project": "python" in ecosystems,
+        "install_frontend": "frontend" in ecosystems,
+        "verify_frontend": "frontend" in ecosystems,
         "create_github_repo": bool(github["create"]),
         "push_initial_commit": bool(github["create"] and github["push"]),
         "build_docker_image": bool(draft.get("docker_build") or draft["docker_push"]),
@@ -350,7 +363,10 @@ class Runner:
             )
             code = _BLOCKING_CODES.get(blocking["key"], "invalid_draft")
             raise RibError(code, blocking["detail"], {"item": blocking["id"]})
-        if not self.tools.capture(["uv", "--version"]).ok:
+        if (
+            "python" in draft["ecosystems"]
+            and not self.tools.capture(["uv", "--version"]).ok
+        ):
             raise RibError(
                 "step_failed",
                 text("error.step_failed"),
@@ -414,6 +430,27 @@ class Runner:
             ["uv", "run", "ty", "check"],
         ):
             self._must("verify_project", argv, target)
+
+    def _frontend_folder(self, draft: dict[str, Any], target: Path) -> Path:
+        return target / frontend_dir_of(draft["ecosystems"])
+
+    def _step_install_frontend(
+        self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
+    ) -> None:
+        folder = self._frontend_folder(draft, target)
+        self._must("install_frontend", [program("npm"), "install"], folder, timeout=900)
+
+    def _step_verify_frontend(
+        self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
+    ) -> None:
+        folder = self._frontend_folder(draft, target)
+        npm = program("npm")
+        for argv in (
+            [npm, "run", "lint"],
+            [npm, "test"],
+            [npm, "run", "build"],
+        ):
+            self._must("verify_frontend", argv, folder, timeout=900)
 
     def _step_init_git(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]

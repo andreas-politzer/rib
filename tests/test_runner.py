@@ -825,3 +825,107 @@ def test_without_the_option_there_are_no_hooks(engine, tools, root):
     assert not tools.ran("uv", "run", "pre-commit")
     assert "pre-commit" not in tools.ran("uv", "add", "--dev")[0]
     assert not (root / "mein-tool" / ".pre-commit-config.yaml").exists()
+
+
+FRONTEND_COMMANDS = [
+    ("npm", "install"),
+    ("npm", "run", "lint"),
+    ("npm", "test"),
+    ("npm", "run", "build"),
+]
+
+
+def test_steps_follow_the_parts_of_the_project():
+    base = {
+        "github": {"create": False, "push": True},
+        "docker_push": [],
+        "apps_to_open": [],
+    }
+    only_frontend = planned_steps({**base, "ecosystems": ["frontend"]}, [])
+    assert only_frontend == [
+        "validate",
+        "create_project",
+        "install_frontend",
+        "verify_frontend",
+        "init_git",
+    ]
+    both = planned_steps({**base, "ecosystems": ["python", "frontend"]}, [])
+    assert both == [
+        "validate",
+        "create_project",
+        "install_packages",
+        "install_frontend",
+        "verify_project",
+        "verify_frontend",
+        "init_git",
+    ]
+    assert "install_frontend" not in planned_steps(
+        {**base, "ecosystems": ["python"]}, []
+    )
+
+
+def test_a_frontend_only_run_uses_npm_and_no_uv(engine, tools, root):
+    tools.captures.pop(("uv", "--version"))  # uv is not needed here
+    draft_id = open_draft(
+        engine,
+        ecosystems=["frontend"],
+        catalog_packages=[],
+        github={"create": False},
+        template_options={"ci": True},
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "COMPLETED"
+    assert [c for c in tools.commands if c[0] in ("npm", "uv")] == FRONTEND_COMMANDS
+    target = root / "mein-tool"
+    assert (target / "package.json").exists()
+    assert not (target / "pyproject.toml").exists()
+
+
+def test_a_run_with_both_parts_installs_python_first_and_checks_each(
+    engine, tools, root
+):
+    draft_id = open_draft(
+        engine,
+        ecosystems=["python", "frontend"],
+        catalog_packages=[],
+        github={"create": False},
+    )
+    replies = run(engine, "generate", draft_id, root)
+    assert result_of(replies)["final_state"] == "COMPLETED"
+    order = [c[:2] for c in tools.commands if c[0] in ("npm", "uv")]
+    assert order.index(("uv", "add")) < order.index(("npm", "install"))
+    assert order.index(("npm", "install")) < order.index(("uv", "run"))
+    assert order[-1] == ("npm", "run")
+    target = root / "mein-tool"
+    assert (target / "pyproject.toml").exists()
+    assert (target / "frontend" / "package.json").exists()
+    states = {r["step"]: r["state"] for r in replies if r.get("status") == "done"}
+    assert states["install_frontend"] == "PACKAGES_INSTALLED"
+    assert states["verify_frontend"] == "VERIFIED"
+
+
+def test_old_node_blocks_before_anything_happens(engine, env, root):
+    env.node = "v20.19.0"
+    draft_id = open_draft(
+        engine, ecosystems=["frontend"], catalog_packages=[], github={"create": False}
+    )
+    error = run(engine, "generate", draft_id, root)[-1]
+    assert error["code"] == "node_unavailable"
+    assert not (root / "mein-tool").exists()
+
+
+def test_a_failed_npm_install_can_be_reopened_and_uses_the_same_folder(
+    engine, tools, root
+):
+    tools.fail[("npm", "install")] = (1, ["npm error network"])
+    draft_id = open_draft(
+        engine, ecosystems=["frontend"], catalog_packages=[], github={"create": False}
+    )
+    failed = result_of(run(engine, "generate", draft_id, root))
+    assert failed["failed_step"] == "install_frontend"
+    assert (root / "mein-tool").exists()
+
+    assert run(engine, "reopen_draft", draft_id, root, request_id="r2")[-1]["ok"]
+    del tools.fail[("npm", "install")]
+    again = result_of(run(engine, "generate", draft_id, root, request_id="g2"))
+    assert again["final_state"] == "COMPLETED"

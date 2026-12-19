@@ -44,7 +44,9 @@ def test_save_keeps_only_the_shared_settings(engine, tmp_path):
         "template_options",
         "catalog_packages",
         "folders",
+        "ecosystems",
     }
+    assert stored["settings"]["ecosystems"] == ["python"]
     assert stored["settings"]["catalog_packages"] == ["pandas", "ipykernel"]
     assert stored["settings"]["folders"] == ["data"]
     text = json.dumps(stored)
@@ -59,7 +61,12 @@ def test_a_saved_recipe_appears_in_the_list_and_in_options(engine):
     presets = call(engine, "get_options")["presets"]
     own = presets[-1]
     assert own["id"] == "mein-standard" and own["built_in"] is False
-    assert set(own["settings"]) == {"template_options", "catalog_packages", "folders"}
+    assert set(own["settings"]) == {
+        "template_options",
+        "catalog_packages",
+        "folders",
+        "ecosystems",
+    }
     assert [p["built_in"] for p in presets[:1]] == [True]
 
 
@@ -188,3 +195,27 @@ def test_a_saved_recipe_with_the_old_kind_comes_back_with_addons(tmp_path):
     options = book.presets()[0]["settings"]["template_options"]
     assert options["addons"] == ["api"] and "kind" not in options
     assert options["ci"] is True
+
+
+def test_an_old_recipe_without_ecosystems_counts_as_python(engine, tmp_path):
+    recipes = tmp_path / "data" / "recipes"
+    recipes.mkdir(parents=True, exist_ok=True)
+    (recipes / "alt.json").write_text(
+        json.dumps(
+            {
+                "id": "alt",
+                "name": "Alt",
+                "description": "",
+                "revision": "rev-0",
+                "settings": {
+                    "template_options": {"ci": True},
+                    "catalog_packages": [],
+                    "folders": [],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    presets = call(engine, "get_options")["presets"]
+    old = next(preset for preset in presets if preset["id"] == "alt")
+    assert old["settings"]["ecosystems"] == ["python"]
