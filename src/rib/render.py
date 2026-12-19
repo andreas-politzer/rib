@@ -132,6 +132,22 @@ def render_project(template_dir: Path, root: Path, answers: Mapping[str, Any]) -
             root / str(answers.get("frontend_dir") or ""),
             answers,
         )
+    _use_unix_line_endings(root)
+
+
+def _use_unix_line_endings(root: Path) -> None:
+    """Make every text file end its lines with LF.
+
+    Template files without `.jinja` are copied byte for byte. If the template
+    was checked out on Windows with CRLF, new projects would get CRLF and Biome
+    would reject them; rendered `.jinja` files already come out with LF.
+    """
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if b"\r\n" in data and b"\0" not in data:
+            path.write_bytes(data.replace(b"\r\n", b"\n"))
 
 
 def add_extra_folders(project_dir: Path, folders: list[str]) -> None:

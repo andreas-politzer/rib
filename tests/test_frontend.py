@@ -19,3 +19,37 @@ def test_comparing_versions():
 
 def test_the_minimum_node_comes_from_the_catalog():
     assert catalog.node_min("react") == "22.12.0"
+
+
+def test_a_template_checked_out_with_crlf_still_renders_with_lf(tmp_path):
+    # Windows checkouts turn template files into CRLF; Biome needs LF (probe run).
+    import shutil
+
+    from rib.draft import validate_draft
+    from rib.render import (
+        DEFAULT_TEMPLATE_DIR,
+        copier_answers,
+        derive_names,
+        frontend_template_dir,
+        render_project,
+    )
+
+    template = tmp_path / "template"
+    shutil.copytree(DEFAULT_TEMPLATE_DIR, template)
+    shutil.copytree(
+        frontend_template_dir(DEFAULT_TEMPLATE_DIR), tmp_path / "template_frontend"
+    )
+    for path in tmp_path.rglob("*"):
+        if path.is_file():
+            path.write_bytes(
+                path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            )
+    draft = validate_draft(
+        {"project_name": "Crlf Probe", "ecosystems": ["python", "frontend"]}
+    )
+    answers = copier_answers(draft, derive_names("Crlf Probe"))
+    target = tmp_path / "out"
+    render_project(template, target, answers)
+    files = [path for path in target.rglob("*") if path.is_file()]
+    assert files
+    assert all(b"\r" not in path.read_bytes() for path in files)

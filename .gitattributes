@@ -1,0 +1,4 @@
+# Template files are copied byte for byte into new projects. A Windows checkout
+# must not turn them into CRLF (Biome rejects that in the generated frontend).
+src/rib/template/** text eol=lf
+src/rib/template_frontend/** text eol=lf
