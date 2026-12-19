@@ -51,6 +51,13 @@ class Environment(Protocol):
 
     def docker_running(self) -> bool: ...
 
+    def gh_token_scopes(self) -> set[str] | None: ...  # None: cannot be told
+
+    def github_repo_exists(self, name: str) -> bool | None: ...  # None: cannot be told
+
+    # registry -> user name or None; {} signed in nowhere; None cannot be told
+    def docker_logins(self) -> dict[str, str | None] | None: ...
+
     def unresolvable_requirements(
         self, requirements: list[str], python_version: str
     ) -> str | None: ...  # the reason, or None if fine or could not be found out
@@ -281,6 +288,8 @@ def _github_item(
         return _item("github", "error", "github.license_required")
     if not env.gh_authenticated():
         return _item("github", "error", "github.not_authenticated")
+    if env.github_repo_exists(github["repo_name"]):
+        return _item("github", "error", "github.repo_exists", repo=github["repo_name"])
     public = github["visibility"] == "public"
     key = f"github.{'public' if public else 'private'}_{'push' if github['push'] else 'nopush'}"
     return _item("github", "ok", key, {"highlight": public}, repo=github["repo_name"])
@@ -293,12 +302,44 @@ _DOCKER_TARGET_KEYS = {
 }
 
 
+def _login_problem(
+    draft: dict[str, Any], env: Environment
+) -> tuple[str, dict[str, Any]] | None:
+    """A sign-in that looks missing or wrong. Only a warning: Docker's sign-in can be kept
+    in places Rib cannot read, so Rib says what it sees and never blocks on it."""
+    if not draft["docker_push"]:
+        return None
+    logins = env.docker_logins()
+    if logins is None:
+        return None
+    if "dockerhub" in draft["docker_push"]:
+        if "hub" not in logins:
+            return "docker_image.hub_not_signed_in", {}
+        known = logins["hub"]
+        typed = draft["docker_hub_user"]
+        if known and typed and known.lower() != typed.lower():
+            return "docker_image.hub_user_mismatch", {
+                "signed_in_as": known,
+                "typed": typed,
+            }
+    if "ghcr" in draft["docker_push"] and "ghcr.io" not in logins:
+        return "docker_image.ghcr_not_signed_in", {}
+    return None
+
+
 def _docker_item(
     draft: dict[str, Any], names: Names, env: Environment
 ) -> dict[str, Any]:
     if not env.docker_running():
         return _item("docker_image", "error", "docker_image.not_running")
     key = _DOCKER_TARGET_KEYS.get(tuple(draft["docker_push"]), "docker_image.local")
+    if "ghcr" in draft["docker_push"]:
+        scopes = env.gh_token_scopes()
+        if scopes is not None and "write:packages" not in scopes:
+            return _item("docker_image", "error", "docker_image.ghcr_scope_missing")
+    problem = _login_problem(draft, env)
+    if problem is not None:
+        return _item("docker_image", "warning", problem[0], **problem[1])
     if "dockerhub" in draft["docker_push"]:
         # Show the full name, so a wrong Docker Hub account name is seen before the push.
         hub_image = hub_reference(draft["docker_hub_user"], names.slug)

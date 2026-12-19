@@ -33,6 +33,19 @@ class FakeEnv:
     def unresolvable_requirements(self, requirements, python_version):
         return None
 
+    scopes = None
+    existing_repos = ()
+    logins = None
+
+    def gh_token_scopes(self):
+        return self.scopes
+
+    def github_repo_exists(self, name):
+        return name in self.existing_repos
+
+    def docker_logins(self):
+        return self.logins
+
     def docker_running(self):
         return True
 

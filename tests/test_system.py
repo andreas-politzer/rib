@@ -1,6 +1,7 @@
+import json
 import subprocess
 
-from rib.system import SystemEnvironment
+from rib.system import SystemEnvironment, parse_gh_user, registry_logins, registry_name
 
 
 class FakeRun:
@@ -13,8 +14,10 @@ class FakeRun:
         outcome = self.results.get(tuple(argv))
         if isinstance(outcome, Exception):
             raise outcome
-        code, out = outcome if outcome is not None else (1, "")
-        return subprocess.CompletedProcess(argv, code, stdout=out, stderr="")
+        code, out, *err = outcome if outcome is not None else (1, "")
+        return subprocess.CompletedProcess(
+            argv, code, stdout=out, stderr=err[0] if err else ""
+        )
 
 
 def make(tmp_path, results=None, **kwargs):
@@ -181,3 +184,95 @@ def test_unresolvable_requirements_report_only_clear_reasons(tmp_path):
         assert kwargs["timeout"] == 30
     env = _env_answering(tmp_path, "", 0, [])
     assert env.unresolvable_requirements(["rich"], "3.12") is None
+
+
+GH_USER = (
+    "HTTP/2.0 200 OK\r\n"
+    "Content-Type: application/json\r\n"
+    "X-Oauth-Scopes: gist, read:org, repo, workflow\r\n"
+    "\r\n" + json.dumps({"login": "someone", "id": 1})
+)
+
+
+def test_gh_user_answer_gives_scopes_and_account():
+    scopes, login = parse_gh_user(GH_USER)
+    assert scopes == {"gist", "read:org", "repo", "workflow"}
+    assert login == "someone"
+
+
+def test_a_token_without_a_scopes_header_has_unknown_scopes():
+    text = "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{}"
+    assert parse_gh_user(text) == (None, None)
+    assert parse_gh_user("garbage") == (None, None)
+    empty = "HTTP/2.0 200 OK\r\nX-Oauth-Scopes: \r\n\r\n{}"
+    assert parse_gh_user(empty)[0] == set()
+
+
+def test_token_scopes_and_repo_names_come_from_gh(tmp_path):
+    user = ("gh", "api", "-i", "user")
+    repo = ("gh", "api", "repos/someone/mein-tool", "--silent")
+    env, _run = make(tmp_path, {user: (0, GH_USER), repo: (0, "")})
+    assert env.gh_token_scopes() == {"gist", "read:org", "repo", "workflow"}
+    assert env.github_repo_exists("mein-tool") is True
+    missing = {user: (0, GH_USER), repo: (1, "", "gh: Not Found (HTTP 404)")}
+    assert make(tmp_path, missing)[0].github_repo_exists("mein-tool") is False
+    unclear = {user: (0, GH_USER), repo: (1, "", "gh: connection refused")}
+    assert make(tmp_path, unclear)[0].github_repo_exists("mein-tool") is None
+    assert make(tmp_path, {user: (1, "")})[0].gh_token_scopes() is None
+    assert make(tmp_path, {user: (1, "")})[0].github_repo_exists("x") is None
+
+
+def test_the_answers_about_sign_ins_are_kept_for_a_moment(tmp_path):
+    user = ("gh", "api", "-i", "user")
+    env, run = make(tmp_path, {user: (0, GH_USER)})
+    env.gh_token_scopes()
+    env.gh_token_scopes()
+    assert [call[0] for call in run.calls].count(list(user)) == 1
+
+
+def test_registry_names():
+    assert registry_name("https://index.docker.io/v1/") == "hub"
+    assert registry_name("docker.io") == "hub"
+    assert registry_name("ghcr.io") == "ghcr.io"
+    assert registry_name("https://GHCR.io/") == "ghcr.io"
+
+
+def test_logins_come_from_server_names_and_helper_user_names_only():
+    config = {"auths": {"ghcr.io": {"auth": "SECRET"}}}
+    assert registry_logins(config, lambda helper: None) == {"ghcr.io": None}
+    assert registry_logins({}, lambda helper: None) == {}
+    store = {"credsStore": "desktop", "auths": {"ghcr.io": {}}}
+
+    def listed(helper):
+        assert helper == "desktop"
+        return {"https://index.docker.io/v1/": "hubname"}
+
+    assert registry_logins(store, listed) == {"ghcr.io": None, "hub": "hubname"}
+    assert registry_logins(store, lambda helper: None) is None
+
+
+def test_docker_config_is_read_from_the_config_folder(tmp_path, monkeypatch):
+    folder = tmp_path / "dockercfg"
+    folder.mkdir()
+    (folder / "config.json").write_text(
+        json.dumps({"auths": {"https://index.docker.io/v1/": {"auth": "SECRET"}}})
+    )
+    monkeypatch.setenv("DOCKER_CONFIG", str(folder))
+    assert make(tmp_path)[0].docker_logins() == {"hub": None}
+    (folder / "config.json").write_text("not json")
+    assert make(tmp_path)[0].docker_logins() is None
+    (folder / "config.json").unlink()
+    assert make(tmp_path)[0].docker_logins() == {}
+
+
+def test_a_credential_helper_is_asked_only_to_list(tmp_path, monkeypatch):
+    folder = tmp_path / "dockercfg"
+    folder.mkdir()
+    (folder / "config.json").write_text(json.dumps({"credsStore": "desktop"}))
+    monkeypatch.setenv("DOCKER_CONFIG", str(folder))
+    listing = json.dumps({"https://index.docker.io/v1/": "hubname"})
+    env, run = make(tmp_path, {("docker-credential-desktop", "list"): (0, listing)})
+    assert env.docker_logins() == {"hub": "hubname"}
+    assert [call[0] for call in run.calls] == [["docker-credential-desktop", "list"]]
+    (folder / "config.json").write_text(json.dumps({"credsStore": "../evil"}))
+    assert make(tmp_path)[0].docker_logins() is None

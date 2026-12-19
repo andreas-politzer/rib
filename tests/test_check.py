@@ -46,6 +46,19 @@ class FakeEnv:
                 return f"{item} was not found in the package registry"
         return None
 
+    scopes = None
+    existing_repos = ()
+    logins = None
+
+    def gh_token_scopes(self):
+        return self.scopes
+
+    def github_repo_exists(self, name):
+        return name in self.existing_repos
+
+    def docker_logins(self):
+        return self.logins
+
     def docker_running(self):
         return self.docker_ok
 
@@ -398,3 +411,74 @@ def test_a_misspelled_package_gets_a_suggestion(env, root):
     assert item["params"]["suggestions"] == "lightgbm"
     assert item["did_you_mean"] == ["lightgbm"]
     assert "Did you mean lightgbm?" in item["detail"]
+
+
+PUSH = {
+    "project_name": "Mein Tool",
+    "template_options": {"dockerfile": True},
+    "github": {"create": True},
+}
+
+
+def docker_item(env, root, **overrides):
+    draft = {**PUSH, "docker_push": ["ghcr"], **overrides}
+    return items_by_id(check_draft(draft, str(root / "mein-tool"), env))["docker_image"]
+
+
+def test_a_taken_repository_name_blocks(env, root):
+    env.existing_repos = ("mein-tool",)
+    result = check_draft(
+        {"project_name": "Mein Tool", "github": {"create": True}},
+        str(root / "mein-tool"),
+        env,
+    )
+    item = items_by_id(result)["github"]
+    assert result["can_generate"] is False
+    assert item["status"] == "error" and item["key"] == "github.repo_exists"
+    assert item["params"] == {"repo": "mein-tool"}
+    local = check_draft({"project_name": "Mein Tool"}, str(root / "mein-tool"), env)
+    assert local["can_generate"] is True
+
+
+def test_ghcr_needs_the_package_scope(env, root):
+    env.scopes = {"repo", "workflow"}
+    item = docker_item(env, root)
+    assert item["status"] == "error"
+    assert item["key"] == "docker_image.ghcr_scope_missing"
+    env.scopes = {"repo", "write:packages"}
+    assert docker_item(env, root)["status"] == "ok"
+    env.scopes = None
+    assert docker_item(env, root)["status"] == "ok"
+    env.scopes = {"repo"}
+    assert (
+        docker_item(env, root, docker_push=["dockerhub"], docker_hub_user="hubname")[
+            "key"
+        ]
+        == "docker_image.dockerhub"
+    )
+
+
+def test_docker_sign_ins_that_look_wrong_only_warn(env, root):
+    env.logins = {}
+    item = docker_item(env, root)
+    assert item["status"] == "warning"
+    assert item["key"] == "docker_image.ghcr_not_signed_in"
+    hub = docker_item(env, root, docker_push=["dockerhub"], docker_hub_user="hubname")
+    assert hub["key"] == "docker_image.hub_not_signed_in"
+    env.logins = {"hub": "other", "ghcr.io": None}
+    mismatch = docker_item(
+        env, root, docker_push=["dockerhub"], docker_hub_user="hubname"
+    )
+    assert mismatch["status"] == "warning"
+    assert mismatch["key"] == "docker_image.hub_user_mismatch"
+    assert mismatch["params"] == {"signed_in_as": "other", "typed": "hubname"}
+    env.logins = {"hub": "HubName", "ghcr.io": None}
+    same = docker_item(env, root, docker_push=["dockerhub"], docker_hub_user="hubname")
+    assert same["key"] == "docker_image.dockerhub"
+    env.logins = None
+    assert docker_item(env, root)["status"] == "ok"
+    env.logins = {}
+    assert (
+        docker_item(env, root, docker_push=[], docker_build=True)["key"]
+        == "docker_image.local"
+    )

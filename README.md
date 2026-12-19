@@ -6,7 +6,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.5.2, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.5.3, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -21,7 +21,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 | MCP server | A server with one example tool, a test that starts it and asks for its tools, and the lines to register it in Claude Code and Claude Desktop. |
 | API service | A small FastAPI app with a `/health` route, a test that calls it, and a Dockerfile that listens on all interfaces. |
 
-Each add-on installs the packages it needs and gets its own start command (`<project>-mcp`, `<project>-api`). The recipe "Web API" uses the API add-on; "Data analysis" is a package preset with data and notebook folders. A weekly workflow creates one real project for the plain case, for each add-on alone and for all of them together, on Linux, macOS and Windows, and runs its checks, so a library that changes under us shows up quickly.
+Each add-on installs the packages it needs and gets its own start command (`<project>-mcp`, `<project>-api`). Tick an add-on directly on the first tab. The built-in preset "Data analysis starter" fills in data packages and the data and notebook folders; your own presets are saved from a finished project ("Save as preset") and can be loaded, renamed and deleted. The label "Based on: ..." shows which preset the form started from, its cross removes it again, and "Reset options" in the header sets everything except the project name back. A weekly workflow creates one real project for the plain case, for each add-on alone and for all of them together, on Linux, macOS and Windows, and runs its checks, so a library that changes under us shows up quickly.
 
 Python projects only for now (uv, ruff, ty, pytest). Other ecosystems come later.
 
@@ -31,15 +31,15 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.5.2_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.5.2_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.5.2_amd64.deb` |
-| Linux, other distributions | `Rib_0.5.2_amd64.AppImage` |
-| Windows 10 and 11 | `Rib_0.5.2_x64-setup.exe` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.5.3_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.5.3_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.5.3_amd64.deb` |
+| Linux, other distributions | `Rib_0.5.3_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.5.3_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.5.2_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.5.2_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.5.3_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.5.3_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
 - Beta. If your system is not listed, build from source (below).
 
@@ -98,13 +98,13 @@ Then ask for a project in plain words, for example: "I want to start a coding pr
 
 ## Docker images
 
-If the project has a Dockerfile, the app offers three independent switches on the last tab:
+The third tab offers four steps, each including the one before: **Off**, **Dockerfile only** (the recipe, no image), **Build locally** (an image on this computer, nothing uploaded) and **Build & push**. For the push you tick one or both targets:
 
-- **Build image locally:** `docker build`, image name `<project>:latest`.
+- **Build locally:** `docker build`, image name `<project>:latest`.
 - **Push to ghcr.io:** needs the GitHub repository option; image `ghcr.io/<owner>/<repo>:latest`. Sign in once with the GitHub CLI and allow package uploads: `gh auth refresh -s write:packages`, then `gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin`.
 - **Push to Docker Hub:** enter your own **Docker Hub username**; image `<username>/<project>:latest`. Sign in to Docker Desktop (or run `docker login`) first. No GitHub repository is needed.
 
-Pushing includes building. You can tick several targets at once. If Docker is not running, the review page says so and checks again by itself once Docker is up. If a registry refuses the upload, the project stays complete locally and you can resume from the Docker push step after signing in.
+Pushing includes building. Before you generate, the review page checks what it can: if Docker is not running it says so, and the same if your GitHub sign-in may not upload packages (ghcr.io) or the repository name is already taken in your GitHub account. These block until fixed, and the page checks again by itself when you come back to the window. If Docker looks signed out, or signed in to Docker Hub under another name than the field says, you get a yellow warning only, because Rib can read Docker's sign-in only in part. It reads server and user names, never passwords or tokens. If a registry refuses the upload, the project stays complete locally and you can resume from the Docker push step after signing in.
 
 **Docker Hub visibility:** a repository that `docker push` creates for the first time follows the **Default privacy** setting of your Docker Hub account (Hub, Settings, Default privacy); otherwise it is public. The image contains your project files, so set Default privacy to Private first, or create the repository by hand beforehand. Rib shows a yellow warning for this and never handles your Docker credentials. The free Docker plan includes only one private repository.
 
@@ -112,6 +112,7 @@ Pushing includes building. You can tick several targets at once. If Docker is no
 
 - **VS Code and VSCodium show a Welcome tab** in the window Rib opens. The first `Cmd+W` closes only that tab and the second closes the window, which can look like two windows. It is one window. To get rid of the tab, untick "Show welcome page on startup" on the Welcome page.
 - Rib opens your apps in a fixed order: file manager, editor, terminal last, so the terminal ends up in front. On a single screen the windows lie on top of each other; the system decides where they go.
+- **Pre-commit hooks** (tab 2, off by default) add a `.pre-commit-config.yaml` to the new project: Ruff runs on every commit and the tests before every push. Rib installs the hooks in the new Git repository; if that fails, you get a warning with the command to run by hand.
 - **Package name hints** ("did you mean ...?" and the suggestions while you type) come from an offline list of the 8,000 most downloaded PyPI projects, a snapshot of December 2026 taken from [top-pypi-packages](https://hugovk.github.io/top-pypi-packages/). Nothing is looked up online for them. Whether your extra packages can really be installed is checked with `uv` before anything is created.
 - **Terminal and editor are settings** (default `auto`: the first one that is installed). On a Mac that is Warp, then iTerm2, then Apple's Terminal; for the editor VSCodium, then VS Code, then Cursor. You can pick one in the settings. A program you picked but have not installed is not replaced; you get a warning.
 

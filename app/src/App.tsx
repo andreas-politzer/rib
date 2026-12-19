@@ -5,7 +5,7 @@ import {
   type ClientErrorInfo,
 } from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
-import { isBlockedByDockerNotRunning } from "./engine/dockerPoll";
+import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
   applyDockerStage,
   applyGithubCreateToDraft,
@@ -736,14 +736,14 @@ export function App() {
   useEffect(() => {
     setInboxOpen(false);
   }, [activeTab]);
-  const dockerNotRunningBlocked =
-    !isDraftLocked && !anyModalOpen && isBlockedByDockerNotRunning(review);
+  const outsideFixBlocked =
+    !isDraftLocked && !anyModalOpen && isBlockedByOutsideFix(review);
 
   useEffect(() => {
     if (
       !liveTauri ||
       engineStopped ||
-      !dockerNotRunningBlocked ||
+      !outsideFixBlocked ||
       !draft.project_name.trim()
     ) {
       return;
@@ -804,7 +804,7 @@ export function App() {
   }, [
     liveTauri,
     engineStopped,
-    dockerNotRunningBlocked,
+    outsideFixBlocked,
     draft,
     targetDir,
     activeDraftId,

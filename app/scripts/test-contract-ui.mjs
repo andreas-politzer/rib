@@ -141,6 +141,11 @@ for (const key of [
   "docker_image.dockerhub",
   "docker_image.both",
   "docker_image.not_running",
+  "docker_image.ghcr_scope_missing",
+  "docker_image.hub_not_signed_in",
+  "docker_image.hub_user_mismatch",
+  "docker_image.ghcr_not_signed_in",
+  "github.repo_exists",
   "draft.docker_needs_dockerfile",
   "draft.docker_ghcr_needs_github",
   "draft.docker_hub_user_required",
@@ -240,21 +245,50 @@ assert.ok(
   "ConnectChatModal must never use dangerouslySetInnerHTML"
 );
 
-// 9. Auto-recheck when blocked by docker_image.not_running (mock sequence: not_running -> ok, no overlap, no flicker)
-function isBlockedByDockerNotRunning(review) {
+// 9. Auto-recheck when blocked by an outside fix (docker_image.not_running or docker_image.ghcr_scope_missing)
+const OUTSIDE_FIX_KEYS = new Set([
+  "docker_image.not_running",
+  "docker_image.ghcr_scope_missing",
+]);
+
+function isBlockedByOutsideFix(review) {
   if (!review || review.can_generate) return false;
   return review.items.some(
     (item) =>
       item.id === "docker_image" &&
       item.status === "error" &&
-      item.key === "docker_image.not_running"
+      OUTSIDE_FIX_KEYS.has(item.key)
   );
 }
 
-assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_not_running), true);
-assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_ok), false);
-assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_warning), false);
-assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_hub), false);
+assert.equal(isBlockedByOutsideFix(mocks.app.check_draft_docker_not_running), true);
+assert.equal(
+  isBlockedByOutsideFix({
+    can_generate: false,
+    blocking_item: "docker_image",
+    blocking_message: "missing scope",
+    items: [
+      { id: "docker_image", status: "error", key: "docker_image.ghcr_scope_missing", params: {}, detail: "" },
+    ],
+  }),
+  true
+);
+assert.equal(
+  isBlockedByOutsideFix({
+    can_generate: false,
+    blocking_item: "github",
+    blocking_message: "repo exists",
+    items: [
+      { id: "github", status: "error", key: "github.repo_exists", params: { repo: "mein-tool" }, detail: "" },
+    ],
+  }),
+  false,
+  "github.repo_exists must NOT trigger polling"
+);
+assert.equal(isBlockedByOutsideFix(mocks.app.check_draft_error), false);
+assert.equal(isBlockedByOutsideFix(mocks.app.check_draft_ok), false);
+assert.equal(isBlockedByOutsideFix(mocks.app.check_draft_warning), false);
+assert.equal(isBlockedByOutsideFix(mocks.app.check_draft_docker_hub), false);
 
 {
   const sequence = [
@@ -267,7 +301,7 @@ assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_hub), fals
   let resolveSecond;
 
   const triggerCheck = () => {
-    if (!isBlockedByDockerNotRunning(currentReport) || inFlight) return false;
+    if (!isBlockedByOutsideFix(currentReport) || inFlight) return false;
     inFlight = true;
     callCount += 1;
     const idx = Math.min(callCount, sequence.length - 1);
@@ -293,7 +327,7 @@ assert.equal(isBlockedByDockerNotRunning(mocks.app.check_draft_docker_hub), fals
   resolveSecond();
   await Promise.resolve();
   assert.equal(currentReport.can_generate, true);
-  assert.equal(isBlockedByDockerNotRunning(currentReport), false);
+  assert.equal(isBlockedByOutsideFix(currentReport), false);
   assert.equal(triggerCheck(), false);
   assert.equal(callCount, 1);
 }

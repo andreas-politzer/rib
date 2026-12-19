@@ -7,13 +7,16 @@ arguments without a shell, with a time limit, and never keeps or returns what th
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from . import osenv
 from .errors import RibError
@@ -24,6 +27,14 @@ from .tools import which as find_program
 
 DOCKER_BUNDLE = "Docker.app"
 COMMAND_TIMEOUT_SECONDS = 10
+# Answers about GitHub and Docker sign-ins are kept this long, so the review page does not
+# wait for the network on every click, and a fixed sign-in still shows up quickly.
+CACHE_SECONDS = 10.0
+_HUB_HOSTS = ("index.docker.io", "docker.io", "registry-1.docker.io")
+_SAFE_HELPER = re.compile(r"[A-Za-z0-9._-]+")
+_SCOPES_HEADER = re.compile(
+    r"^x-oauth-scopes:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE
+)
 RESOLVE_TIMEOUT_SECONDS = 30
 # The only answers of `uv` that mean "this cannot be installed". Anything else (no
 # network, a package that needs building, ...) is not reported: the real run shows it.
@@ -35,6 +46,61 @@ _UNSATISFIABLE = (
 EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+def parse_gh_user(output: str) -> tuple[set[str] | None, str | None]:
+    """Read `gh api -i user`: the scopes of the token and the account name.
+    The scopes are None if GitHub does not send them (fine-grained tokens)."""
+    head, _, body = output.replace("\r\n", "\n").partition("\n\n")
+    match = _SCOPES_HEADER.search(head)
+    scopes = (
+        {part.strip() for part in match.group(1).split(",") if part.strip()}
+        if match
+        else None
+    )
+    try:
+        login = json.loads(body).get("login")
+    except (ValueError, AttributeError):
+        login = None
+    return scopes, login if isinstance(login, str) and login else None
+
+
+def registry_name(server: str) -> str:
+    """`https://index.docker.io/v1/` becomes "hub", `ghcr.io` stays `ghcr.io`."""
+    host = server.strip().lower()
+    host = host.removeprefix("https://").removeprefix("http://").split("/")[0]
+    return "hub" if host in _HUB_HOSTS else host
+
+
+def registry_logins(
+    config: Mapping[str, Any],
+    helper_list: Callable[[str], dict[str, str] | None],
+) -> dict[str, str | None] | None:
+    """Which registries Docker is signed in to, from `~/.docker/config.json`.
+
+    Only server names and, if a credential helper lists them, user names are read, never a
+    password or token. The result maps a registry to the user name (or None if it is not
+    known). `{}` means signed in nowhere, None means it cannot be told.
+    """
+    found: dict[str, str | None] = {}
+    auths = config.get("auths")
+    if isinstance(auths, dict):
+        for server in auths:
+            found.setdefault(registry_name(str(server)), None)
+    helpers: set[str] = set()
+    store = config.get("credsStore")
+    if isinstance(store, str) and store:
+        helpers.add(store)
+    per_registry = config.get("credHelpers")
+    if isinstance(per_registry, dict):
+        helpers.update(v for v in per_registry.values() if isinstance(v, str) and v)
+    for helper in sorted(helpers):
+        listed = helper_list(helper)
+        if listed is None:
+            return None
+        for server, user in listed.items():
+            found[registry_name(server)] = user or None
+    return found
 
 
 def template_revision(template_dir: Path) -> str:
@@ -85,6 +151,7 @@ class SystemEnvironment:
         self._template_revision = template_revision
         self._preset_revisions = dict(preset_revisions or {})
         self._run = run
+        self._cache: dict[str, tuple[float, Any]] = {}
         self._template_dir = template_dir
         self._application_dirs = (
             tuple(application_dirs)
@@ -104,6 +171,77 @@ class SystemEnvironment:
     def gh_authenticated(self) -> bool:
         result = self._command(["gh", "auth", "status"])
         return result is not None and result.returncode == 0
+
+    def _cached(self, key: str, fetch: Callable[[], Any]) -> Any:
+        now = time.monotonic()
+        hit = self._cache.get(key)
+        if hit is not None and now - hit[0] < CACHE_SECONDS:
+            return hit[1]
+        value = fetch()
+        self._cache[key] = (now, value)
+        return value
+
+    def _gh_user(self) -> tuple[set[str] | None, str | None]:
+        def fetch() -> tuple[set[str] | None, str | None]:
+            result = self._command(["gh", "api", "-i", "user"])
+            if result is None or result.returncode != 0:
+                return None, None
+            return parse_gh_user(result.stdout)
+
+        return self._cached("gh_user", fetch)
+
+    def gh_token_scopes(self) -> set[str] | None:
+        """What the GitHub sign-in may do, or None if that cannot be told."""
+        return self._gh_user()[0]
+
+    def github_repo_exists(self, name: str) -> bool | None:
+        """Is there already a repository with this name in the signed-in account?
+        None if that cannot be told (no network, no answer)."""
+        login = self._gh_user()[1]
+        if not login:
+            return None
+
+        def fetch() -> bool | None:
+            path = f"repos/{quote(login, safe='')}/{quote(name, safe='')}"
+            result = self._command(["gh", "api", path, "--silent"])
+            if result is None:
+                return None
+            if result.returncode == 0:
+                return True
+            return False if "HTTP 404" in (result.stderr or "") else None
+
+        return self._cached(f"repo:{name}", fetch)
+
+    def docker_logins(self) -> dict[str, str | None] | None:
+        def fetch() -> dict[str, str | None] | None:
+            base = os.environ.get("DOCKER_CONFIG")
+            path = (Path(base) if base else Path.home() / ".docker") / "config.json"
+            if not path.exists():
+                return {}
+            try:
+                config = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return None
+            if not isinstance(config, dict):
+                return None
+            return registry_logins(config, self._helper_list)
+
+        return self._cached("docker_logins", fetch)
+
+    def _helper_list(self, helper: str) -> dict[str, str] | None:
+        """`docker-credential-<helper> list` names servers and users, never secrets."""
+        if not _SAFE_HELPER.fullmatch(helper):
+            return None
+        result = self._command([f"docker-credential-{helper}", "list"])
+        if result is None or result.returncode != 0:
+            return None
+        try:
+            data = json.loads(result.stdout)
+        except ValueError:
+            return None
+        if not isinstance(data, dict):
+            return None
+        return {str(server): str(user) for server, user in data.items()}
 
     def docker_running(self) -> bool:
         # `docker info` needs the daemon, so it also fails when Docker is installed

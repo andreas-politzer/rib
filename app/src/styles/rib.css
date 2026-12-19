@@ -1029,8 +1029,11 @@ body,
 
 .review-item-detail {
   font-size: 12px;
+  line-height: 1.4;
   color: var(--text-secondary);
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .review-apps-empty-hint {
@@ -1194,6 +1197,8 @@ body,
   background: rgba(248, 113, 113, 0.18);
   color: #fee2e2;
   font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 /* Buttons */

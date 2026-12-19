@@ -1,6 +1,6 @@
 [package]
 name = "rib-app"
-version = "0.5.2"
+version = "0.5.3"
 description = "Rib — Frame the hull, ship the code."
 edition = "2021"
 
