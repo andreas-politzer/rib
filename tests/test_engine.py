@@ -238,7 +238,7 @@ def test_get_options_is_bilingual_and_complete(engine):
     reply = call(engine, "get_options")
     assert reply["default_language"] == "en" and reply["languages"] == ["en", "de"]
     assert reply["template_revision"] == "rev-1"
-    assert len(reply["catalog"]) == 19 and len(reply["always_included"]) == 11
+    assert len(reply["catalog"]) == 20 and len(reply["always_included"]) == 11
     assert all(item["parts"] for item in reply["always_included"])
     assert set(reply["catalog"][0]["reason"]) == {"en", "de"}
     assert all(preset["revision"] == "rev-1" for preset in reply["presets"])
@@ -328,7 +328,7 @@ def test_get_options_lists_the_addons_with_their_packages(engine):
     addons = {addon["id"]: addon for addon in reply["addons"]}
     assert set(addons) == {"mcp_server", "api"}
     assert addons["mcp_server"]["auto_packages"] == ["mcp"]
-    assert addons["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx"]
+    assert addons["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx2"]
     assert {addon["ecosystem"] for addon in addons.values()} == {"python"}
     assert set(addons["mcp_server"]["label"]) == {"en", "de"}
     for addon in addons.values():

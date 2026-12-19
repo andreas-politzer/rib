@@ -157,6 +157,19 @@
       }
     },
     {
+      "id": "httpx2",
+      "name": "httpx2",
+      "area": {
+        "en": "Networking and data",
+        "de": "Netzwerk und Daten"
+      },
+      "kind": "dev",
+      "reason": {
+        "en": "HTTP client for testing web apps; the successor of httpx for Starlette's test client.",
+        "de": "HTTP-Client zum Testen von Web-Apps; Nachfolger von httpx für den Test-Client von Starlette."
+      }
+    },
+    {
       "id": "requests",
       "name": "requests",
       "area": {
@@ -476,11 +489,11 @@
       "auto_packages": [
         "fastapi",
         "uvicorn",
-        "httpx"
+        "httpx2"
       ],
       "adds": {
-        "en": "Adds api.py (FastAPI with a /health route), the packages fastapi, uvicorn and httpx, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
-        "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi, uvicorn und httpx, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
+        "en": "Adds api.py (FastAPI with a /health route), the packages fastapi and uvicorn, httpx2 for the test, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
+        "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi und uvicorn, dazu httpx2 für den Test, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
       }
     }
   ],

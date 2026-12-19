@@ -66,7 +66,7 @@ LEGACY_TEMPLATE_FIELDS = frozenset({"kind"})
 ADDONS = ("mcp_server", "api")
 ADDON_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
     "mcp_server": ("mcp",),
-    "api": ("fastapi", "uvicorn", "httpx"),
+    "api": ("fastapi", "uvicorn", "httpx2"),
 }
 LEGACY_KINDS: dict[str, tuple[str, ...]] = {
     "app": (),

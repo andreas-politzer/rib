@@ -602,14 +602,14 @@ def test_two_addons_share_a_package_once():
         {
             "project_name": "Mein Tool",
             "template_options": {"addons": ["api", "mcp_server"]},
-            "catalog_packages": ["httpx", "pydantic"],
+            "catalog_packages": ["httpx2", "pydantic"],
         }
     )
     assert result["catalog_packages"] == [
         "mcp",
         "fastapi",
         "uvicorn",
-        "httpx",
+        "httpx2",
         "pydantic",
     ]
 

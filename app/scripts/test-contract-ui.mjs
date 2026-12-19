@@ -208,9 +208,9 @@ assert.ok(
       Array.isArray(a.auto_packages) &&
       a.auto_packages.includes("fastapi") &&
       a.auto_packages.includes("uvicorn") &&
-      a.auto_packages.includes("httpx")
+      a.auto_packages.includes("httpx2")
   ),
-  "get_options.addons must include api with auto_packages ['fastapi', 'uvicorn', 'httpx']"
+  "get_options.addons must include api with auto_packages ['fastapi', 'uvicorn', 'httpx2']"
 );
 assert.deepEqual(mocks.app.get_options.defaults.addons, []);
 
@@ -517,10 +517,10 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
-// 11b. Chat draft with addons: ["api"] and httpx in catalog_packages -> unchecking api removes fastapi, uvicorn, httpx
+// 11b. Chat draft with addons: ["api"] and httpx2 in catalog_packages -> unchecking api removes fastapi, uvicorn, httpx2
 {
   const realAddons = mocks.app.get_options.addons;
-  const chatCatalogPkgs = ["fastapi", "uvicorn", "httpx", "pydantic"];
+  const chatCatalogPkgs = ["fastapi", "uvicorn", "httpx2", "pydantic"];
   const userPicked = deriveUserPickedPackages(chatCatalogPkgs, ["api"], realAddons);
   assert.deepEqual(userPicked, ["pydantic"]);
   const afterUncheckApi = mergeCatalogPackages([], userPicked, realAddons);
@@ -550,12 +550,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(dataUser.includes("pandas") && dataUser.includes("numpy") && dataUser.includes("ipykernel"));
 
   // Custom recipe carrying an add-on still separates auto vs user-picked packages
-  const customApiPkgs = ["fastapi", "uvicorn", "httpx", "pydantic"];
+  const customApiPkgs = ["fastapi", "uvicorn", "httpx2", "pydantic"];
   const customApiUser = deriveUserPickedPackages(customApiPkgs, ["api"], realAddons);
   assert.deepEqual(customApiUser, ["pydantic"]);
   assert.deepEqual(
     mergeCatalogPackages(["api"], customApiUser, realAddons),
-    ["fastapi", "uvicorn", "httpx", "pydantic"]
+    ["fastapi", "uvicorn", "httpx2", "pydantic"]
   );
 }
 
