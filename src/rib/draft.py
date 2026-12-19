@@ -43,7 +43,7 @@ TOP_LEVEL_FIELDS = frozenset(
 # Only a person in the app may set these. A chat can suggest packages, never activate them.
 APP_ONLY_FIELDS = frozenset({"extra_packages"})
 TEMPLATE_FIELDS = frozenset(
-    {"python_version", "addons", "ci", "dockerfile", "agents_md"}
+    {"python_version", "addons", "ci", "dockerfile", "agents_md", "precommit"}
 )
 # Drafts and recipes from Rib 0.4.0 still carry `kind`. It is translated, never rejected.
 LEGACY_TEMPLATE_FIELDS = frozenset({"kind"})
@@ -227,6 +227,7 @@ def _template_options(value: Any) -> dict[str, Any]:
         "ci": _bool(obj, "ci", False, "template_options"),
         "dockerfile": _bool(obj, "dockerfile", False, "template_options"),
         "agents_md": _bool(obj, "agents_md", False, "template_options"),
+        "precommit": _bool(obj, "precommit", False, "template_options"),
     }
 
 

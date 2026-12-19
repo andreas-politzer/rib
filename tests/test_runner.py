@@ -778,3 +778,50 @@ def test_the_same_folder_is_refused_if_the_files_would_differ(engine, tools, roo
     )[-1]
     assert review["can_generate"] is False
     assert review["items"][0]["key"] == "target.exists"
+
+
+def test_pre_commit_hooks_are_installed_after_the_first_commit(engine, tools, root):
+    draft_id = open_draft(engine, template_options={"ci": True, "precommit": True})
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is True and result["warnings"] == []
+    assert tools.ran("uv", "add", "--dev")[0] == (
+        "uv",
+        "add",
+        "--dev",
+        "pytest",
+        "ruff",
+        "ty",
+        "pre-commit",
+        "ipykernel",
+    )
+    hook = (
+        "uv",
+        "run",
+        "pre-commit",
+        "install",
+        "--hook-type",
+        "pre-commit",
+        "--hook-type",
+        "pre-push",
+    )
+    assert hook in tools.commands
+    assert tools.commands.index(hook) > tools.commands.index(
+        ("git", "commit", "-m", "Initial commit")
+    )
+    assert (root / "mein-tool" / ".pre-commit-config.yaml").exists()
+
+
+def test_a_failed_hook_install_is_only_a_warning(engine, tools, root):
+    tools.fail[("uv", "run", "pre-commit")] = (1, ["no"])
+    draft_id = open_draft(engine, template_options={"precommit": True})
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is True and result["final_state"] == "COMPLETED"
+    assert "pre-commit hooks could not be installed" in result["warnings"][0]
+
+
+def test_without_the_option_there_are_no_hooks(engine, tools, root):
+    draft_id = open_draft(engine)
+    result_of(run(engine, "generate", draft_id, root))
+    assert not tools.ran("uv", "run", "pre-commit")
+    assert "pre-commit" not in tools.ran("uv", "add", "--dev")[0]
+    assert not (root / "mein-tool" / ".pre-commit-config.yaml").exists()

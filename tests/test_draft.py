@@ -30,6 +30,7 @@ def test_minimal_draft_gets_all_defaults():
             "ci": False,
             "dockerfile": False,
             "agents_md": False,
+            "precommit": False,
         },
         "catalog_packages": [],
         "suggested_extra_packages": [],

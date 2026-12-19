@@ -8,7 +8,8 @@
 - Test: `uv run pytest`
 - Lint and format: `uv run ruff check .` and `uv run ruff format .`
 - Types: `uv run ty check`
-- Add a package: `uv add <name>` (development only: `uv add --dev <name>`)
+{% if precommit %}- Hooks: Ruff runs on every commit, `uv run pytest -q` before every push (`.pre-commit-config.yaml`)
+{% endif %}- Add a package: `uv add <name>` (development only: `uv add --dev <name>`)
 
 ## Rules
 

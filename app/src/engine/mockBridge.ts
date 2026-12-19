@@ -109,7 +109,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
       changed_fields: [],
       draft: {
         ecosystem: "python",
-        based_on_preset: "web-api",
+        based_on_preset: "data-analysis",
         project_name: "Daten Labor",
         readme_intro: "Small FastAPI service for inspecting local datasets.",
         template_options: {
@@ -118,6 +118,7 @@ export function getMockDraft(draftId: string): LoadedDraft {
           ci: true,
           dockerfile: true,
           agents_md: true,
+          precommit: false,
         },
         catalog_packages: ["fastapi", "uvicorn", "pydantic", "httpx"],
         extra_packages: [],
@@ -348,6 +349,7 @@ export function getMockInitialRecipes(): Preset[] {
               ci: true,
               dockerfile: false,
               agents_md: true,
+              precommit: false,
               addons: [],
             },
             catalog_packages: ["pandas", "altair", "python-dotenv"],
@@ -453,6 +455,7 @@ export function createEmptyDraft(
       ci: false,
       dockerfile: false,
       agents_md: false,
+      precommit: false,
     },
     catalog_packages: [],
     extra_packages: [],

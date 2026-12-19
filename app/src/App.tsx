@@ -7,6 +7,13 @@ import {
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { isBlockedByDockerNotRunning } from "./engine/dockerPoll";
 import {
+  applyDockerStage,
+  applyGithubCreateToDraft,
+  deriveDockerStage,
+  toggleDockerPushTarget,
+  type DockerStage,
+} from "./engine/dockerStage";
+import {
   collectAutoPackages,
   deriveUserPickedPackages,
   getAutoPackageOwners,
@@ -18,6 +25,11 @@ import {
   splitPackageSpec,
 } from "./engine/packageSpec";
 import {
+  clearPresetFromDraft,
+  resetAllDraftOptions,
+} from "./engine/presetReset";
+import {
+  ConfirmModal,
   RecipesModal,
   SaveRecipeModal,
   SettingsModal,
@@ -184,6 +196,9 @@ export function App() {
   const [recipesModalOpen, setRecipesModalOpen] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<
+    "remove_preset" | "reset_options" | null
+  >(null);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -682,7 +697,8 @@ export function App() {
     settingsModalOpen ||
     recipesModalOpen ||
     connectModalOpen ||
-    saveRecipeModalOpen;
+    saveRecipeModalOpen ||
+    confirmDialog !== null;
 
   // Close Inbox popover on outside click, Escape, modal open, or tab switch
   useEffect(() => {
@@ -1791,30 +1807,23 @@ export function App() {
     setRecipes((prev) => prev.filter((r) => r.id !== id));
   }
 
-  function handleToggleDockerPushTarget(target: DockerPushTarget, enabled: boolean) {
+  function handleSelectDockerStage(stage: DockerStage) {
     if (isDraftLocked) return;
     setDockerFieldErrors({});
-    setDraft((prev) => {
-      const nextSet = new Set<DockerPushTarget>(prev.docker_push);
-      if (enabled) {
-        nextSet.add(target);
-      } else {
-        nextSet.delete(target);
-      }
-      const ordered: DockerPushTarget[] = [];
-      if (nextSet.has("ghcr")) ordered.push("ghcr");
-      if (nextSet.has("dockerhub")) ordered.push("dockerhub");
-      return {
-        ...prev,
-        docker_push: ordered,
-        docker_build: ordered.length > 0 ? true : prev.docker_build,
-      };
-    });
+    setDraft((prev) => applyDockerStage(prev, stage));
   }
 
-  const dockerfileEnabled = draft.template_options.dockerfile;
-  const ghcrPushAllowed = dockerfileEnabled && draft.github.create;
-  const dockerBuildLockedByPush = draft.docker_push.length > 0;
+  function handleToggleDockerPushTarget(
+    target: DockerPushTarget,
+    enabled: boolean
+  ) {
+    if (isDraftLocked) return;
+    setDockerFieldErrors({});
+    setDraft((prev) => toggleDockerPushTarget(prev, target, enabled));
+  }
+
+  const dockerStage = deriveDockerStage(draft);
+  const ghcrPushAllowed = draft.github.create;
   const blockedTargetReason: TargetBlockedReason | null = (() => {
     if (targetCheck?.status === "blocked" && targetCheck.reason) {
       return targetCheck.reason;
@@ -1837,6 +1846,41 @@ export function App() {
   const waitingInboxCount = inbox.filter(
     (item) => item.draft_id !== activeDraftId
   ).length;
+
+  const activePreset = useMemo(() => {
+    if (!draft.based_on_preset) return null;
+    return recipes.find((r) => r.id === draft.based_on_preset) ?? null;
+  }, [draft.based_on_preset, recipes]);
+
+  const activePresetName = activePreset
+    ? resolveLocalized(activePreset.name, lang)
+    : null;
+  const activePresetDescription = activePreset
+    ? resolveLocalized(activePreset.description, lang).trim() || undefined
+    : undefined;
+
+  function executeRemovePreset() {
+    const empty = createEmptyDraft(options, settings);
+    setDraft((prev) => clearPresetFromDraft(prev, empty));
+    setUserPickedPackages([]);
+    setAddonsFieldError(null);
+    setReviewRefreshNonce((n) => n + 1);
+  }
+
+  function handleRequestRemovePreset() {
+    if (isDraftLocked) return;
+    setConfirmDialog("remove_preset");
+  }
+
+  function executeResetOptions() {
+    const empty = createEmptyDraft(options, settings);
+    setDraft((prev) => resetAllDraftOptions(prev, empty));
+    setUserPickedPackages([]);
+    setAddonsFieldError(null);
+    setExtraPkgError(null);
+    setDockerFieldErrors({});
+    setReviewRefreshNonce((n) => n + 1);
+  }
 
   return (
     <div className="app-frame">
@@ -1962,6 +2006,7 @@ export function App() {
               </option>
               {recipes.map((r) => (
                 <option key={r.id} value={r.id}>
+                  {draft.based_on_preset === r.id ? "✓ " : ""}
                   {resolveLocalized(r.name, lang)}
                 </option>
               ))}
@@ -2007,6 +2052,16 @@ export function App() {
                 DE
               </button>
             </div>
+
+            <button
+              type="button"
+              className="btn-header"
+              disabled={isRunning || isDraftLocked}
+              title={getUiText("header.resetOptionsTooltip", lang)}
+              onClick={() => setConfirmDialog("reset_options")}
+            >
+              {getUiText("header.resetOptions", lang)}
+            </button>
           </div>
 
           {!liveTauri && (
@@ -2133,6 +2188,29 @@ export function App() {
                 {getUiText("tab.publish", lang)}
               </button>
             </div>
+
+            {activePresetName && (
+              <span
+                className="preset-active-pill"
+                title={activePresetDescription}
+              >
+                <span>
+                  {getUiText("header.basedOnPreset", lang, {
+                    name: activePresetName,
+                  })}
+                </span>
+                {!isDraftLocked && (
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    aria-label={getUiText("modal.removePresetTitle", lang)}
+                    onClick={handleRequestRemovePreset}
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            )}
 
             {activeDraftId && (
               <div className="chat-chip">
@@ -2657,34 +2735,6 @@ export function App() {
                   <label className="toggle-card compact-card">
                     <input
                       type="checkbox"
-                      checked={draft.template_options.dockerfile}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setDockerFieldErrors({});
-                        setDraft((prev) => ({
-                          ...prev,
-                          template_options: {
-                            ...prev.template_options,
-                            dockerfile: checked,
-                          },
-                          docker_build: checked ? prev.docker_build : false,
-                          docker_push: checked ? prev.docker_push : [],
-                        }));
-                      }}
-                    />
-                    <div>
-                      <div className="toggle-title">
-                        {getUiText("sec2.optDocker", lang)}
-                      </div>
-                      <div className="toggle-hint">
-                        {getUiText("sec2.optDockerHint", lang)}
-                      </div>
-                    </div>
-                  </label>
-
-                  <label className="toggle-card compact-card">
-                    <input
-                      type="checkbox"
                       checked={draft.template_options.agents_md}
                       onChange={(e) =>
                         setDraft((prev) => ({
@@ -2702,6 +2752,30 @@ export function App() {
                       </div>
                       <div className="toggle-hint">
                         {getUiText("sec2.optAgentsHint", lang)}
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="toggle-card compact-card">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.template_options.precommit)}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          template_options: {
+                            ...prev.template_options,
+                            precommit: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <div>
+                      <div className="toggle-title">
+                        {getUiText("sec2.optPrecommit", lang)}
+                      </div>
+                      <div className="toggle-hint">
+                        {getUiText("sec2.optPrecommitHint", lang)}
                       </div>
                     </div>
                   </label>
@@ -2978,13 +3052,7 @@ export function App() {
                     onChange={(e) => {
                       const create = e.target.checked;
                       setDockerFieldErrors({});
-                      setDraft((prev) => ({
-                        ...prev,
-                        github: { ...prev.github, create },
-                        docker_push: create
-                          ? prev.docker_push
-                          : prev.docker_push.filter((t) => t !== "ghcr"),
-                      }));
+                      setDraft((prev) => applyGithubCreateToDraft(prev, create));
                     }}
                   />
                   <div className="toggle-title">
@@ -3128,93 +3196,104 @@ export function App() {
                   <span className="field-label">
                     {getUiText("sec4.dockerTitle", lang)}
                   </span>
-                  {!dockerfileEnabled && (
-                    <div className="docker-disabled-hint">
-                      {getUiText("sec4.dockerRequiresDockerfile", lang)}
+
+                  <div
+                    className="pill-row docker-stage-row"
+                    role="radiogroup"
+                    aria-label={getUiText("sec4.dockerTitle", lang)}
+                  >
+                    {(
+                      [
+                        ["none", "sec4.dockerStageNone"],
+                        ["file", "sec4.dockerStageFile"],
+                        ["build", "sec4.dockerStageBuild"],
+                        ["push", "sec4.dockerStagePush"],
+                      ] as Array<[DockerStage, UiKey]>
+                    ).map(([stageId, labelKey]) => {
+                      const active = dockerStage === stageId;
+                      return (
+                        <button
+                          key={stageId}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`pill-toggle ${active ? "is-active" : ""}`}
+                          onClick={() => handleSelectDockerStage(stageId)}
+                        >
+                          {getUiText(labelKey, lang)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="field-hint">
+                    {getUiText(
+                      dockerStage === "none"
+                        ? "sec4.dockerStageHintNone"
+                        : dockerStage === "file"
+                          ? "sec4.dockerStageHintFile"
+                          : dockerStage === "build"
+                            ? "sec4.dockerStageHintBuild"
+                            : "sec4.dockerStageHintPush",
+                      lang
+                    )}
+                  </div>
+
+                  {dockerStage === "push" && (
+                    <div className="docker-push-subblock">
+                      <span className="muted-tag">
+                        {getUiText("sec4.dockerPushTargetsLabel", lang)}
+                      </span>
+                      <div className="docker-push-targets-grid">
+                        <label
+                          className={`toggle-card compact-card ${
+                            !ghcrPushAllowed ? "is-disabled" : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!ghcrPushAllowed}
+                            checked={draft.docker_push.includes("ghcr")}
+                            onChange={(e) =>
+                              handleToggleDockerPushTarget(
+                                "ghcr",
+                                e.target.checked
+                              )
+                            }
+                          />
+                          <div>
+                            <div className="toggle-title">
+                              {getUiText("sec4.dockerPushGhcr", lang)}
+                            </div>
+                            <div className="toggle-hint">
+                              {getUiText("sec4.dockerPushGhcrHint", lang)}
+                            </div>
+                          </div>
+                        </label>
+
+                        <label className="toggle-card compact-card">
+                          <input
+                            type="checkbox"
+                            checked={draft.docker_push.includes("dockerhub")}
+                            onChange={(e) =>
+                              handleToggleDockerPushTarget(
+                                "dockerhub",
+                                e.target.checked
+                              )
+                            }
+                          />
+                          <div>
+                            <div className="toggle-title">
+                              {getUiText("sec4.dockerPushHub", lang)}
+                            </div>
+                            <div className="toggle-hint">
+                              {getUiText("sec4.dockerPushHubHint", lang)}
+                            </div>
+                          </div>
+                        </label>
+                      </div>
                     </div>
                   )}
-
-                  <div className="docker-options-grid">
-                    <label
-                      className={`toggle-card compact-card ${
-                        !dockerfileEnabled || dockerBuildLockedByPush
-                          ? "is-disabled"
-                          : ""
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!dockerfileEnabled || dockerBuildLockedByPush}
-                        checked={draft.docker_build || dockerBuildLockedByPush}
-                        onChange={(e) => {
-                          setDockerFieldErrors({});
-                          setDraft((prev) => ({
-                            ...prev,
-                            docker_build: e.target.checked,
-                          }));
-                        }}
-                      />
-                      <div>
-                        <div className="toggle-title">
-                          {getUiText("sec4.dockerBuild", lang)}
-                        </div>
-                        {dockerBuildLockedByPush && (
-                          <div className="toggle-hint">
-                            {getUiText("sec4.dockerBuildImplied", lang)}
-                          </div>
-                        )}
-                      </div>
-                    </label>
-
-                    <label
-                      className={`toggle-card compact-card ${
-                        !ghcrPushAllowed ? "is-disabled" : ""
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!ghcrPushAllowed}
-                        checked={draft.docker_push.includes("ghcr")}
-                        onChange={(e) =>
-                          handleToggleDockerPushTarget("ghcr", e.target.checked)
-                        }
-                      />
-                      <div>
-                        <div className="toggle-title">
-                          {getUiText("sec4.dockerPushGhcr", lang)}
-                        </div>
-                        <div className="toggle-hint">
-                          {getUiText("sec4.dockerPushGhcrHint", lang)}
-                        </div>
-                      </div>
-                    </label>
-
-                    <label
-                      className={`toggle-card compact-card ${
-                        !dockerfileEnabled ? "is-disabled" : ""
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!dockerfileEnabled}
-                        checked={draft.docker_push.includes("dockerhub")}
-                        onChange={(e) =>
-                          handleToggleDockerPushTarget(
-                            "dockerhub",
-                            e.target.checked
-                          )
-                        }
-                      />
-                      <div>
-                        <div className="toggle-title">
-                          {getUiText("sec4.dockerPushHub", lang)}
-                        </div>
-                        <div className="toggle-hint">
-                          {getUiText("sec4.dockerPushHubHint", lang)}
-                        </div>
-                      </div>
-                    </label>
-                  </div>
 
                   {dockerFieldErrors.docker_build && (
                     <div className="field-inline-error" role="alert">
@@ -3227,47 +3306,48 @@ export function App() {
                     </div>
                   )}
 
-                  {draft.docker_push.includes("dockerhub") && (
-                    <label className="field docker-hub-user-field">
-                      <span className="field-label">
-                        {getUiText("sec4.dockerHubUser", lang)}
-                      </span>
-                      <input
-                        type="text"
-                        className={`input mono-inline ${
-                          dockerFieldErrors.docker_hub_user
-                            ? "is-input-error"
-                            : ""
-                        }`}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        value={draft.docker_hub_user}
-                        placeholder={getUiText(
-                          "sec4.dockerHubUserPlaceholder",
-                          lang
+                  {dockerStage === "push" &&
+                    draft.docker_push.includes("dockerhub") && (
+                      <label className="field docker-hub-user-field">
+                        <span className="field-label">
+                          {getUiText("sec4.dockerHubUser", lang)}
+                        </span>
+                        <input
+                          type="text"
+                          className={`input mono-inline ${
+                            dockerFieldErrors.docker_hub_user
+                              ? "is-input-error"
+                              : ""
+                          }`}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          value={draft.docker_hub_user}
+                          placeholder={getUiText(
+                            "sec4.dockerHubUserPlaceholder",
+                            lang
+                          )}
+                          onChange={(e) => {
+                            setDockerFieldErrors((prev) => ({
+                              ...prev,
+                              docker_hub_user: undefined,
+                            }));
+                            setDraft((prev) => ({
+                              ...prev,
+                              docker_hub_user: e.target.value,
+                            }));
+                          }}
+                        />
+                        <span className="field-hint">
+                          {getUiText("sec4.dockerHubUserHint", lang)}
+                        </span>
+                        {dockerFieldErrors.docker_hub_user && (
+                          <div className="field-inline-error" role="alert">
+                            {dockerFieldErrors.docker_hub_user}
+                          </div>
                         )}
-                        onChange={(e) => {
-                          setDockerFieldErrors((prev) => ({
-                            ...prev,
-                            docker_hub_user: undefined,
-                          }));
-                          setDraft((prev) => ({
-                            ...prev,
-                            docker_hub_user: e.target.value,
-                          }));
-                        }}
-                      />
-                      <span className="field-hint">
-                        {getUiText("sec4.dockerHubUserHint", lang)}
-                      </span>
-                      {dockerFieldErrors.docker_hub_user && (
-                        <div className="field-inline-error" role="alert">
-                          {dockerFieldErrors.docker_hub_user}
-                        </div>
-                      )}
-                    </label>
-                  )}
+                      </label>
+                    )}
                 </div>
 
                 <div className="apps-section">
@@ -3360,6 +3440,7 @@ export function App() {
         <RecipesModal
           lang={lang}
           recipes={recipes}
+          activePresetId={draft.based_on_preset}
           onLoad={handleLoadRecipe}
           onRename={handleRenameRecipe}
           onDelete={handleDeleteRecipe}
@@ -3384,6 +3465,34 @@ export function App() {
           availableAddons={availableAddons}
           onSave={handleSaveNewRecipe}
           onClose={() => setSaveRecipeModalOpen(false)}
+        />
+      )}
+
+      {confirmDialog === "remove_preset" && (
+        <ConfirmModal
+          title={getUiText("modal.removePresetTitle", lang)}
+          message={getUiText("modal.removePresetText", lang)}
+          confirmLabel={getUiText("modal.removePresetConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            setConfirmDialog(null);
+            executeRemovePreset();
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog === "reset_options" && (
+        <ConfirmModal
+          title={getUiText("modal.resetOptionsTitle", lang)}
+          message={getUiText("modal.resetOptionsText", lang)}
+          confirmLabel={getUiText("modal.resetOptionsConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            setConfirmDialog(null);
+            executeResetOptions();
+          }}
+          onCancel={() => setConfirmDialog(null)}
         />
       )}
     </div>

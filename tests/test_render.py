@@ -284,3 +284,20 @@ def test_the_other_addons_leave_no_trace_in_a_plain_app(tmp_path):
     assert not {n for n in names if n.startswith(("data/", "notebooks/"))}
     assert "src/mein_tool/api.py" not in names
     assert "HOST" not in (target / "Dockerfile").read_text()
+
+
+def test_pre_commit_option_adds_the_config_and_mentions_it(tmp_path):
+    target = render(
+        tmp_path, make_draft(template_options={"agents_md": True, "precommit": True})
+    )
+    config = (target / ".pre-commit-config.yaml").read_text()
+    assert "uv run ruff check" in config and "stages: [pre-push]" in config
+    assert "pre-commit install" in (target / "README.md").read_text()
+    assert "Hooks:" in (target / "AGENTS.md").read_text()
+
+
+def test_no_pre_commit_files_by_default(tmp_path):
+    target = render(tmp_path, make_draft(template_options={"agents_md": True}))
+    assert ".pre-commit-config.yaml" not in files_in(target)
+    assert "pre-commit" not in (target / "README.md").read_text()
+    assert "Hooks:" not in (target / "AGENTS.md").read_text()

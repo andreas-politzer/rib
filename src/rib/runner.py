@@ -392,9 +392,12 @@ class Runner:
     ) -> None:
         kinds = self.env.catalog
         chosen = draft["catalog_packages"]
-        dev = list(
-            dict.fromkeys([*ALWAYS_DEV, *(p for p in chosen if kinds[p] == "dev")])
+        always = (
+            (*ALWAYS_DEV, "pre-commit")
+            if draft["template_options"].get("precommit")
+            else ALWAYS_DEV
         )
+        dev = list(dict.fromkeys([*always, *(p for p in chosen if kinds[p] == "dev")]))
         runtime = [p for p in chosen if kinds[p] == "runtime"]
         runtime += draft["extra_packages"]
         self._must("install_packages", ["uv", "add", "--dev", *dev], target)
@@ -421,6 +424,30 @@ class Runner:
             ["git", "commit", "-m", "Initial commit"],
         ):
             self._must("init_git", argv, target, timeout=120)
+        if draft["template_options"].get("precommit"):
+            hooks = self._run(
+                "init_git",
+                [
+                    "uv",
+                    "run",
+                    "pre-commit",
+                    "install",
+                    "--hook-type",
+                    "pre-commit",
+                    "--hook-type",
+                    "pre-push",
+                ],
+                target,
+                timeout=120,
+            )
+            if hooks.ok:
+                self._note("init_git", "Installed the pre-commit hooks")
+            else:
+                self.warnings.append(
+                    "The pre-commit hooks could not be installed. Run "
+                    "`uv run pre-commit install --hook-type pre-commit "
+                    "--hook-type pre-push` in the project folder."
+                )
 
     def _step_create_github_repo(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]

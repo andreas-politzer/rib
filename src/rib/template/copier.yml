@@ -37,6 +37,9 @@ dockerfile:
 agents_md:
   type: bool
   default: false
+precommit:
+  type: bool
+  default: false
 license:
   type: str
   default: "none"

@@ -1,0 +1,35 @@
+import type { Draft } from "../types/contract";
+import { deriveNamesFromRule } from "./mockBridge";
+
+export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft {
+  const hasDockerIntention =
+    draft.docker_build ||
+    (Array.isArray(draft.docker_push) && draft.docker_push.length > 0);
+  const nextTemplateOptions = structuredClone(emptyDefaults.template_options);
+  if (hasDockerIntention) {
+    nextTemplateOptions.dockerfile = true;
+  }
+  return {
+    ...draft,
+    based_on_preset: null,
+    template_options: nextTemplateOptions,
+    catalog_packages: [...emptyDefaults.catalog_packages],
+    folders: [...emptyDefaults.folders],
+  };
+}
+
+export function resetAllDraftOptions(draft: Draft, emptyDefaults: Draft): Draft {
+  const next = structuredClone(emptyDefaults);
+  const repoName = draft.project_name.trim()
+    ? deriveNamesFromRule(draft.project_name).repo_name
+    : "";
+  return {
+    ...next,
+    project_name: draft.project_name,
+    readme_intro: draft.readme_intro,
+    github: {
+      ...next.github,
+      repo_name: repoName,
+    },
+  };
+}

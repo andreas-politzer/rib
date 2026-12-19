@@ -87,6 +87,13 @@ def draft_schema(
                         **boolean,
                         "description": "AGENTS.md with project rules for coding models.",
                     },
+                    "precommit": {
+                        **boolean,
+                        "description": (
+                            "Pre-commit hooks: Ruff on every commit, the tests "
+                            "before every push. Installed in the new Git repository."
+                        ),
+                    },
                 },
             },
             "catalog_packages": {

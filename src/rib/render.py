@@ -55,6 +55,7 @@ def copier_answers(
         "ci": bool(options.get("ci")),
         "dockerfile": bool(options.get("dockerfile")),
         "agents_md": bool(options.get("agents_md")),
+        "precommit": bool(options.get("precommit")),
         "license": github.get("license") or "none",
         "copyright_holder": copyright_holder,
     }

@@ -20,12 +20,8 @@ def save(engine, draft_id, name="Mein Standard", description="Meine Kombination.
 def test_listing_has_built_in_recipes_first(engine):
     reply = call(engine, "list_recipes")
     assert reply["ok"] is True
-    assert [r["built_in"] for r in reply["recipes"]] == [True, True, True]
-    assert {r["id"] for r in reply["recipes"]} == {
-        "data-analysis",
-        "web-api",
-        "mcp-server",
-    }
+    assert [r["built_in"] for r in reply["recipes"]] == [True]
+    assert {r["id"] for r in reply["recipes"]} == {"data-analysis"}
     assert all(r["revision"] == "rev-1" for r in reply["recipes"])
     assert set(reply["recipes"][0]["name"]) == {"en", "de"}
 
@@ -64,7 +60,7 @@ def test_a_saved_recipe_appears_in_the_list_and_in_options(engine):
     own = presets[-1]
     assert own["id"] == "mein-standard" and own["built_in"] is False
     assert set(own["settings"]) == {"template_options", "catalog_packages", "folders"}
-    assert [p["built_in"] for p in presets[:2]] == [True, True]
+    assert [p["built_in"] for p in presets[:1]] == [True]
 
 
 def test_a_draft_can_be_based_on_a_saved_recipe(engine):
@@ -118,12 +114,12 @@ def test_delete_removes_only_the_recipe_file(engine, tmp_path):
     other.write_text("keep me")
     assert call(engine, "delete_recipe", recipe_id="mein-standard")["ok"] is True
     assert not (folder / "mein-standard.json").exists() and other.exists()
-    assert len(call(engine, "list_recipes")["recipes"]) == 3
+    assert len(call(engine, "list_recipes")["recipes"]) == 1
 
 
 def test_built_in_and_unknown_recipes_cannot_be_changed(engine):
     for kind, extra in (("delete_recipe", {}), ("rename_recipe", {"name": "Neu"})):
-        built_in = call(engine, kind, recipe_id="web-api", **extra)
+        built_in = call(engine, kind, recipe_id="data-analysis", **extra)
         assert built_in["code"] == "recipe_built_in"
         missing = call(engine, kind, recipe_id="gibt-es-nicht", **extra)
         assert missing["code"] == "recipe_not_found"
@@ -170,8 +166,8 @@ def test_the_real_environment_knows_the_revision_of_every_recipe(tmp_path):
     )
     # A built-in recipe is as current as the template; without this every draft
     # based on one would show a false "old recipe" warning.
-    assert env.preset_revision("web-api") == env.template_revision()
-    assert set(env.preset_ids) == {"data-analysis", "web-api", "mcp-server"}
+    assert env.preset_revision("data-analysis") == env.template_revision()
+    assert set(env.preset_ids) == {"data-analysis"}
 
 
 def test_a_saved_recipe_with_the_old_kind_comes_back_with_addons(tmp_path):

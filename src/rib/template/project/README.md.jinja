@@ -11,7 +11,14 @@ uv run ruff check .
 uv run ty check
 {% if addons | length == 0 %}uv run {{ slug }}
 {% endif %}```
-{% if addons | length > 1 %}
+{% if precommit %}
+Pre-commit hooks run Ruff on every commit and the tests before every push. Rib
+installed them in this repository. In a fresh clone, install them once:
+
+```bash
+uv run pre-commit install --hook-type pre-commit --hook-type pre-push
+```
+{% endif %}{% if addons | length > 1 %}
 This project has more than one program: `uv run {{ slug }}-mcp` starts the MCP
 server and `uv run {{ slug }}-api` starts the API. `uv run {{ slug }}` lists them.
 {% endif %}{% if "mcp_server" in addons %}

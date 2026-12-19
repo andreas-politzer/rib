@@ -2,7 +2,13 @@
   "ecosystem": "python",
   "project_name": "Rib Smoke Local",
   "readme_intro": "A throwaway project to test Rib on this machine.",
-  "template_options": { "ci": true, "dockerfile": true, "agents_md": true },
+  "template_options": {
+    "addons": ["mcp_server"],
+    "ci": true,
+    "dockerfile": true,
+    "agents_md": true,
+    "precommit": true
+  },
   "catalog_packages": ["httpx"],
   "folders": ["data"],
   "github": { "create": false },

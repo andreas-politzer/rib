@@ -252,12 +252,12 @@
     {
       "id": "data-analysis",
       "name": {
-        "en": "Data analysis",
-        "de": "Datenanalyse"
+        "en": "Data analysis starter",
+        "de": "Datenanalyse-Starter"
       },
       "description": {
-        "en": "Load data, analyse it, draw charts.",
-        "de": "Daten laden, auswerten, Diagramme zeichnen."
+        "en": "Data packages, notebook folders and CI. No add-on.",
+        "de": "Datenpakete, Notebook-Ordner und CI. Kein Baustein."
       },
       "settings": {
         "template_options": {
@@ -277,65 +277,6 @@
         "folders": [
           "data",
           "notebooks"
-        ]
-      }
-    },
-    {
-      "id": "web-api",
-      "name": {
-        "en": "Web API",
-        "de": "Web-API"
-      },
-      "description": {
-        "en": "Small API with a Docker image.",
-        "de": "Kleine Schnittstelle mit Docker-Image."
-      },
-      "settings": {
-        "template_options": {
-          "python_version": "3.12",
-          "ci": true,
-          "dockerfile": true,
-          "agents_md": true,
-          "addons": [
-            "api"
-          ]
-        },
-        "catalog_packages": [
-          "fastapi",
-          "uvicorn",
-          "pydantic",
-          "httpx"
-        ],
-        "folders": [
-          "docs"
-        ]
-      }
-    },
-    {
-      "id": "mcp-server",
-      "name": {
-        "en": "MCP server",
-        "de": "MCP-Server"
-      },
-      "description": {
-        "en": "MCP server with a start test, CI and AGENTS.md.",
-        "de": "MCP-Server mit Starttest, CI und AGENTS.md."
-      },
-      "settings": {
-        "template_options": {
-          "python_version": "3.12",
-          "ci": true,
-          "dockerfile": false,
-          "agents_md": true,
-          "addons": [
-            "mcp_server"
-          ]
-        },
-        "catalog_packages": [
-          "mcp"
-        ],
-        "folders": [
-          "docs"
         ]
       }
     }

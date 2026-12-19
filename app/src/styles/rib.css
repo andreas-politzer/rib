@@ -2007,15 +2007,54 @@ body,
   background: rgba(6, 20, 48, 0.72);
 }
 
-.docker-disabled-hint {
-  font-size: 11.5px;
+.docker-push-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.docker-push-targets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.recipes-modal-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.recipes-empty-own-hint {
+  margin: 6px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(190, 222, 255, 0.16);
+  font-size: 12px;
+  line-height: 1.45;
   color: var(--text-muted);
 }
 
-.docker-options-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+.preset-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(130, 200, 255, 0.16);
+  border: 1px solid rgba(130, 200, 255, 0.42);
+  color: #e6f2ff;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.confirm-modal-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .docker-hub-user-field {
@@ -2261,7 +2300,7 @@ body,
   }
   .option-cards-row,
   .option-cards-2,
-  .docker-options-grid,
+  .docker-push-targets-grid,
   .pkg-categories,
   .field-grid-2 {
     grid-template-columns: 1fr;

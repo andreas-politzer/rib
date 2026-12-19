@@ -51,7 +51,12 @@ def test_a_real_project_is_created_and_passes_its_checks(addons, tmp_path):
             {
                 "ecosystem": "python",
                 "project_name": "Probe " + " ".join(addons).replace("_", " "),
-                "template_options": {"addons": addons, "ci": True, "agents_md": True},
+                "template_options": {
+                    "addons": addons,
+                    "ci": True,
+                    "agents_md": True,
+                    "precommit": True,
+                },
                 "apps_to_open": [],
             }
         ),
@@ -63,3 +68,8 @@ def test_a_real_project_is_created_and_passes_its_checks(addons, tmp_path):
     )
     assert code == 0, out.getvalue()
     assert "Final state: COMPLETED" in out.getvalue(), out.getvalue()
+    project = next(root.iterdir())
+    hooks = project / ".git" / "hooks"
+    assert (hooks / "pre-commit").exists(), out.getvalue()
+    assert (hooks / "pre-push").exists(), out.getvalue()
+    assert "Warning" not in out.getvalue() or "pre-commit" not in out.getvalue()

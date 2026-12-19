@@ -16,6 +16,7 @@ export interface TemplateOptions {
   ci: boolean;
   dockerfile: boolean;
   agents_md: boolean;
+  precommit?: boolean;
 }
 
 export interface GithubConfig {

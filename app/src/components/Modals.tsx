@@ -211,6 +211,7 @@ export function SettingsModal({
 interface RecipesModalProps {
   lang: Language;
   recipes: Preset[];
+  activePresetId?: string | null;
   onLoad: (recipe: Preset) => void;
   onRename: (id: string, name: string, description: string) => void;
   onDelete: (id: string) => void;
@@ -220,6 +221,7 @@ interface RecipesModalProps {
 export function RecipesModal({
   lang,
   recipes,
+  activePresetId = null,
   onLoad,
   onRename,
   onDelete,
@@ -228,6 +230,7 @@ export function RecipesModal({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const hasOwnPresets = recipes.some((r) => !r.built_in);
 
   function startEdit(recipe: Preset) {
     setEditingId(recipe.id);
@@ -249,6 +252,9 @@ export function RecipesModal({
         </div>
 
         <div className="modal-body recipe-list">
+          <p className="recipes-modal-hint">
+            {getUiText("modal.recipesHint", lang)}
+          </p>
           {recipes.map((recipe) => {
             const name = resolveLocalized(recipe.name, lang);
             const desc = resolveLocalized(recipe.description, lang);
@@ -295,6 +301,11 @@ export function RecipesModal({
                     <div className="recipe-info">
                       <div className="recipe-title-line">
                         <strong>{name}</strong>
+                        {activePresetId && recipe.id === activePresetId && (
+                          <span className="loaded-badge">
+                            {getUiText("modal.recipeActive", lang)}
+                          </span>
+                        )}
                         <span className="badge-subtle">
                           {recipe.built_in
                             ? getUiText("modal.recipeBuiltIn", lang)
@@ -341,6 +352,11 @@ export function RecipesModal({
               </div>
             );
           })}
+          {!hasOwnPresets && (
+            <p className="recipes-empty-own-hint">
+              {getUiText("modal.recipesNoCustomHint", lang)}
+            </p>
+          )}
         </div>
 
         <div className="modal-footer">
@@ -401,6 +417,9 @@ export function SaveRecipeModal({
   if (draft.template_options.ci) enabledOptions.push("ci.yml");
   if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
   if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");
+  if (draft.template_options.precommit) {
+    enabledOptions.push(getUiText("sec2.optPrecommit", lang));
+  }
 
   async function handleSubmit() {
     if (!name.trim() || saving) return;
@@ -525,6 +544,54 @@ export function SaveRecipeModal({
             onClick={() => void handleSubmit()}
           >
             {getUiText("modal.save", lang)}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface ConfirmModalProps {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function ConfirmModal({
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
+  return createPortal(
+    <div className="modal-backdrop" onClick={onCancel}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3>{title}</h3>
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            aria-label={cancelLabel}
+            onClick={onCancel}
+          >
+            ×
+          </button>
+        </div>
+        <div className="modal-body">
+          <p className="confirm-modal-text">{message}</p>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button type="button" className="btn-primary" onClick={onConfirm}>
+            {confirmLabel}
           </button>
         </div>
       </div>

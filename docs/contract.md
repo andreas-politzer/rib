@@ -45,6 +45,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `ci` | Wahrheitswert | `false` |
 | `dockerfile` | Wahrheitswert | `false` |
 | `agents_md` | Wahrheitswert | `false` |
+| `precommit` | Wahrheitswert | `false` |
 
 `github`:
 
@@ -80,7 +81,7 @@ Bausteine in 0.5.0:
 - `mcp_server`: MCP-Server mit dem Beispiel-Werkzeug `ping` (`server.py`) und einem Test, der den Server wirklich startet und sein Werkzeug abfragt. Startbefehl `<slug>-mcp`.
 - `api`: kleine FastAPI-Schnittstelle mit `/health` (`api.py`), Test mit dem eingebauten Testclient, Start mit `uvicorn`. Startbefehl `<slug>-api`. Im Dockerfile hört sie auf `0.0.0.0`.
 
-Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt und setzt Pakete und die Ordner `data` und `notebooks`. Die eingebauten Rezepte `web-api` und `mcp-server` tragen die Bausteine `api` und `mcp_server`. Ein Rezept kann `addons` mitspeichern, es steht in `template_options`.
+Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt und setzt Pakete und die Ordner `data` und `notebooks`. Eingebaut ist nur `data-analysis`; die Bausteine `api` und `mcp_server` wählt man direkt, ein eigenes Rezept kann sie mitspeichern. Ein Rezept kann `addons` mitspeichern, es steht in `template_options`.
 
 - `get_options` und `get_template_options` liefern `addons`: Liste von `{ id, ecosystem, label, detail, adds, auto_packages }` (`label`, `detail` und `adds` sind in `get_options` ein `LocalizedText`, im Chat nur Englisch; `detail` ist die Zeile zur Auswahl, `adds` sagt in ein bis zwei Sätzen, was der Baustein dem Projekt hinzufügt, und die App zeigt es, sobald er angehakt ist). `ecosystem` ist heute immer `"python"`; spätere Bausteine mit eigener Werkzeugkette (zum Beispiel React) tragen einen anderen Wert, damit das Schema nicht umgebaut werden muss. `get_options.defaults.addons` ist `[]`. Die Oberfläche pflegt keine eigene Liste der Bausteine.
 - `auto_packages` sind Katalog-IDs, die der Baustein immer braucht (`mcp_server`: `["mcp"]`, `api`: `["fastapi", "uvicorn", "httpx"]`). Die Engine setzt die Pakete aller gewählten Bausteine bei der Prüfung an den **Anfang** von `catalog_packages` und lässt sie dort nie doppelt stehen. Die Engine kennzeichnet nicht, ob ein Paket vom Baustein oder von der Person stammt. Die App rechnet es aus: eigene Pakete der Person = `catalog_packages` ohne die `auto_packages` der aktiven Bausteine. Schaltet die Person einen Baustein ab, bleibt jedes Paket, das ein anderer aktiver Baustein braucht.
@@ -117,7 +118,7 @@ Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt
 | `create_project` | Ordner anlegen, Vorlage erzeugen | `LOCAL_CREATED` | nein |
 | `install_packages` | `uv add`, `uv lock`, `uv sync` | `PACKAGES_INSTALLED` | nein |
 | `verify_project` | pytest, Ruff, `ty` | `VERIFIED` | nein |
-| `init_git` | `git init`, erster Commit | `GIT_COMMITTED` | nein |
+| `init_git` | `git init`, erster Commit; mit `precommit` danach `uv run pre-commit install` für Commit und Push (Fehler dabei sind nur eine Warnung) | `GIT_COMMITTED` | nein |
 | `create_github_repo` | `gh repo create` | `GITHUB_CREATED` | ja (`github.create`) |
 | `push_initial_commit` | Push des ersten Commits | `GIT_PUSHED` | ja (`github.push`) |
 | `build_docker_image` | `docker build` | `IMAGE_BUILT` | ja (`docker_build` oder `docker_push`) |

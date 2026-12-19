@@ -323,6 +323,29 @@ for (const key of [
   "review.appsEmptyHint",
   "review.replaceWith",
   "review.reopenedFolderExistsHint",
+  "sec4.dockerStageNone",
+  "sec4.dockerStageFile",
+  "sec4.dockerStageBuild",
+  "sec4.dockerStagePush",
+  "sec4.dockerStageHintNone",
+  "sec4.dockerStageHintFile",
+  "sec4.dockerStageHintBuild",
+  "sec4.dockerStageHintPush",
+  "sec4.dockerPushTargetsLabel",
+  "sec2.optPrecommit",
+  "sec2.optPrecommitHint",
+  "header.basedOnPreset",
+  "header.resetOptions",
+  "header.resetOptionsTooltip",
+  "modal.recipeActive",
+  "modal.recipesHint",
+  "modal.recipesNoCustomHint",
+  "modal.removePresetTitle",
+  "modal.removePresetText",
+  "modal.removePresetConfirm",
+  "modal.resetOptionsTitle",
+  "modal.resetOptionsText",
+  "modal.resetOptionsConfirm",
 ]) {
   const occurrences = uiStringsSrc.split(`"${key}"`).length - 1;
   assert.equal(
@@ -418,19 +441,20 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(afterUncheckApi, ["pydantic"]);
 }
 
-// 11c. Recipe load sets add-ons and user packages correctly
+// 11c. Recipe load sets add-ons and user packages correctly (only data-analysis is built-in)
 {
   const realAddons = mocks.app.get_options.addons;
   const presets = mocks.app.get_options.presets;
 
-  const webApi = presets.find((p) => p.id === "web-api");
-  assert.ok(webApi, "Preset web-api must exist");
-  assert.deepEqual(webApi.settings.template_options.addons, ["api"]);
-  const webApiUser = deriveUserPickedPackages(webApi.settings.catalog_packages, webApi.settings.template_options.addons, realAddons);
-  assert.deepEqual(webApiUser, ["pydantic"]);
-  assert.deepEqual(
-    mergeCatalogPackages(webApi.settings.template_options.addons, webApiUser, realAddons),
-    ["fastapi", "uvicorn", "httpx", "pydantic"]
+  assert.equal(
+    presets.find((p) => p.id === "web-api"),
+    undefined,
+    "Built-in preset web-api must be removed"
+  );
+  assert.equal(
+    presets.find((p) => p.id === "mcp-server"),
+    undefined,
+    "Built-in preset mcp-server must be removed"
   );
 
   const dataAnalysis = presets.find((p) => p.id === "data-analysis");
@@ -438,6 +462,15 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(dataAnalysis.settings.template_options.addons, []);
   const dataUser = deriveUserPickedPackages(dataAnalysis.settings.catalog_packages, [], realAddons);
   assert.ok(dataUser.includes("pandas") && dataUser.includes("numpy") && dataUser.includes("ipykernel"));
+
+  // Custom recipe carrying an add-on still separates auto vs user-picked packages
+  const customApiPkgs = ["fastapi", "uvicorn", "httpx", "pydantic"];
+  const customApiUser = deriveUserPickedPackages(customApiPkgs, ["api"], realAddons);
+  assert.deepEqual(customApiUser, ["pydantic"]);
+  assert.deepEqual(
+    mergeCatalogPackages(["api"], customApiUser, realAddons),
+    ["fastapi", "uvicorn", "httpx", "pydantic"]
+  );
 }
 
 // 11d. Review item "addons" carries params.addons as list of IDs and localizes to German labels on DE
@@ -566,6 +599,245 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     applyDym(["Light_GBN>=4", "light_gbm"], "light-gbn", "light-gbm"),
     ["light_gbm"],
     "Did-you-mean replacement must remove wrong entry if normalized chosen name already exists"
+  );
+}
+
+// 13. Docker 4-stage mapping (mirror of src/engine/dockerStage.ts) & orphaned strings removed
+{
+  for (const removedKey of [
+    "sec2.optDocker",
+    "sec2.optDockerHint",
+    "sec4.dockerRequiresDockerfile",
+    "sec4.dockerBuildImplied",
+    "sec4.dockerPush",
+    "sec4.dockerPushHint",
+  ]) {
+    assert.equal(
+      uiStringsSrc.includes(`"${removedKey}"`),
+      false,
+      `Orphaned Docker UI string ${removedKey} must be removed`
+    );
+  }
+
+  const deriveStage = (d) => {
+    if (Array.isArray(d.docker_push) && d.docker_push.length > 0) return "push";
+    if (d.docker_build) return "build";
+    if (d.template_options.dockerfile) return "file";
+    return "none";
+  };
+  const applyStage = (d, stage) => {
+    if (stage === "none") {
+      return { ...d, template_options: { ...d.template_options, dockerfile: false }, docker_build: false, docker_push: [] };
+    }
+    if (stage === "file") {
+      return { ...d, template_options: { ...d.template_options, dockerfile: true }, docker_build: false, docker_push: [] };
+    }
+    if (stage === "build") {
+      return { ...d, template_options: { ...d.template_options, dockerfile: true }, docker_build: true, docker_push: [] };
+    }
+    const validExisting = d.docker_push.filter((t) => t === "dockerhub" || (t === "ghcr" && d.github.create));
+    const nextPush = validExisting.length > 0 ? validExisting : d.github.create ? ["ghcr"] : ["dockerhub"];
+    return { ...d, template_options: { ...d.template_options, dockerfile: true }, docker_build: true, docker_push: nextPush };
+  };
+  const toggleTarget = (d, target, enabled) => {
+    const s = new Set(d.docker_push);
+    if (enabled) s.add(target);
+    else s.delete(target);
+    const ordered = [];
+    if (s.has("ghcr")) ordered.push("ghcr");
+    if (s.has("dockerhub")) ordered.push("dockerhub");
+    return { ...d, template_options: { ...d.template_options, dockerfile: true }, docker_build: true, docker_push: ordered };
+  };
+  const setGithub = (d, create) => ({
+    ...d,
+    github: { ...d.github, create },
+    docker_push: create ? d.docker_push : d.docker_push.filter((t) => t !== "ghcr"),
+  });
+
+  const base = {
+    template_options: { dockerfile: false },
+    docker_build: false,
+    docker_push: [],
+    github: { create: true },
+  };
+  assert.equal(deriveStage(base), "none");
+
+  // Push preselects ghcr when github.create is true, dockerhub when false
+  const pushedGh = applyStage(base, "push");
+  assert.deepEqual(pushedGh.docker_push, ["ghcr"]);
+  assert.equal(pushedGh.template_options.dockerfile, true);
+  assert.equal(pushedGh.docker_build, true);
+
+  const pushedNoGh = applyStage({ ...base, github: { create: false } }, "push");
+  assert.deepEqual(pushedNoGh.docker_push, ["dockerhub"]);
+
+  // Both push targets at once
+  const both = toggleTarget(pushedGh, "dockerhub", true);
+  assert.deepEqual(both.docker_push, ["ghcr", "dockerhub"]);
+  assert.equal(deriveStage(both), "push");
+
+  // Switching GitHub off removes ghcr, keeps dockerhub
+  const ghOff = setGithub(both, false);
+  assert.deepEqual(ghOff.docker_push, ["dockerhub"]);
+  assert.equal(deriveStage(ghOff), "push");
+
+  // Unticking the last target falls back to "build"
+  const fellBack = toggleTarget(ghOff, "dockerhub", false);
+  assert.deepEqual(fellBack.docker_push, []);
+  assert.equal(fellBack.docker_build, true);
+  assert.equal(fellBack.template_options.dockerfile, true);
+  assert.equal(deriveStage(fellBack), "build");
+
+  // Impossible chat draft (push without dockerfile) derives highest intention ("push") without mutating draft
+  const impossible = {
+    template_options: { dockerfile: false },
+    docker_build: false,
+    docker_push: ["dockerhub"],
+    github: { create: false },
+  };
+  assert.equal(deriveStage(impossible), "push");
+  assert.equal(impossible.template_options.dockerfile, false);
+
+  // Same-stage click on "push" rewrites all three fields consistently (repairs impossible draft)
+  const repaired = applyStage(impossible, "push");
+  assert.equal(repaired.template_options.dockerfile, true);
+  assert.equal(repaired.docker_build, true);
+  assert.deepEqual(repaired.docker_push, ["dockerhub"]);
+}
+
+// 14. Preset removal & full options reset (mirror of src/engine/presetReset.ts)
+{
+  const deriveRepoName = (projectName) => {
+    const normalized = projectName
+      .toLowerCase()
+      .replaceAll("ä", "ae")
+      .replaceAll("ö", "oe")
+      .replaceAll("ü", "ue")
+      .replaceAll("ß", "ss")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    return normalized || "my-project";
+  };
+  const clearPreset = (draft, empty) => {
+    const hasDockerIntention =
+      draft.docker_build ||
+      (Array.isArray(draft.docker_push) && draft.docker_push.length > 0);
+    const nextTemplateOptions = structuredClone(empty.template_options);
+    if (hasDockerIntention) {
+      nextTemplateOptions.dockerfile = true;
+    }
+    return {
+      ...draft,
+      based_on_preset: null,
+      template_options: nextTemplateOptions,
+      catalog_packages: [...empty.catalog_packages],
+      folders: [...empty.folders],
+    };
+  };
+  const resetAll = (draft, empty) => {
+    const next = structuredClone(empty);
+    const repoName = draft.project_name.trim()
+      ? deriveRepoName(draft.project_name)
+      : "";
+    return {
+      ...next,
+      project_name: draft.project_name,
+      readme_intro: draft.readme_intro,
+      github: { ...next.github, repo_name: repoName },
+    };
+  };
+
+  const empty = {
+    ecosystem: "python",
+    based_on_preset: null,
+    project_name: "",
+    readme_intro: "",
+    template_options: {
+      python_version: "3.12",
+      addons: [],
+      ci: false,
+      dockerfile: false,
+      agents_md: false,
+      precommit: false,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    github: { create: false, repo_name: "", visibility: "private", license: null, description: "", push: true },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: ["warp", "editor"],
+  };
+  const preset = mocks.app.get_options.presets.find((p) => p.id === "data-analysis");
+  assert.ok(preset, "data-analysis preset must exist");
+
+  const loadedDraft = {
+    ...structuredClone(empty),
+    based_on_preset: preset.id,
+    project_name: "Mein Tool",
+    readme_intro: "Keep this intro.",
+    template_options: structuredClone(preset.settings.template_options),
+    catalog_packages: [...preset.settings.catalog_packages],
+    folders: [...preset.settings.folders],
+    extra_packages: ["rich>=13"],
+    github: { create: true, repo_name: "mein-tool", visibility: "private", license: null, description: "desc", push: true },
+    docker_build: true,
+    docker_push: ["ghcr"],
+    docker_hub_user: "myuser",
+    apps_to_open: ["editor"],
+  };
+
+  const modifiedDraft = {
+    ...loadedDraft,
+    catalog_packages: [...loadedDraft.catalog_packages, "duckdb"],
+  };
+
+  // Clear preset WITH Docker intention keeps dockerfile = true so tab 3 stays valid
+  const clearedWithDocker = clearPreset(modifiedDraft, empty);
+  assert.equal(clearedWithDocker.based_on_preset, null);
+  assert.equal(clearedWithDocker.project_name, "Mein Tool");
+  assert.equal(clearedWithDocker.readme_intro, "Keep this intro.");
+  assert.deepEqual(clearedWithDocker.extra_packages, ["rich>=13"]);
+  assert.equal(clearedWithDocker.github.create, true);
+  assert.equal(clearedWithDocker.docker_build, true);
+  assert.deepEqual(clearedWithDocker.docker_push, ["ghcr"]);
+  assert.equal(clearedWithDocker.docker_hub_user, "myuser");
+  assert.deepEqual(clearedWithDocker.apps_to_open, ["editor"]);
+  assert.deepEqual(clearedWithDocker.catalog_packages, []);
+  assert.deepEqual(clearedWithDocker.folders, []);
+  assert.equal(clearedWithDocker.template_options.dockerfile, true);
+
+  // Clear preset WITHOUT Docker intention resets dockerfile to false
+  const clearedNoDocker = clearPreset(
+    { ...modifiedDraft, docker_build: false, docker_push: [] },
+    empty
+  );
+  assert.equal(clearedNoDocker.based_on_preset, null);
+  assert.equal(clearedNoDocker.template_options.dockerfile, false);
+
+  // Full reset keeps ONLY project_name and readme_intro, and derives github.repo_name from project_name
+  const fullReset = resetAll(modifiedDraft, empty);
+  assert.equal(fullReset.project_name, "Mein Tool");
+  assert.equal(fullReset.readme_intro, "Keep this intro.");
+  assert.equal(fullReset.based_on_preset, null);
+  assert.deepEqual(fullReset.extra_packages, []);
+  assert.equal(fullReset.github.create, false);
+  assert.equal(fullReset.github.repo_name, "mein-tool");
+  assert.equal(fullReset.docker_build, false);
+  assert.deepEqual(fullReset.docker_push, []);
+  assert.equal(fullReset.docker_hub_user, "");
+  assert.deepEqual(fullReset.apps_to_open, ["warp", "editor"]);
+
+  // Verify modal.removePresetText no longer says "changes" / "Änderungen"
+  const removePresetLines = uiStringsSrc
+    .split("\n")
+    .filter((l) => l.includes('"modal.removePresetText"'))
+    .join(" ");
+  assert.ok(
+    !/changes|Änderungen/i.test(removePresetLines),
+    "modal.removePresetText must not mention 'changes' / 'Änderungen'"
   );
 }
 
