@@ -20,6 +20,13 @@ from .clients import ClientBook
 from .errors import RibError
 from .messages import text
 from .names import derive_names
+from .projects import (
+    ProjectBook,
+    checked_apps,
+    open_apps,
+    project_status,
+    remember_created,
+)
 from .recipes import RecipeBook
 from .render import DEFAULT_TEMPLATE_DIR, render_fingerprint
 from .runner import Runner
@@ -121,6 +128,12 @@ class Engine:
             "connect_client": self._connect_client,
             "disconnect_client": self._disconnect_client,
             "reopen_draft": self._reopen_draft,
+            "list_projects": self._list_projects,
+            "get_project_status": self._get_project_status,
+            "open_project": self._open_project,
+            "project_as_draft": self._project_as_draft,
+            "add_project": self._add_project,
+            "hide_project": self._hide_project,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -335,6 +348,37 @@ class Engine:
     def _disconnect_client(self, message: dict[str, Any]) -> dict[str, Any]:
         return self.clients.disconnect(self._field(message, "client_id", str))
 
+    def _projects(self, settings: dict[str, Any] | None = None) -> ProjectBook:
+        settings = settings or self._settings()
+        root = Path(settings["project_root"]).expanduser()
+        return ProjectBook(self.state_path, root)
+
+    def _list_projects(self, message: dict[str, Any]) -> dict[str, Any]:
+        return {"projects": self._projects().listing()}
+
+    def _get_project_status(self, message: dict[str, Any]) -> dict[str, Any]:
+        entry = self._projects().find(self._field(message, "path", str))
+        return project_status(self.tools, Path(entry["path"]))
+
+    def _open_project(self, message: dict[str, Any]) -> dict[str, Any]:
+        settings = self._settings()
+        entry = self._projects(settings).find(self._field(message, "path", str))
+        apps = checked_apps(message.get("apps"), settings["default_apps"])
+        env = self.env_factory(settings)
+        os_name = getattr(env, "os_name", None) or osenv.detect()
+        return open_apps(self.tools, env, os_name, Path(entry["path"]), apps)
+
+    def _project_as_draft(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self._projects().restart_draft(self._field(message, "path", str))
+
+    def _add_project(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self._projects().add(self._field(message, "path", str))
+
+    def _hide_project(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self._projects().hide(
+            self._field(message, "path", str), self._field(message, "hidden", bool)
+        )
+
     def _runner(self, request_id: Any, emit: Emit) -> Runner:
         settings = self._settings()
         return Runner(
@@ -355,7 +399,14 @@ class Engine:
             save_last_parent(
                 self.state_path, Path(target_dir).expanduser().resolve().parent
             )
+        self._remember_project(result)
         return result
+
+    def _remember_project(self, result: dict[str, Any]) -> None:
+        """A finished project stays in "My projects", wherever it lies."""
+        path = result.get("project_path")
+        if result.get("ok") and isinstance(path, str):
+            remember_created(self.state_path, Path(path).expanduser())
 
     def _resume(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
         hub_user = message.get("docker_hub_user")
@@ -368,11 +419,13 @@ class Engine:
                 raise RibError(
                     "invalid_request", text("error.invalid_request"), {"field": field}
                 )
-        return runner.resume(
+        result = runner.resume(
             self._field(message, "draft_id", str),
             docker_hub_user=hub_user,
             docker_push=targets,
         )
+        self._remember_project(result)
+        return result
 
     def _suggest_packages(self, message: dict[str, Any]) -> dict[str, Any]:
         prefix = self._field(message, "prefix", str)

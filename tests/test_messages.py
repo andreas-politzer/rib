@@ -59,6 +59,9 @@ def test_every_error_code_has_a_text():
         "license_required",
         "step_failed",
         "resume_not_possible",
+        "project_not_found",
+        "not_a_rib_project",
+        "project_already_listed",
         "internal_error",
     }
     assert {

@@ -2702,6 +2702,39 @@
         "details": {
           "client_id": "gemini_cli"
         }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e6",
+        "type": "error",
+        "code": "project_not_found",
+        "message": "This project is not in the list (or its folder has been moved or deleted).",
+        "details": {
+          "path": "/Users/max/Developer/verschoben"
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e7",
+        "type": "error",
+        "code": "not_a_rib_project",
+        "message": "This folder is not a Rib project that can be used here (the manifest .rib/manifest.json is missing or cannot be read).",
+        "details": {
+          "reason": "no_manifest"
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e8",
+        "type": "error",
+        "code": "project_already_listed",
+        "message": "This project is already in the list.",
+        "details": {
+          "path": "/Users/max/Developer/shop"
+        }
       }
     ],
     "list_clients": {
@@ -3902,6 +3935,268 @@
           "detail": "Warp, Editor"
         }
       ]
+    },
+    "list_projects": {
+      "_mock": true,
+      "ok": true,
+      "projects": [
+        {
+          "path": "/Users/max/Developer/alte-sachen",
+          "display_path": "~/Developer/alte-sachen",
+          "name": "alte-sachen",
+          "ecosystems": [],
+          "frontend_framework": null,
+          "addons": [],
+          "frontend_addons": [],
+          "rib_version": null,
+          "manifest_state": "unreadable",
+          "source": "scan",
+          "hidden": false
+        },
+        {
+          "path": "/Users/max/Developer/daten-notizbuch",
+          "display_path": "~/Developer/daten-notizbuch",
+          "name": "Daten Notizbuch",
+          "ecosystems": [
+            "python"
+          ],
+          "frontend_framework": null,
+          "addons": [],
+          "frontend_addons": [],
+          "rib_version": "0.9.0",
+          "manifest_state": "ok",
+          "source": "remembered",
+          "hidden": false
+        },
+        {
+          "path": "/Volumes/Extern/probelauf",
+          "display_path": "/Volumes/Extern/probelauf",
+          "name": "Probelauf",
+          "ecosystems": [
+            "python"
+          ],
+          "frontend_framework": null,
+          "addons": [],
+          "frontend_addons": [],
+          "rib_version": "0.9.0",
+          "manifest_state": "ok",
+          "source": "added",
+          "hidden": true
+        },
+        {
+          "path": "/Users/max/Developer/shop",
+          "display_path": "~/Developer/shop",
+          "name": "Shop",
+          "ecosystems": [
+            "python",
+            "frontend"
+          ],
+          "frontend_framework": "react",
+          "addons": [
+            "api"
+          ],
+          "frontend_addons": [
+            "tailwind",
+            "tanstack_query"
+          ],
+          "rib_version": "0.9.0",
+          "manifest_state": "ok",
+          "source": "scan",
+          "hidden": false
+        }
+      ]
+    },
+    "list_projects_empty": {
+      "_mock": true,
+      "ok": true,
+      "projects": []
+    },
+    "get_project_status": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": false,
+        "github_url": "https://github.com/Some-Owner/shop"
+      }
+    },
+    "get_project_status_dirty": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": true,
+        "branch": "feature/warenkorb",
+        "detached": false,
+        "dirty": true,
+        "github_url": "https://github.com/Some-Owner/shop"
+      }
+    },
+    "get_project_status_detached": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": true,
+        "branch": null,
+        "detached": true,
+        "dirty": false,
+        "github_url": null
+      }
+    },
+    "get_project_status_no_repo": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": false,
+        "branch": null,
+        "detached": null,
+        "dirty": null,
+        "github_url": null
+      }
+    },
+    "get_project_status_timeout": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": null,
+        "github_url": null
+      }
+    },
+    "open_project": {
+      "_mock": true,
+      "ok": true,
+      "opened": [
+        "finder",
+        "editor",
+        "warp"
+      ],
+      "failed": []
+    },
+    "open_project_partial": {
+      "_mock": true,
+      "ok": true,
+      "opened": [
+        "finder",
+        "editor"
+      ],
+      "failed": [
+        {
+          "id": "warp",
+          "reason": "not_installed"
+        }
+      ]
+    },
+    "project_as_draft": {
+      "_mock": true,
+      "ok": true,
+      "draft": {
+        "ecosystems": [
+          "python",
+          "frontend"
+        ],
+        "template_options": {
+          "python_version": "3.12",
+          "addons": [
+            "api"
+          ],
+          "frontend_addons": [
+            "tailwind",
+            "tanstack_query"
+          ],
+          "ci": true,
+          "dockerfile": false,
+          "agents_md": true,
+          "precommit": false,
+          "frontend_framework": "react"
+        },
+        "catalog_packages": [
+          "fastapi",
+          "uvicorn",
+          "httpx2",
+          "pandas"
+        ],
+        "extra_packages": [],
+        "folders": [
+          "docs"
+        ]
+      },
+      "dropped": []
+    },
+    "project_as_draft_dropped": {
+      "_mock": true,
+      "ok": true,
+      "draft": {
+        "ecosystems": [
+          "python"
+        ],
+        "template_options": {
+          "python_version": "3.12",
+          "addons": [],
+          "ci": false,
+          "dockerfile": false,
+          "agents_md": false,
+          "precommit": false
+        },
+        "catalog_packages": [
+          "pandas"
+        ],
+        "extra_packages": [],
+        "folders": []
+      },
+      "dropped": [
+        {
+          "field": "catalog_packages",
+          "value": "old_package"
+        },
+        {
+          "field": "template_options.addons",
+          "value": "old_addon"
+        }
+      ]
+    },
+    "add_project": {
+      "_mock": true,
+      "ok": true,
+      "path": "/Volumes/Extern/probelauf",
+      "display_path": "/Volumes/Extern/probelauf",
+      "name": "Probelauf",
+      "ecosystems": [
+        "python"
+      ],
+      "frontend_framework": null,
+      "addons": [],
+      "frontend_addons": [],
+      "rib_version": "0.9.0",
+      "manifest_state": "ok",
+      "source": "added",
+      "hidden": false
+    },
+    "hide_project": {
+      "_mock": true,
+      "ok": true,
+      "path": "/Users/max/Developer/shop",
+      "display_path": "~/Developer/shop",
+      "name": "Shop",
+      "ecosystems": [
+        "python",
+        "frontend"
+      ],
+      "frontend_framework": "react",
+      "addons": [
+        "api"
+      ],
+      "frontend_addons": [
+        "tailwind",
+        "tanstack_query"
+      ],
+      "rib_version": "0.9.0",
+      "manifest_state": "ok",
+      "source": "scan",
+      "hidden": true
     }
   }
 }

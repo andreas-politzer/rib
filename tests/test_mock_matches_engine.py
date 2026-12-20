@@ -84,3 +84,87 @@ def test_the_mock_frontend_addons_are_the_real_ones():
     chat = MOCK["mcp"]["get_template_options"]["frontend_addons"]
     assert [entry["id"] for entry in chat] == [entry["id"] for entry in real_addons]
     assert all(isinstance(entry["label"], str) for entry in chat)
+
+
+def test_the_mock_projects_have_the_fields_of_the_engine(engine, root):
+    from test_projects import make_project
+
+    make_project(root / "alpha", "Alpha")
+    real = engine.handle({"v": 1, "id": "p", "type": "list_projects"})[0]["projects"][0]
+    for name in ("list_projects", "add_project", "hide_project"):
+        assert MOCK["app"][name]["ok"] is True
+    for entry in MOCK["app"]["list_projects"]["projects"]:
+        assert set(entry) == set(real)
+    for name in ("add_project", "hide_project"):
+        assert set(MOCK["app"][name]) - {"_mock", "ok"} == set(real)
+    states = {
+        entry["manifest_state"] for entry in MOCK["app"]["list_projects"]["projects"]
+    }
+    assert states <= {"ok", "unreadable", "newer_schema"}
+    names = [
+        entry["name"].casefold() for entry in MOCK["app"]["list_projects"]["projects"]
+    ]
+    assert names == sorted(names)
+    assert MOCK["app"]["list_projects_empty"]["projects"] == []
+
+
+def test_the_mock_project_status_has_the_git_fields_of_the_engine(tmp_path):
+    from rib.projects import project_status
+
+    real = set(project_status(object(), tmp_path)["git"])
+    names = [name for name in MOCK["app"] if name.startswith("get_project_status")]
+    assert len(names) >= 4
+    for name in names:
+        assert set(MOCK["app"][name]["git"]) == real
+
+
+def test_the_mock_equipment_is_a_valid_draft_with_a_name_added():
+    from rib.catalog import catalog_kinds
+    from rib.draft import validate_draft
+
+    for name in ("project_as_draft", "project_as_draft_dropped"):
+        reply = MOCK["app"][name]
+        assert set(reply["draft"]) == {
+            "ecosystems",
+            "template_options",
+            "catalog_packages",
+            "extra_packages",
+            "folders",
+        }
+        assert all(set(item) == {"field", "value"} for item in reply["dropped"])
+        validate_draft(
+            {**reply["draft"], "project_name": "Neu"}, catalog_ids=catalog_kinds()
+        )
+    assert MOCK["app"]["project_as_draft"]["dropped"] == []
+    assert MOCK["app"]["project_as_draft_dropped"]["dropped"]
+
+
+def test_the_mock_open_project_names_known_programs_and_reasons():
+    from rib.draft import APPS
+
+    for name in ("open_project", "open_project_partial"):
+        reply = MOCK["app"][name]
+        assert set(reply["opened"]) <= set(APPS)
+        for failure in reply["failed"]:
+            assert failure["id"] in APPS
+            assert failure["reason"] in {
+                "not_supported",
+                "not_installed",
+                "start_failed",
+            }
+
+
+def test_the_mock_errors_of_my_projects_carry_the_engine_text():
+    en = catalog()["en"]
+    found = {
+        item["code"]: item
+        for item in MOCK["app"]["error_examples"]
+        if item["code"].startswith(("project_", "not_a_rib"))
+    }
+    assert set(found) == {
+        "project_not_found",
+        "not_a_rib_project",
+        "project_already_listed",
+    }
+    for code, item in found.items():
+        assert item["message"] == en[f"error.{code}"]
