@@ -4,11 +4,12 @@
       "**",
       "!dist",
       "!node_modules",
+      "!.rib",
       "!playwright-report",
       "!test-results"
     ]
   },{% else %}  "files": {
-    "includes": ["**", "!dist", "!node_modules"]
+    "includes": ["**", "!dist", "!node_modules", "!.rib"]
   },{% endif %}
   "formatter": {
     "indentStyle": "space"

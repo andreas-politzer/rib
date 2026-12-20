@@ -144,6 +144,23 @@ Regeln:
 - Antwort auf `generate` und `resume`: `local_image` bleibt das erste Image, neu ist `local_images` (alle lokal gebauten Namen). `image_ref` bleibt die erste Adresse, `image_refs` listet alle.
 - Nicht automatisch geprüft: Ein echter `docker build` des Frontend-Images läuft in der Testumgebung nicht (kein Docker). `npm ci` und `npm run build` sind durch die Probeläufe gedeckt, der nginx-Teil ist Standard.
 
+### 1.7 Projekt-Manifest `.rib/manifest.json` (seit 0.9.0)
+
+Rib schreibt in jedes neue Projekt die Datei `.rib/manifest.json` (im Projektordner, auch bei Projekten mit Frontend-Unterordner) und nimmt sie in den ersten Commit auf. Sie ist die Grundlage für die spätere Projektübersicht und das Nachrüsten: Ein Rib-Projekt ist ein Ordner mit einem lesbaren Manifest. Ältere Projekte haben keines und werden nicht erkannt.
+
+Felder:
+- `schema_version` (Zahl, derzeit `1`). Spätere Versionen müssen ältere Manifeste lesen.
+- `rib_version` (Text oder `null`, wenn die Paketdaten fehlen) und `template_revision` (die Revision der Vorlage beim Erzeugen).
+- `render`: Eingaben des Renderns, die nicht im Entwurf stehen (`year`, `uv_build_range`).
+- `options`: nur das, was das Projekt beschreibt: `ecosystems`, `project_name`, `readme_intro`, `template_options`, `catalog_packages`, `extra_packages`, `folders`. Nicht darin: GitHub, Docker-Hub-Name, `docker_build`/`docker_push`, zu öffnende Programme, Preset.
+- `files`: relativer Pfad (immer mit `/`) zu SHA-256 für jede Datei, die die Vorlage erzeugt hat (bei Projekten mit beiden Teilen mit `frontend/...`). Zeilenenden `\r\n` werden vor dem Hashen zu `\n`, damit ein Windows-Checkout mit `autocrlf` weiter passt. Erzeugte Dateien (`.git`, `.venv`, `node_modules`, `dist`, Lock-Dateien, die erst nach dem Rendern entstehen) und das Manifest selbst stehen nicht in der Liste.
+
+Regeln:
+- **Nie etwas Maschinengebundenes:** kein absoluter Pfad, kein Benutzername, kein GitHub- oder Docker-Hub-Name, keine Remote-URL, kein Token. Die Datei wird mit ins Git eingecheckt und kann öffentlich werden.
+- Geschrieben wird sie am Ende des Schritts `create_project` (nach dem Rendern und nach einer von GitHub geholten Lizenz). Vor dem ersten Commit (`init_git`) nimmt Rib die Hashes der gelisteten Dateien noch einmal neu auf, weil `uv add` die `pyproject.toml` nach dem Rendern verändert; es kommen dabei keine Dateien hinzu.
+- Das Frontend-Biome ignoriert `.rib` (`"!.rib"` in `biome.json`), weil die Datei von Rib geschrieben wird.
+- Das Manifest ändert den Vertrag der Anfragen nicht. Eine Projektübersicht und ein Update, die es auswerten, kommen in späteren Versionen.
+
 ## 2. Statusobjekte
 
 ### 2.1 Zustand eines Entwurfs (`draft.status`)

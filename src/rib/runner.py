@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import osenv
+from . import manifest, osenv
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
 from .errors import RibError
@@ -31,6 +31,7 @@ from .render import (
     render_fingerprint,
 )
 from .store import COMPLETED, FAILED_RESUMABLE, OPEN, DraftStore
+from .system import template_revision
 from .tools import CommandResult, Tools, program
 from .tools import which as find_program
 
@@ -408,6 +409,16 @@ class Runner:
         license_key = draft["github"].get("license")
         if license_key in GITHUB_LICENSE_KEYS and license_key not in TEMPLATE_LICENSES:
             self._write_license(target, GITHUB_LICENSE_KEYS[license_key])
+        manifest.write_manifest(
+            target,
+            manifest.build_manifest(
+                target,
+                draft,
+                template_revision=template_revision(self.template_dir),
+                render={"year": answers.get("year"), "uv_build_range": uv_range},
+            ),
+        )
+        self._note("create_project", "Wrote .rib/manifest.json")
 
     def _write_license(self, target: Path, key: str) -> None:
         reply = self.tools.capture(["gh", "api", f"licenses/{key}", "--jq", ".body"])
@@ -471,6 +482,7 @@ class Runner:
     def _step_init_git(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
+        manifest.refresh_digests(target)
         for argv in (
             ["git", "init", "-b", "main"],
             ["git", "add", "-A"],

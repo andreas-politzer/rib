@@ -18,7 +18,7 @@ import sys
 
 import pytest
 
-from rib import catalog
+from rib import catalog, manifest
 from rib.draft import ADDONS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
 from rib.engine import Engine
 from rib.newcmd import run_new
@@ -56,7 +56,26 @@ def _run(tmp_path, draft):
     code = run_new(engine, str(path), None, assume_yes=True, out=out, ask=lambda _: "y")
     assert code == 0, out.getvalue()
     assert "Final state: COMPLETED" in out.getvalue(), out.getvalue()
-    return next(root.iterdir()), out.getvalue()
+    project = next(root.iterdir())
+    _check_manifest(project, out.getvalue())
+    return project, out.getvalue()
+
+
+def _check_manifest(project, text):
+    """The manifest is committed and still describes the files as they are now."""
+    data = json.loads((project / ".rib" / "manifest.json").read_text(encoding="utf-8"))
+    assert data["files"], text
+    for name, digest in data["files"].items():
+        assert manifest.file_digest(project / name) == digest, f"{name} changed\n{text}"
+    tracked = subprocess.run(
+        ["git", "ls-files", ".rib/manifest.json"],
+        check=False,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert tracked.stdout.strip() == ".rib/manifest.json", text
 
 
 @pytest.mark.parametrize("addons", RUNS, ids=lambda addons: "+".join(addons) or "plain")

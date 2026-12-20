@@ -72,6 +72,7 @@ def test_vitest_the_type_check_and_biome_know_about_the_e2e_folder(tmp_path, fra
     node = read(root, "tsconfig.node.json")
     assert '"playwright.config.ts", "e2e"' in node
     biome = json.loads(read(root, "biome.json"))
+    assert "!.rib" in biome["files"]["includes"]
     assert "!playwright-report" in biome["files"]["includes"]
     assert "!test-results" in biome["files"]["includes"]
 
