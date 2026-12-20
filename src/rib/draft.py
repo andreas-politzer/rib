@@ -31,6 +31,7 @@ FRONTEND_ADDONS: dict[str, tuple[str, ...]] = {
     "react_router": ("react",),
     "vue_router": ("vue",),
     "tailwind": ("react", "vue", "svelte"),
+    "tanstack_query": ("react", "vue", "svelte"),
 }
 # The old single value `ecosystem` is still read (as ["python"]) but never written.
 LEGACY_TOP_LEVEL_FIELDS = frozenset({"ecosystem"})

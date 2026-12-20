@@ -1,10 +1,43 @@
-{% set router = 'vue_router' in frontend_addons %}import { cleanup, {% if router %}fireEvent, {% endif %}render, screen } from "@testing-library/vue";
-import { afterEach, expect, test } from "vitest";
-import App from "./App.vue";
-{% if router %}import router from "./router";
+{% set router = 'vue_router' in frontend_addons %}{% set tq = 'tanstack_query' in frontend_addons %}{% if tq %}import { VueQueryPlugin } from "@tanstack/vue-query";
+{% endif %}import { cleanup, {% if router %}fireEvent, {% endif %}render, screen } from "@testing-library/vue";
+import { afterEach, {% if tq %}beforeEach, {% endif %}expect, test{% if tq %}, vi{% endif %} } from "vitest";
+{% if tq %}import type { Plugin } from "vue";
+{% endif %}import App from "./App.vue";
+{% if tq %}import { fetchGreeting } from "./api";
+import { createQueryClient } from "./queryClient";
+{% endif %}{% if router %}import router from "./router";
+{% endif %}{% if tq %}
+vi.mock("./api", () => ({ fetchGreeting: vi.fn() }));
 {% endif %}
 afterEach(cleanup);
+{% if tq %}
+beforeEach(() => {
+  vi.mocked(fetchGreeting).mockResolvedValue("Hello from the test");
+});
 
+function plugins(): Array<Plugin | [Plugin, ...unknown[]]> {
+  const queryClient = createQueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  return [{% if router %}router, {% endif %}[VueQueryPlugin, { queryClient }]];
+}
+
+test("the app shows the text from the fetcher", async () => {
+{% if router %}  await router.push("/");
+  await router.isReady();
+{% endif %}  render(App, { global: { plugins: plugins() } });
+  expect(await screen.findByText("Hello from the test")).toBeTruthy();
+  expect(screen.getByRole("button")).toBeTruthy();
+});
+
+test("the app shows an error message when the fetcher fails", async () => {
+  vi.mocked(fetchGreeting).mockRejectedValue(new Error("failed"));
+{% if router %}  await router.push("/");
+  await router.isReady();
+{% endif %}  render(App, { global: { plugins: plugins() } });
+  expect(await screen.findByText("Something went wrong.")).toBeTruthy();
+});
+{% else %}
 test("the app renders", async () => {
 {% if router %}  await router.push("/");
   await router.isReady();
@@ -12,11 +45,11 @@ test("the app renders", async () => {
 {% else %}  render(App);
 {% endif %}  expect(screen.getByRole("button")).toBeTruthy();
 });
-{% if router %}
+{% endif %}{% if router %}
 test("a link opens the second page", async () => {
   await router.push("/");
   await router.isReady();
-  render(App, { global: { plugins: [router] } });
+  render(App, { global: { plugins: {% if tq %}plugins(){% else %}[router]{% endif %} } });
   await fireEvent.click(screen.getByRole("link", { name: "About" }));
   expect(await screen.findByText("About this project")).toBeTruthy();
 });

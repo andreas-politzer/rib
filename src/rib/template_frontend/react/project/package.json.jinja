@@ -17,7 +17,8 @@
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"{% if 'react_router' in frontend_addons %},
-    "react-router": "^8.5.5"{% endif %}
+    "react-router": "^8.5.5"{% endif %}{% if 'tanstack_query' in frontend_addons %},
+    "@tanstack/react-query": "^5.108.9"{% endif %}
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",{% if 'tailwind' in frontend_addons %}

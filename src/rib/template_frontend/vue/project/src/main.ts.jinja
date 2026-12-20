@@ -1,6 +1,13 @@
-import { createApp } from "vue";
+{% set router = 'vue_router' in frontend_addons %}{% set tq = 'tanstack_query' in frontend_addons %}{% if tq %}import { VueQueryPlugin } from "@tanstack/vue-query";
+{% endif %}import { createApp } from "vue";
 import App from "./App.vue";
-{% if 'vue_router' in frontend_addons %}import router from "./router";
+{% if tq %}import { createQueryClient } from "./queryClient";
+{% endif %}{% if router %}import router from "./router";
 {% endif %}import "./style.css";
 
-createApp(App){% if 'vue_router' in frontend_addons %}.use(router){% endif %}.mount("#app");
+{% if tq %}createApp(App)
+{% if router %}  .use(router)
+{% endif %}  .use(VueQueryPlugin, { queryClient: createQueryClient() })
+  .mount("#app");
+{% else %}createApp(App){% if router %}.use(router){% endif %}.mount("#app");
+{% endif %}

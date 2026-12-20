@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import { useQuery } from "@tanstack/vue-query";
+import { fetchGreeting } from "./api";
+
+const greeting = useQuery({ queryKey: ["greeting"], queryFn: fetchGreeting });
+</script>
+
+<template>
+  <p v-if="greeting.isPending.value">Loading...</p>
+  <p v-else-if="greeting.isError.value">Something went wrong.</p>
+  <p v-else>{% raw %}{{ greeting.data.value }}{% endraw %}</p>
+</template>

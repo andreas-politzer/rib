@@ -1,16 +1,43 @@
-{% set router = 'react_router' in frontend_addons %}import { cleanup, {% if router %}fireEvent, {% endif %}render, screen } from "@testing-library/react";
+{% set router = 'react_router' in frontend_addons %}{% set tq = 'tanstack_query' in frontend_addons %}import { cleanup, {% if router %}fireEvent, {% endif %}render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import App from "./App";
-
+{% if tq %}import { createQueryClient } from "./queryClient";
+{% endif %}
 afterEach(cleanup);
+{% if tq %}
+function testClient() {
+  return createQueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+}
 
+test("the app shows the text from the fetcher", async () => {
+  render(
+    <App client={testClient()} fetcher={async () => "Hello from the test"} />,
+  );
+  expect(await screen.findByText("Hello from the test")).toBeTruthy();
+  expect(screen.getByRole("button")).toBeTruthy();
+});
+
+test("the app shows an error message when the fetcher fails", async () => {
+  render(
+    <App
+      client={testClient()}
+      fetcher={async () => {
+        throw new Error("failed");
+      }}
+    />,
+  );
+  expect(await screen.findByText("Something went wrong.")).toBeTruthy();
+});
+{% else %}
 test("the app renders", () => {
   render(<App />);
   expect(screen.getByRole("button")).toBeTruthy();
 });
-{% if router %}
+{% endif %}{% if router %}
 test("a link opens the second page", () => {
-  render(<App />);
+  render(<App{% if tq %} client={testClient()}{% endif %} />);
   fireEvent.click(screen.getByRole("link", { name: "About" }));
   expect(screen.getByText("About this project")).toBeTruthy();
 });

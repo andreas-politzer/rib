@@ -1,0 +1,18 @@
+<script lang="ts">
+  import { createQuery } from "@tanstack/svelte-query";
+
+  let { fetcher }: { fetcher: () => Promise<string> } = $props();
+
+  const greeting = createQuery(() => ({
+    queryKey: ["greeting"],
+    queryFn: fetcher,
+  }));
+</script>
+
+{% raw %}{#if greeting.isPending}
+  <p>Loading...</p>
+{:else if greeting.isError}
+  <p>Something went wrong.</p>
+{:else}
+  <p>{greeting.data}</p>
+{/if}{% endraw %}

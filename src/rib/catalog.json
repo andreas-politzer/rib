@@ -582,6 +582,27 @@
         "en": "Adds the packages tailwindcss and @tailwindcss/vite, the Vite plugin, the import in the stylesheet, and Tailwind classes in the example page.",
         "de": "Fügt die Pakete tailwindcss und @tailwindcss/vite, das Vite-Plugin, den Import im Stylesheet und Tailwind-Klassen in der Beispielseite hinzu."
       }
+    },
+    {
+      "id": "tanstack_query",
+      "label": {
+        "en": "TanStack Query",
+        "de": "TanStack Query"
+      },
+      "detail": {
+        "en": "Loading and caching server data",
+        "de": "Serverdaten laden und zwischenspeichern"
+      },
+      "frameworks": [
+        "react",
+        "vue",
+        "svelte"
+      ],
+      "node_min": null,
+      "adds": {
+        "en": "Adds the package for your framework (@tanstack/react-query, @tanstack/vue-query or @tanstack/svelte-query), a query client, a small example that loads a text with a query, and tests for the loading and the error state that run without a network.",
+        "de": "Fügt das Paket für dein Rahmenwerk (@tanstack/react-query, @tanstack/vue-query oder @tanstack/svelte-query), einen Query-Client, ein kleines Beispiel, das einen Text per Query lädt, und Tests für den Lade- und den Fehlerzustand hinzu, die ohne Netz laufen."
+      }
     }
   ]
 }

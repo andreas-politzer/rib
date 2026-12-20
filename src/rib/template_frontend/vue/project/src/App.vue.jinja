@@ -1,4 +1,4 @@
-{% set tw = 'tailwind' in frontend_addons %}{% if 'vue_router' in frontend_addons %}<template>
+{% set tw = 'tailwind' in frontend_addons %}{% set tq = 'tanstack_query' in frontend_addons %}{% if 'vue_router' in frontend_addons %}<template>
   <nav{% if tw %} class="flex gap-4 p-4"{% endif %}>
     <RouterLink to="/">Home</RouterLink>
     <RouterLink to="/about">About</RouterLink>
@@ -7,14 +7,16 @@
 </template>
 {% else %}<script setup lang="ts">
 import { ref } from "vue";
-
+{% if tq %}import GreetingText from "./GreetingText.vue";
+{% endif %}
 const count = ref(0);
 </script>
 
 <template>
   <main{% if tw %} class="p-8"{% endif %}>
     <h1{% if tw %} class="text-2xl font-bold"{% endif %}>{{ slug }}</h1>
-    <button type="button"{% if tw %} class="rounded bg-blue-600 px-3 py-1 text-white"{% endif %} @click="count++">
+{% if tq %}    <GreetingText />
+{% endif %}    <button type="button"{% if tw %} class="rounded bg-blue-600 px-3 py-1 text-white"{% endif %} @click="count++">
       Clicked {% raw %}{{ count }}{% endraw %} times
     </button>
   </main>

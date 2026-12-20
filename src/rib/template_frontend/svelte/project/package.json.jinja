@@ -15,7 +15,8 @@
     "format": "biome check --write ."
   },
   "dependencies": {
-    "svelte": "^5.62.0"
+    "svelte": "^5.62.0"{% if 'tanstack_query' in frontend_addons %},
+    "@tanstack/svelte-query": "^6.4.12"{% endif %}
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

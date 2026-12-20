@@ -132,6 +132,9 @@ def test_a_real_frontend_project_with_addons_passes_its_checks(
     assert ("react-router" in dependencies) == ("react_router" in addons), text
     assert ("vue-router" in dependencies) == ("vue_router" in addons), text
     assert ("tailwindcss" in dependencies) == ("tailwind" in addons), text
+    assert any(name.startswith("@tanstack/") for name in dependencies) == (
+        "tanstack_query" in addons
+    ), text
     assert ("vue" in dependencies) == (framework == "vue"), text
     assert ("svelte" in dependencies) == (framework == "svelte"), text
     styles = [

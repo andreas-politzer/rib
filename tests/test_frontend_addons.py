@@ -125,6 +125,7 @@ def test_get_options_lists_the_frontend_addons():
         "react_router",
         "vue_router",
         "tailwind",
+        "tanstack_query",
     ]
     model = catalog.options_for_model(settings, "rev")
     assert model["frontend_addons"][0]["label"] == "React Router"

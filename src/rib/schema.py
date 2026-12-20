@@ -93,7 +93,8 @@ def draft_schema(
                             "Only with the frontend part. Extra parts of the "
                             "frontend: 'react_router' or 'vue_router' (several pages "
                             "with links, only for their framework), 'tailwind' "
-                            "(Tailwind CSS). Omit for the plain framework."
+                            "(Tailwind CSS), 'tanstack_query' (loading and "
+                            "caching server data). Omit for the plain framework."
                         ),
                         "type": "array",
                         "items": {"enum": list(rules.FRONTEND_ADDONS)},

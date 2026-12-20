@@ -29,6 +29,7 @@ Frontend, in `{{ frontend_dir }}/`:
 {% endif %}{% if frontend %}- Frontend source code lives in `{{ frontend_dir + "/" if frontend_dir else "" }}src/`, tests sit next to it as `*.test.{{ 'tsx' if frontend_framework == 'react' else 'ts' }}`.
 {% if "react_router" in frontend_addons %}- Pages are routes in `App.tsx` (React Router); add a `<Route>` and a `<Link>` for a new page.
 {% endif %}{% if "vue_router" in frontend_addons %}- Pages are routes in `src/router.ts` (Vue Router) with a component in `src/views/`; add a route and a `<RouterLink>` for a new page.
+{% endif %}{% if "tanstack_query" in frontend_addons %}- Server data is loaded with TanStack Query: `src/queryClient.ts` creates the client, `src/api.ts` holds the fetch function, and `src/{{ 'GreetingText.vue' if frontend_framework == 'vue' else 'Greeting.svelte' if frontend_framework == 'svelte' else 'Greeting.tsx' }}` is the example. Tests use a client with `retry: false` and a fake fetch function, never the network.
 {% endif %}{% if "tailwind" in frontend_addons %}- Styling uses Tailwind CSS: put utility classes on the elements instead of writing new CSS.
 {% endif %}{% endif %}- Never commit secrets or `.env` files.
 - Keep changes small and run the checks above before every commit.

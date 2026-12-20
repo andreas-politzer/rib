@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "vue": "^3.5.47"{% if 'vue_router' in frontend_addons %},
-    "vue-router": "^5.7.6"{% endif %}
+    "vue-router": "^5.7.6"{% endif %}{% if 'tanstack_query' in frontend_addons %},
+    "@tanstack/vue-query": "^5.108.9"{% endif %}
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",{% if 'tailwind' in frontend_addons %}

@@ -1,0 +1,37 @@
+{% set tq = 'tanstack_query' in frontend_addons %}import { cleanup, render, screen } from "@testing-library/svelte";
+import { afterEach, expect, test } from "vitest";
+import App from "./App.svelte";
+{% if tq %}import { createQueryClient } from "./queryClient";
+{% endif %}
+afterEach(cleanup);
+{% if tq %}
+function testClient() {
+  return createQueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+}
+
+test("the app shows the text from the fetcher", async () => {
+  render(App, {
+    client: testClient(),
+    fetcher: async () => "Hello from the test",
+  });
+  expect(await screen.findByText("Hello from the test")).toBeTruthy();
+  expect(screen.getByRole("button")).toBeTruthy();
+});
+
+test("the app shows an error message when the fetcher fails", async () => {
+  render(App, {
+    client: testClient(),
+    fetcher: async () => {
+      throw new Error("failed");
+    },
+  });
+  expect(await screen.findByText("Something went wrong.")).toBeTruthy();
+});
+{% else %}
+test("the app renders", () => {
+  render(App);
+  expect(screen.getByRole("button")).toBeTruthy();
+});
+{% endif -%}

@@ -1447,8 +1447,8 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   ]);
   assert.deepEqual(
     feAddons.filter((a) => a.frameworks.includes("svelte")).map((a) => a.id),
-    ["tailwind"],
-    "Svelte must only show Tailwind CSS"
+    ["tailwind", "tanstack_query"],
+    "Svelte must show Tailwind CSS and TanStack Query, no router"
   );
 
   // Mock flow 1: frontend only + both add-ons (check_draft_frontend_addons)

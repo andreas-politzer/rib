@@ -1,0 +1,5 @@
+import { QueryClient, type QueryClientConfig } from "@tanstack/react-query";
+
+export function createQueryClient(config?: QueryClientConfig): QueryClient {
+  return new QueryClient(config);
+}

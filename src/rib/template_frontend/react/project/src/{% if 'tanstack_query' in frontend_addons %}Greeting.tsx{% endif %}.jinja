@@ -1,0 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
+
+type GreetingProps = {
+  fetcher: () => Promise<string>;
+};
+
+export default function Greeting({ fetcher }: GreetingProps) {
+  const greeting = useQuery({ queryKey: ["greeting"], queryFn: fetcher });
+
+  if (greeting.isPending) {
+    return <p>Loading...</p>;
+  }
+  if (greeting.isError) {
+    return <p>Something went wrong.</p>;
+  }
+  return <p>{greeting.data}</p>;
+}

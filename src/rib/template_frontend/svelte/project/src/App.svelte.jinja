@@ -1,10 +1,33 @@
-{% set tw = 'tailwind' in frontend_addons %}<script lang="ts">
-  let count = $state(0);
+{% set tw = 'tailwind' in frontend_addons %}{% set tq = 'tanstack_query' in frontend_addons %}<script lang="ts">
+{% if tq %}  import { type QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
+  import { fetchGreeting } from "./api";
+  import Greeting from "./Greeting.svelte";
+  import { createQueryClient } from "./queryClient";
+
+  let {
+    client = createQueryClient(),
+    fetcher = fetchGreeting,
+  }: {
+    client?: QueryClient;
+    fetcher?: () => Promise<string>;
+  } = $props();
+
+{% endif %}  let count = $state(0);
 </script>
 
-<main{% if tw %} class="p-8"{% endif %}>
+{% if tq %}<QueryClientProvider {client}>
+  <main{% if tw %} class="p-8"{% endif %}>
+    <h1{% if tw %} class="text-2xl font-bold"{% endif %}>{{ slug }}</h1>
+    <Greeting {fetcher} />
+    <button type="button"{% if tw %} class="rounded bg-blue-600 px-3 py-1 text-white"{% endif %} onclick={() => count++}>
+      Clicked {% raw %}{count}{% endraw %} times
+    </button>
+  </main>
+</QueryClientProvider>
+{% else %}<main{% if tw %} class="p-8"{% endif %}>
   <h1{% if tw %} class="text-2xl font-bold"{% endif %}>{{ slug }}</h1>
   <button type="button"{% if tw %} class="rounded bg-blue-600 px-3 py-1 text-white"{% endif %} onclick={() => count++}>
     Clicked {% raw %}{count}{% endraw %} times
   </button>
 </main>
+{% endif %}
