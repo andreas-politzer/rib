@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   findDuplicateProjectNames,
-  getFolderNameFromPath,
+  getCardFolderSuffix,
   isSafeGithubUrl,
   partitionProjects,
 } from "../engine/projectsLogic";
@@ -282,7 +282,7 @@ export function MyProjectsView({
             delete copy[path];
             return copy;
           });
-        }, 4500);
+        }, 6000);
       }
     } finally {
       setBusyPath(null);
@@ -335,10 +335,7 @@ export function MyProjectsView({
         })
       : undefined;
 
-    const isDuplicateName = duplicateNames.has(project.name);
-    const folderSuffix = isDuplicateName
-      ? getFolderNameFromPath(project.path)
-      : null;
+    const folderSuffix = getCardFolderSuffix(project, duplicateNames);
 
     return (
       <article

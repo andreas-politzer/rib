@@ -320,6 +320,11 @@ export function App() {
   const [droppedEquipmentNotice, setDroppedEquipmentNotice] = useState<
     ProjectAsDraftDroppedItem[]
   >([]);
+  const [restartedFromProjectName, setRestartedFromProjectName] = useState<
+    string | null
+  >(null);
+  const projectNameInputRef = useRef<HTMLInputElement | null>(null);
+  const shouldFocusProjectNameRef = useRef(false);
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
@@ -1148,6 +1153,7 @@ export function App() {
     setResumeHubError(null);
     setReopenedAfterFolderCreated(false);
     setDroppedEquipmentNotice([]);
+    setRestartedFromProjectName(null);
     setSavedPresetName(null);
     setSteps([]);
     setConsoleLines([]);
@@ -1944,8 +1950,22 @@ export function App() {
     if (nextView === "new" && projectsLoadState === "error") {
       setProjectsLoadState("idle");
     }
+    if (nextView !== "new") {
+      setRestartedFromProjectName(null);
+    }
     setActiveView(nextView);
   }
+
+  useEffect(() => {
+    if (
+      activeView === "new" &&
+      activeTab === "project" &&
+      shouldFocusProjectNameRef.current
+    ) {
+      shouldFocusProjectNameRef.current = false;
+      projectNameInputRef.current?.focus();
+    }
+  }, [activeView, activeTab, restartedFromProjectName]);
 
   const handleFetchProjectStatus = useCallback(
     async (path: string): Promise<ProjectGitStatus | null> => {
@@ -2034,6 +2054,8 @@ export function App() {
         setDroppedEquipmentNotice(
           Array.isArray(res.dropped) ? res.dropped : []
         );
+        setRestartedFromProjectName(project.name);
+        shouldFocusProjectNameRef.current = true;
         setReviewRefreshNonce((n) => n + 1);
         setActiveView("new");
       } catch (err) {
@@ -2916,6 +2938,14 @@ export function App() {
             </div>
           )}
 
+          {restartedFromProjectName && (
+            <div className="restarted-notice-banner" role="status">
+              {getUiText("projects.restartedNotice", lang, {
+                name: restartedFromProjectName,
+              })}
+            </div>
+          )}
+
           {droppedEquipmentNotice.length > 0 && (
             <div className="dropped-notice-banner" role="status">
               <span>
@@ -3077,6 +3107,7 @@ export function App() {
                       {getUiText("sec1.projectName", lang)}
                     </span>
                     <input
+                      ref={projectNameInputRef}
                       type="text"
                       className="input"
                       autoCapitalize="off"
@@ -3086,6 +3117,9 @@ export function App() {
                       placeholder={getUiText("sec1.projectNamePlaceholder", lang)}
                       onChange={(e) => {
                         const nextName = e.target.value;
+                        if (restartedFromProjectName && nextName.length > 0) {
+                          setRestartedFromProjectName(null);
+                        }
                         const nextDerived = deriveNamesFromRule(nextName);
                         setDraft((prev) => ({
                           ...prev,

@@ -59,7 +59,7 @@ export const uiStrings = {
 
     "projects.title": "My projects",
     "projects.subtitle": "Rib projects under {root} and added folders.",
-    "projects.refresh": "Refresh",
+    "projects.refresh": "Reload list",
     "projects.loading": "Loading projects...",
     "projects.empty": "Only projects created with Rib 0.9.0 or newer appear here. The list follows the default project root from Settings ({root}).",
     "projects.addBtn": "Add project",
@@ -89,9 +89,10 @@ export const uiStrings = {
     "projects.openFailed.not_supported": "not supported on this system",
     "projects.openFailed.start_failed": "could not be started",
     "projects.droppedNotice": "Some items from this project are no longer available and were not copied: {items}",
+    "projects.restartedNotice": "Setup of “{name}” loaded. Now enter a project name.",
     "modal.restartLikeProjectTitle": "Replace current entries?",
-    "modal.restartLikeProjectText": "The entries in the form will be replaced by the setup of “{name}”. Name and README stay empty.",
-    "modal.restartLikeProjectConfirm": "Replace entries",
+    "modal.restartLikeProjectText": "You are in the middle of creating a new project. If you continue, your entries will be replaced by the setup of “{name}”.",
+    "modal.restartLikeProjectConfirm": "Use this setup",
 
     "sec1.projectParts": "What should the project contain?",
     "sec1.partPython": "Python",
@@ -374,7 +375,7 @@ export const uiStrings = {
 
     "projects.title": "Meine Projekte",
     "projects.subtitle": "Rib-Projekte unter {root} sowie hinzugefügte Ordner.",
-    "projects.refresh": "Aktualisieren",
+    "projects.refresh": "Liste neu laden",
     "projects.loading": "Lade Projekte...",
     "projects.empty": "Hier erscheinen nur Projekte ab Rib 0.9.0. Die Liste folgt der Standard-Projektwurzel aus den Einstellungen ({root}).",
     "projects.addBtn": "Projekt hinzufügen",
@@ -404,9 +405,10 @@ export const uiStrings = {
     "projects.openFailed.not_supported": "auf diesem System nicht unterstützt",
     "projects.openFailed.start_failed": "konnte nicht gestartet werden",
     "projects.droppedNotice": "Einige Einträge dieses Projekts gibt es nicht mehr und wurden nicht übernommen: {items}",
+    "projects.restartedNotice": "Setup von „{name}“ übernommen. Gib jetzt einen Projektnamen ein.",
     "modal.restartLikeProjectTitle": "Aktuelle Eingaben ersetzen?",
-    "modal.restartLikeProjectText": "Die Eingaben im Formular werden durch das Setup von „{name}“ ersetzt. Name und README bleiben leer.",
-    "modal.restartLikeProjectConfirm": "Eingaben ersetzen",
+    "modal.restartLikeProjectText": "Du bist gerade dabei, ein neues Projekt anzulegen. Wenn du fortfährst, werden deine Eingaben durch das Setup von „{name}“ ersetzt.",
+    "modal.restartLikeProjectConfirm": "Setup übernehmen",
 
     "sec1.projectParts": "Was soll das Projekt enthalten?",
     "sec1.partPython": "Python",

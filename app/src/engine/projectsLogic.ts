@@ -35,6 +35,15 @@ export function findDuplicateProjectNames(
   return dupes;
 }
 
+export function getCardFolderSuffix(
+  project: Pick<ProjectEntry, "name" | "path">,
+  duplicateNames: Set<string>
+): string | null {
+  if (!duplicateNames.has(project.name)) return null;
+  const folderName = getFolderNameFromPath(project.path);
+  return folderName && folderName !== project.name ? folderName : null;
+}
+
 export function partitionProjects(projects: ProjectEntry[]): {
   visible: ProjectEntry[];
   hidden: ProjectEntry[];

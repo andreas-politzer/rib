@@ -2467,6 +2467,17 @@ body,
   cursor: not-allowed;
 }
 
+/* Info notice after loading a project's setup into the New project form */
+.restarted-notice-banner {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(59, 158, 255, 0.16);
+  border: 1px solid rgba(130, 200, 255, 0.55);
+  color: #e0f2fe;
+  font-size: 12px;
+}
+
 /* Dismissible dropped-equipment notice in the New project form */
 .dropped-notice-banner {
   display: flex;

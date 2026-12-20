@@ -1843,6 +1843,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "projects.openFailed.not_supported",
     "projects.openFailed.start_failed",
     "projects.droppedNotice",
+    "projects.restartedNotice",
     "modal.restartLikeProjectTitle",
     "modal.restartLikeProjectText",
     "modal.restartLikeProjectConfirm",
@@ -1956,9 +1957,25 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "projects.btnRestart must use updated EN/DE wording"
   );
   assert.ok(
+    uiStringsSrc.includes('"projects.refresh": "Reload list"') &&
+      uiStringsSrc.includes('"projects.refresh": "Liste neu laden"'),
+    "projects.refresh must be Reload list / Liste neu laden"
+  );
+  assert.ok(
     uiStringsSrc.includes("setup of “{name}”") &&
-      uiStringsSrc.includes("Setup von „{name}“"),
-    "modal.restartLikeProjectText must include {name} and Setup in EN and DE"
+      uiStringsSrc.includes("Setup von „{name}“") &&
+      uiStringsSrc.includes('"modal.restartLikeProjectConfirm": "Use this setup"') &&
+      uiStringsSrc.includes('"modal.restartLikeProjectConfirm": "Setup übernehmen"'),
+    "modal.restartLikeProjectText/Confirm must match updated EN and DE wording"
+  );
+  assert.ok(
+    uiStringsSrc.includes(
+      '"projects.restartedNotice": "Setup of “{name}” loaded. Now enter a project name."'
+    ) &&
+      uiStringsSrc.includes(
+        '"projects.restartedNotice": "Setup von „{name}“ übernommen. Gib jetzt einen Projektnamen ein."'
+      ),
+    "projects.restartedNotice must be defined in EN and DE"
   );
   assert.ok(
     uiStringsSrc.includes(
@@ -1993,10 +2010,31 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   ]);
   assert.equal(dupes.has("rib-090-test"), true);
   assert.equal(dupes.has("unique"), false);
+  const getSuffix = (item, dupeSet) => {
+    if (!dupeSet.has(item.name)) return null;
+    const f = getFolderName(item.path);
+    return f && f !== item.name ? f : null;
+  };
+  assert.equal(
+    getSuffix({ name: "rib-090-test", path: "/a/rib-090-test" }, dupes),
+    null,
+    "Card whose folder name equals project name must show no suffix"
+  );
+  assert.equal(
+    getSuffix({ name: "rib-090-test", path: "/b/rib-extern-test" }, dupes),
+    "rib-extern-test",
+    "Card with duplicate project name and different folder name must show folder suffix"
+  );
+  assert.equal(
+    getSuffix({ name: "unique", path: "/c/other-folder" }, dupes),
+    null,
+    "Card with unique project name must show no suffix even if folder name differs"
+  );
   assert.ok(
-    myProjectsViewSrc.includes("findDuplicateProjectNames") &&
-      myProjectsViewSrc.includes("project-card-folder-suffix"),
-    "MyProjectsView must append folder suffix for duplicate project names"
+    myProjectsViewSrc.includes("getCardFolderSuffix") &&
+      myProjectsViewSrc.includes("project-card-folder-suffix") &&
+      myProjectsViewSrc.includes("6000"),
+    "MyProjectsView must use getCardFolderSuffix and 6000 ms opened notice timeout"
   );
   assert.ok(
     myProjectsViewSrc.includes("onDismissError") &&
