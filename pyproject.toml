@@ -1,6 +1,6 @@
 [project]
 name = "rib"
-version = "0.9.0"
+version = "0.10.0"
 description = "Local project bootstrapper: from a confirmed draft to a ready-to-code project."
 readme = "README.md"
 authors = [
