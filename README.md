@@ -142,7 +142,7 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: TanStack Query as a frontend add-on for all three frameworks (client, example query, tests that run without a network), in the same test run.
 - Done: Playwright as a frontend add-on (config, example test, `npm run test:e2e`; the browser is a one-time download by the user, not part of the CI). The weekly test run starts Chromium on Linux; Windows and macOS only list the tests.
 - Done: "My projects" view: lists the projects Rib made (or you add), shows Git branch and state and a GitHub link, opens a project in your apps, starts a new project with the same setup, and hides projects from the list without deleting anything.
-- Next: updating existing projects to the current template ("refit"), npm package selection, a Tauri desktop project, signed releases.
+- Next: updating existing projects to the current template ("refit"), npm package selection, a Tauri desktop project, further backend languages besides Python.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 
