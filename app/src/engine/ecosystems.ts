@@ -101,6 +101,18 @@ export function clearDockerFields(draft: Draft): Draft {
   };
 }
 
+export const PLAYWRIGHT_ADDON_ID = "playwright";
+
+export function hasPlaywrightAddon(
+  draft: Pick<Draft, "ecosystems" | "template_options">
+): boolean {
+  return (
+    hasFrontendEcosystem(draft) &&
+    Array.isArray(draft.template_options.frontend_addons) &&
+    draft.template_options.frontend_addons.includes(PLAYWRIGHT_ADDON_ID)
+  );
+}
+
 export function filterFrontendAddonsForFramework(
   addons: FrontendAddon[],
   frameworkId: string | null | undefined

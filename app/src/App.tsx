@@ -20,6 +20,7 @@ import {
   getPresetEcosystems,
   hasAnyPythonOnlySelection,
   hasFrontendEcosystem,
+  hasPlaywrightAddon,
   hasPythonEcosystem,
   normalizeEcosystems,
   presetFitsEcosystems,
@@ -3130,6 +3131,11 @@ export function App() {
                           lang
                         )}
                       </div>
+                      {hasPlaywrightAddon(draft) && (
+                        <div className="toggle-hint">
+                          {getUiText("sec2.optCiHintNoE2e", lang)}
+                        </div>
+                      )}
                     </div>
                   </label>
 

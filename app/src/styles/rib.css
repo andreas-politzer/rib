@@ -767,6 +767,10 @@ body,
   color: var(--text-secondary);
 }
 
+.toggle-hint + .toggle-hint {
+  margin-top: 4px;
+}
+
 .pkg-toolbar {
   display: flex;
   align-items: center;

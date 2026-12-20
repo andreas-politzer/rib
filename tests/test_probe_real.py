@@ -160,7 +160,8 @@ def test_a_real_frontend_project_with_addons_passes_its_checks(
         tmp_path,
         {
             "ecosystems": ["frontend"],
-            "project_name": f"Probe {framework} " + " ".join(addons).replace("_", " "),
+            "project_name": f"Probe {framework} "
+            + (addons[0].replace("_", " ") if len(addons) == 1 else "all"),
             "template_options": {
                 "frontend_framework": framework,
                 "frontend_addons": addons,

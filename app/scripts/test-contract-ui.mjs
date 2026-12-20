@@ -1654,6 +1654,57 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     !presetResetSrc.includes("pyOn &&\n    (draft.docker_build"),
     "presetReset.ts must not restrict Docker intention to Python-only"
   );
+
+  // Verify Playwright CI hint string (EN/DE) and pure helper logic
+  assert.ok(
+    uiStringsSrc.includes(
+      '"sec2.optCiHintNoE2e": "Playwright end-to-end tests are not run by the CI."'
+    ) &&
+      uiStringsSrc.includes(
+        '"sec2.optCiHintNoE2e": "Die Playwright-E2E-Tests führt die CI nicht aus."'
+      ),
+    "uiStrings.ts must define sec2.optCiHintNoE2e in EN and DE"
+  );
+  const hasPlaywright = (d) =>
+    Array.isArray(d.ecosystems) &&
+    d.ecosystems.includes("frontend") &&
+    Array.isArray(d.template_options?.frontend_addons) &&
+    d.template_options.frontend_addons.includes("playwright");
+  assert.equal(
+    hasPlaywright({
+      ecosystems: ["frontend"],
+      template_options: { frontend_addons: ["playwright"] },
+    }),
+    true
+  );
+  assert.equal(
+    hasPlaywright({
+      ecosystems: ["python", "frontend"],
+      template_options: { frontend_addons: ["tailwind", "playwright"] },
+    }),
+    true
+  );
+  assert.equal(
+    hasPlaywright({
+      ecosystems: ["python"],
+      template_options: { frontend_addons: ["playwright"] },
+    }),
+    false
+  );
+  assert.equal(
+    hasPlaywright({
+      ecosystems: ["frontend"],
+      template_options: { frontend_addons: ["tailwind"] },
+    }),
+    false
+  );
+  assert.equal(
+    hasPlaywright({
+      ecosystems: [],
+      template_options: { frontend_addons: [] },
+    }),
+    false
+  );
 }
 
 console.log(
