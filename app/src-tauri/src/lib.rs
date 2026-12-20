@@ -467,6 +467,7 @@ fn engine_restart(app: AppHandle) -> Result<(), String> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(EngineState::new())
         .invoke_handler(tauri::generate_handler![engine_request, engine_restart])
         .setup(|app| {

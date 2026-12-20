@@ -5,6 +5,7 @@ import {
   isSafeGithubUrl,
   partitionProjects,
 } from "../engine/projectsLogic";
+import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { resolveLocalized } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
@@ -440,6 +441,14 @@ export function MyProjectsView({
                   href={gitState.github_url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(event) => {
+                    if (isTauriRuntime()) {
+                      event.preventDefault();
+                      void openExternalLink(gitState.github_url as string).catch(
+                        () => undefined
+                      );
+                    }
+                  }}
                   className="result-link project-github-link"
                 >
                   {getUiText("projects.githubLink", lang)}

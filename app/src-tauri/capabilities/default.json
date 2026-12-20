@@ -1,12 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal capabilities for Rib: window events, engine_request/engine_restart commands, and folder picker dialog only.",
+  "description": "Minimal capabilities for Rib: window events, engine_request/engine_restart commands, folder picker dialog, and opening GitHub repository links in the system browser.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-destroy",
     "dialog:allow-open",
-    "dialog:allow-ask"
+    "dialog:allow-ask",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://github.com/*/*" }]
+    }
   ]
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { isSafeGithubUrl } from "../engine/projectsLogic";
 import { REOPENABLE_STEPS } from "../engine/reopenSteps";
+import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { formatErrorDetails, tError } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type { Language, RunResult, StepItem } from "../types/contract";
@@ -61,10 +63,6 @@ export function getQuietHintKey(stepName: string | null | undefined): UiKey {
     default:
       return "run.quietHint";
   }
-}
-
-function isSafeHttpsUrl(url: string | null): url is string {
-  return Boolean(url && url.startsWith("https://"));
 }
 
 export function ConsoleDrawer({
@@ -328,11 +326,19 @@ export function ConsoleDrawer({
                     <span className="muted-tag">
                       {getUiText("run.repoUrl", lang)}:
                     </span>{" "}
-                    {isSafeHttpsUrl(result.repo_url) ? (
+                    {isSafeGithubUrl(result.repo_url) ? (
                       <a
                         href={result.repo_url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(event) => {
+                          if (isTauriRuntime()) {
+                            event.preventDefault();
+                            void openExternalLink(result.repo_url as string).catch(
+                              () => undefined
+                            );
+                          }
+                        }}
                         className="result-link"
                       >
                         {result.repo_url}

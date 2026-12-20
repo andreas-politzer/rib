@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Draft, RunEvent } from "../types/contract";
 
 export interface BridgeError {
@@ -154,6 +155,15 @@ export async function sendEngineRequest<T>(
 
 export async function restartTauriEngine(): Promise<void> {
   await invoke("engine_restart");
+}
+
+/** Opens a link in the system browser. Inside the desktop app the plugin does it
+ * (its permission only allows GitHub repository addresses); in a plain browser the
+ * normal link behaviour is kept, so this returns false and the caller does nothing. */
+export async function openExternalLink(url: string): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  await openUrl(url);
+  return true;
 }
 
 export async function pickFolderNative(
