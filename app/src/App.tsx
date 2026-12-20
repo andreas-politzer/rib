@@ -54,6 +54,7 @@ import {
 import {
   applyProjectEquipmentToDraft,
   formatDroppedItem,
+  getFolderNameFromPath,
   hasUnsavedFormChanges,
   shouldAutoLoadProjects,
   upsertProjectInList,
@@ -2081,12 +2082,7 @@ export function App() {
       } catch (err) {
         const bErr = err as BridgeError;
         if (bErr.code === "project_already_listed") {
-          const cleanPicked = picked.replace(/[\\/]+$/, "");
-          const existingMatch = projects.find((p) => p.path === cleanPicked);
-          const folderName =
-            existingMatch?.name ||
-            cleanPicked.split(/[\\/]/).pop() ||
-            cleanPicked;
+          const folderName = getFolderNameFromPath(picked);
           setProjectsError(
             getUiText("projects.alreadyListedNamed", lang, { name: folderName })
           );

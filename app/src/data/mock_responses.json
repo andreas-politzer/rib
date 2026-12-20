@@ -2720,7 +2720,7 @@
         "id": "e7",
         "type": "error",
         "code": "not_a_rib_project",
-        "message": "This folder is not a Rib project that can be used here (the manifest .rib/manifest.json is missing or cannot be read).",
+        "message": "This folder has no readable Rib manifest (.rib/manifest.json). Choose the folder of a project made with Rib.",
         "details": {
           "reason": "no_manifest"
         }

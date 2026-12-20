@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isSafeGithubUrl, partitionProjects } from "../engine/projectsLogic";
+import {
+  findDuplicateProjectNames,
+  getFolderNameFromPath,
+  isSafeGithubUrl,
+  partitionProjects,
+} from "../engine/projectsLogic";
 import { resolveLocalized } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
@@ -69,6 +74,11 @@ export function MyProjectsView({
   const { visible, hidden } = useMemo(
     () => partitionProjects(projects),
     [projects]
+  );
+
+  const duplicateNames = useMemo(
+    () => findDuplicateProjectNames(showHidden ? projects : visible),
+    [projects, visible, showHidden]
   );
 
   const effectiveDefaultApps: AppChoice[] = settings.default_apps;
@@ -324,6 +334,11 @@ export function MyProjectsView({
         })
       : undefined;
 
+    const isDuplicateName = duplicateNames.has(project.name);
+    const folderSuffix = isDuplicateName
+      ? getFolderNameFromPath(project.path)
+      : null;
+
     return (
       <article
         key={project.path}
@@ -336,6 +351,12 @@ export function MyProjectsView({
             <div className="project-card-title-row">
               <h3 className="project-card-name" title={ribVersionTooltip}>
                 {project.name}
+                {folderSuffix && (
+                  <span className="project-card-folder-suffix">
+                    {" · "}
+                    {folderSuffix}
+                  </span>
+                )}
               </h3>
               {project.manifest_state === "unreadable" && (
                 <span className="warning-tag">

@@ -1383,7 +1383,7 @@ export function addMockProject(
         error: {
           code: "project_already_listed",
           message: "This project is already in the list.",
-          name: dup.name || folderName,
+          name: folderName,
         },
       };
     }

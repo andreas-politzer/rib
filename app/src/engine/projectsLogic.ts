@@ -12,6 +12,29 @@ import {
   sanitizeDraftForEngine,
 } from "./ecosystems";
 
+export function getFolderNameFromPath(path: string): string {
+  const clean = path.replace(/[\\/]+$/, "");
+  if (!clean) return path;
+  const parts = clean.split(/[\\/]/);
+  return parts[parts.length - 1] || clean;
+}
+
+export function findDuplicateProjectNames(
+  projects: ProjectEntry[]
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const p of projects) {
+    counts.set(p.name, (counts.get(p.name) ?? 0) + 1);
+  }
+  const dupes = new Set<string>();
+  for (const [name, count] of counts) {
+    if (count > 1) {
+      dupes.add(name);
+    }
+  }
+  return dupes;
+}
+
 export function partitionProjects(projects: ProjectEntry[]): {
   visible: ProjectEntry[];
   hidden: ProjectEntry[];

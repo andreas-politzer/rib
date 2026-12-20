@@ -1951,14 +1951,52 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       '"projects.btnRestart": "New project with this setup"'
     ) &&
       uiStringsSrc.includes(
-        '"projects.btnRestart": "Neues Projekt mit dieser Ausstattung"'
+        '"projects.btnRestart": "Neues Projekt mit diesem Setup"'
       ),
     "projects.btnRestart must use updated EN/DE wording"
   );
   assert.ok(
     uiStringsSrc.includes("setup of “{name}”") &&
-      uiStringsSrc.includes("Ausstattung von „{name}“"),
-    "modal.restartLikeProjectText must include {name} in EN and DE"
+      uiStringsSrc.includes("Setup von „{name}“"),
+    "modal.restartLikeProjectText must include {name} and Setup in EN and DE"
+  );
+  assert.ok(
+    uiStringsSrc.includes(
+      '"projects.alreadyListedNamed": "Folder “{name}” is already in the list."'
+    ) &&
+      uiStringsSrc.includes(
+        '"projects.alreadyListedNamed": "Der Ordner „{name}“ steht schon in der Liste."'
+      ),
+    "projects.alreadyListedNamed must refer to the picked folder in EN and DE"
+  );
+
+  // Verify folder name extraction (POSIX, trailing slashes, Windows backslashes) and duplicate-name detection
+  const getFolderName = (p) => {
+    const clean = p.replace(/[\\/]+$/, "");
+    if (!clean) return p;
+    const parts = clean.split(/[\\/]/);
+    return parts[parts.length - 1] || clean;
+  };
+  assert.equal(getFolderName("/Users/andy/Developer/rib-extern-test/"), "rib-extern-test");
+  assert.equal(getFolderName("C:\\Users\\andy\\rib-extern-test\\"), "rib-extern-test");
+  assert.equal(getFolderName("/Volumes/Extern/probelauf"), "probelauf");
+
+  const findDupes = (list) => {
+    const counts = new Map();
+    for (const item of list) counts.set(item.name, (counts.get(item.name) ?? 0) + 1);
+    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
+  };
+  const dupes = findDupes([
+    { name: "rib-090-test", path: "/a/rib-090-test" },
+    { name: "rib-090-test", path: "/b/rib-extern-test" },
+    { name: "unique", path: "/c/unique" },
+  ]);
+  assert.equal(dupes.has("rib-090-test"), true);
+  assert.equal(dupes.has("unique"), false);
+  assert.ok(
+    myProjectsViewSrc.includes("findDuplicateProjectNames") &&
+      myProjectsViewSrc.includes("project-card-folder-suffix"),
+    "MyProjectsView must append folder suffix for duplicate project names"
   );
   assert.ok(
     myProjectsViewSrc.includes("onDismissError") &&
