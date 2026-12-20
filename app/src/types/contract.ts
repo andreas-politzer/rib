@@ -305,3 +305,70 @@ export interface ClientActionResponse {
   changed: boolean;
   needs_restart: boolean;
 }
+
+export type ProjectManifestState = "ok" | "unreadable" | "newer_schema";
+
+export type ProjectSource = "scan" | "remembered" | "added";
+
+export interface ProjectEntry {
+  path: string;
+  display_path: string;
+  name: string;
+  ecosystems: Ecosystem[];
+  frontend_framework: string | null;
+  addons: string[];
+  frontend_addons: string[];
+  rib_version: string | null;
+  manifest_state: ProjectManifestState;
+  source: ProjectSource;
+  hidden: boolean;
+}
+
+export interface ListProjectsResponse {
+  projects: ProjectEntry[];
+}
+
+export interface ProjectGitStatus {
+  is_repo: boolean;
+  branch: string | null;
+  detached: boolean | null;
+  dirty: boolean | null;
+  github_url: string | null;
+}
+
+export interface GetProjectStatusResponse {
+  git: ProjectGitStatus;
+}
+
+export type OpenProjectFailureReason =
+  | "not_installed"
+  | "not_supported"
+  | "start_failed";
+
+export interface OpenProjectFailure {
+  id: AppChoice;
+  reason: OpenProjectFailureReason;
+}
+
+export interface OpenProjectResponse {
+  opened: AppChoice[];
+  failed: OpenProjectFailure[];
+}
+
+export interface ProjectAsDraftDroppedItem {
+  field: string;
+  value: unknown;
+}
+
+export interface ProjectAsDraftEquipment {
+  ecosystems: Ecosystem[];
+  template_options: TemplateOptions;
+  catalog_packages: string[];
+  extra_packages: string[];
+  folders: string[];
+}
+
+export interface ProjectAsDraftResponse {
+  draft: ProjectAsDraftEquipment;
+  dropped: ProjectAsDraftDroppedItem[];
+}

@@ -6,6 +6,7 @@ import {
   type ClientErrorInfo,
 } from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
+import { MyProjectsView } from "./components/MyProjectsView";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
   canSendDraftToEngine,
@@ -51,6 +52,14 @@ import {
   resetAllDraftOptions,
 } from "./engine/presetReset";
 import {
+  applyProjectEquipmentToDraft,
+  formatDroppedItem,
+  hasUnsavedFormChanges,
+  shouldAutoLoadProjects,
+  upsertProjectInList,
+  type ProjectsLoadState,
+} from "./engine/projectsLogic";
+import {
   ConfirmModal,
   RecipesModal,
   SaveRecipeModal,
@@ -59,6 +68,7 @@ import {
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RibTitleBlock } from "./components/RibBrand";
 import {
+  addMockProject,
   checkMockTarget,
   connectMockClient,
   createEmptyDraft,
@@ -70,8 +80,13 @@ import {
   getMockInbox,
   getMockInitialRecipes,
   getMockOptions,
+  getMockProjectAsDraft,
+  getMockProjects,
+  getMockProjectStatus,
   getMockSettings,
+  hideMockProject,
   normalizeDraftDockerFields,
+  openMockProject,
   reopenMockDraft,
   runMockGenerate,
   runMockResume,
@@ -106,15 +121,23 @@ import type {
   DockerPushTarget,
   Draft,
   Ecosystem,
+  GetProjectStatusResponse,
   InboxDraftSummary,
   Language,
   LicenseOption,
   ListClientsResponse,
+  ListProjectsResponse,
   LoadedDraft,
   MockRunMode,
   MockScenario,
+  OpenProjectFailure,
+  OpenProjectResponse,
   OptionsResponse,
   Preset,
+  ProjectAsDraftDroppedItem,
+  ProjectAsDraftResponse,
+  ProjectEntry,
+  ProjectGitStatus,
   ReviewResponse,
   RunEvent,
   RunResult,
@@ -123,6 +146,7 @@ import type {
 } from "./types/contract";
 
 type ConfigTab = "project" | "blocks" | "publish";
+type AppView = "new" | "projects";
 
 const BRIDGE_CODES = new Set([
   "engine_not_found",
@@ -246,6 +270,7 @@ export function App() {
     | { type: "reset_options" }
     | { type: "disable_python"; clearUnfitPreset: boolean }
     | { type: "disable_frontend_unfit_preset" }
+    | { type: "restart_like_project"; project: ProjectEntry }
     | null
   >(null);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
@@ -284,6 +309,17 @@ export function App() {
   const [resumeHubError, setResumeHubError] = useState<string | null>(null);
   const [reopenedAfterFolderCreated, setReopenedAfterFolderCreated] =
     useState(false);
+
+  // Top-level view ("new" project vs. "projects" overview)
+  const [activeView, setActiveView] = useState<AppView>("new");
+  const [projects, setProjects] = useState<ProjectEntry[]>([]);
+  const [projectsLoadState, setProjectsLoadState] =
+    useState<ProjectsLoadState>("idle");
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [projectsRefreshNonce, setProjectsRefreshNonce] = useState(0);
+  const [droppedEquipmentNotice, setDroppedEquipmentNotice] = useState<
+    ProjectAsDraftDroppedItem[]
+  >([]);
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
@@ -1111,6 +1147,7 @@ export function App() {
     setResumeHubUser("");
     setResumeHubError(null);
     setReopenedAfterFolderCreated(false);
+    setDroppedEquipmentNotice([]);
     setSavedPresetName(null);
     setSteps([]);
     setConsoleLines([]);
@@ -1567,6 +1604,7 @@ export function App() {
         setResumeHubError(null);
         if (res.ok) {
           void refreshOptionsAfterRun();
+          setProjectsLoadState("idle");
         }
       } catch (err) {
         const bErr = err as BridgeError;
@@ -1663,6 +1701,7 @@ export function App() {
         setResumeHubError(null);
         if (res.ok) {
           void refreshOptionsAfterRun();
+          setProjectsLoadState("idle");
         }
       } catch (err) {
         const bErr = err as BridgeError;
@@ -1870,7 +1909,209 @@ export function App() {
       setParentDir(nextDefaultParent);
       setParentDirEdited(false);
     }
+    setProjectsLoadState("idle");
   }
+
+  const loadProjects = useCallback(
+    async (bumpNonce = false) => {
+      setProjectsLoadState("loading");
+      setProjectsError(null);
+      try {
+        const list = liveTauri
+          ? (await sendEngineRequest<ListProjectsResponse>("list_projects"))
+              ?.projects ?? []
+          : getMockProjects();
+        setProjects(Array.isArray(list) ? list : []);
+        setProjectsLoadState("loaded");
+        if (bumpNonce) {
+          setProjectsRefreshNonce((n) => n + 1);
+        }
+      } catch (err) {
+        setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+        setProjectsLoadState("error");
+      }
+    },
+    [liveTauri, lang]
+  );
+
+  useEffect(() => {
+    if (shouldAutoLoadProjects(activeView, projectsLoadState)) {
+      void loadProjects(true);
+    }
+  }, [activeView, projectsLoadState, loadProjects]);
+
+  function handleSwitchView(nextView: AppView) {
+    if (nextView === "new" && projectsLoadState === "error") {
+      setProjectsLoadState("idle");
+    }
+    setActiveView(nextView);
+  }
+
+  const handleFetchProjectStatus = useCallback(
+    async (path: string): Promise<ProjectGitStatus | null> => {
+      try {
+        if (liveTauri) {
+          const res = await sendEngineRequest<GetProjectStatusResponse>(
+            "get_project_status",
+            { path }
+          );
+          return res?.git ?? null;
+        }
+        return await getMockProjectStatus(path);
+      } catch {
+        return null;
+      }
+    },
+    [liveTauri]
+  );
+
+  const handleOpenProject = useCallback(
+    async (path: string): Promise<OpenProjectFailure[]> => {
+      try {
+        const res = liveTauri
+          ? await sendEngineRequest<OpenProjectResponse>("open_project", {
+              path,
+            })
+          : openMockProject(path);
+        return Array.isArray(res?.failed) ? res.failed : [];
+      } catch (err) {
+        setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+        return [];
+      }
+    },
+    [liveTauri, lang]
+  );
+
+  const executeRestartLikeProject = useCallback(
+    async (project: ProjectEntry) => {
+      try {
+        const res = liveTauri
+          ? await sendEngineRequest<ProjectAsDraftResponse>(
+              "project_as_draft",
+              { path: project.path }
+            )
+          : getMockProjectAsDraft(project);
+        const baseDraft = createEmptyDraft(options, settings);
+        const nextDraft = applyProjectEquipmentToDraft(
+          res.draft,
+          baseDraft,
+          options
+        );
+        const nextUserPicked = nextDraft.ecosystems.includes("python")
+          ? deriveUserPickedPackages(
+              nextDraft.catalog_packages,
+              nextDraft.template_options.addons,
+              options.addons ?? []
+            )
+          : [];
+        setActiveTab("project");
+        setActiveDraftId(null);
+        setActiveRevision(0);
+        setChangedFields([]);
+        setUserPickedPackages(nextUserPicked);
+        setDraft(nextDraft);
+        setParentDir(options.defaults.target_parent || settings.project_root);
+        setParentDirEdited(false);
+        setExtraPkgInput("");
+        setExtraPkgError(null);
+        setAddonsFieldError(null);
+        setFrontendAddonsFieldError(null);
+        setDockerFieldErrors({});
+        setStartError(null);
+        setConflictNotice(null);
+        setReadmeOpen(false);
+        setRunResult(null);
+        setResumeHubUser("");
+        setResumeHubError(null);
+        setReopenedAfterFolderCreated(false);
+        setSavedPresetName(null);
+        setSteps([]);
+        setConsoleLines([]);
+        setConsoleExpanded(false);
+        setDroppedEquipmentNotice(
+          Array.isArray(res.dropped) ? res.dropped : []
+        );
+        setReviewRefreshNonce((n) => n + 1);
+        setActiveView("new");
+      } catch (err) {
+        setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+      }
+    },
+    [liveTauri, options, settings, lang]
+  );
+
+  const handleRestartLikeProject = useCallback(
+    async (project: ProjectEntry) => {
+      const emptyDefaults = createEmptyDraft(options, settings);
+      if (
+        hasUnsavedFormChanges(
+          draft,
+          emptyDefaults,
+          activeDraftId,
+          parentDirEdited
+        )
+      ) {
+        setConfirmDialog({ type: "restart_like_project", project });
+        return;
+      }
+      await executeRestartLikeProject(project);
+    },
+    [
+      draft,
+      options,
+      settings,
+      activeDraftId,
+      parentDirEdited,
+      executeRestartLikeProject,
+    ]
+  );
+
+  const handleAddProject = useCallback(async () => {
+    setProjectsError(null);
+    if (liveTauri) {
+      const picked = await pickFolderNative(settings.project_root);
+      if (!picked) return;
+      try {
+        const entry = await sendEngineRequest<ProjectEntry>("add_project", {
+          path: picked,
+        });
+        setProjects((prev) => upsertProjectInList(prev, entry));
+      } catch (err) {
+        setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+      }
+      return;
+    }
+
+    const res = addMockProject(projects);
+    if (!res.ok) {
+      setProjectsError(
+        translateBridgeOrEngineError(
+          { code: res.error.code, message: res.error.message, details: {} },
+          lang
+        )
+      );
+      return;
+    }
+    setProjects((prev) => upsertProjectInList(prev, res.project));
+  }, [liveTauri, settings.project_root, projects, lang]);
+
+  const handleToggleProjectHidden = useCallback(
+    async (path: string, hidden: boolean) => {
+      setProjectsError(null);
+      try {
+        const entry = liveTauri
+          ? await sendEngineRequest<ProjectEntry>("hide_project", {
+              path,
+              hidden,
+            })
+          : hideMockProject(projects, path, hidden);
+        setProjects((prev) => upsertProjectInList(prev, entry));
+      } catch (err) {
+        setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+      }
+    },
+    [liveTauri, projects, lang]
+  );
 
   async function handleSaveNewRecipe(
     name: string,
@@ -2451,8 +2692,54 @@ export function App() {
         </div>
       </header>
 
+      <nav
+        className="view-switch-bar"
+        aria-label={getUiText("view.myProjects", lang)}
+      >
+        <div className="view-switch-group" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "new"}
+            className={`view-switch-btn ${activeView === "new" ? "is-active" : ""}`}
+            onClick={() => handleSwitchView("new")}
+          >
+            {getUiText("view.newProject", lang)}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "projects"}
+            className={`view-switch-btn ${activeView === "projects" ? "is-active" : ""}`}
+            disabled={isRunning}
+            onClick={() => handleSwitchView("projects")}
+          >
+            {getUiText("view.myProjects", lang)}
+          </button>
+        </div>
+      </nav>
+
       {toastMessage && <div className="toast-banner">{toastMessage}</div>}
 
+      {activeView === "projects" ? (
+        <MyProjectsView
+          lang={lang}
+          projects={projects}
+          loading={projectsLoadState === "loading"}
+          errorMessage={projectsError}
+          options={options}
+          settings={settings}
+          canPickFolder={tauriRuntime}
+          isMockMode={!liveTauri}
+          refreshNonce={projectsRefreshNonce}
+          onRefresh={() => void loadProjects(true)}
+          onFetchStatus={handleFetchProjectStatus}
+          onOpenProject={handleOpenProject}
+          onRestartLikeProject={handleRestartLikeProject}
+          onAddProject={handleAddProject}
+          onToggleHidden={handleToggleProjectHidden}
+        />
+      ) : (
       <main className="workspace-main">
         <section className="panel config-panel">
           <div className="config-top-row">
@@ -2606,6 +2893,25 @@ export function App() {
                   {getUiText("header.lockedNotice", lang)}
                 </>
               )}
+            </div>
+          )}
+
+          {droppedEquipmentNotice.length > 0 && (
+            <div className="dropped-notice-banner" role="status">
+              <span>
+                {getUiText("projects.droppedNotice", lang, {
+                  items: droppedEquipmentNotice
+                    .map(formatDroppedItem)
+                    .join("; "),
+                })}
+              </span>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setDroppedEquipmentNotice([])}
+              >
+                ×
+              </button>
             </div>
           )}
 
@@ -3819,6 +4125,7 @@ export function App() {
           onNewProject={handleStartFresh}
         />
       </main>
+      )}
 
       <ConsoleDrawer
         lang={lang}
@@ -3960,6 +4267,21 @@ export function App() {
           onConfirm={() => {
             setConfirmDialog(null);
             applyEcosystemToggle("frontend", true);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "restart_like_project" && (
+        <ConfirmModal
+          title={getUiText("modal.restartLikeProjectTitle", lang)}
+          message={getUiText("modal.restartLikeProjectText", lang)}
+          confirmLabel={getUiText("modal.restartLikeProjectConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const targetProject = confirmDialog.project;
+            setConfirmDialog(null);
+            void executeRestartLikeProject(targetProject);
           }}
           onCancel={() => setConfirmDialog(null)}
         />

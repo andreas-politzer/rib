@@ -120,7 +120,7 @@ def test_the_mock_project_status_has_the_git_fields_of_the_engine(tmp_path):
 
 def test_the_mock_equipment_is_a_valid_draft_with_a_name_added():
     from rib.catalog import catalog_kinds
-    from rib.draft import validate_draft
+    from rib.draft import TEMPLATE_FIELDS, validate_draft
 
     for name in ("project_as_draft", "project_as_draft_dropped"):
         reply = MOCK["app"][name]
@@ -132,6 +132,7 @@ def test_the_mock_equipment_is_a_valid_draft_with_a_name_added():
             "folders",
         }
         assert all(set(item) == {"field", "value"} for item in reply["dropped"])
+        assert set(reply["draft"]["template_options"]) == TEMPLATE_FIELDS
         validate_draft(
             {**reply["draft"], "project_name": "Neu"}, catalog_ids=catalog_kinds()
         )

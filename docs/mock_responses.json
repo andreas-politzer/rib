@@ -4139,7 +4139,9 @@
           "ci": false,
           "dockerfile": false,
           "agents_md": false,
-          "precommit": false
+          "precommit": false,
+          "frontend_addons": [],
+          "frontend_framework": null
         },
         "catalog_packages": [
           "pandas"
@@ -4155,6 +4157,10 @@
         {
           "field": "template_options.addons",
           "value": "old_addon"
+        },
+        {
+          "field": "template_options.shiny_new_option",
+          "value": true
         }
       ]
     },

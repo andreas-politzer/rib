@@ -8,6 +8,7 @@ import {
 } from "./ecosystems";
 import { REOPENABLE_STEPS } from "./reopenSteps";
 import type {
+  AppChoice,
   AppSettings,
   ChatClientInfo,
   CheckTargetResponse,
@@ -20,8 +21,12 @@ import type {
   LoadedDraft,
   MockRunMode,
   MockScenario,
+  OpenProjectResponse,
   OptionsResponse,
   Preset,
+  ProjectAsDraftResponse,
+  ProjectEntry,
+  ProjectGitStatus,
   ResumeDockerOverrides,
   ReviewResponse,
   RunEvent,
@@ -1280,4 +1285,115 @@ export function disconnectMockClient(clientId: string): MockClientActionResult {
     changed,
     needs_restart: target.needs_restart,
   };
+}
+
+// --- My Projects (Contract 5.6) mock functions ---
+
+export function getMockProjects(empty = false): ProjectEntry[] {
+  const src = empty ? appMocks.list_projects_empty : appMocks.list_projects;
+  return structuredClone(src.projects as unknown as ProjectEntry[]);
+}
+
+export async function getMockProjectStatus(
+  path: string
+): Promise<ProjectGitStatus> {
+  await delay(140);
+  if (path.endsWith("/shop")) {
+    return structuredClone(
+      appMocks.get_project_status_dirty.git as unknown as ProjectGitStatus
+    );
+  }
+  if (path.endsWith("/alte-sachen")) {
+    return structuredClone(
+      appMocks.get_project_status_no_repo.git as unknown as ProjectGitStatus
+    );
+  }
+  if (path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.get_project_status_detached.git as unknown as ProjectGitStatus
+    );
+  }
+  return structuredClone(
+    appMocks.get_project_status.git as unknown as ProjectGitStatus
+  );
+}
+
+export function openMockProject(
+  path: string,
+  apps?: AppChoice[]
+): OpenProjectResponse {
+  if (Array.isArray(apps) && apps.length === 0) {
+    return { opened: [], failed: [] };
+  }
+  if (path.endsWith("/daten-notizbuch")) {
+    return structuredClone(
+      appMocks.open_project_partial as unknown as OpenProjectResponse
+    );
+  }
+  return structuredClone(
+    appMocks.open_project as unknown as OpenProjectResponse
+  );
+}
+
+export function getMockProjectAsDraft(
+  project: ProjectEntry
+): ProjectAsDraftResponse {
+  if (project.manifest_state !== "ok") {
+    throw {
+      code: "not_a_rib_project",
+      message:
+        "This folder is not a Rib project that can be used here (the manifest .rib/manifest.json is missing or cannot be read).",
+      details: {
+        reason:
+          project.manifest_state === "newer_schema"
+            ? "manifest_newer_schema"
+            : "manifest_unreadable",
+      },
+    };
+  }
+  if (project.path.endsWith("/daten-notizbuch")) {
+    return structuredClone(
+      appMocks.project_as_draft_dropped as unknown as ProjectAsDraftResponse
+    );
+  }
+  return structuredClone(
+    appMocks.project_as_draft as unknown as ProjectAsDraftResponse
+  );
+}
+
+export function addMockProject(
+  existing: ProjectEntry[]
+):
+  | { ok: true; project: ProjectEntry }
+  | { ok: false; error: { code: string; message: string } } {
+  const sample = structuredClone(
+    appMocks.add_project as unknown as ProjectEntry
+  );
+  if (existing.some((p) => p.path === sample.path)) {
+    return {
+      ok: false,
+      error: {
+        code: "project_already_listed",
+        message: "This project is already in the list.",
+      },
+    };
+  }
+  return { ok: true, project: sample };
+}
+
+export function hideMockProject(
+  existing: ProjectEntry[],
+  path: string,
+  hidden: boolean
+): ProjectEntry {
+  const found = existing.find((p) => p.path === path);
+  if (!found) {
+    throw {
+      code: "project_not_found",
+      message:
+        "This project is not in the list (or its folder has been moved or deleted).",
+      details: {},
+    };
+  }
+  return { ...structuredClone(found), hidden };
 }

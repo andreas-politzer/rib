@@ -1,0 +1,540 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isSafeGithubUrl, partitionProjects } from "../engine/projectsLogic";
+import { resolveLocalized } from "../i18n/translate";
+import { getUiText, type UiKey } from "../i18n/uiStrings";
+import type {
+  AppChoice,
+  AppSettings,
+  Language,
+  OpenProjectFailure,
+  OptionsResponse,
+  ProjectEntry,
+  ProjectGitStatus,
+} from "../types/contract";
+
+const MAX_CONCURRENT_STATUS = 2;
+
+interface MyProjectsViewProps {
+  lang: Language;
+  projects: ProjectEntry[];
+  loading: boolean;
+  errorMessage: string | null;
+  options: OptionsResponse;
+  settings: AppSettings;
+  canPickFolder: boolean;
+  isMockMode: boolean;
+  refreshNonce: number;
+  onRefresh: () => void;
+  onFetchStatus: (path: string) => Promise<ProjectGitStatus | null>;
+  onOpenProject: (path: string) => Promise<OpenProjectFailure[]>;
+  onRestartLikeProject: (project: ProjectEntry) => Promise<void>;
+  onAddProject: () => Promise<void>;
+  onToggleHidden: (path: string, hidden: boolean) => Promise<void>;
+}
+
+export function MyProjectsView({
+  lang,
+  projects,
+  loading,
+  errorMessage,
+  options,
+  settings,
+  canPickFolder,
+  isMockMode,
+  refreshNonce,
+  onRefresh,
+  onFetchStatus,
+  onOpenProject,
+  onRestartLikeProject,
+  onAddProject,
+  onToggleHidden,
+}: MyProjectsViewProps) {
+  const [showHidden, setShowHidden] = useState(false);
+  const [statusMap, setStatusMap] = useState<
+    Record<string, ProjectGitStatus | "loading" | "error">
+  >({});
+  const [openFailuresByPath, setOpenFailuresByPath] = useState<
+    Record<string, OpenProjectFailure[]>
+  >({});
+  const [busyPath, setBusyPath] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const { visible, hidden } = useMemo(
+    () => partitionProjects(projects),
+    [projects]
+  );
+
+  const effectiveDefaultApps: AppChoice[] = settings.default_apps;
+
+  const defaultAppsLabelText = useMemo(
+    () =>
+      effectiveDefaultApps
+        .map((id) => options.app_labels?.[id] || id)
+        .join(", "),
+    [effectiveDefaultApps, options.app_labels]
+  );
+
+  // Lazy serial-friendly git status queue: only visible cards, max 2 in flight, cancelled on unmount
+  const generationRef = useRef(0);
+  const inFlightRef = useRef(0);
+  const queueRef = useRef<string[]>([]);
+  const queuedOrLoadedRef = useRef<Set<string>>(new Set());
+  const cardNodesRef = useRef<Map<string, HTMLElement>>(new Map());
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const onFetchStatusRef = useRef(onFetchStatus);
+  onFetchStatusRef.current = onFetchStatus;
+
+  const pumpQueue = useCallback(() => {
+    const myGen = generationRef.current;
+    while (
+      inFlightRef.current < MAX_CONCURRENT_STATUS &&
+      queueRef.current.length > 0
+    ) {
+      const nextPath = queueRef.current.shift()!;
+      inFlightRef.current += 1;
+      setStatusMap((prev) => ({ ...prev, [nextPath]: "loading" }));
+      void onFetchStatusRef
+        .current(nextPath)
+        .then((git) => {
+          if (generationRef.current !== myGen) return;
+          if (git) {
+            setStatusMap((prev) => ({ ...prev, [nextPath]: git }));
+          } else {
+            setStatusMap((prev) => ({ ...prev, [nextPath]: "error" }));
+          }
+        })
+        .catch(() => {
+          if (generationRef.current !== myGen) return;
+          setStatusMap((prev) => ({ ...prev, [nextPath]: "error" }));
+        })
+        .finally(() => {
+          if (generationRef.current !== myGen) return;
+          inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+          pumpQueue();
+        });
+    }
+  }, []);
+
+  const enqueuePath = useCallback(
+    (path: string) => {
+      if (queuedOrLoadedRef.current.has(path)) return;
+      queuedOrLoadedRef.current.add(path);
+      queueRef.current.push(path);
+      pumpQueue();
+    },
+    [pumpQueue]
+  );
+
+  const handleRetryStatus = useCallback(
+    (path: string) => {
+      queuedOrLoadedRef.current.delete(path);
+      enqueuePath(path);
+    },
+    [enqueuePath]
+  );
+
+  useEffect(() => {
+    const currentGen = ++generationRef.current;
+    inFlightRef.current = 0;
+    queueRef.current = [];
+    queuedOrLoadedRef.current = new Set();
+    setStatusMap({});
+
+    if (typeof IntersectionObserver === "undefined") {
+      return () => {
+        if (generationRef.current === currentGen) {
+          generationRef.current += 1;
+        }
+      };
+    }
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const p = (entry.target as HTMLElement).dataset.projectPath;
+            if (p) {
+              enqueuePath(p);
+              obs.unobserve(entry.target);
+            }
+          }
+        }
+      },
+      { rootMargin: "80px" }
+    );
+    observerRef.current = obs;
+
+    for (const [, el] of cardNodesRef.current) {
+      obs.observe(el);
+    }
+
+    return () => {
+      obs.disconnect();
+      observerRef.current = null;
+      if (generationRef.current === currentGen) {
+        generationRef.current += 1;
+      }
+      queueRef.current = [];
+      inFlightRef.current = 0;
+    };
+  }, [refreshNonce, enqueuePath]);
+
+  const registerCardRef = useCallback(
+    (path: string) => (el: HTMLElement | null) => {
+      const prev = cardNodesRef.current.get(path);
+      if (prev && observerRef.current) {
+        observerRef.current.unobserve(prev);
+      }
+      if (el) {
+        cardNodesRef.current.set(path, el);
+        if (observerRef.current) {
+          observerRef.current.observe(el);
+        } else {
+          enqueuePath(path);
+        }
+      } else {
+        cardNodesRef.current.delete(path);
+      }
+    },
+    [enqueuePath]
+  );
+
+  function buildChips(project: ProjectEntry): string[] {
+    if (project.manifest_state !== "ok") return [];
+    const chips: string[] = [];
+    if (project.ecosystems.includes("python")) {
+      chips.push(getUiText("sec1.partPython", lang));
+    }
+    if (project.ecosystems.includes("frontend")) {
+      const fw = options.frontend_frameworks?.find(
+        (f) => f.id === project.frontend_framework
+      );
+      chips.push(
+        fw ? resolveLocalized(fw.label, lang) : getUiText("sec1.partFrontend", lang)
+      );
+    }
+    for (const id of project.addons) {
+      const found = options.addons?.find((a) => a.id === id);
+      chips.push(found ? resolveLocalized(found.label, lang) : id);
+    }
+    for (const id of project.frontend_addons) {
+      const found = options.frontend_addons?.find((a) => a.id === id);
+      chips.push(found ? resolveLocalized(found.label, lang) : id);
+    }
+    return chips;
+  }
+
+  async function handleStartClick(path: string) {
+    if (busyPath || effectiveDefaultApps.length === 0) return;
+    setBusyPath(path);
+    try {
+      const failures = await onOpenProject(path);
+      setOpenFailuresByPath((prev) => ({ ...prev, [path]: failures }));
+    } finally {
+      setBusyPath(null);
+    }
+  }
+
+  async function handleRestartClick(project: ProjectEntry) {
+    if (busyPath || project.manifest_state !== "ok") return;
+    setBusyPath(project.path);
+    try {
+      await onRestartLikeProject(project);
+    } finally {
+      setBusyPath(null);
+    }
+  }
+
+  async function handleHideClick(path: string, nextHidden: boolean) {
+    if (busyPath) return;
+    setBusyPath(path);
+    try {
+      await onToggleHidden(path, nextHidden);
+    } finally {
+      setBusyPath(null);
+    }
+  }
+
+  async function handleAddClick() {
+    if (adding) return;
+    setAdding(true);
+    try {
+      await onAddProject();
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  function renderCard(project: ProjectEntry) {
+    const chips = buildChips(project);
+    const gitState = statusMap[project.path];
+    const failures = openFailuresByPath[project.path] ?? [];
+    const isBusy = busyPath === project.path;
+    const canRestart = project.manifest_state === "ok" && !isBusy;
+    const canStart = effectiveDefaultApps.length > 0 && !isBusy;
+    const ribVersionTooltip = project.rib_version
+      ? getUiText("projects.ribVersionTooltip", lang, {
+          version: project.rib_version,
+        })
+      : undefined;
+
+    return (
+      <article
+        key={project.path}
+        ref={registerCardRef(project.path)}
+        data-project-path={project.path}
+        className={`project-card ${project.hidden ? "is-hidden-card" : ""}`}
+      >
+        <div className="project-card-head">
+          <div className="project-card-title-col">
+            <div className="project-card-title-row">
+              <h3 className="project-card-name" title={ribVersionTooltip}>
+                {project.name}
+              </h3>
+              {project.manifest_state === "unreadable" && (
+                <span className="warning-tag">
+                  {getUiText("projects.manifestUnreadable", lang)}
+                </span>
+              )}
+              {project.manifest_state === "newer_schema" && (
+                <span className="warning-tag">
+                  {getUiText("projects.manifestNewerSchema", lang)}
+                </span>
+              )}
+            </div>
+            <div className="project-card-path mono-inline">
+              {project.display_path}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            disabled={isBusy}
+            onClick={() => void handleHideClick(project.path, !project.hidden)}
+          >
+            {getUiText(
+              project.hidden ? "projects.btnShowAgain" : "projects.btnHide",
+              lang
+            )}
+          </button>
+        </div>
+
+        {chips.length > 0 && (
+          <div className="project-chip-row" title={ribVersionTooltip}>
+            {chips.map((label) => (
+              <span key={label} className="project-tech-chip">
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="project-git-row">
+          {!gitState || gitState === "loading" ? (
+            <span className="project-git-placeholder">
+              {getUiText("projects.gitLoading", lang)}
+            </span>
+          ) : gitState === "error" ? (
+            <>
+              <span className="project-git-placeholder">
+                {getUiText("projects.gitPending", lang)}
+              </span>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => handleRetryStatus(project.path)}
+              >
+                {getUiText("projects.gitRetry", lang)}
+              </button>
+            </>
+          ) : !gitState.is_repo ? null : (
+            <>
+              <span className="project-git-branch mono-inline">
+                {gitState.detached === true
+                  ? getUiText("projects.gitDetached", lang)
+                  : gitState.branch ?? getUiText("projects.gitPending", lang)}
+              </span>
+              {gitState.dirty === true ? (
+                <span className="project-git-badge is-dirty">
+                  {getUiText("projects.gitDirty", lang)}
+                </span>
+              ) : gitState.dirty === false ? (
+                <span className="project-git-badge is-clean">
+                  {getUiText("projects.gitClean", lang)}
+                </span>
+              ) : (
+                <span className="project-git-placeholder">
+                  {getUiText("projects.gitPending", lang)}
+                </span>
+              )}
+              {isSafeGithubUrl(gitState.github_url) && (
+                <a
+                  href={gitState.github_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="result-link project-github-link"
+                >
+                  {getUiText("projects.githubLink", lang)}
+                </a>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="project-card-actions">
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            disabled={!canStart}
+            title={
+              effectiveDefaultApps.length > 0
+                ? getUiText("projects.btnStartTooltip", lang, {
+                    apps: defaultAppsLabelText,
+                  })
+                : getUiText("projects.noDefaultAppsHint", lang)
+            }
+            onClick={() => void handleStartClick(project.path)}
+          >
+            {getUiText("projects.btnStart", lang)}
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            disabled={!canRestart}
+            onClick={() => void handleRestartClick(project)}
+          >
+            {getUiText("projects.btnRestart", lang)}
+          </button>
+
+          {effectiveDefaultApps.length === 0 && (
+            <span className="project-no-apps-hint">
+              {getUiText("projects.noDefaultAppsHint", lang)}
+            </span>
+          )}
+        </div>
+
+        {failures.length > 0 && (
+          <div className="project-open-failures" role="status">
+            {failures.map((f) => {
+              const appName = options.app_labels?.[f.id] || f.id;
+              const reasonText = getUiText(
+                `projects.openFailed.${f.reason}` as UiKey,
+                lang
+              );
+              return (
+                <div key={`${f.id}-${f.reason}`}>
+                  {appName}: {reasonText}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  return (
+    <main className="projects-main">
+      <section className="panel projects-panel">
+        <div className="projects-panel-head">
+          <div>
+            <h2 className="panel-title">{getUiText("projects.title", lang)}</h2>
+            <p className="panel-subtitle">
+              {getUiText("projects.subtitle", lang, {
+                root: settings.project_root,
+              })}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            disabled={loading}
+            onClick={onRefresh}
+          >
+            {getUiText("projects.refresh", lang)}
+          </button>
+        </div>
+
+        {errorMessage && (
+          <div className="blocking-banner" role="alert">
+            {errorMessage}
+          </div>
+        )}
+
+        <div className="projects-scroll-body">
+          {loading && projects.length === 0 ? (
+            <div className="projects-empty-state">
+              {getUiText("projects.loading", lang)}
+            </div>
+          ) : visible.length === 0 && hidden.length === 0 ? (
+            <div className="projects-empty-state">
+              <p>
+                {getUiText("projects.empty", lang, {
+                  root: settings.project_root,
+                })}
+              </p>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={adding || (!canPickFolder && !isMockMode)}
+                title={
+                  !canPickFolder && !isMockMode
+                    ? getUiText("projects.addAppOnly", lang)
+                    : undefined
+                }
+                onClick={() => void handleAddClick()}
+              >
+                {getUiText("projects.addBtn", lang)}
+              </button>
+            </div>
+          ) : (
+            <>
+              {visible.length > 0 && (
+                <div className="projects-grid">
+                  {visible.map((p) => renderCard(p))}
+                </div>
+              )}
+
+              <div className="projects-footer-bar">
+                {hidden.length > 0 && (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setShowHidden((v) => !v)}
+                  >
+                    {showHidden
+                      ? getUiText("projects.hiddenHide", lang)
+                      : getUiText("projects.hiddenToggle", lang, {
+                          count: hidden.length,
+                        })}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={adding || (!canPickFolder && !isMockMode)}
+                  title={
+                    !canPickFolder && !isMockMode
+                      ? getUiText("projects.addAppOnly", lang)
+                      : undefined
+                  }
+                  onClick={() => void handleAddClick()}
+                >
+                  {getUiText("projects.addBtn", lang)}
+                </button>
+              </div>
+
+              {showHidden && hidden.length > 0 && (
+                <div className="projects-grid projects-hidden-grid">
+                  {hidden.map((p) => renderCard(p))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

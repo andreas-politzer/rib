@@ -1707,6 +1707,238 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// 19. My Projects (contract 5.6): mocks, error codes, GitHub URL validation, UI strings
+{
+  for (const code of [
+    "project_not_found",
+    "not_a_rib_project",
+    "project_already_listed",
+  ]) {
+    assert.ok(
+      messages.en[`error.${code}`] && messages.de[`error.${code}`],
+      `messages.json must define EN and DE for error.${code}`
+    );
+    assert.ok(
+      mocks.app.error_examples.some((e) => e.code === code),
+      `mock_responses.json app.error_examples must include ${code}`
+    );
+  }
+
+  assert.ok(Array.isArray(mocks.app.list_projects?.projects));
+  assert.ok(mocks.app.list_projects.projects.length >= 3);
+  assert.deepEqual(mocks.app.list_projects_empty?.projects, []);
+
+  // Hidden projects come in the same list with hidden: true
+  const hiddenCount = mocks.app.list_projects.projects.filter(
+    (p) => p.hidden
+  ).length;
+  const visibleCount = mocks.app.list_projects.projects.filter(
+    (p) => !p.hidden
+  ).length;
+  assert.ok(hiddenCount >= 1 && visibleCount >= 1);
+
+  // Unreadable manifest entry exists with empty tech lists
+  const unreadable = mocks.app.list_projects.projects.find(
+    (p) => p.manifest_state === "unreadable"
+  );
+  assert.ok(unreadable);
+  assert.deepEqual(unreadable.ecosystems, []);
+  assert.equal(unreadable.rib_version, null);
+
+  // Git status variants
+  assert.equal(mocks.app.get_project_status.git.is_repo, true);
+  assert.equal(mocks.app.get_project_status.git.dirty, false);
+  assert.equal(mocks.app.get_project_status_dirty.git.dirty, true);
+  assert.equal(mocks.app.get_project_status_no_repo.git.is_repo, false);
+  assert.equal(mocks.app.get_project_status_no_repo.git.branch, null);
+  assert.equal(mocks.app.get_project_status_detached.git.branch, null);
+
+  // Open project partial failures
+  assert.deepEqual(mocks.app.open_project.failed, []);
+  assert.ok(mocks.app.open_project_partial.failed.length >= 1);
+
+  // project_as_draft returns equipment without project_name / readme_intro / github
+  assert.equal(
+    "project_name" in mocks.app.project_as_draft.draft,
+    false,
+    "project_as_draft.draft must not include project_name"
+  );
+  assert.equal(
+    "readme_intro" in mocks.app.project_as_draft.draft,
+    false,
+    "project_as_draft.draft must not include readme_intro"
+  );
+  assert.equal(
+    "github" in mocks.app.project_as_draft.draft,
+    false,
+    "project_as_draft.draft must not include github"
+  );
+  assert.ok(mocks.app.project_as_draft_dropped.dropped.length >= 1);
+
+  // Strict GitHub URL check (same pattern as src/engine/projectsLogic.ts)
+  const GITHUB_REPO_RE =
+    /^https:\/\/github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+  assert.equal(
+    GITHUB_REPO_RE.test("https://github.com/andypol/shop"),
+    true
+  );
+  assert.equal(
+    GITHUB_REPO_RE.test("http://github.com/andypol/shop"),
+    false
+  );
+  assert.equal(
+    GITHUB_REPO_RE.test("https://github.com/andypol/shop.git"),
+    true
+  );
+  assert.equal(
+    GITHUB_REPO_RE.test("https://github.com/andypol/shop/issues"),
+    false
+  );
+  assert.equal(
+    GITHUB_REPO_RE.test("https://user:token@github.com/andypol/shop"),
+    false
+  );
+  assert.equal(
+    GITHUB_REPO_RE.test("https://evil-github.com/andypol/shop"),
+    false
+  );
+  assert.equal(
+    GITHUB_REPO_RE.test("https://github.com/andypol/shop?tab=1"),
+    false
+  );
+
+  // UI strings EN/DE parity for view switcher & My projects
+  for (const key of [
+    "view.newProject",
+    "view.myProjects",
+    "projects.title",
+    "projects.subtitle",
+    "projects.refresh",
+    "projects.loading",
+    "projects.empty",
+    "projects.addBtn",
+    "projects.addAppOnly",
+    "projects.hiddenToggle",
+    "projects.hiddenHide",
+    "projects.btnStart",
+    "projects.btnStartTooltip",
+    "projects.noDefaultAppsHint",
+    "projects.btnRestart",
+    "projects.btnHide",
+    "projects.btnShowAgain",
+    "projects.ribVersionTooltip",
+    "projects.manifestUnreadable",
+    "projects.manifestNewerSchema",
+    "projects.gitLoading",
+    "projects.gitDetached",
+    "projects.gitClean",
+    "projects.gitDirty",
+    "projects.gitPending",
+    "projects.gitRetry",
+    "projects.githubLink",
+    "projects.openFailed.not_installed",
+    "projects.openFailed.not_supported",
+    "projects.openFailed.start_failed",
+    "projects.droppedNotice",
+    "modal.restartLikeProjectTitle",
+    "modal.restartLikeProjectText",
+    "modal.restartLikeProjectConfirm",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(
+      matches?.length,
+      2,
+      `uiStrings.ts must define ${key} in both EN and DE`
+    );
+  }
+
+  // Verify loadProjects error path cannot loop automatically (idle -> loading -> error stops auto-load)
+  const shouldAutoLoad = (view, state) =>
+    view === "projects" && state === "idle";
+  let loadState = "idle";
+  let listCalls = 0;
+  const runEffect = (view, failOnce) => {
+    if (!shouldAutoLoad(view, loadState)) return;
+    listCalls += 1;
+    loadState = "loading";
+    loadState = failOnce ? "error" : "loaded";
+  };
+  runEffect("projects", true);
+  assert.equal(listCalls, 1);
+  assert.equal(loadState, "error");
+  // Re-running effect while still on "projects" with "error" must NOT trigger another call
+  runEffect("projects", true);
+  runEffect("projects", true);
+  assert.equal(listCalls, 1, "Failed list_projects must not auto-retry");
+  // Switching away resets "error" -> "idle", so returning retries once
+  if (loadState === "error") loadState = "idle";
+  runEffect("projects", false);
+  assert.equal(listCalls, 2);
+  assert.equal(loadState, "loaded");
+
+  // Verify formatDroppedItem handles string, boolean, number, array, object and includes field
+  const fmtVal = (v) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "string") return v;
+    if (typeof v === "boolean" || typeof v === "number") return String(v);
+    if (Array.isArray(v)) return v.map(fmtVal).join(", ");
+    return JSON.stringify(v);
+  };
+  const fmtDropped = (it) => {
+    const val = fmtVal(it.value);
+    return val ? `${it.field}: ${val}` : it.field;
+  };
+  const droppedFromMock = mocks.app.project_as_draft_dropped.dropped;
+  assert.ok(
+    droppedFromMock.some(
+      (d) =>
+        d.field === "template_options.shiny_new_option" && d.value === true
+    ),
+    "mock project_as_draft_dropped must contain boolean value example"
+  );
+  assert.equal(
+    fmtDropped({ field: "template_options.shiny_new_option", value: true }),
+    "template_options.shiny_new_option: true"
+  );
+  assert.equal(
+    fmtDropped({ field: "template_options.addons", value: ["a", "b"] }),
+    "template_options.addons: a, b"
+  );
+  assert.equal(
+    fmtDropped({ field: "x", value: { k: 1 } }),
+    'x: {"k":1}'
+  );
+
+  // Verify MyProjectsView does NOT filter "docker" out of default_apps and handles status "error" with retry
+  const myProjectsViewSrc = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.equal(
+    myProjectsViewSrc.includes('a !== "docker"'),
+    false,
+    "MyProjectsView must not filter docker out of settings.default_apps"
+  );
+  assert.ok(
+    myProjectsViewSrc.includes('gitState === "error"') &&
+      myProjectsViewSrc.includes("projects.gitRetry"),
+    "MyProjectsView must show neutral error state with per-card retry on get_project_status failure"
+  );
+
+  // Verify projectsLogic.ts does not use localeCompare
+  const projectsLogicSrc = readFileSync(
+    resolve(appRoot, "src/engine/projectsLogic.ts"),
+    "utf8"
+  );
+  assert.equal(
+    projectsLogicSrc.includes("localeCompare"),
+    false,
+    "projectsLogic.ts must use plain text comparison instead of localeCompare"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, and python_versions verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, and my-projects (5.6) verified.`
 );

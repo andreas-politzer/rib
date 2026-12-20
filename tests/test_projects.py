@@ -743,6 +743,14 @@ def test_a_generated_project_comes_back_as_its_equipment(engine, root):
     assert str(root) not in text
 
 
+def test_a_real_project_always_brings_every_template_option(engine, root):
+    from rib.draft import TEMPLATE_FIELDS
+
+    run(engine, "generate", open_draft(engine), root)
+    draft = restart_draft(engine, root / "mein-tool")["draft"]
+    assert set(draft["template_options"]) == TEMPLATE_FIELDS
+
+
 def test_the_equipment_fits_a_new_draft_with_a_new_name(engine, root):
     draft_id = open_draft(engine, template_options={"ci": True})
     run(engine, "generate", draft_id, root)

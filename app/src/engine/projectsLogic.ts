@@ -1,0 +1,192 @@
+import type {
+  Draft,
+  OptionsResponse,
+  ProjectAsDraftDroppedItem,
+  ProjectAsDraftEquipment,
+  ProjectEntry,
+} from "../types/contract";
+import {
+  filterValidFrontendAddonIds,
+  getDefaultFrontendFramework,
+  normalizeEcosystems,
+  sanitizeDraftForEngine,
+} from "./ecosystems";
+
+export function partitionProjects(projects: ProjectEntry[]): {
+  visible: ProjectEntry[];
+  hidden: ProjectEntry[];
+} {
+  const visible: ProjectEntry[] = [];
+  const hidden: ProjectEntry[] = [];
+  for (const p of projects) {
+    if (p.hidden) {
+      hidden.push(p);
+    } else {
+      visible.push(p);
+    }
+  }
+  return { visible, hidden };
+}
+
+export function isSafeGithubUrl(url: string | null | undefined): url is string {
+  if (typeof url !== "string") return false;
+  return /^https:\/\/github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(url);
+}
+
+export function applyProjectEquipmentToDraft(
+  equipment: ProjectAsDraftEquipment,
+  emptyDefaults: Draft,
+  options: OptionsResponse
+): Draft {
+  const ecosystems = normalizeEcosystems(equipment.ecosystems);
+  const pyOn = ecosystems.includes("python");
+  const feOn = ecosystems.includes("frontend");
+  const defaultFw = getDefaultFrontendFramework(options);
+  const eqTpl = equipment.template_options;
+  const resolvedFw = feOn
+    ? typeof eqTpl?.frontend_framework === "string" &&
+      eqTpl.frontend_framework.trim().length > 0
+      ? eqTpl.frontend_framework
+      : defaultFw
+    : null;
+  const validFeAddons = feOn
+    ? filterValidFrontendAddonIds(
+        eqTpl?.frontend_addons,
+        resolvedFw,
+        options.frontend_addons ?? []
+      )
+    : [];
+
+  const merged: Draft = {
+    ...structuredClone(emptyDefaults),
+    ecosystems,
+    based_on_preset: null,
+    project_name: "",
+    readme_intro: "",
+    template_options: {
+      python_version: pyOn
+        ? typeof eqTpl?.python_version === "string" &&
+          eqTpl.python_version.trim().length > 0
+          ? eqTpl.python_version
+          : options.defaults.python_version
+        : null,
+      addons: pyOn && Array.isArray(eqTpl?.addons) ? [...eqTpl.addons] : [],
+      ci: Boolean(eqTpl?.ci),
+      dockerfile: Boolean(eqTpl?.dockerfile),
+      agents_md: Boolean(eqTpl?.agents_md),
+      precommit: pyOn ? Boolean(eqTpl?.precommit) : false,
+      frontend_framework: resolvedFw,
+      frontend_addons: validFeAddons,
+    },
+    catalog_packages:
+      pyOn && Array.isArray(equipment.catalog_packages)
+        ? [...equipment.catalog_packages]
+        : [],
+    extra_packages:
+      pyOn && Array.isArray(equipment.extra_packages)
+        ? [...equipment.extra_packages]
+        : [],
+    suggested_extra_packages: [],
+    folders: Array.isArray(equipment.folders) ? [...equipment.folders] : [],
+  };
+
+  return sanitizeDraftForEngine(merged);
+}
+
+export type ProjectsLoadState = "idle" | "loading" | "loaded" | "error";
+
+export function shouldAutoLoadProjects(
+  activeView: "new" | "projects",
+  loadState: ProjectsLoadState
+): boolean {
+  return activeView === "projects" && loadState === "idle";
+}
+
+export function formatDroppedValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean" || typeof value === "number") {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => formatDroppedValue(item)).join(", ");
+  }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function formatDroppedItem(item: ProjectAsDraftDroppedItem): string {
+  const val = formatDroppedValue(item.value);
+  return val ? `${item.field}: ${val}` : item.field;
+}
+
+export function hasUnsavedFormChanges(
+  draft: Draft,
+  emptyDefaults: Draft,
+  activeDraftId: string | null,
+  parentDirEdited: boolean
+): boolean {
+  if (activeDraftId !== null) return true;
+  if (parentDirEdited) return true;
+  if (draft.project_name.trim().length > 0) return true;
+  if (draft.readme_intro.trim().length > 0) return true;
+  if (draft.based_on_preset !== null) return true;
+  if (draft.ecosystems.length > 0) return true;
+  if (draft.catalog_packages.length > 0) return true;
+  if (draft.extra_packages.length > 0) return true;
+  if (draft.suggested_extra_packages.length > 0) return true;
+  if (draft.folders.length > 0) return true;
+  if (draft.template_options.addons.length > 0) return true;
+  if ((draft.template_options.frontend_addons?.length ?? 0) > 0) return true;
+  if (
+    draft.template_options.ci !== emptyDefaults.template_options.ci ||
+    draft.template_options.dockerfile !==
+      emptyDefaults.template_options.dockerfile ||
+    draft.template_options.agents_md !==
+      emptyDefaults.template_options.agents_md ||
+    draft.template_options.precommit !==
+      emptyDefaults.template_options.precommit
+  ) {
+    return true;
+  }
+  if (
+    draft.github.create !== emptyDefaults.github.create ||
+    draft.github.visibility !== emptyDefaults.github.visibility ||
+    draft.github.push !== emptyDefaults.github.push
+  ) {
+    return true;
+  }
+  if (
+    draft.docker_build !== emptyDefaults.docker_build ||
+    draft.docker_push.length > 0 ||
+    draft.docker_hub_user !== emptyDefaults.docker_hub_user
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function comparePlainText(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+export function upsertProjectInList(
+  projects: ProjectEntry[],
+  entry: ProjectEntry
+): ProjectEntry[] {
+  const idx = projects.findIndex((p) => p.path === entry.path);
+  const next =
+    idx >= 0
+      ? projects.map((p, i) => (i === idx ? entry : p))
+      : [...projects, entry];
+  return next.sort((a, b) => {
+    const byName = comparePlainText(a.name.toLowerCase(), b.name.toLowerCase());
+    if (byName !== 0) return byName;
+    return comparePlainText(a.path, b.path);
+  });
+}

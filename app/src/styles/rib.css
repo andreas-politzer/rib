@@ -54,7 +54,7 @@ body,
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   width: 100%;
   max-width: 100vw;
   height: 100vh;
@@ -76,7 +76,9 @@ body,
 }
 
 .top-bar,
+.view-switch-bar,
 .workspace-main,
+.projects-main,
 .console-drawer,
 .toast-banner {
   position: relative;
@@ -2422,6 +2424,324 @@ body,
   padding-left: 8px;
 }
 
+/* View switch bar above the workspace (New project | My projects) */
+.view-switch-bar {
+  display: flex;
+  align-items: center;
+  padding: 6px 20px 2px;
+}
+
+.view-switch-group {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: rgba(4, 14, 38, 0.72);
+  border: 1px solid var(--panel-border);
+}
+
+.view-switch-btn {
+  padding: 5px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-switch-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: rgba(130, 200, 255, 0.12);
+}
+
+.view-switch-btn.is-active {
+  background: rgba(59, 158, 255, 0.28);
+  border-color: rgba(130, 200, 255, 0.65);
+  color: #ffffff;
+}
+
+.view-switch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Dismissible dropped-equipment notice in the New project form */
+.dropped-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+  font-size: 12px;
+}
+
+/* My Projects view */
+.projects-main {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px 14px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.projects-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.projects-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(190, 222, 255, 0.2);
+}
+
+.projects-panel-head .panel-subtitle {
+  margin-bottom: 0;
+}
+
+.projects-panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.projects-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.projects-loading-state,
+.projects-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 18px;
+  border-radius: var(--radius-md);
+  background: var(--row-bg);
+  border: 1px solid var(--panel-border);
+  color: var(--text-secondary);
+}
+
+.projects-empty-text {
+  margin: 0;
+  max-width: 68ch;
+  line-height: 1.5;
+}
+
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--row-bg);
+  border: 1px solid var(--panel-border);
+  min-width: 0;
+}
+
+.project-card.is-hidden-card {
+  opacity: 0.78;
+  border-style: dashed;
+}
+
+.project-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.project-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.project-card-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-path {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-github-link {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(130, 200, 255, 0.35);
+  background: rgba(130, 200, 255, 0.1);
+}
+
+.project-github-link:hover {
+  border-color: var(--accent);
+  color: #ffffff;
+  background: rgba(130, 200, 255, 0.2);
+}
+
+.project-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.project-tech-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(130, 200, 255, 0.14);
+  border: 1px solid rgba(130, 200, 255, 0.4);
+  color: #dbeafe;
+}
+
+.project-manifest-note {
+  font-size: 11.5px;
+  color: #fde68a;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.project-git-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 11.5px;
+}
+
+.project-git-branch {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.project-git-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.project-git-badge.is-clean {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.project-git-badge.is-dirty {
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+}
+
+.project-git-placeholder {
+  color: var(--text-muted);
+}
+
+.project-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(190, 222, 255, 0.14);
+}
+
+.project-hide-btn {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.project-hide-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.project-no-apps-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.project-open-failures {
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+  border-radius: var(--radius-sm);
+  background: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.projects-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(190, 222, 255, 0.2);
+}
+
+.projects-hidden-toggle {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.projects-hidden-section {
+  margin-top: 12px;
+}
+
 /* Below 1280px (tablet / mobile): single column and scrollable */
 @media (max-width: 1279px) {
   .app-frame {
@@ -2439,6 +2759,9 @@ body,
   .workspace-main {
     grid-template-columns: 1fr;
     overflow: visible;
+  }
+  .projects-grid {
+    grid-template-columns: 1fr;
   }
   .option-cards-row,
   .option-cards-2,
