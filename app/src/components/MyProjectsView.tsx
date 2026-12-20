@@ -33,6 +33,7 @@ interface MyProjectsViewProps {
   refreshNonce: number;
   onRefresh: () => void;
   onDismissError: () => void;
+  onOpenLinkError: (message: string) => void;
   onFetchStatus: (path: string) => Promise<ProjectGitStatus | null>;
   onOpenProject: (path: string) => Promise<OpenProjectResponse>;
   onRestartLikeProject: (project: ProjectEntry) => Promise<void>;
@@ -52,6 +53,7 @@ export function MyProjectsView({
   refreshNonce,
   onRefresh,
   onDismissError,
+  onOpenLinkError,
   onFetchStatus,
   onOpenProject,
   onRestartLikeProject,
@@ -327,8 +329,16 @@ export function MyProjectsView({
     const failures = openFailuresByPath[project.path] ?? [];
     const openedApps = openedAppsByPath[project.path] ?? [];
     const isBusy = busyPath === project.path;
-    const canRestart = project.manifest_state === "ok" && !isBusy;
-    const canStart = effectiveDefaultApps.length > 0 && !isBusy;
+    const anyBusy = busyPath !== null;
+    const canRestart = project.manifest_state === "ok" && !anyBusy;
+    const canStart = effectiveDefaultApps.length > 0 && !anyBusy;
+    const gitBothUnknown =
+      gitState &&
+      typeof gitState === "object" &&
+      gitState.is_repo &&
+      gitState.detached !== true &&
+      gitState.branch === null &&
+      gitState.dirty === null;
     const ribVersionTooltip = project.rib_version
       ? getUiText("projects.ribVersionTooltip", lang, {
           version: project.rib_version,
@@ -342,7 +352,8 @@ export function MyProjectsView({
         key={project.path}
         ref={registerCardRef(project.path)}
         data-project-path={project.path}
-        className={`project-card ${project.hidden ? "is-hidden-card" : ""}`}
+        aria-busy={isBusy || undefined}
+        className={`project-card ${project.hidden ? "is-hidden-card" : ""} ${isBusy ? "is-busy" : ""}`}
       >
         <div className="project-card-head">
           <div className="project-card-title-col">
@@ -375,7 +386,7 @@ export function MyProjectsView({
           <button
             type="button"
             className="btn-ghost btn-sm"
-            disabled={isBusy}
+            disabled={anyBusy}
             onClick={() => void handleHideClick(project.path, !project.hidden)}
           >
             {getUiText(
@@ -400,7 +411,7 @@ export function MyProjectsView({
             <span className="project-git-placeholder">
               {getUiText("projects.gitLoading", lang)}
             </span>
-          ) : gitState === "error" ? (
+          ) : gitState === "error" || gitBothUnknown ? (
             <>
               <span className="project-git-placeholder">
                 {getUiText("projects.gitPending", lang)}
@@ -442,7 +453,9 @@ export function MyProjectsView({
                     if (isTauriRuntime()) {
                       event.preventDefault();
                       void openExternalLink(gitState.github_url as string).catch(
-                        () => undefined
+                        () => {
+                          onOpenLinkError(getUiText("link.openFailed", lang));
+                        }
                       );
                     }
                   }}
@@ -534,7 +547,7 @@ export function MyProjectsView({
             <button
               type="button"
               className="btn-secondary btn-sm"
-              disabled={adding || (!canPickFolder && !isMockMode)}
+              disabled={adding || loading || (!canPickFolder && !isMockMode)}
               title={
                 !canPickFolder && !isMockMode
                   ? getUiText("projects.addAppOnly", lang)
@@ -590,8 +603,16 @@ export function MyProjectsView({
                 </div>
               )}
 
+              {visible.length === 0 && hidden.length > 0 && (
+                <p className="projects-all-hidden-note">
+                  {getUiText("projects.allHidden", lang)}
+                </p>
+              )}
+
               {hidden.length > 0 && (
-                <div className="projects-footer-bar">
+                <div
+                  className={`projects-footer-bar ${visible.length === 0 ? "is-no-top-border" : ""}`}
+                >
                   <button
                     type="button"
                     className="link-btn projects-hidden-toggle"

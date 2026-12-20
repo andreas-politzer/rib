@@ -62,7 +62,21 @@ export function partitionProjects(projects: ProjectEntry[]): {
 
 export function isSafeGithubUrl(url: string | null | undefined): url is string {
   if (typeof url !== "string") return false;
-  return /^https:\/\/github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(url);
+  const match =
+    /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/.exec(url);
+  if (!match) return false;
+  const [, owner, repo] = match;
+  if (owner === "." || owner === ".." || repo === "." || repo === "..") {
+    return false;
+  }
+  return true;
+}
+
+export function isLatestRequest(
+  requestId: number,
+  latestRequestId: number
+): boolean {
+  return requestId === latestRequestId;
 }
 
 export function applyProjectEquipmentToDraft(

@@ -11,6 +11,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -67,9 +68,21 @@ def _key(path: Path) -> str:
     return os.path.normcase(str(path))
 
 
+def _is_plain_manifest(folder: Path) -> bool:
+    """The manifest is a regular file and neither it nor `.rib` is a link: a cloned
+    repository could point a link at a file outside the project."""
+    try:
+        return not (
+            (folder / MANIFEST_PATH.parent).is_symlink()
+            or (folder / MANIFEST_PATH).is_symlink()
+        )
+    except OSError:
+        return False
+
+
 def _has_manifest(folder: Path) -> bool:
     try:
-        return (folder / MANIFEST_PATH).is_file()
+        return _is_plain_manifest(folder) and (folder / MANIFEST_PATH).is_file()
     except OSError:
         return False
 
@@ -105,6 +118,20 @@ def _string_list(value: Any) -> list[str] | None:
     return None
 
 
+MAX_NAME_CHARS = 100
+
+
+def _display_name(name: str) -> str:
+    """The project name as the list shows it: control, format and line-break characters
+    (for example right-to-left marks) are dropped, white space is trimmed."""
+    kept = "".join(
+        char
+        for char in name
+        if unicodedata.category(char) not in {"Cc", "Cf", "Zl", "Zp"}
+    )
+    return kept.strip()[:MAX_NAME_CHARS]
+
+
 def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
     """The fields of the list from a manifest, or None if one has the wrong type."""
     options = data.get("options")
@@ -129,6 +156,9 @@ def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if not (framework is None or isinstance(framework, str)):
         return None
+    name = _display_name(name)
+    if not name:
+        return None
     return {
         "name": name,
         "ecosystems": ecosystems,
@@ -144,6 +174,8 @@ def read_project_manifest(folder: Path) -> tuple[str, dict[str, Any] | None]:
     the manifest is only given with `ok`. The file is read, never run, and only up to
     1 MB."""
     path = folder / MANIFEST_PATH
+    if not _is_plain_manifest(folder):
+        return "unreadable", None
     try:
         if path.stat().st_size > MAX_MANIFEST_BYTES:
             return "unreadable", None

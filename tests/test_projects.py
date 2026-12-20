@@ -852,3 +852,42 @@ def test_the_requests_never_change_a_file_in_a_project(engine, root, tools):
 
 def test_the_stub_of_a_fake_tools_still_satisfies_the_tools_protocol():
     assert callable(FakeTools().capture) and callable(FakeTools().start)
+
+
+# --- a manifest that is a link, names that are not plain text -----------------------
+
+
+def test_a_manifest_that_is_a_link_is_not_read(engine, root, tmp_path):
+    outside = tmp_path / "elsewhere.json"
+    outside.write_text(
+        (
+            make_project(tmp_path / "donor", "Donor") / ".rib" / "manifest.json"
+        ).read_text("utf-8"),
+        "utf-8",
+    )
+    linked = root / "linked"
+    (linked / ".rib").mkdir(parents=True)
+    (linked / ".rib" / "manifest.json").symlink_to(outside)
+    linked_dir = root / "linked-dir"
+    linked_dir.mkdir()
+    (linked_dir / ".rib").symlink_to(tmp_path / "donor" / ".rib")
+    assert listed(engine) == []
+    for folder in (linked, linked_dir):
+        reply = call(engine, "add_project", path=str(folder))
+        assert reply["type"] == "error", folder
+        assert reply["code"] == "not_a_rib_project", folder
+        assert reply["details"]["reason"] == "no_manifest", folder
+
+
+def test_the_list_shows_a_name_without_control_characters(engine, root):
+    make_project(root / "alpha", "\u202eAl\u200bpha\n")
+    make_project(root / "long", "x" * 300)
+    names = sorted(project["name"] for project in listed(engine))
+    assert names == ["Alpha", "x" * 100]
+
+
+def test_a_name_of_only_control_characters_is_an_unreadable_manifest(engine, root):
+    make_project(root / "blank", "\u202e\u200b")
+    [entry] = listed(engine)
+    assert entry["manifest_state"] == "unreadable"
+    assert entry["name"] == "blank"

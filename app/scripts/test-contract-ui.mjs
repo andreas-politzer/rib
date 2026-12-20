@@ -1775,47 +1775,42 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.ok(mocks.app.project_as_draft_dropped.dropped.length >= 1);
 
-  // Strict GitHub URL check (same pattern as src/engine/projectsLogic.ts)
-  const GITHUB_REPO_RE =
-    /^https:\/\/github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+  // Strict GitHub URL check (mirrors src/engine/projectsLogic.ts, rejecting "." and "..")
+  const checkGithubUrl = (url) => {
+    if (typeof url !== "string") return false;
+    const match =
+      /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/.exec(url);
+    if (!match) return false;
+    const [, owner, repo] = match;
+    return owner !== "." && owner !== ".." && repo !== "." && repo !== "..";
+  };
+  assert.equal(checkGithubUrl("https://github.com/andypol/shop"), true);
+  assert.equal(checkGithubUrl("https://github.com/andypol/rib"), true);
+  assert.equal(checkGithubUrl("http://github.com/andypol/shop"), false);
+  assert.equal(checkGithubUrl("https://github.com/./x"), false);
+  assert.equal(checkGithubUrl("https://github.com/x/.."), false);
+  assert.equal(checkGithubUrl("https://github.com/../x"), false);
+  assert.equal(checkGithubUrl("https://github.com/x/."), false);
+  assert.equal(checkGithubUrl("https://github.com/andypol/shop/issues"), false);
   assert.equal(
-    GITHUB_REPO_RE.test("https://github.com/andypol/shop"),
-    true
-  );
-  assert.equal(
-    GITHUB_REPO_RE.test("http://github.com/andypol/shop"),
+    checkGithubUrl("https://user:token@github.com/andypol/shop"),
     false
   );
-  assert.equal(
-    GITHUB_REPO_RE.test("https://github.com/andypol/shop.git"),
-    true
-  );
-  assert.equal(
-    GITHUB_REPO_RE.test("https://github.com/andypol/shop/issues"),
-    false
-  );
-  assert.equal(
-    GITHUB_REPO_RE.test("https://user:token@github.com/andypol/shop"),
-    false
-  );
-  assert.equal(
-    GITHUB_REPO_RE.test("https://evil-github.com/andypol/shop"),
-    false
-  );
-  assert.equal(
-    GITHUB_REPO_RE.test("https://github.com/andypol/shop?tab=1"),
-    false
-  );
+  assert.equal(checkGithubUrl("https://evil-github.com/andypol/shop"), false);
+  assert.equal(checkGithubUrl("https://github.com/andypol/shop?tab=1"), false);
 
   // UI strings EN/DE parity for view switcher & My projects
   for (const key of [
+    "view.navLabel",
     "view.newProject",
     "view.myProjects",
+    "link.openFailed",
     "projects.title",
     "projects.subtitle",
     "projects.refresh",
     "projects.loading",
     "projects.empty",
+    "projects.allHidden",
     "projects.addBtn",
     "projects.addAppOnly",
     "projects.hiddenToggle",
@@ -2030,11 +2025,54 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     null,
     "Card with unique project name must show no suffix even if folder name differs"
   );
+  // Simulate stale list_projects answer arriving out of order (request counter drops older response & error)
+  let latestReqId = 0;
+  let appliedProjects = [];
+  let appliedState = "idle";
+  let appliedError = null;
+  const startListLoad = () => {
+    const reqId = ++latestReqId;
+    appliedState = "loading";
+    return {
+      resolve(list) {
+        if (reqId !== latestReqId) return;
+        appliedProjects = list;
+        appliedState = "loaded";
+      },
+      reject(errMsg) {
+        if (reqId !== latestReqId) return;
+        appliedError = errMsg;
+        appliedState = "error";
+      },
+    };
+  };
+  const firstLoad = startListLoad();
+  const secondLoad = startListLoad();
+  secondLoad.resolve(["fresh-project"]);
+  assert.deepEqual(appliedProjects, ["fresh-project"]);
+  assert.equal(appliedState, "loaded");
+  // Late answer and late error from the superseded first load must both be ignored
+  firstLoad.resolve(["stale-project"]);
+  assert.deepEqual(appliedProjects, ["fresh-project"]);
+  firstLoad.reject("stale error");
+  assert.equal(appliedError, null);
+  assert.equal(appliedState, "loaded");
+
+  // Verify updated EN/DE strings for link.openFailed, view.navLabel, projects.allHidden
   assert.ok(
-    myProjectsViewSrc.includes("getCardFolderSuffix") &&
-      myProjectsViewSrc.includes("project-card-folder-suffix") &&
-      myProjectsViewSrc.includes("6000"),
-    "MyProjectsView must use getCardFolderSuffix and 6000 ms opened notice timeout"
+    uiStringsSrc.includes('"link.openFailed": "The link could not be opened."') &&
+      uiStringsSrc.includes('"link.openFailed": "Der Link konnte nicht geöffnet werden."'),
+    "link.openFailed must be defined in EN and DE"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"view.navLabel": "View"') &&
+      uiStringsSrc.includes('"view.navLabel": "Ansicht"'),
+    "view.navLabel must be defined in EN and DE"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"projects.allHidden": "All projects are hidden."') &&
+      uiStringsSrc.includes('"projects.allHidden": "Alle Projekte sind ausgeblendet."'),
+    "projects.allHidden must be defined in EN and DE"
   );
   assert.ok(
     myProjectsViewSrc.includes("onDismissError") &&

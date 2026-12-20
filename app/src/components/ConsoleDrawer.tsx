@@ -90,6 +90,7 @@ export function ConsoleDrawer({
   const consoleEndRef = useRef<HTMLDivElement | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showQuietHint, setShowQuietHint] = useState(false);
+  const [repoLinkError, setRepoLinkError] = useState(false);
   const lastOutputAtRef = useRef<number>(Date.now());
   const prevLineCountRef = useRef<number>(consoleLines.length);
 
@@ -134,6 +135,10 @@ export function ConsoleDrawer({
       consoleEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [consoleLines, showQuietHint, expanded]);
+
+  useEffect(() => {
+    setRepoLinkError(false);
+  }, [result?.repo_url]);
 
   const errorText = result?.error
     ? tError(result.error.code, lang, result.error.message)
@@ -327,22 +332,33 @@ export function ConsoleDrawer({
                       {getUiText("run.repoUrl", lang)}:
                     </span>{" "}
                     {isSafeGithubUrl(result.repo_url) ? (
-                      <a
-                        href={result.repo_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(event) => {
-                          if (isTauriRuntime()) {
-                            event.preventDefault();
-                            void openExternalLink(result.repo_url as string).catch(
-                              () => undefined
-                            );
-                          }
-                        }}
-                        className="result-link"
-                      >
-                        {result.repo_url}
-                      </a>
+                      <>
+                        <a
+                          href={result.repo_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => {
+                            if (isTauriRuntime()) {
+                              event.preventDefault();
+                              setRepoLinkError(false);
+                              void openExternalLink(
+                                result.repo_url as string
+                              ).catch(() => {
+                                setRepoLinkError(true);
+                              });
+                            }
+                          }}
+                          className="result-link"
+                        >
+                          {result.repo_url}
+                        </a>
+                        {repoLinkError && (
+                          <span className="console-link-error" role="alert">
+                            {" "}
+                            {getUiText("link.openFailed", lang)}
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <span className="mono-inline">{result.repo_url}</span>
                     )}

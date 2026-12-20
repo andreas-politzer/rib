@@ -2603,6 +2603,10 @@ body,
   border-style: dashed;
 }
 
+.project-card.is-busy {
+  border-color: var(--accent);
+}
+
 .project-card-head {
   display: flex;
   align-items: flex-start;
@@ -2779,6 +2783,12 @@ body,
   gap: 2px;
 }
 
+.projects-all-hidden-note {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 .projects-footer-bar {
   display: flex;
   align-items: center;
@@ -2788,6 +2798,17 @@ body,
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid rgba(190, 222, 255, 0.2);
+}
+
+.projects-footer-bar.is-no-top-border {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.console-link-error {
+  color: #fecaca;
+  font-size: 11.5px;
 }
 
 .projects-hidden-toggle {

@@ -56,6 +56,7 @@ import {
   formatDroppedItem,
   getFolderNameFromPath,
   hasUnsavedFormChanges,
+  isLatestRequest,
   shouldAutoLoadProjects,
   upsertProjectInList,
   type ProjectsLoadState,
@@ -325,6 +326,7 @@ export function App() {
   >(null);
   const projectNameInputRef = useRef<HTMLInputElement | null>(null);
   const shouldFocusProjectNameRef = useRef(false);
+  const projectsListRequestIdRef = useRef(0);
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
@@ -1915,11 +1917,13 @@ export function App() {
       setParentDir(nextDefaultParent);
       setParentDirEdited(false);
     }
+    projectsListRequestIdRef.current += 1;
     setProjectsLoadState("idle");
   }
 
   const loadProjects = useCallback(
     async (bumpNonce = false) => {
+      const requestId = ++projectsListRequestIdRef.current;
       setProjectsLoadState("loading");
       setProjectsError(null);
       try {
@@ -1927,12 +1931,18 @@ export function App() {
           ? (await sendEngineRequest<ListProjectsResponse>("list_projects"))
               ?.projects ?? []
           : getMockProjects();
+        if (!isLatestRequest(requestId, projectsListRequestIdRef.current)) {
+          return;
+        }
         setProjects(Array.isArray(list) ? list : []);
         setProjectsLoadState("loaded");
         if (bumpNonce) {
           setProjectsRefreshNonce((n) => n + 1);
         }
       } catch (err) {
+        if (!isLatestRequest(requestId, projectsListRequestIdRef.current)) {
+          return;
+        }
         setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
         setProjectsLoadState("error");
       }
@@ -2735,13 +2745,12 @@ export function App() {
 
       <nav
         className="view-switch-bar"
-        aria-label={getUiText("view.myProjects", lang)}
+        aria-label={getUiText("view.navLabel", lang)}
       >
-        <div className="view-switch-group" role="tablist">
+        <div className="view-switch-group">
           <button
             type="button"
-            role="tab"
-            aria-selected={activeView === "new"}
+            aria-current={activeView === "new" ? "page" : undefined}
             className={`view-switch-btn ${activeView === "new" ? "is-active" : ""}`}
             onClick={() => handleSwitchView("new")}
           >
@@ -2749,8 +2758,7 @@ export function App() {
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={activeView === "projects"}
+            aria-current={activeView === "projects" ? "page" : undefined}
             className={`view-switch-btn ${activeView === "projects" ? "is-active" : ""}`}
             disabled={isRunning}
             onClick={() => handleSwitchView("projects")}
@@ -2775,6 +2783,7 @@ export function App() {
           refreshNonce={projectsRefreshNonce}
           onRefresh={() => void loadProjects(true)}
           onDismissError={() => setProjectsError(null)}
+          onOpenLinkError={(msg) => setProjectsError(msg)}
           onFetchStatus={handleFetchProjectStatus}
           onOpenProject={handleOpenProject}
           onRestartLikeProject={handleRestartLikeProject}
@@ -2958,6 +2967,7 @@ export function App() {
               <button
                 type="button"
                 className="link-btn"
+                aria-label={getUiText("projects.dismissError", lang)}
                 onClick={() => setDroppedEquipmentNotice([])}
               >
                 ×
