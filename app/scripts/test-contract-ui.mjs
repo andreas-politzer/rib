@@ -1471,11 +1471,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     .join(", ");
   assert.equal(
     messages.en["frontend_addons.list"].replace("{addons}", resolvedEn),
-    "On top of plain React: React Router, Tailwind CSS"
+    "On top of the plain framework: React Router, Tailwind CSS"
   );
   assert.equal(
     messages.de["frontend_addons.list"].replace("{addons}", resolvedDe),
-    "Zusätzlich zu reinem React: React Router, Tailwind CSS"
+    "Zusätzlich zum reinen Rahmenwerk: React Router, Tailwind CSS"
   );
 
   // Mock flow 2: frontend only + React Router with Node too old (22.22.2 required)

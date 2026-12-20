@@ -3605,7 +3605,7 @@
               "tailwind"
             ]
           },
-          "detail": "On top of plain React: React Router, Tailwind CSS"
+          "detail": "On top of the plain framework: React Router, Tailwind CSS"
         },
         {
           "id": "folders",
@@ -3790,7 +3790,7 @@
               "react_router"
             ]
           },
-          "detail": "On top of plain React: React Router"
+          "detail": "On top of the plain framework: React Router"
         },
         {
           "id": "folders",
