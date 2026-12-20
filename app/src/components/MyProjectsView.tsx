@@ -7,6 +7,7 @@ import type {
   AppSettings,
   Language,
   OpenProjectFailure,
+  OpenProjectResponse,
   OptionsResponse,
   ProjectEntry,
   ProjectGitStatus,
@@ -25,8 +26,9 @@ interface MyProjectsViewProps {
   isMockMode: boolean;
   refreshNonce: number;
   onRefresh: () => void;
+  onDismissError: () => void;
   onFetchStatus: (path: string) => Promise<ProjectGitStatus | null>;
-  onOpenProject: (path: string) => Promise<OpenProjectFailure[]>;
+  onOpenProject: (path: string) => Promise<OpenProjectResponse>;
   onRestartLikeProject: (project: ProjectEntry) => Promise<void>;
   onAddProject: () => Promise<void>;
   onToggleHidden: (path: string, hidden: boolean) => Promise<void>;
@@ -43,6 +45,7 @@ export function MyProjectsView({
   isMockMode,
   refreshNonce,
   onRefresh,
+  onDismissError,
   onFetchStatus,
   onOpenProject,
   onRestartLikeProject,
@@ -56,6 +59,10 @@ export function MyProjectsView({
   const [openFailuresByPath, setOpenFailuresByPath] = useState<
     Record<string, OpenProjectFailure[]>
   >({});
+  const [openedAppsByPath, setOpenedAppsByPath] = useState<
+    Record<string, AppChoice[]>
+  >({});
+  const openSuccessTimersRef = useRef<Record<string, number>>({});
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -179,6 +186,15 @@ export function MyProjectsView({
     };
   }, [refreshNonce, enqueuePath]);
 
+  useEffect(() => {
+    const timers = openSuccessTimersRef.current;
+    return () => {
+      for (const id of Object.values(timers)) {
+        window.clearTimeout(id);
+      }
+    };
+  }, []);
+
   const registerCardRef = useCallback(
     (path: string) => (el: HTMLElement | null) => {
       const prev = cardNodesRef.current.get(path);
@@ -224,12 +240,39 @@ export function MyProjectsView({
     return chips;
   }
 
+  function clearOpenedNotice(path: string) {
+    const prevTimer = openSuccessTimersRef.current[path];
+    if (prevTimer !== undefined) {
+      window.clearTimeout(prevTimer);
+      delete openSuccessTimersRef.current[path];
+    }
+    setOpenedAppsByPath((prev) => {
+      if (!(path in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[path];
+      return copy;
+    });
+  }
+
   async function handleStartClick(path: string) {
     if (busyPath || effectiveDefaultApps.length === 0) return;
+    clearOpenedNotice(path);
     setBusyPath(path);
     try {
-      const failures = await onOpenProject(path);
-      setOpenFailuresByPath((prev) => ({ ...prev, [path]: failures }));
+      const res = await onOpenProject(path);
+      setOpenFailuresByPath((prev) => ({ ...prev, [path]: res.failed }));
+      if (res.opened.length > 0) {
+        setOpenedAppsByPath((prev) => ({ ...prev, [path]: res.opened }));
+        openSuccessTimersRef.current[path] = window.setTimeout(() => {
+          delete openSuccessTimersRef.current[path];
+          setOpenedAppsByPath((prev) => {
+            if (!(path in prev)) return prev;
+            const copy = { ...prev };
+            delete copy[path];
+            return copy;
+          });
+        }, 4500);
+      }
     } finally {
       setBusyPath(null);
     }
@@ -237,6 +280,7 @@ export function MyProjectsView({
 
   async function handleRestartClick(project: ProjectEntry) {
     if (busyPath || project.manifest_state !== "ok") return;
+    clearOpenedNotice(project.path);
     setBusyPath(project.path);
     try {
       await onRestartLikeProject(project);
@@ -247,6 +291,7 @@ export function MyProjectsView({
 
   async function handleHideClick(path: string, nextHidden: boolean) {
     if (busyPath) return;
+    clearOpenedNotice(path);
     setBusyPath(path);
     try {
       await onToggleHidden(path, nextHidden);
@@ -269,6 +314,7 @@ export function MyProjectsView({
     const chips = buildChips(project);
     const gitState = statusMap[project.path];
     const failures = openFailuresByPath[project.path] ?? [];
+    const openedApps = openedAppsByPath[project.path] ?? [];
     const isBusy = busyPath === project.path;
     const canRestart = project.manifest_state === "ok" && !isBusy;
     const canStart = effectiveDefaultApps.length > 0 && !isBusy;
@@ -415,6 +461,16 @@ export function MyProjectsView({
           )}
         </div>
 
+        {openedApps.length > 0 && (
+          <div className="project-open-success" role="status">
+            {getUiText("projects.openedNotice", lang, {
+              apps: openedApps
+                .map((id) => options.app_labels?.[id] || id)
+                .join(", "),
+            })}
+          </div>
+        )}
+
         {failures.length > 0 && (
           <div className="project-open-failures" role="status">
             {failures.map((f) => {
@@ -439,7 +495,7 @@ export function MyProjectsView({
     <main className="projects-main">
       <section className="panel projects-panel">
         <div className="projects-panel-head">
-          <div>
+          <div className="projects-panel-head-title">
             <h2 className="panel-title">{getUiText("projects.title", lang)}</h2>
             <p className="panel-subtitle">
               {getUiText("projects.subtitle", lang, {
@@ -447,19 +503,42 @@ export function MyProjectsView({
               })}
             </p>
           </div>
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            disabled={loading}
-            onClick={onRefresh}
-          >
-            {getUiText("projects.refresh", lang)}
-          </button>
+          <div className="projects-panel-head-actions">
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={adding || (!canPickFolder && !isMockMode)}
+              title={
+                !canPickFolder && !isMockMode
+                  ? getUiText("projects.addAppOnly", lang)
+                  : undefined
+              }
+              onClick={() => void handleAddClick()}
+            >
+              {getUiText("projects.addBtn", lang)}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={loading}
+              onClick={onRefresh}
+            >
+              {getUiText("projects.refresh", lang)}
+            </button>
+          </div>
         </div>
 
         {errorMessage && (
-          <div className="blocking-banner" role="alert">
-            {errorMessage}
+          <div className="blocking-banner projects-error-banner" role="alert">
+            <span>{errorMessage}</span>
+            <button
+              type="button"
+              className="link-btn projects-error-close"
+              aria-label={getUiText("projects.dismissError", lang)}
+              onClick={onDismissError}
+            >
+              ×
+            </button>
           </div>
         )}
 
@@ -470,24 +549,11 @@ export function MyProjectsView({
             </div>
           ) : visible.length === 0 && hidden.length === 0 ? (
             <div className="projects-empty-state">
-              <p>
+              <p className="projects-empty-text">
                 {getUiText("projects.empty", lang, {
                   root: settings.project_root,
                 })}
               </p>
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                disabled={adding || (!canPickFolder && !isMockMode)}
-                title={
-                  !canPickFolder && !isMockMode
-                    ? getUiText("projects.addAppOnly", lang)
-                    : undefined
-                }
-                onClick={() => void handleAddClick()}
-              >
-                {getUiText("projects.addBtn", lang)}
-              </button>
             </div>
           ) : (
             <>
@@ -497,11 +563,11 @@ export function MyProjectsView({
                 </div>
               )}
 
-              <div className="projects-footer-bar">
-                {hidden.length > 0 && (
+              {hidden.length > 0 && (
+                <div className="projects-footer-bar">
                   <button
                     type="button"
-                    className="link-btn"
+                    className="link-btn projects-hidden-toggle"
                     onClick={() => setShowHidden((v) => !v)}
                   >
                     {showHidden
@@ -510,24 +576,11 @@ export function MyProjectsView({
                           count: hidden.length,
                         })}
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  disabled={adding || (!canPickFolder && !isMockMode)}
-                  title={
-                    !canPickFolder && !isMockMode
-                      ? getUiText("projects.addAppOnly", lang)
-                      : undefined
-                  }
-                  onClick={() => void handleAddClick()}
-                >
-                  {getUiText("projects.addBtn", lang)}
-                </button>
-              </div>
+                </div>
+              )}
 
               {showHidden && hidden.length > 0 && (
-                <div className="projects-grid projects-hidden-grid">
+                <div className="projects-grid projects-hidden-section">
                   {hidden.map((p) => renderCard(p))}
                 </div>
               )}

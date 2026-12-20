@@ -1836,6 +1836,9 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "projects.gitPending",
     "projects.gitRetry",
     "projects.githubLink",
+    "projects.openedNotice",
+    "projects.alreadyListedNamed",
+    "projects.dismissError",
     "projects.openFailed.not_installed",
     "projects.openFailed.not_supported",
     "projects.openFailed.start_failed",
@@ -1936,6 +1939,40 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     projectsLogicSrc.includes("localeCompare"),
     false,
     "projectsLogic.ts must use plain text comparison instead of localeCompare"
+  );
+
+  // Verify updated wording, GitHub ↗ link text, {name} placeholder in dialog text, dismissible error & opened notice
+  assert.ok(
+    uiStringsSrc.includes('"projects.githubLink": "GitHub ↗"'),
+    "projects.githubLink must include external arrow ↗"
+  );
+  assert.ok(
+    uiStringsSrc.includes(
+      '"projects.btnRestart": "New project with this setup"'
+    ) &&
+      uiStringsSrc.includes(
+        '"projects.btnRestart": "Neues Projekt mit dieser Ausstattung"'
+      ),
+    "projects.btnRestart must use updated EN/DE wording"
+  );
+  assert.ok(
+    uiStringsSrc.includes("setup of “{name}”") &&
+      uiStringsSrc.includes("Ausstattung von „{name}“"),
+    "modal.restartLikeProjectText must include {name} in EN and DE"
+  );
+  assert.ok(
+    myProjectsViewSrc.includes("onDismissError") &&
+      myProjectsViewSrc.includes("projects.openedNotice"),
+    "MyProjectsView must support dismissing errors and showing opened-apps success notice"
+  );
+  const mockBridge19Src = readFileSync(
+    resolve(appRoot, "src/engine/mockBridge.ts"),
+    "utf8"
+  );
+  assert.ok(
+    mockBridge19Src.includes("mockAddedProjectSeq") &&
+      mockBridge19Src.includes("explicitPath"),
+    "addMockProject must generate distinct sample projects per click and reject real duplicates"
   );
 }
 

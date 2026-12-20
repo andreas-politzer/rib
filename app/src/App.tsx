@@ -130,7 +130,6 @@ import type {
   LoadedDraft,
   MockRunMode,
   MockScenario,
-  OpenProjectFailure,
   OpenProjectResponse,
   OptionsResponse,
   Preset,
@@ -1966,17 +1965,20 @@ export function App() {
   );
 
   const handleOpenProject = useCallback(
-    async (path: string): Promise<OpenProjectFailure[]> => {
+    async (path: string): Promise<OpenProjectResponse> => {
       try {
         const res = liveTauri
           ? await sendEngineRequest<OpenProjectResponse>("open_project", {
               path,
             })
           : openMockProject(path);
-        return Array.isArray(res?.failed) ? res.failed : [];
+        return {
+          opened: Array.isArray(res?.opened) ? res.opened : [],
+          failed: Array.isArray(res?.failed) ? res.failed : [],
+        };
       } catch (err) {
         setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
-        return [];
+        return { opened: [], failed: [] };
       }
     },
     [liveTauri, lang]
@@ -2077,19 +2079,40 @@ export function App() {
         });
         setProjects((prev) => upsertProjectInList(prev, entry));
       } catch (err) {
-        setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+        const bErr = err as BridgeError;
+        if (bErr.code === "project_already_listed") {
+          const cleanPicked = picked.replace(/[\\/]+$/, "");
+          const existingMatch = projects.find((p) => p.path === cleanPicked);
+          const folderName =
+            existingMatch?.name ||
+            cleanPicked.split(/[\\/]/).pop() ||
+            cleanPicked;
+          setProjectsError(
+            getUiText("projects.alreadyListedNamed", lang, { name: folderName })
+          );
+        } else {
+          setProjectsError(translateBridgeOrEngineError(bErr, lang));
+        }
       }
       return;
     }
 
     const res = addMockProject(projects);
     if (!res.ok) {
-      setProjectsError(
-        translateBridgeOrEngineError(
-          { code: res.error.code, message: res.error.message, details: {} },
-          lang
-        )
-      );
+      if (res.error.code === "project_already_listed" && res.error.name) {
+        setProjectsError(
+          getUiText("projects.alreadyListedNamed", lang, {
+            name: res.error.name,
+          })
+        );
+      } else {
+        setProjectsError(
+          translateBridgeOrEngineError(
+            { code: res.error.code, message: res.error.message, details: {} },
+            lang
+          )
+        );
+      }
       return;
     }
     setProjects((prev) => upsertProjectInList(prev, res.project));
@@ -2733,6 +2756,7 @@ export function App() {
           isMockMode={!liveTauri}
           refreshNonce={projectsRefreshNonce}
           onRefresh={() => void loadProjects(true)}
+          onDismissError={() => setProjectsError(null)}
           onFetchStatus={handleFetchProjectStatus}
           onOpenProject={handleOpenProject}
           onRestartLikeProject={handleRestartLikeProject}
@@ -4275,7 +4299,9 @@ export function App() {
       {confirmDialog?.type === "restart_like_project" && (
         <ConfirmModal
           title={getUiText("modal.restartLikeProjectTitle", lang)}
-          message={getUiText("modal.restartLikeProjectText", lang)}
+          message={getUiText("modal.restartLikeProjectText", lang, {
+            name: confirmDialog.project.name,
+          })}
           confirmLabel={getUiText("modal.restartLikeProjectConfirm", lang)}
           cancelLabel={getUiText("modal.cancel", lang)}
           onConfirm={() => {

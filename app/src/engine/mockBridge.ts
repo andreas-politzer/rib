@@ -1361,24 +1361,62 @@ export function getMockProjectAsDraft(
   );
 }
 
+let mockAddedProjectSeq = 1;
+
 export function addMockProject(
-  existing: ProjectEntry[]
+  existing: ProjectEntry[],
+  explicitPath?: string
 ):
   | { ok: true; project: ProjectEntry }
-  | { ok: false; error: { code: string; message: string } } {
-  const sample = structuredClone(
+  | { ok: false; error: { code: string; message: string; name?: string } } {
+  const base = structuredClone(
     appMocks.add_project as unknown as ProjectEntry
   );
-  if (existing.some((p) => p.path === sample.path)) {
+
+  if (explicitPath) {
+    const cleanPath = explicitPath.replace(/[\\/]+$/, "");
+    const folderName = cleanPath.split(/[\\/]/).pop() || base.name;
+    const dup = existing.find((p) => p.path === cleanPath);
+    if (dup) {
+      return {
+        ok: false,
+        error: {
+          code: "project_already_listed",
+          message: "This project is already in the list.",
+          name: dup.name || folderName,
+        },
+      };
+    }
     return {
-      ok: false,
-      error: {
-        code: "project_already_listed",
-        message: "This project is already in the list.",
+      ok: true,
+      project: {
+        ...base,
+        path: cleanPath,
+        display_path: cleanPath,
+        name: folderName,
+        hidden: false,
+        source: "added",
       },
     };
   }
-  return { ok: true, project: sample };
+
+  let candidate: ProjectEntry;
+  do {
+    mockAddedProjectSeq += 1;
+    const nextName = `${base.name}-${mockAddedProjectSeq}`;
+    const parent = base.path.replace(/\/[^/]+$/, "");
+    const displayParent = base.display_path.replace(/\/[^/]+$/, "");
+    candidate = {
+      ...base,
+      name: nextName,
+      path: `${parent}/${nextName}`,
+      display_path: `${displayParent}/${nextName}`,
+      hidden: false,
+      source: "added",
+    };
+  } while (existing.some((p) => p.path === candidate.path));
+
+  return { ok: true, project: candidate };
 }
 
 export function hideMockProject(
