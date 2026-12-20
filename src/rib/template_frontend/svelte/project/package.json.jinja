@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "svelte-check --tsconfig ./tsconfig.app.json && vite build",
+    "build": "svelte-check --tsconfig ./tsconfig.app.json && {% if 'playwright' in frontend_addons %}tsc -p tsconfig.node.json && {% endif %}vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "biome check .",
+{% if 'playwright' in frontend_addons %}    "test:e2e": "playwright test",
+{% endif %}    "lint": "biome check .",
     "format": "biome check --write ."
   },
   "dependencies": {
@@ -19,7 +20,8 @@
     "@tanstack/svelte-query": "^6.4.12"{% endif %}
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.11",{% if 'playwright' in frontend_addons %}
+    "@playwright/test": "^1.66.1",{% endif %}
     "@sveltejs/vite-plugin-svelte": "^7.3.3",{% if 'tailwind' in frontend_addons %}
     "@tailwindcss/vite": "^4.3.5",{% endif %}
     "@testing-library/svelte": "^5.4.2",

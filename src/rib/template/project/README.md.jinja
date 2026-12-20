@@ -11,7 +11,16 @@ npm test
 npm run lint
 npm run build
 ```
-{% if api_proxy %}
+{% if 'playwright' in frontend_addons %}
+End-to-end tests (Playwright) are not part of the CI. Install the browser once, then run them:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm run test:e2e` builds the site first and serves it on port 4173.
+{% endif %}{% if api_proxy %}
 While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `uv run {{ slug }}-api` in the project root.
 {% endif %}{% endset %}
 ## Getting started

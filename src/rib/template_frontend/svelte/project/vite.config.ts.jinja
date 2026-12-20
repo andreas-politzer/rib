@@ -1,7 +1,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 {% if 'tailwind' in frontend_addons %}import tailwindcss from "@tailwindcss/vite";
 {% endif %}import { svelteTesting } from "@testing-library/svelte/vite";
-import { defineConfig } from "vitest/config";
+import { {% if 'playwright' in frontend_addons %}configDefaults, {% endif %}defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [svelte(), svelteTesting(){% if 'tailwind' in frontend_addons %}, tailwindcss(){% endif %}],
@@ -14,5 +14,9 @@ export default defineConfig({
       },
     },
   },
-{% endif %}  test: { environment: "jsdom" },
-});
+{% endif %}{% if 'playwright' in frontend_addons %}  test: {
+    environment: "jsdom",
+    exclude: [...configDefaults.exclude, "e2e/**"],
+  },
+{% else %}  test: { environment: "jsdom" },
+{% endif %}});

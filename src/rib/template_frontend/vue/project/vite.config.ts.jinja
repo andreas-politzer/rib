@@ -1,6 +1,6 @@
 {% if 'tailwind' in frontend_addons %}import tailwindcss from "@tailwindcss/vite";
 {% endif %}import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vitest/config";
+import { {% if 'playwright' in frontend_addons %}configDefaults, {% endif %}defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [vue(){% if 'tailwind' in frontend_addons %}, tailwindcss(){% endif %}],
@@ -13,5 +13,9 @@ export default defineConfig({
       },
     },
   },
-{% endif %}  test: { environment: "jsdom" },
-});
+{% endif %}{% if 'playwright' in frontend_addons %}  test: {
+    environment: "jsdom",
+    exclude: [...configDefaults.exclude, "e2e/**"],
+  },
+{% else %}  test: { environment: "jsdom" },
+{% endif %}});

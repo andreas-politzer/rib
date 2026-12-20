@@ -2,7 +2,8 @@ name: Probe add-ons
 
 # Creates real projects (plain, each add-on alone, all together, the frontend alone and next to
 # Python; uv, git, npm, PyPI) on all three systems and runs the checks of the new project:
-# pytest, ruff, ty, and for the frontend Biome, Vitest and the build. For the MCP server the test starts
+# pytest, ruff, ty, and for the frontend Biome, Vitest and the build. Playwright projects also run
+# their browser test in Chromium (Linux only; Windows and macOS only list the tests). For the MCP server the test starts
 # the server and asks for its tools, so a changed `mcp` library shows up here.
 on:
   workflow_dispatch:
@@ -26,7 +27,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

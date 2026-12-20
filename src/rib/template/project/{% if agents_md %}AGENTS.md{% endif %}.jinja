@@ -18,8 +18,9 @@ Frontend, in `{{ frontend_dir }}/`:
 {% endif %}{% if frontend_dir %}- Go to the folder first: `cd {{ frontend_dir }}`
 {% endif %}- Install: `npm install`
 - Run: `npm run dev`
-- Test: `npm test`
-- Lint and format: `npm run lint` and `npm run format` (Biome; do not add ESLint or Prettier)
+- Test: `npm test` (Vitest only)
+{% if 'playwright' in frontend_addons %}- End-to-end tests (Playwright, in `e2e/`): install the browser once with `npx playwright install chromium`, then `npm run test:e2e`. It builds first and serves the site on port 4173. The CI does not run them.
+{% endif %}- Lint and format: `npm run lint` and `npm run format` (Biome; do not add ESLint or Prettier)
 - Build: `npm run build`
 - Add a package: `npm install <name>` (development only: `npm install -D <name>`)
 {% endif %}

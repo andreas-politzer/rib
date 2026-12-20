@@ -12,6 +12,9 @@ here.
 import io
 import json
 import os
+import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -94,6 +97,46 @@ def test_a_real_frontend_only_project_passes_its_checks(tmp_path):
     assert not (project / "src" / "probe_frontend").exists()
 
 
+def _check_e2e(project, text):
+    """Playwright: the tests are found everywhere; Linux also runs them in Chromium."""
+    npx = shutil.which("npx")
+    listing = subprocess.run(
+        [npx, "playwright", "test", "--list"],
+        check=False,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert listing.returncode == 0 and "app.spec.ts" in listing.stdout, (
+        listing.stdout + listing.stderr + text
+    )
+    if sys.platform != "linux" or os.environ.get("RIB_PROBE_NO_BROWSER") == "1":
+        return
+    # The browser (and its system libraries on a CI machine) is a download that Rib
+    # itself never makes; the probe does it the way a user would.
+    install = [npx, "playwright", "install"]
+    if os.environ.get("CI"):
+        install.append("--with-deps")
+    subprocess.run(
+        [*install, "chromium"],
+        cwd=project,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=900,
+    )
+    run = subprocess.run(
+        [shutil.which("npm"), "run", "test:e2e"],
+        check=False,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+
+
 def _supported(framework):
     return [a for a, frameworks in FRONTEND_ADDONS.items() if framework in frameworks]
 
@@ -132,6 +175,9 @@ def test_a_real_frontend_project_with_addons_passes_its_checks(
     assert ("react-router" in dependencies) == ("react_router" in addons), text
     assert ("vue-router" in dependencies) == ("vue_router" in addons), text
     assert ("tailwindcss" in dependencies) == ("tailwind" in addons), text
+    assert ("@playwright/test" in dependencies) == ("playwright" in addons), text
+    if "playwright" in addons:
+        _check_e2e(project, text)
     assert any(name.startswith("@tanstack/") for name in dependencies) == (
         "tanstack_query" in addons
     ), text

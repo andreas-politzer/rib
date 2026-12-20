@@ -1,7 +1,15 @@
 {
-  "files": {
+{% if 'playwright' in frontend_addons %}  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!playwright-report",
+      "!test-results"
+    ]
+  },{% else %}  "files": {
     "includes": ["**", "!dist", "!node_modules"]
-  },
+  },{% endif %}
   "formatter": {
     "indentStyle": "space"
   },

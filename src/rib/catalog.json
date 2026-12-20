@@ -603,6 +603,27 @@
         "en": "Adds the package for your framework (@tanstack/react-query, @tanstack/vue-query or @tanstack/svelte-query), a query client, a small example that loads a text with a query, and tests for the loading and the error state that run without a network.",
         "de": "Fügt das Paket für dein Rahmenwerk (@tanstack/react-query, @tanstack/vue-query oder @tanstack/svelte-query), einen Query-Client, ein kleines Beispiel, das einen Text per Query lädt, und Tests für den Lade- und den Fehlerzustand hinzu, die ohne Netz laufen."
       }
+    },
+    {
+      "id": "playwright",
+      "label": {
+        "en": "Playwright",
+        "de": "Playwright"
+      },
+      "detail": {
+        "en": "End-to-end tests in a real browser",
+        "de": "Ende-zu-Ende-Tests in einem echten Browser"
+      },
+      "frameworks": [
+        "react",
+        "vue",
+        "svelte"
+      ],
+      "node_min": null,
+      "adds": {
+        "en": "Adds @playwright/test, a configuration that builds the site and serves it on port 4173, one example test in e2e/, and the script npm run test:e2e. Rib does not download a browser: run npx playwright install chromium once. The tests are not part of the generated CI.",
+        "de": "Fügt @playwright/test, eine Konfiguration, die die Seite baut und auf Port 4173 ausliefert, einen Beispieltest in e2e/ und das Skript npm run test:e2e hinzu. Rib lädt keinen Browser herunter: Führe einmal npx playwright install chromium aus. Die Tests gehören nicht zur erzeugten CI."
+      }
     }
   ]
 }

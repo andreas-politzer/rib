@@ -1,0 +1,8 @@
+import { expect, test } from "@playwright/test";
+
+test("the counter button counts", async ({ page }) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: /Clicked/ });
+  await button.click();
+  await expect(button).toContainText("Clicked 1 times");
+});

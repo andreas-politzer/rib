@@ -11,7 +11,8 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "biome check .",
+{% if 'playwright' in frontend_addons %}    "test:e2e": "playwright test",
+{% endif %}    "lint": "biome check .",
     "format": "biome check --write ."
   },
   "dependencies": {
@@ -20,7 +21,8 @@
     "@tanstack/vue-query": "^5.108.9"{% endif %}
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",{% if 'tailwind' in frontend_addons %}
+    "@biomejs/biome": "2.6.11",{% if 'playwright' in frontend_addons %}
+    "@playwright/test": "^1.66.1",{% endif %}{% if 'tailwind' in frontend_addons %}
     "@tailwindcss/vite": "^4.3.5",{% endif %}
     "@testing-library/vue": "^8.1.0",
     "@types/node": "^26.6.12",

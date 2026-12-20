@@ -57,7 +57,7 @@ def read(root, name):
 def test_the_addon_is_offered_for_every_framework_after_tailwind():
     ids = [entry["id"] for entry in catalog._data()["frontend_addons"]]
     assert ids == list(draft.FRONTEND_ADDONS)
-    assert ids[-1] == "tanstack_query"
+    assert ids.index("tailwind") < ids.index("tanstack_query")
     assert draft.FRONTEND_ADDONS["tanstack_query"] == draft.FRONTEND_FRAMEWORKS
 
 

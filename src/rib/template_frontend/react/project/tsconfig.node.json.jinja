@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts"]
+  "include": ["vite.config.ts"{% if 'playwright' in frontend_addons %}, "playwright.config.ts", "e2e"{% endif %}]
 }

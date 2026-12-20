@@ -3,3 +3,8 @@
 .env.*
 node_modules
 dist
+{% if 'playwright' in frontend_addons %}e2e
+playwright.config.ts
+playwright-report
+test-results
+{% endif %}

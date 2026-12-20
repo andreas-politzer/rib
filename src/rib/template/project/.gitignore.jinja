@@ -9,4 +9,6 @@ dist/
 build/
 *.egg-info/
 {% if frontend %}node_modules/
+{% endif %}{% if frontend and 'playwright' in frontend_addons %}playwright-report/
+test-results/
 {% endif %}

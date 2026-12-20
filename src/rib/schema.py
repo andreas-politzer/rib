@@ -94,7 +94,9 @@ def draft_schema(
                             "frontend: 'react_router' or 'vue_router' (several pages "
                             "with links, only for their framework), 'tailwind' "
                             "(Tailwind CSS), 'tanstack_query' (loading and "
-                            "caching server data). Omit for the plain framework."
+                            "caching server data), 'playwright' (end-to-end "
+                            "tests in a real browser). Omit for the plain "
+                            "framework."
                         ),
                         "type": "array",
                         "items": {"enum": list(rules.FRONTEND_ADDONS)},
