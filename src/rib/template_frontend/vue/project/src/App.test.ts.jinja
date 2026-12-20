@@ -1,0 +1,23 @@
+{% set router = 'vue_router' in frontend_addons %}import { cleanup, {% if router %}fireEvent, {% endif %}render, screen } from "@testing-library/vue";
+import { afterEach, expect, test } from "vitest";
+import App from "./App.vue";
+{% if router %}import router from "./router";
+{% endif %}
+afterEach(cleanup);
+
+test("the app renders", async () => {
+{% if router %}  await router.push("/");
+  await router.isReady();
+  render(App, { global: { plugins: [router] } });
+{% else %}  render(App);
+{% endif %}  expect(screen.getByRole("button")).toBeTruthy();
+});
+{% if router %}
+test("a link opens the second page", async () => {
+  await router.push("/");
+  await router.isReady();
+  render(App, { global: { plugins: [router] } });
+  await fireEvent.click(screen.getByRole("link", { name: "About" }));
+  expect(await screen.findByText("About this project")).toBeTruthy();
+});
+{% endif -%}

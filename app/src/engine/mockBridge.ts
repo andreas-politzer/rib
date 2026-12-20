@@ -6,6 +6,7 @@ import {
   hasPythonEcosystem,
   normalizeEcosystems,
 } from "./ecosystems";
+import { REOPENABLE_STEPS } from "./reopenSteps";
 import type {
   AppSettings,
   ChatClientInfo,
@@ -324,7 +325,7 @@ export function getMockCheckDraft(
         status: "ok" as const,
         key: "frontend_addons.list",
         params: { addons: ids },
-        detail: `On top of plain React: ${labels}`,
+        detail: `Frontend add-ons: ${labels}`,
       };
     };
 
@@ -862,18 +863,97 @@ export async function runMockGenerate(
     };
   }
 
+  if (mode === "install_frontend_failed") {
+    const failedFrontendEvents: RunEvent[] = [
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        steps: [
+          { step: "validate", status: "pending" },
+          { step: "create_project", status: "pending" },
+          { step: "install_packages", status: "skipped" },
+          { step: "install_frontend", status: "pending" },
+          { step: "verify_project", status: "skipped" },
+          { step: "verify_frontend", status: "pending" },
+          { step: "init_git", status: "pending" },
+          { step: "create_github_repo", status: "skipped" },
+          { step: "push_initial_commit", status: "skipped" },
+          { step: "build_docker_image", status: "skipped" },
+          { step: "push_docker_image", status: "skipped" },
+          { step: "open_apps", status: "pending" },
+        ],
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "validate",
+        state: "VALIDATED",
+        status: "done",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "create_project",
+        state: "LOCAL_CREATED",
+        status: "done",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "install_frontend",
+        status: "started",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "output",
+        step: "install_frontend",
+        stream: "stderr",
+        text: "npm error ERESOLVE unable to resolve dependency tree",
+      },
+      {
+        v: 1,
+        id: "g1",
+        type: "progress",
+        step: "install_frontend",
+        status: "failed",
+      },
+    ];
+    for (const ev of failedFrontendEvents) {
+      onEvent(ev);
+      await delay(180);
+    }
+    return {
+      ok: false,
+      final_state: "failed",
+      project_path: "~/Developer/mein-tool",
+      repo_url: null,
+      image_ref: null,
+      image_refs: [],
+      local_image: null,
+      failed_step: "install_frontend",
+      can_resume: true,
+      warnings: [],
+      error: {
+        code: "step_failed",
+        message: "A step failed.",
+        details: {
+          step: "install_frontend",
+          exit_code: 1,
+          output: ["npm error ERESOLVE unable to resolve dependency tree"],
+        },
+      },
+    };
+  }
+
   return structuredClone(
     appMocks.generate_result_success as unknown as RunResult
   );
 }
-
-const MOCK_REOPENABLE_STEPS = new Set([
-  "validate",
-  "create_project",
-  "install_packages",
-  "verify_project",
-  "init_git",
-]);
 
 export function reopenMockDraft(
   draftId: string | null,
@@ -885,7 +965,7 @@ export function reopenMockDraft(
     !prevResult ||
     prevResult.ok ||
     !prevResult.failed_step ||
-    !MOCK_REOPENABLE_STEPS.has(prevResult.failed_step)
+    !REOPENABLE_STEPS.has(prevResult.failed_step)
   ) {
     throw {
       code: "resume_not_possible",

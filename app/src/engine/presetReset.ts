@@ -5,8 +5,9 @@ import { deriveNamesFromRule } from "./mockBridge";
 export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft {
   const pyOn = hasPythonEcosystem(draft);
   const feOn = hasFrontendEcosystem(draft);
+  const hasAnyPart = pyOn || feOn;
   const hasDockerIntention =
-    pyOn &&
+    hasAnyPart &&
     (draft.docker_build ||
       (Array.isArray(draft.docker_push) && draft.docker_push.length > 0));
   const nextTemplateOptions = structuredClone(emptyDefaults.template_options);

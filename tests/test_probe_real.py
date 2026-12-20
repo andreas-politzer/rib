@@ -16,7 +16,7 @@ import os
 import pytest
 
 from rib import catalog
-from rib.draft import ADDONS, FRONTEND_ADDONS
+from rib.draft import ADDONS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
 from rib.engine import Engine
 from rib.newcmd import run_new
 from rib.recipes import RecipeBook
@@ -94,17 +94,35 @@ def test_a_real_frontend_only_project_passes_its_checks(tmp_path):
     assert not (project / "src" / "probe_frontend").exists()
 
 
-FRONTEND_RUNS = [[addon] for addon in FRONTEND_ADDONS] + [list(FRONTEND_ADDONS)]
+def _supported(framework):
+    return [a for a, frameworks in FRONTEND_ADDONS.items() if framework in frameworks]
 
 
-@pytest.mark.parametrize("addons", FRONTEND_RUNS, ids=lambda addons: "+".join(addons))
-def test_a_real_frontend_project_with_addons_passes_its_checks(addons, tmp_path):
+FRONTEND_RUNS = [
+    (framework, addons)
+    for framework in FRONTEND_FRAMEWORKS
+    for addons in [[a] for a in _supported(framework)] + [_supported(framework)]
+]
+
+
+@pytest.mark.parametrize(
+    ("framework", "addons"),
+    FRONTEND_RUNS,
+    ids=lambda value: value if isinstance(value, str) else "+".join(value),
+)
+def test_a_real_frontend_project_with_addons_passes_its_checks(
+    framework, addons, tmp_path
+):
     project, text = _run(
         tmp_path,
         {
             "ecosystems": ["frontend"],
-            "project_name": "Probe fe " + " ".join(addons).replace("_", " "),
-            "template_options": {"frontend_addons": addons, "ci": True},
+            "project_name": f"Probe {framework} " + " ".join(addons).replace("_", " "),
+            "template_options": {
+                "frontend_framework": framework,
+                "frontend_addons": addons,
+                "ci": True,
+            },
             "apps_to_open": [],
         },
     )
@@ -112,12 +130,32 @@ def test_a_real_frontend_project_with_addons_passes_its_checks(addons, tmp_path)
     package = json.loads((project / "package.json").read_text(encoding="utf-8"))
     dependencies = {**package["dependencies"], **package["devDependencies"]}
     assert ("react-router" in dependencies) == ("react_router" in addons), text
+    assert ("vue-router" in dependencies) == ("vue_router" in addons), text
     assert ("tailwindcss" in dependencies) == ("tailwind" in addons), text
+    assert ("vue" in dependencies) == (framework == "vue"), text
+    assert ("svelte" in dependencies) == (framework == "svelte"), text
     styles = [
         path.read_text(encoding="utf-8") for path in (project / "dist").rglob("*.css")
     ]
     # Tailwind only writes the classes the code uses: the build must contain one.
     assert any("bg-blue-600" in css for css in styles) == ("tailwind" in addons), text
+
+
+@pytest.mark.parametrize(
+    ("framework", "entry"), [("vue", "App.vue"), ("svelte", "App.svelte")]
+)
+def test_a_real_frontend_framework_alone_passes_its_checks(framework, entry, tmp_path):
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": ["frontend"],
+            "project_name": f"Probe {framework} plain",
+            "template_options": {"frontend_framework": framework, "ci": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / "src" / entry).exists(), text
+    assert (project / "package-lock.json").exists(), text
 
 
 def test_a_real_project_with_python_and_frontend_passes_its_checks(tmp_path):

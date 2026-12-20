@@ -1,0 +1,6 @@
+import { createApp } from "vue";
+import App from "./App.vue";
+{% if 'vue_router' in frontend_addons %}import router from "./router";
+{% endif %}import "./style.css";
+
+createApp(App){% if 'vue_router' in frontend_addons %}.use(router){% endif %}.mount("#app");

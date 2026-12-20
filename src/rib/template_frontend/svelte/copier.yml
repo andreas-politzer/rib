@@ -1,0 +1,33 @@
+# Rib frontend template (Copier). Like the Python template it only renders files:
+# no tasks, no migrations, no Jinja extensions. Every command (npm, git, gh) runs
+# from the Rib engine. The same files are rendered into the project root or into
+# `frontend/`; the engine decides where (docs/contract-frontend-draft.md).
+_min_copier_version: "9.17.2"
+_subdirectory: project
+_templates_suffix: .jinja
+_exclude:
+  - ".DS_Store"
+  - "node_modules"
+
+project_name:
+  type: str
+slug:
+  type: str
+description:
+  type: str
+  default: ""
+frontend_framework:
+  type: str
+  default: react
+node_min:
+  type: str
+  default: "22.22.2"
+frontend_addons:
+  type: yaml
+  default: []
+api_proxy:
+  type: bool
+  default: false
+api_port:
+  type: str
+  default: "8000"

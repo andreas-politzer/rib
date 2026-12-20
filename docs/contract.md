@@ -70,7 +70,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - `docker_push` mit `ghcr` verlangt `github.create = true`, mit `dockerhub` ein gültiges `docker_hub_user` (`details.field = "docker_hub_user"`), sonst `invalid_draft`.
 - Bei `invalid_draft` zu den Docker-Feldern trägt `details` zusätzlich `reason_key`, einen Nachrichtenschlüssel aus `messages.json` (`draft.docker_needs_dockerfile`, `draft.docker_ghcr_needs_github`, `draft.docker_hub_user_required`, `draft.docker_hub_user_invalid`, `draft.docker_targets_invalid`, `draft.option_needs_python`, `draft.option_needs_frontend`). Die App zeigt den übersetzten Text und fällt ohne Schlüssel auf `details.reason` (Englisch) zurück.
 - Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
-- Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, `dockerfile`, dazu `catalog_packages`, `suggested_extra_packages`, `extra_packages`, `docker_build`, `docker_push`, `docker_hub_user`. Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit und Dockerfile decken nur Python ab.
+- Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, dazu `catalog_packages`, `suggested_extra_packages`, `extra_packages`. Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit deckt nur Python ab. Das Dockerfile und alle Docker-Felder (`dockerfile`, `docker_build`, `docker_push`, `docker_hub_user`) gelten seit 0.8.0 für beide Teile (Abschnitt 1.6).
 
 - **Keine Vorauswahl in der App:** `get_options.defaults.ecosystems` ist `[]`. Ein frisches Formular hat keinen Teil angehakt; die App zeigt dann "Wähle mindestens einen Teil", sperrt „Weiter zur Prüfung“ und ruft `check_draft` und `update_draft` erst auf, wenn mindestens ein Teil gewählt ist. Die Engine verlangt weiterhin mindestens einen Eintrag in `ecosystems` (leer ist `invalid_draft`); die leere Liste ist nur ein Zustand im Formular und wird nie gesendet. Entwürfe aus dem Chat haben immer mindestens einen Teil (Schema-Standard `["python"]`).
 - Was die App bei `ecosystems: ["frontend"]` sendet (ausgeblendete Python-Felder, damit beim Umschalten kein Fehler entsteht):
@@ -88,7 +88,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
   | `template_options.frontend_framework` | `"react"` (weggelassen oder `null` setzt die Engine selbst auf `"react"`) |
 
   Beim Zurückschalten auf `python` setzt die App `python_version` wieder auf `defaults.python_version`. `null` bedeutet bei vorhandenem `python`: Standard der Vorlage.
-- `template_options.frontend_framework` gibt es nur mit `frontend` (sonst `invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`). Heute ist nur `react` zulässig, die Liste kommt aus `get_options.frontend_frameworks` (`{ id, label, node_min }`). Jedes Rahmenwerk bringt sein eigenes Prüfwerkzeug und seine Mindestversion von Node mit.
+- `template_options.frontend_framework` gibt es nur mit `frontend` (sonst `invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`). Zulässig sind `react`, `vue` und `svelte` (seit 0.8.0), die Liste kommt aus `get_options.frontend_frameworks` (`{ id, label, node_min }`). Jedes Rahmenwerk bringt sein eigenes Prüfwerkzeug und seine Mindestversion von Node mit.
 - `github.visibility = "public"` verlangt `github.license`.
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
@@ -116,19 +116,31 @@ Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt
 
 ### 1.5 Frontend-Bausteine (`template_options.frontend_addons`)
 
-Wie `addons` für Python, aber für den Teil `frontend`. Die Grundlage ist immer React mit TypeScript, Vite, Vitest und Biome. `frontend_addons` ist eine Liste von IDs und ein **eigenes Feld**: `addons` bleibt rein Python, alte Entwürfe und Rezepte ändern sich nicht.
+Wie `addons` für Python, aber für den Teil `frontend`. Die Grundlage ist das gewählte Rahmenwerk (`react`, `vue` oder `svelte`) mit TypeScript, Vite, Vitest und Biome. Jedes Rahmenwerk hat seine eigene Vorlage (`template_frontend/<id>/`). `frontend_addons` ist eine Liste von IDs und ein **eigenes Feld**: `addons` bleibt rein Python, alte Entwürfe und Rezepte ändern sich nicht.
 
-Bausteine in 0.7.0:
-- `react_router`: Paket `react-router`, ein Router in `App.tsx` mit Startseite und Info-Seite samt Links, ein Test, der durch einen Link klickt. Braucht Node 22.22 oder neuer.
-- `tailwind`: Pakete `tailwindcss` und `@tailwindcss/vite` (Entwicklungspakete), das Vite-Plugin, `@import "tailwindcss";` in `index.css` und Tailwind-Klassen in der Beispielseite.
+Bausteine:
+- `react_router`: Paket `react-router`, ein Router in `App.tsx` mit Startseite und Info-Seite samt Links, ein Test, der durch einen Link klickt.
+- `vue_router` (seit 0.8.0, nur `vue`): Paket `vue-router`, `src/router.ts` mit Startseite und Info-Seite (`src/views/`), `RouterLink` in `App.vue`, ein Test, der durch einen Link klickt.
+- `tailwind` (alle Rahmenwerke): Pakete `tailwindcss` und `@tailwindcss/vite` (Entwicklungspakete), das Vite-Plugin, `@import "tailwindcss";` in `index.css` (Vue: `style.css`, Svelte: `app.css`) und Tailwind-Klassen in der Beispielseite.
 
 Regeln:
 - Ohne `frontend` ist ein nicht leeres `frontend_addons` ungültig (`invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`); eine leere Liste ist erlaubt. Eine unbekannte ID, eine Python-ID oder ein Baustein, der zum gewählten `frontend_framework` nicht passt, ist `invalid_draft` mit `details.field = "template_options.frontend_addons"`. Die Engine sortiert die Liste in der Reihenfolge des Katalogs; eine doppelte ID zählt einmal (wie bei `addons`).
 - `get_options` und `get_template_options` liefern `frontend_addons`: Liste von `{ id, label, detail, adds, frameworks, node_min }`. `label`, `detail`, `adds` verhalten sich wie bei `addons` (`LocalizedText` in der App, nur Englisch im Chat). `frameworks` sind die `id`s aus `frontend_frameworks`, mit denen der Baustein läuft (heute immer `["react"]`); die App zeigt einen Baustein nur, wenn das gewählte Rahmenwerk dabei ist, und entfernt gewählte Bausteine, die nach einem Wechsel des Rahmenwerks nicht mehr passen. `node_min` ist die Mindestversion von Node für diesen Baustein oder `null`. `get_options.defaults.frontend_addons` ist `[]`.
-- **Node:** Die Mindestversion fürs Projekt ist die höchste aus dem Rahmenwerk und den gewählten Bausteinen. Sie steht in `package.json` (`engines`), in der README und in der Prüfseite (Eintrag `frontend`). Die Engine liest nie eine Zahl aus der App.
+- **Node:** Die Mindestversion fürs Projekt ist die höchste aus dem Rahmenwerk und den gewählten Bausteinen. Sie steht in `package.json` (`engines`), in der README und in der Prüfseite (Eintrag `frontend`). Die Engine liest nie eine Zahl aus der App. **Stand 0.7.1:** Für React ist das `22.22.2`, bestimmt durch `jsdom` 31 im Test (`engines`: `^22.22.2 || ^24.15.0 || >=26`); mit Node 22.12 bricht `vitest` beim Laden von `jsdom` ab (am 20.12.2026 nachgestellt). `react-router` verlangt `22.22.0` und hebt das Minimum deshalb nicht an. Die Zahl ist eine einzelne Untergrenze: Node 24.0 bis 24.14 würde die Prüfseite durchlassen, obwohl `jsdom` dort `24.15` verlangt. Das ist eine bekannte Lücke.
+- **Svelte (0.8.0):** Es gibt keinen Router-Baustein, weil Svelte ohne SvelteKit keinen offiziellen Router hat. Die Vorlage nutzt TypeScript `~6.0` (`svelte-check` braucht mit TypeScript 7.1 ein Zusatzpaket) und `svelte-check` im Bauschritt: `build` ist `svelte-check --tsconfig ./tsconfig.app.json && vite build`. Tests laufen mit `@testing-library/svelte` und dessen Vite-Plugin `svelteTesting()`; Biome prüft `.svelte` mit demselben Schalter wie bei Vue.
+- **Vue (0.8.0):** Die Vorlage nutzt TypeScript `~6.0` (nicht 7), weil `vue-tsc` 3.4 mit TypeScript 7 abstürzt (`ERR_PACKAGE_PATH_NOT_EXPORTED`, am 20.12.2026 nachgestellt). Biome prüft `.vue`-Dateien nur mit `html.experimentalFullSupportEnabled`; ohne den Schalter meldet es Importe, die nur im Template benutzt werden, fälschlich als ungenutzt. Der Schalter ist von Biome als experimentell gekennzeichnet. Die Engine ruft weiter nur `npm install`, `npm run lint`, `npm test` und `npm run build` auf; bei Vue ist `build` gleich `vue-tsc -b && vite build`, die Typprüfung läuft also im Bauschritt.
 - Bausteine bringen npm-Pakete über die `package.json` der Vorlage mit; eine eigene Paketliste und `catalog_packages` gelten nicht für das Frontend.
 - Die Oberfläche zeigt die Bausteine in der Karte „Frontend“, nur mit dem Teil `frontend`. Ohne `frontend` sendet die App `frontend_addons: []`. Das Chat-Schema (Teil A) kennt das Feld, mit den IDs als Aufzählung.
 - Die Texte der AGENTS.md (`agents_md`) nennen die gewählten Bausteine, damit ein Programmiermodell Seiten als Routen anlegt und mit Klassen gestaltet.
+
+### 1.6 Docker mit Frontend (seit 0.8.0)
+
+`dockerfile`, `docker_build` und `docker_push` funktionieren auch ohne `python`. Ein Projekt mit nur einem Teil hat ein Image `<slug>`, gebaut aus dem Projektordner. Mit beiden Teilen gibt es zwei Images: `<slug>` (Python, aus dem Projektordner, wie bisher) und `<slug>-frontend` (aus `frontend/`). Beim Push entsteht je Image und je Ziel eine Adresse: `ghcr.io/<konto>/<repo>[-frontend]:latest` und `<docker_hub_user>/<slug>[-frontend]:latest`. Der Schritt `build_docker_image` baut erst das Python-, dann das Frontend-Image; `push_docker_image` arbeitet je Image und dann je Ziel (ghcr.io vor Docker Hub).
+
+- Das Frontend-Dockerfile baut die Seite mit Node (`npm ci`, `npm run build`; Hauptversion aus `node_min`) und liefert sie mit `nginxinc/nginx-unprivileged` auf Port 8080 aus. `nginx.conf` leitet unbekannte Pfade auf `index.html` (Einzelseiten-Apps). Den `/api`-Proxy des Entwicklungsservers gibt es im Image nicht: Die Adresse der API legt fest, wer das Image betreibt.
+- Die Dateien liegen in der Vorlage `template_frontend/_docker` (für alle Rahmenwerke gleich) und entstehen nur mit `dockerfile`.
+- Antwort auf `generate` und `resume`: `local_image` bleibt das erste Image, neu ist `local_images` (alle lokal gebauten Namen). `image_ref` bleibt die erste Adresse, `image_refs` listet alle.
+- Nicht automatisch geprüft: Ein echter `docker build` des Frontend-Images läuft in der Testumgebung nicht (kein Docker). `npm ci` und `npm run build` sind durch die Probeläufe gedeckt, der nginx-Teil ist Standard.
 
 ## 2. Statusobjekte
 
@@ -318,7 +330,8 @@ Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, 
 | `repo_url` | GitHub-Adresse, falls angelegt |
 | `image_ref` | Adresse des ersten gepushten Images (ghcr.io vor Docker Hub), `null` ohne Push. Bleibt aus Gründen der Verträglichkeit bestehen |
 | `image_refs` | Liste aller gepushten Adressen, leer ohne Push |
-| `local_image` | Name des lokal gebauten Images (`<slug>:latest`), `null` ohne Build |
+| `local_image` | Name des ersten lokal gebauten Images (`<slug>:latest`), `null` ohne Build |
+| `local_images` | Liste aller lokal gebauten Image-Namen (zwei mit beiden Projektteilen, siehe 1.6), leer ohne Build |
 | `failed_step` | Schrittname bei Teilfehler |
 | `can_resume` | ob `resume` möglich ist |
 | `warnings` | zum Beispiel fehlende Programme |

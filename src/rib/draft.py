@@ -23,13 +23,14 @@ MAX_FOLDERS = 20
 MAX_FOLDER_DEPTH = 3
 
 ECOSYSTEMS = ("python", "frontend")
-FRONTEND_FRAMEWORKS = ("react",)
+FRONTEND_FRAMEWORKS = ("react", "vue", "svelte")
 DEFAULT_FRONTEND_FRAMEWORK = "react"
 # Add-ons of the frontend part (docs/contract.md, section 1.5): id -> the frameworks
 # they work with. The texts live in catalog.json; a test keeps both in step.
 FRONTEND_ADDONS: dict[str, tuple[str, ...]] = {
     "react_router": ("react",),
-    "tailwind": ("react",),
+    "vue_router": ("vue",),
+    "tailwind": ("react", "vue", "svelte"),
 }
 # The old single value `ecosystem` is still read (as ["python"]) but never written.
 LEGACY_TOP_LEVEL_FIELDS = frozenset({"ecosystem"})
@@ -331,7 +332,6 @@ def _python_fields_unused(
         "template_options.python_version": template_options["python_version"],
         "template_options.addons": template_options["addons"],
         "template_options.precommit": template_options["precommit"],
-        "template_options.dockerfile": template_options["dockerfile"],
         **other,
     }
     for field, value in fields.items():
@@ -547,9 +547,6 @@ def validate_draft(
                 "catalog_packages": catalog_packages,
                 "suggested_extra_packages": suggested,
                 "extra_packages": extra,
-                "docker_build": docker_build,
-                "docker_push": docker_push,
-                "docker_hub_user": docker_hub_user,
             },
         )
     elif "frontend" in ecosystems and any(

@@ -100,11 +100,18 @@ def test_python_addons_do_not_accept_frontend_ids_and_the_other_way_round():
         draft.validate_draft(frontend_draft(["api"]))
 
 
-def test_the_node_minimum_is_the_highest_of_framework_and_addons():
-    assert catalog.node_min("react") == "22.12.0"
-    assert catalog.node_min("react", ["tailwind"]) == "22.12.0"
-    assert catalog.node_min("react", ["react_router"]) == "22.22.0"
-    assert catalog.node_min("react", ["tailwind", "react_router"]) == "22.22.0"
+def test_the_node_minimum_is_the_highest_of_framework_and_addons(monkeypatch):
+    assert catalog.node_min("react") == "22.22.2"
+    # No add-on asks for more than the framework today; the rule is still tested.
+    assert catalog.node_min("react", ["tailwind", "react_router"]) == "22.22.2"
+    data = json.loads(json.dumps(catalog._data()))
+    for entry in data["frontend_addons"]:
+        if entry["id"] == "tailwind":
+            entry["node_min"] = "24.20.0"
+    monkeypatch.setattr(catalog, "_data", lambda: data)
+    assert catalog.node_min("react", ["react_router"]) == "22.22.2"
+    assert catalog.node_min("react", ["tailwind"]) == "24.20.0"
+    assert catalog.node_min("react", ["tailwind", "react_router"]) == "24.20.0"
 
 
 def test_get_options_lists_the_frontend_addons():
@@ -116,6 +123,7 @@ def test_get_options_lists_the_frontend_addons():
     assert reply["defaults"]["frontend_addons"] == []
     assert [entry["id"] for entry in reply["frontend_addons"]] == [
         "react_router",
+        "vue_router",
         "tailwind",
     ]
     model = catalog.options_for_model(settings, "rev")
@@ -156,11 +164,11 @@ def test_no_frontend_addons_means_no_review_entry(tmp_path):
     assert "frontend_addons" not in items_by_id(result)
 
 
-def test_react_router_needs_a_newer_node_on_the_review_page(tmp_path):
+def test_an_old_node_blocks_on_the_review_page(tmp_path):
     items = items_by_id(review(tmp_path, node="v22.15.0"))
     assert items["frontend"]["key"] == "frontend.node_too_old"
-    assert items["frontend"]["params"]["required"] == "22.22.0"
-    items = items_by_id(review(tmp_path / "ok", node="v22.22.0"))
+    assert items["frontend"]["params"]["required"] == "22.22.2"
+    items = items_by_id(review(tmp_path / "ok", node="v22.22.2"))
     assert items["frontend"]["status"] == "ok"
 
 
@@ -184,14 +192,14 @@ def test_plain_react_has_no_addon_code(tmp_path):
     assert "tailwind" not in read(root, "vite.config.ts")
     assert "BrowserRouter" not in read(root, "src/App.tsx")
     assert "font-family" in read(root, "src/index.css")
-    assert package["engines"]["node"] == ">=22.12.0"
+    assert package["engines"]["node"] == ">=22.22.2"
 
 
 def test_react_router_adds_pages_links_and_a_test(tmp_path):
     root = render(tmp_path, ["react_router"])
     package = json.loads(read(root, "package.json"))
     assert "react-router" in package["dependencies"]
-    assert package["engines"]["node"] == ">=22.22.0"
+    assert package["engines"]["node"] == ">=22.22.2"
     app = read(root, "src/App.tsx")
     assert "BrowserRouter" in app and 'path="/about"' in app
     assert "className" not in app
@@ -205,7 +213,7 @@ def test_tailwind_adds_the_plugin_the_import_and_classes(tmp_path):
     assert "tailwindcss()" in read(root, "vite.config.ts")
     assert read(root, "src/index.css") == '@import "tailwindcss";\n'
     assert "className" in read(root, "src/App.tsx")
-    assert package["engines"]["node"] == ">=22.12.0"
+    assert package["engines"]["node"] == ">=22.22.2"
 
 
 def test_both_addons_work_together_and_files_end_in_one_newline(tmp_path):

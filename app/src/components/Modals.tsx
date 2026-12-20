@@ -431,7 +431,7 @@ export function SaveRecipeModal({
   );
   const fwLabel = fwObj
     ? resolveLocalized(fwObj.label, lang)
-    : draft.template_options.frontend_framework || "React + TypeScript";
+    : draft.template_options.frontend_framework || "";
 
   const partLabels: string[] = [];
   if (hasPy) partLabels.push(getUiText("sec1.partPython", lang));
@@ -452,7 +452,7 @@ export function SaveRecipeModal({
     );
   }
   if (draft.template_options.ci) enabledOptions.push("ci.yml");
-  if (hasPy && draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
+  if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
   if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");
   if (hasPy && draft.template_options.precommit) {
     enabledOptions.push(getUiText("sec2.optPrecommit", lang));

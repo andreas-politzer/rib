@@ -21,7 +21,7 @@ from urllib.parse import quote
 from . import osenv
 from .errors import RibError
 from .names import Names
-from .render import DEFAULT_TEMPLATE_DIR, frontend_template_dir, preview_tree
+from .render import DEFAULT_TEMPLATE_DIR, frontend_templates_root, preview_tree
 from .tools import program, search_path_extras
 from .tools import which as find_program
 
@@ -115,7 +115,7 @@ def template_revision(template_dir: Path) -> str:
     files = 0
     # The frontend template is part of the same revision. A folder that is missing
     # adds nothing, so a template without it keeps its old revision.
-    for base in (template_dir, frontend_template_dir(template_dir)):
+    for base in (template_dir, frontend_templates_root(template_dir)):
         for path in sorted(p for p in base.rglob("*") if p.is_file()):
             files += 1
             digest.update(path.relative_to(base).as_posix().encode())

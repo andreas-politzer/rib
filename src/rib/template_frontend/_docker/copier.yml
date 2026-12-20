@@ -1,0 +1,15 @@
+# Docker files of the frontend part (Copier), shared by all frameworks. They are
+# rendered next to the frontend files (project root or `frontend/`) and only with
+# the Dockerfile option. The image builds the site with Node and serves it with nginx.
+_min_copier_version: "9.17.2"
+_subdirectory: project
+_templates_suffix: .jinja
+_exclude:
+  - ".DS_Store"
+
+dockerfile:
+  type: bool
+  default: false
+node_min:
+  type: str
+  default: "22.22.2"

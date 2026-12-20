@@ -115,7 +115,6 @@ def test_frontend_only_has_no_python_options():
     for options, field in (
         ({"addons": ["api"]}, "template_options.addons"),
         ({"precommit": True}, "template_options.precommit"),
-        ({"dockerfile": True}, "template_options.dockerfile"),
         ({"python_version": "3.12"}, "template_options.python_version"),
     ):
         details = error_of({**only, "template_options": options})
@@ -125,7 +124,6 @@ def test_frontend_only_has_no_python_options():
         ({"catalog_packages": ["pandas"]}, "catalog_packages"),
         ({"extra_packages": ["rich"]}, "extra_packages"),
         ({"suggested_extra_packages": ["rich"]}, "suggested_extra_packages"),
-        ({"docker_hub_user": "someone"}, "docker_hub_user"),
     ):
         details = error_of({**only, **extra}, catalog_ids={"pandas"})
         assert details["field"] == field
@@ -142,7 +140,7 @@ def test_the_framework_belongs_to_the_frontend_part():
     assert details["reason_key"] == "draft.option_needs_frontend"
     both = {"project_name": "Mein Tool", "ecosystems": ["python", "frontend"]}
     assert (
-        code_of({**both, "template_options": {"frontend_framework": "vue"}})
+        code_of({**both, "template_options": {"frontend_framework": "angular"}})
         == "invalid_draft"
     )
 

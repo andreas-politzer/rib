@@ -1,0 +1,10 @@
+{% set tw = 'tailwind' in frontend_addons %}<script lang="ts">
+  let count = $state(0);
+</script>
+
+<main{% if tw %} class="p-8"{% endif %}>
+  <h1{% if tw %} class="text-2xl font-bold"{% endif %}>{{ slug }}</h1>
+  <button type="button"{% if tw %} class="rounded bg-blue-600 px-3 py-1 text-white"{% endif %} onclick={() => count++}>
+    Clicked {% raw %}{count}{% endraw %} times
+  </button>
+</main>

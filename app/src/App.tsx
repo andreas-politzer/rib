@@ -13,8 +13,10 @@ import {
   filterAlwaysIncludedForEcosystems,
   filterFrontendAddonsForFramework,
   filterPresetsForEcosystems,
+  filterValidFrontendAddonIds,
   formatNodeMinDisplay,
   getDefaultFrontendFramework,
+  getEffectiveNodeMin,
   getPresetEcosystems,
   hasAnyPythonOnlySelection,
   hasFrontendEcosystem,
@@ -24,6 +26,7 @@ import {
   sanitizeDraftForEngine,
   toggleEcosystemInDraft,
 } from "./engine/ecosystems";
+import { FOLDER_CREATED_REOPENABLE_STEPS } from "./engine/reopenSteps";
 import {
   applyDockerStage,
   applyGithubCreateToDraft,
@@ -973,12 +976,6 @@ export function App() {
         : getMockDraft(draftId);
 
       // Clear any previous completed/paused run state before loading the new draft
-      const failedStep = runResult?.failed_step ?? null;
-      const folderAlreadyCreated =
-        failedStep === "install_packages" ||
-        failedStep === "verify_project" ||
-        failedStep === "init_git";
-      setReopenedAfterFolderCreated(folderAlreadyCreated);
       setRunResult(null);
       setResumeHubUser("");
       setResumeHubError(null);
@@ -1042,11 +1039,15 @@ export function App() {
                   ? loadedFw
                   : defaultFw
                 : null,
-              frontend_addons:
-                loadedFeOn &&
-                Array.isArray(loaded.draft.template_options?.frontend_addons)
-                  ? [...loaded.draft.template_options.frontend_addons]
-                  : [],
+              frontend_addons: loadedFeOn
+                ? filterValidFrontendAddonIds(
+                    loaded.draft.template_options?.frontend_addons,
+                    typeof loadedFw === "string" && loadedFw.trim().length > 0
+                      ? loadedFw
+                      : defaultFw,
+                    options.frontend_addons ?? []
+                  )
+                : [],
             },
             catalog_packages: mergedCatalogPkgs,
             extra_packages:
@@ -1295,6 +1296,11 @@ export function App() {
       const pyOn = nextEcosystems.includes("python");
       const feOn = nextEcosystems.includes("frontend");
       const recipeTpl = structuredClone(recipe.settings.template_options);
+      const resolvedFw = feOn
+        ? recipeTpl.frontend_framework ||
+          prev.template_options.frontend_framework ||
+          defaultFw
+        : null;
       return sanitizeDraftForEngine({
         ...prev,
         ecosystems: nextEcosystems,
@@ -1305,15 +1311,14 @@ export function App() {
             ? recipeTpl.python_version || options.defaults.python_version
             : null,
           addons: pyOn ? recipeAddons : [],
-          frontend_framework: feOn
-            ? recipeTpl.frontend_framework ||
-              prev.template_options.frontend_framework ||
-              defaultFw
-            : null,
-          frontend_addons:
-            feOn && Array.isArray(recipeTpl.frontend_addons)
-              ? [...recipeTpl.frontend_addons]
-              : [],
+          frontend_framework: resolvedFw,
+          frontend_addons: feOn
+            ? filterValidFrontendAddonIds(
+                recipeTpl.frontend_addons,
+                resolvedFw,
+                options.frontend_addons ?? []
+              )
+            : [],
         },
         catalog_packages: pyOn ? mergedPkgs : [],
         folders: [...recipe.settings.folders],
@@ -1778,11 +1783,15 @@ export function App() {
                   ? loadedFw
                   : defaultFw
                 : null,
-              frontend_addons:
-                reopenedFeOn &&
-                Array.isArray(reopened.draft.template_options?.frontend_addons)
-                  ? [...reopened.draft.template_options.frontend_addons]
-                  : [],
+              frontend_addons: reopenedFeOn
+                ? filterValidFrontendAddonIds(
+                    reopened.draft.template_options?.frontend_addons,
+                    typeof loadedFw === "string" && loadedFw.trim().length > 0
+                      ? loadedFw
+                      : defaultFw,
+                    options.frontend_addons ?? []
+                  )
+                : [],
             },
             catalog_packages: mergedCatalogPkgs,
             extra_packages:
@@ -1796,10 +1805,9 @@ export function App() {
         )
       );
       const failedStep = runResult?.failed_step ?? null;
-      const folderAlreadyCreated =
-        failedStep === "install_packages" ||
-        failedStep === "verify_project" ||
-        failedStep === "init_git";
+      const folderAlreadyCreated = Boolean(
+        failedStep && FOLDER_CREATED_REOPENABLE_STEPS.has(failedStep)
+      );
       setReopenedAfterFolderCreated(folderAlreadyCreated);
       setRunResult(null);
       setResumeHubUser("");
@@ -2012,21 +2020,33 @@ export function App() {
   const hasSelectedPart = canSendDraftToEngine(draft);
   const pythonEnabled = hasPythonEcosystem(draft);
   const frontendEnabled = hasFrontendEcosystem(draft);
-  const frontendFrameworks = options.frontend_frameworks ?? [
-    {
-      id: "react",
-      label: { en: "React + TypeScript", de: "React + TypeScript" },
-      node_min: "22.12.0",
-    },
-  ];
+  const frontendFrameworks = options.frontend_frameworks ?? [];
   const defaultFrontendFramework = getDefaultFrontendFramework(options);
   const selectedFrameworkId =
     draft.template_options.frontend_framework || defaultFrontendFramework;
   const selectedFrameworkObj =
     frontendFrameworks.find((fw) => fw.id === selectedFrameworkId) ??
     frontendFrameworks[0];
+  const frontendFrameworkSummary = useMemo(() => {
+    if (frontendEnabled && selectedFrameworkObj) {
+      return resolveLocalized(selectedFrameworkObj.label, lang);
+    }
+    if (frontendFrameworks.length > 1) {
+      const names = frontendFrameworks.map((fw) =>
+        resolveLocalized(fw.label, lang).replace(/\s*\+\s*TypeScript$/i, "")
+      );
+      return `${names.join(", ")} + TypeScript`;
+    }
+    return selectedFrameworkObj
+      ? resolveLocalized(selectedFrameworkObj.label, lang)
+      : "TypeScript";
+  }, [frontendEnabled, selectedFrameworkObj, frontendFrameworks, lang]);
   const frontendNodeMinDisplay = formatNodeMinDisplay(
-    selectedFrameworkObj?.node_min
+    getEffectiveNodeMin(
+      selectedFrameworkObj?.node_min,
+      frontendEnabled ? activeFrontendAddonIds : [],
+      availableFrontendAddons
+    )
   );
   const matchingFrontendAddons = useMemo(
     () =>
@@ -2400,6 +2420,12 @@ export function App() {
                   <option value="create_project_failed">
                     {getUiText("header.runOutcome.create_project_failed", lang)}
                   </option>
+                  <option value="install_frontend_failed">
+                    {getUiText(
+                      "header.runOutcome.install_frontend_failed",
+                      lang
+                    )}
+                  </option>
                 </select>
               </label>
               <span className="scenario-hint">
@@ -2464,7 +2490,7 @@ export function App() {
                 onClick={() => setActiveTab("publish")}
               >
                 {getUiText(
-                  pythonEnabled ? "tab.publish" : "tab.publishNoDocker",
+                  hasSelectedPart ? "tab.publish" : "tab.publishNoDocker",
                   lang
                 )}
               </button>
@@ -2629,6 +2655,7 @@ export function App() {
                               <div className="toggle-hint">
                                 {partId === "frontend"
                                   ? getUiText(descKey, lang, {
+                                      framework: frontendFrameworkSummary,
                                       node_min: frontendNodeMinDisplay,
                                     })
                                   : getUiText(descKey, lang)}
@@ -3572,7 +3599,7 @@ export function App() {
                   </div>
                 )}
 
-                {pythonEnabled && (
+                {hasSelectedPart && (
                 <div className="docker-section">
                   <span className="field-label">
                     {getUiText("sec4.dockerTitle", lang)}

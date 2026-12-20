@@ -23,6 +23,7 @@ from .messages import text
 from .names import Names, derive_names, hub_reference
 from .render import (
     DEFAULT_TEMPLATE_DIR,
+    FRONTEND_DIR,
     TEMPLATE_LICENSES,
     copier_answers,
     create_project_dir,
@@ -114,13 +115,27 @@ def planned_steps(draft: Mapping[str, Any], default_apps: list[str]) -> list[str
     return [step for step in STEPS if wanted.get(step, True)]
 
 
-def image_reference(repo_url: str, slug: str) -> str | None:
-    """`https://github.com/Owner/Repo` becomes `ghcr.io/owner/repo:latest`."""
+def image_reference(repo_url: str, slug: str, suffix: str = "") -> str | None:
+    """`https://github.com/Owner/Repo` becomes `ghcr.io/owner/repo:latest`; the
+    frontend image of a project with both parts adds `-frontend`."""
     match = _REPO_URL.match(repo_url)
     if match is None:
         return None
     owner, repo = match.groups()
-    return f"ghcr.io/{owner.lower()}/{repo.lower() or slug}:latest"
+    return f"ghcr.io/{owner.lower()}/{repo.lower() or slug}{suffix}:latest"
+
+
+def docker_images(draft: Mapping[str, Any], names: Names) -> list[tuple[str, str, str]]:
+    """The images of a project as (image name, build folder, name suffix). One image
+    for one part; with both parts the Python image comes first, then `<slug>-frontend`
+    built from `frontend/`."""
+    ecosystems = draft.get("ecosystems") or ["python"]
+    if "python" in ecosystems and "frontend" in ecosystems:
+        return [
+            (names.slug, ".", ""),
+            (f"{names.slug}-frontend", FRONTEND_DIR, "-frontend"),
+        ]
+    return [(names.slug, ".", "")]
 
 
 class Runner:
@@ -272,6 +287,7 @@ class Runner:
             "image_ref": run["image_ref"],
             "image_refs": list(run.get("image_refs", [])),
             "local_image": run.get("local_image"),
+            "local_images": list(run.get("local_images", [])),
             "failed_step": run["failed_step"],
             "can_resume": not ok,
             "warnings": list(self.warnings),
@@ -533,35 +549,41 @@ class Runner:
     def _step_build_docker_image(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
-        self._must(
-            "build_docker_image",
-            ["docker", "build", "-t", names.slug, "."],
-            target,
-            timeout=1800,
-        )
-        run["local_image"] = f"{names.slug}:latest"
+        images = docker_images(draft, names)
+        for image, folder, _suffix in images:
+            self._must(
+                "build_docker_image",
+                ["docker", "build", "-t", image, folder],
+                target,
+                timeout=1800,
+            )
+        run["local_images"] = [f"{image}:latest" for image, _folder, _s in images]
+        run["local_image"] = run["local_images"][0]
 
     def _step_push_docker_image(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
         step = "push_docker_image"
         references: list[str] = []
-        for registry in draft["docker_push"]:
-            if registry == "ghcr":
-                reference = image_reference(run["repo_url"] or "", names.slug)
-                if reference is None:
-                    raise RibError(
-                        "step_failed",
-                        text("error.step_failed"),
-                        {"step": step, "reason": "no repository address"},
+        sources: list[str] = []
+        for image, _folder, suffix in docker_images(draft, names):
+            for registry in draft["docker_push"]:
+                if registry == "ghcr":
+                    reference = image_reference(
+                        run["repo_url"] or "", names.slug, suffix
                     )
-            else:
-                reference = hub_reference(draft["docker_hub_user"], names.slug)
-            references.append(reference)
-        for reference in references:
-            self._must(
-                step, ["docker", "tag", names.slug, reference], target, timeout=60
-            )
+                    if reference is None:
+                        raise RibError(
+                            "step_failed",
+                            text("error.step_failed"),
+                            {"step": step, "reason": "no repository address"},
+                        )
+                else:
+                    reference = hub_reference(draft["docker_hub_user"], image)
+                references.append(reference)
+                sources.append(image)
+        for source, reference in zip(sources, references, strict=True):
+            self._must(step, ["docker", "tag", source, reference], target, timeout=60)
             pushed = self._run(
                 step, ["docker", "push", reference], target, timeout=1800
             )

@@ -1,0 +1,18 @@
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+{% if 'tailwind' in frontend_addons %}import tailwindcss from "@tailwindcss/vite";
+{% endif %}import { svelteTesting } from "@testing-library/svelte/vite";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [svelte(), svelteTesting(){% if 'tailwind' in frontend_addons %}, tailwindcss(){% endif %}],
+{% if api_proxy %}  server: {
+    proxy: {
+      // Requests to /api/... go to the API of this project (uv run <name>-api).
+      "/api": {
+        target: "http://127.0.0.1:{{ api_port }}",
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
+    },
+  },
+{% endif %}  test: { environment: "jsdom" },
+});

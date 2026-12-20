@@ -62,7 +62,7 @@ class FakeEnv:
     def docker_running(self):
         return self.docker_ok
 
-    node = "v22.14.0"
+    node = "v22.24.0"
     npm = "10.9.2"
 
     def node_version(self):
@@ -507,7 +507,7 @@ def test_frontend_checks_node_and_npm(tmp_path):
     result, item = frontend_item(env)
     assert item["status"] == "ok"
     assert item["key"] == "frontend.ok"
-    assert item["params"] == {"node": "22.14.0", "npm": "10.9.2"}
+    assert item["params"] == {"node": "22.24.0", "npm": "10.9.2"}
     ids = [entry["id"] for entry in result["items"]]
     assert "packages" not in ids and "addons" not in ids
 
@@ -517,16 +517,16 @@ def test_frontend_blocks_without_a_good_node(tmp_path):
     env.node = None
     result, item = frontend_item(env)
     assert (item["status"], item["key"]) == ("error", "frontend.node_missing")
-    assert item["params"] == {"required": "22.12.0"}
+    assert item["params"] == {"required": "22.22.2"}
     assert result["can_generate"] is False
     assert result["blocking_item"] == "frontend"
 
     env.node = "v20.19.0"
     result, item = frontend_item(env)
     assert item["key"] == "frontend.node_too_old"
-    assert item["params"] == {"found": "20.19.0", "required": "22.12.0"}
+    assert item["params"] == {"found": "20.19.0", "required": "22.22.2"}
 
-    env.node = "v22.12.0"
+    env.node = "v22.22.2"
     env.npm = None
     assert frontend_item(env)[1]["key"] == "frontend.npm_missing"
 

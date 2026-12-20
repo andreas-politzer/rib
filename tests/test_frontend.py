@@ -18,7 +18,7 @@ def test_comparing_versions():
 
 
 def test_the_minimum_node_comes_from_the_catalog():
-    assert catalog.node_min("react") == "22.12.0"
+    assert catalog.node_min("react") == "22.22.2"
 
 
 def test_a_template_checked_out_with_crlf_still_renders_with_lf(tmp_path):
@@ -30,14 +30,14 @@ def test_a_template_checked_out_with_crlf_still_renders_with_lf(tmp_path):
         DEFAULT_TEMPLATE_DIR,
         copier_answers,
         derive_names,
-        frontend_template_dir,
+        frontend_templates_root,
         render_project,
     )
 
     template = tmp_path / "template"
     shutil.copytree(DEFAULT_TEMPLATE_DIR, template)
     shutil.copytree(
-        frontend_template_dir(DEFAULT_TEMPLATE_DIR), tmp_path / "template_frontend"
+        frontend_templates_root(DEFAULT_TEMPLATE_DIR), tmp_path / "template_frontend"
     )
     for path in tmp_path.rglob("*"):
         if path.is_file():

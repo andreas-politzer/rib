@@ -1,6 +1,6 @@
 # {{ project_name }}
 
-{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif python and frontend %}A new project with a Python backend and a React frontend.{% elif frontend %}A new React and TypeScript project.{% else %}A new Python project.{% endif %}
+{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif python and frontend %}A new project with a Python backend and a {{ frontend_framework | capitalize }} frontend.{% elif frontend %}A new {{ frontend_framework | capitalize }} and TypeScript project.{% else %}A new Python project.{% endif %}
 {% set frontend_commands %}Needs Node.js {{ node_min }} or newer.
 
 ```bash

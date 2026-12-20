@@ -334,7 +334,7 @@ def test_a_frontend_only_project_has_no_python_files(tmp_path):
     assert "node_modules/" in (target / ".gitignore").read_text()
     package = (target / "package.json").read_text()
     assert '"name": "mein-tool"' in package
-    assert '"node": ">=22.12.0"' in package
+    assert '"node": ">=22.22.2"' in package
     ci = (target / ".github/workflows/ci.yml").read_text()
     assert "working-directory: ." in ci and "uv sync" not in ci
     assert "package-lock.json" in ci
@@ -382,5 +382,7 @@ def test_the_frontend_template_is_part_of_the_revision(tmp_path):
         tmp_path / "template_frontend",
     )
     assert template_revision(copy) == before
-    (tmp_path / "template_frontend" / "project" / "src" / "index.css").write_text("x")
+    (
+        tmp_path / "template_frontend" / "react" / "project" / "src" / "index.css.jinja"
+    ).write_text("x")
     assert template_revision(copy) != before

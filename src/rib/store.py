@@ -272,6 +272,7 @@ class DraftStore:
                 "image_ref": None,
                 "image_refs": [],
                 "local_image": None,
+                "local_images": [],
                 "failed_step": None,
                 "pid": os.getpid(),
             }

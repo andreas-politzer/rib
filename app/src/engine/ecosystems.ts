@@ -67,13 +67,9 @@ export function getDefaultFrontendFramework(options?: OptionsResponse): string {
 export function hasAnyPythonOnlySelection(draft: Draft): boolean {
   if ((draft.template_options.addons?.length ?? 0) > 0) return true;
   if (Boolean(draft.template_options.precommit)) return true;
-  if (Boolean(draft.template_options.dockerfile)) return true;
   if (draft.catalog_packages.length > 0) return true;
   if (draft.extra_packages.length > 0) return true;
   if (draft.suggested_extra_packages.length > 0) return true;
-  if (draft.docker_build) return true;
-  if (draft.docker_push.length > 0) return true;
-  if (draft.docker_hub_user.trim().length > 0) return true;
   return false;
 }
 
@@ -85,11 +81,20 @@ export function clearPythonOnlyFields(draft: Draft): Draft {
       python_version: null,
       addons: [],
       precommit: false,
-      dockerfile: false,
     },
     catalog_packages: [],
     extra_packages: [],
     suggested_extra_packages: [],
+  };
+}
+
+export function clearDockerFields(draft: Draft): Draft {
+  return {
+    ...draft,
+    template_options: {
+      ...draft.template_options,
+      dockerfile: false,
+    },
     docker_build: false,
     docker_push: [],
     docker_hub_user: "",
@@ -106,20 +111,32 @@ export function filterFrontendAddonsForFramework(
   );
 }
 
+export function filterValidFrontendAddonIds(
+  addonIds: string[] | null | undefined,
+  frameworkId: string | null | undefined,
+  availableFrontendAddons: FrontendAddon[]
+): string[] {
+  if (!frameworkId || !Array.isArray(addonIds) || addonIds.length === 0) {
+    return [];
+  }
+  const allowedIds = new Set(
+    filterFrontendAddonsForFramework(availableFrontendAddons, frameworkId).map(
+      (a) => a.id
+    )
+  );
+  return Array.from(new Set(addonIds)).filter((id) => allowedIds.has(id));
+}
+
 export function changeFrontendFrameworkInDraft(
   draft: Draft,
   nextFramework: string,
   availableFrontendAddons: FrontendAddon[]
 ): Draft {
-  const allowedIds = new Set(
-    filterFrontendAddonsForFramework(availableFrontendAddons, nextFramework).map(
-      (a) => a.id
-    )
+  const nextAddons = filterValidFrontendAddonIds(
+    draft.template_options.frontend_addons,
+    nextFramework,
+    availableFrontendAddons
   );
-  const currentAddons = Array.isArray(draft.template_options.frontend_addons)
-    ? draft.template_options.frontend_addons
-    : [];
-  const nextAddons = currentAddons.filter((id) => allowedIds.has(id));
   return {
     ...draft,
     template_options: {
@@ -130,8 +147,56 @@ export function changeFrontendFrameworkInDraft(
   };
 }
 
+function parseSemverTuple(v: string): [number, number, number] | null {
+  const m = v.trim().match(/^(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3] ?? "0")];
+}
+
+export function getEffectiveNodeMin(
+  frameworkNodeMin: string | null | undefined,
+  selectedAddonIds: string[] | null | undefined,
+  availableFrontendAddons: FrontendAddon[]
+): string | null {
+  const candidates: string[] = [];
+  if (typeof frameworkNodeMin === "string" && frameworkNodeMin.trim()) {
+    candidates.push(frameworkNodeMin.trim());
+  }
+  if (Array.isArray(selectedAddonIds) && selectedAddonIds.length > 0) {
+    for (const addon of availableFrontendAddons) {
+      if (
+        selectedAddonIds.includes(addon.id) &&
+        typeof addon.node_min === "string" &&
+        addon.node_min.trim()
+      ) {
+        candidates.push(addon.node_min.trim());
+      }
+    }
+  }
+  if (candidates.length === 0) return null;
+  let best = candidates[0];
+  let bestTuple = parseSemverTuple(best);
+  for (let i = 1; i < candidates.length; i += 1) {
+    const cur = candidates[i];
+    const curTuple = parseSemverTuple(cur);
+    if (!curTuple) continue;
+    if (
+      !bestTuple ||
+      curTuple[0] > bestTuple[0] ||
+      (curTuple[0] === bestTuple[0] && curTuple[1] > bestTuple[1]) ||
+      (curTuple[0] === bestTuple[0] &&
+        curTuple[1] === bestTuple[1] &&
+        curTuple[2] > bestTuple[2])
+    ) {
+      best = cur;
+      bestTuple = curTuple;
+    }
+  }
+  return best;
+}
+
 export function formatNodeMinDisplay(nodeMin: string | null | undefined): string {
-  if (!nodeMin || !nodeMin.trim()) return "22.12";
+  if (!nodeMin || !nodeMin.trim()) return "";
   const trimmed = nodeMin.trim();
   const parts = trimmed.split(".");
   if (parts.length === 3 && parts[2] === "0") {
@@ -151,21 +216,24 @@ export function toggleEcosystemInDraft(
 
   if (isCurrentlyOn) {
     const nextEcosystems = current.filter((e) => e !== part);
+    let nextDraft: Draft;
     if (part === "python") {
-      return clearPythonOnlyFields({
+      nextDraft = clearPythonOnlyFields({
         ...draft,
         ecosystems: nextEcosystems,
       });
+    } else {
+      nextDraft = {
+        ...draft,
+        ecosystems: nextEcosystems,
+        template_options: {
+          ...draft.template_options,
+          frontend_framework: null,
+          frontend_addons: [],
+        },
+      };
     }
-    return {
-      ...draft,
-      ecosystems: nextEcosystems,
-      template_options: {
-        ...draft.template_options,
-        frontend_framework: null,
-        frontend_addons: [],
-      },
-    };
+    return nextEcosystems.length === 0 ? clearDockerFields(nextDraft) : nextDraft;
   }
 
   const nextEcosystems = ECOSYSTEM_ORDER.filter(
@@ -261,5 +329,6 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
     },
   };
 
-  return pyOn ? base : clearPythonOnlyFields(base);
+  const afterPython = pyOn ? base : clearPythonOnlyFields(base);
+  return ecosystems.length === 0 ? clearDockerFields(afterPython) : afterPython;
 }

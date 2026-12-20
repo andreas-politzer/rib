@@ -929,3 +929,56 @@ def test_a_failed_npm_install_can_be_reopened_and_uses_the_same_folder(
     del tools.fail[("npm", "install")]
     again = result_of(run(engine, "generate", draft_id, root, request_id="g2"))
     assert again["final_state"] == "COMPLETED"
+
+
+def test_docker_image_of_a_frontend_only_project(engine, tools, root):
+    draft_id = open_draft(
+        engine,
+        ecosystem=None,
+        ecosystems=["frontend"],
+        catalog_packages=[],
+        template_options={"dockerfile": True},
+        docker_push=True,
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "COMPLETED", result
+    assert result["local_images"] == ["mein-tool:latest"]
+    assert result["image_refs"] == ["ghcr.io/some-owner/mein-tool:latest"]
+    assert tools.ran("docker") == [
+        ("docker", "build", "-t", "mein-tool", "."),
+        ("docker", "tag", "mein-tool", "ghcr.io/some-owner/mein-tool:latest"),
+        ("docker", "push", "ghcr.io/some-owner/mein-tool:latest"),
+    ]
+    project = root / "mein-tool"
+    assert (project / "Dockerfile").is_file()
+    assert (project / "nginx.conf").is_file()
+    assert "nginx" in (project / "Dockerfile").read_text()
+    assert "node:22-alpine" in (project / "Dockerfile").read_text()
+
+
+def test_docker_images_of_a_project_with_both_parts(engine, tools, root):
+    draft_id = open_draft(
+        engine,
+        ecosystem=None,
+        ecosystems=["python", "frontend"],
+        template_options={"dockerfile": True},
+        docker_push=["dockerhub", "ghcr"],
+        docker_hub_user="hub4name",
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["final_state"] == "COMPLETED", result
+    assert result["local_images"] == ["mein-tool:latest", "mein-tool-frontend:latest"]
+    assert result["image_refs"] == [
+        "ghcr.io/some-owner/mein-tool:latest",
+        "hub4name/mein-tool:latest",
+        "ghcr.io/some-owner/mein-tool-frontend:latest",
+        "hub4name/mein-tool-frontend:latest",
+    ]
+    assert tools.ran("docker")[:2] == [
+        ("docker", "build", "-t", "mein-tool", "."),
+        ("docker", "build", "-t", "mein-tool-frontend", "frontend"),
+    ]
+    project = root / "mein-tool"
+    assert "uv" in (project / "Dockerfile").read_text()
+    assert "nginx" in (project / "frontend" / "Dockerfile").read_text()
+    assert (project / "frontend" / ".dockerignore").is_file()

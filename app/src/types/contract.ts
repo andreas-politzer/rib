@@ -239,6 +239,7 @@ export interface RunResult {
   image_ref: string | null;
   image_refs?: string[];
   local_image?: string | null;
+  local_images?: string[];
   failed_step: string | null;
   can_resume: boolean;
   warnings: string[];
@@ -267,7 +268,8 @@ export type MockRunMode =
   | "docker"
   | "partial_failure"
   | "docker_push_denied"
-  | "create_project_failed";
+  | "create_project_failed"
+  | "install_frontend_failed";
 
 export interface ResumeDockerOverrides {
   docker_hub_user?: string;

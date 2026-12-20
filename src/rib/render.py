@@ -30,9 +30,20 @@ FRONTEND_DIR = "frontend"
 API_PORT = "8000"
 
 
-def frontend_template_dir(template_dir: Path) -> Path:
-    """The frontend template lies next to the Python template (`template_frontend`)."""
+def frontend_templates_root(template_dir: Path) -> Path:
+    """The frontend templates lie next to the Python template (`template_frontend`),
+    one folder per framework."""
     return template_dir.with_name(f"{template_dir.name}_frontend")
+
+
+def frontend_template_dir(template_dir: Path, framework: str = "react") -> Path:
+    """The Copier template of one frontend framework (`template_frontend/<framework>`)."""
+    return frontend_templates_root(template_dir) / framework
+
+
+def frontend_docker_template_dir(template_dir: Path) -> Path:
+    """The Docker files shared by all frontend frameworks (`template_frontend/_docker`)."""
+    return frontend_templates_root(template_dir) / "_docker"
 
 
 def frontend_dir_of(ecosystems: list[str]) -> str:
@@ -74,6 +85,7 @@ def copier_answers(
         "python": "python" in ecosystems,
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),
+        "frontend_framework": options.get("frontend_framework") or "react",
         "frontend_addons": list(options.get("frontend_addons") or []),
         "node_min": node_min(
             options.get("frontend_framework") or "react",
@@ -131,11 +143,14 @@ def render_project(template_dir: Path, root: Path, answers: Mapping[str, Any]) -
     template, then the frontend template into the project root or `frontend/`."""
     render_template(template_dir, root, answers)
     if answers.get("frontend"):
+        folder = root / str(answers.get("frontend_dir") or "")
         render_template(
-            frontend_template_dir(template_dir),
-            root / str(answers.get("frontend_dir") or ""),
+            frontend_template_dir(template_dir, str(answers["frontend_framework"])),
+            folder,
             answers,
         )
+        if answers.get("dockerfile"):
+            render_template(frontend_docker_template_dir(template_dir), folder, answers)
     _use_unix_line_endings(root)
 
 

@@ -53,7 +53,7 @@ class FakeEnv:
     def docker_running(self):
         return self.docker
 
-    node = "v22.14.0"
+    node = "v22.24.0"
     npm = "10.9.2"
 
     def node_version(self):

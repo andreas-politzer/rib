@@ -234,6 +234,11 @@ assert.equal(mocks.app.check_draft_docker_not_running?.blocking_item, "docker_im
 assert.ok(Array.isArray(mocks.app.generate_result_docker?.image_refs));
 assert.equal(mocks.app.generate_result_docker.image_refs.length, 2);
 assert.equal(mocks.app.generate_result_docker.local_image, "mein-tool:latest");
+assert.ok(
+  Array.isArray(mocks.app.generate_result_docker?.local_images) &&
+    mocks.app.generate_result_docker.local_images.includes("mein-tool:latest"),
+  "generate_result_docker must carry local_images list"
+);
 
 // 8. Connect chat (Section 5.5) mocks & safety checks
 assert.ok(Array.isArray(mocks.app.list_clients?.clients));
@@ -1049,11 +1054,17 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       python_version: null,
       addons: [],
       precommit: false,
-      dockerfile: false,
     },
     catalog_packages: [],
     extra_packages: [],
     suggested_extra_packages: [],
+  });
+  const clearDocker = (d) => ({
+    ...d,
+    template_options: {
+      ...d.template_options,
+      dockerfile: false,
+    },
     docker_build: false,
     docker_push: [],
     docker_hub_user: "",
@@ -1062,12 +1073,18 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     const cur = normalizeEco(d.ecosystems);
     if (cur.includes(part)) {
       const nextEco = cur.filter((e) => e !== part);
-      if (part === "python") return clearPy({ ...d, ecosystems: nextEco });
-      return {
-        ...d,
-        ecosystems: nextEco,
-        template_options: { ...d.template_options, frontend_framework: null },
-      };
+      const next =
+        part === "python"
+          ? clearPy({ ...d, ecosystems: nextEco })
+          : {
+              ...d,
+              ecosystems: nextEco,
+              template_options: {
+                ...d.template_options,
+                frontend_framework: null,
+              },
+            };
+      return nextEco.length === 0 ? clearDocker(next) : next;
     }
     const nextEco = ECOSYSTEM_ORDER.filter(
       (e) => cur.includes(e) || e === part
@@ -1151,28 +1168,33 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(testDraft.template_options.frontend_framework, "react");
   assert.equal(canSendToEngine(testDraft), true);
 
-  // Turning python off clears all python-only fields (python_version must be null, never "")
+  // Turning python off clears python-only fields (python_version must be null, never "")
+  // while KEEPING Docker fields (dockerfile, docker_build, docker_push, docker_hub_user) for frontend!
   const frontendOnly = toggleEco(testDraft, "python");
   assert.deepEqual(frontendOnly.ecosystems, ["frontend"]);
   assert.equal(frontendOnly.template_options.python_version, null);
   assert.notEqual(frontendOnly.template_options.python_version, "");
   assert.deepEqual(frontendOnly.template_options.addons, []);
   assert.equal(frontendOnly.template_options.precommit, false);
-  assert.equal(frontendOnly.template_options.dockerfile, false);
+  assert.equal(frontendOnly.template_options.dockerfile, true);
   assert.equal(frontendOnly.template_options.ci, true);
   assert.equal(frontendOnly.template_options.agents_md, true);
   assert.equal(frontendOnly.template_options.frontend_framework, "react");
   assert.deepEqual(frontendOnly.catalog_packages, []);
   assert.deepEqual(frontendOnly.extra_packages, []);
   assert.deepEqual(frontendOnly.suggested_extra_packages, []);
-  assert.equal(frontendOnly.docker_build, false);
-  assert.deepEqual(frontendOnly.docker_push, []);
-  assert.equal(frontendOnly.docker_hub_user, "");
+  assert.equal(frontendOnly.docker_build, true);
+  assert.deepEqual(frontendOnly.docker_push, ["ghcr", "dockerhub"]);
+  assert.equal(frontendOnly.docker_hub_user, "mockhub");
 
-  // Turning off the last remaining frontend part yields [] and resets frontend_framework to null
+  // Turning off the last remaining frontend part yields [] and clears frontend_framework AND Docker fields
   const emptyAgain = toggleEco(frontendOnly, "frontend");
   assert.deepEqual(emptyAgain.ecosystems, []);
   assert.equal(emptyAgain.template_options.frontend_framework, null);
+  assert.equal(emptyAgain.template_options.dockerfile, false);
+  assert.equal(emptyAgain.docker_build, false);
+  assert.deepEqual(emptyAgain.docker_push, []);
+  assert.equal(emptyAgain.docker_hub_user, "");
   assert.equal(canSendToEngine(emptyAgain), false);
 
   // Turning python back on restores default python_version, then turning frontend off clears frontend_framework
@@ -1234,8 +1256,17 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(shouldShowFrameworkSelect([], threeFrameworks), false);
   assert.equal(shouldShowFrameworkSelect(["python"], threeFrameworks), false);
   assert.equal(shouldShowFrameworkSelect(["frontend"], threeFrameworks), true);
+  assert.deepEqual(
+    mocks.app.get_options.frontend_frameworks.map((f) => f.id),
+    ["react", "vue", "svelte"]
+  );
   assert.equal(
     shouldShowFrameworkSelect(["frontend"], mocks.app.get_options.frontend_frameworks),
+    true,
+    "Two frameworks show a select in the Frontend card"
+  );
+  assert.equal(
+    shouldShowFrameworkSelect(["frontend"], mocks.app.get_options.frontend_frameworks.slice(0, 1)),
     false,
     "Single framework must not show a select"
   );
@@ -1405,7 +1436,20 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "react_router",
     "tailwind",
   ]);
-  assert.deepEqual(changeFw(["react_router", "tailwind"], "vue", feAddons), []);
+  assert.deepEqual(changeFw(["react_router", "tailwind"], "vue", feAddons), [
+    "tailwind",
+  ]);
+  assert.deepEqual(changeFw(["vue_router", "tailwind"], "react", feAddons), [
+    "tailwind",
+  ]);
+  assert.deepEqual(changeFw(["vue_router", "tailwind"], "svelte", feAddons), [
+    "tailwind",
+  ]);
+  assert.deepEqual(
+    feAddons.filter((a) => a.frameworks.includes("svelte")).map((a) => a.id),
+    ["tailwind"],
+    "Svelte must only show Tailwind CSS"
+  );
 
   // Mock flow 1: frontend only + both add-ons (check_draft_frontend_addons)
   const feAddonsReview = mocks.app.check_draft_frontend_addons;
@@ -1434,12 +1478,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "Zusätzlich zu reinem React: React Router, Tailwind CSS"
   );
 
-  // Mock flow 2: frontend only + React Router with Node too old (22.22.0 required)
+  // Mock flow 2: frontend only + React Router with Node too old (22.22.2 required)
   const feAddonsTooOld = mocks.app.check_draft_frontend_addons_node_too_old;
   assert.equal(feAddonsTooOld.can_generate, false);
   assert.equal(feAddonsTooOld.blocking_item, "frontend");
   const feCheckItem = feAddonsTooOld.items.find((i) => i.id === "frontend");
-  assert.equal(feCheckItem?.params?.required, "22.22.0");
+  assert.equal(feCheckItem?.params?.required, "22.22.2");
   const feTooOldAddonsItem = feAddonsTooOld.items.find(
     (i) => i.id === "frontend_addons"
   );
@@ -1460,17 +1504,24 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "tailwind",
   ]);
 
-  // Dynamic node_min in sec1.partFrontendDesc (no hard-coded 22.12 in uiStrings.ts)
+  // Dynamic {framework} and {node_min} in sec1.partFrontendDesc (no hard-coded React or 22.x in uiStrings.ts)
   const feDescLines = uiStringsSrc
     .split("\n")
     .filter((l) => l.includes('"sec1.partFrontendDesc"'));
   assert.equal(feDescLines.length, 2);
   for (const line of feDescLines) {
     assert.ok(
-      line.includes("{node_min}") && !line.includes("22.12"),
-      "sec1.partFrontendDesc must use {node_min} placeholder, not hard-coded 22.12"
+      line.includes("{framework}") &&
+        line.includes("{node_min}") &&
+        !line.includes("React") &&
+        !line.includes("22."),
+      "sec1.partFrontendDesc must use {framework} and {node_min} placeholders, not hard-coded React or 22.x"
     );
   }
+  assert.ok(
+    uiStringsSrc.includes('"header.runOutcome.install_frontend_failed"'),
+    "uiStrings.ts must define header.runOutcome.install_frontend_failed"
+  );
 
   // ReviewPanel and ConsoleDrawer expose New project button on completed runs
   const reviewPanelSrc = readFileSync(
@@ -1488,6 +1539,48 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     consoleDrawerSrc.includes("console-bar-btn-primary"),
     "ConsoleDrawer bar must render New project button when run is completed"
+  );
+
+  // Verify shared REOPENABLE_STEPS in reopenSteps.ts and imported by ConsoleDrawer, mockBridge, and App
+  const extractSetSteps = (src, varName) => {
+    const m = src.match(
+      new RegExp(
+        `export\\s+const\\s+${varName}[^=]*=\\s*new\\s+Set\\(\\[([\\s\\S]*?)\\]\\)`
+      )
+    );
+    assert.ok(m, `Could not find ${varName}`);
+    return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  };
+  const reopenStepsSrc = readFileSync(
+    resolve(appRoot, "src/engine/reopenSteps.ts"),
+    "utf8"
+  );
+  const mockBridgeSrcForReopen = readFileSync(
+    resolve(appRoot, "src/engine/mockBridge.ts"),
+    "utf8"
+  );
+  const sharedReopenable = extractSetSteps(reopenStepsSrc, "REOPENABLE_STEPS");
+  const folderCreatedSteps = extractSetSteps(
+    reopenStepsSrc,
+    "FOLDER_CREATED_REOPENABLE_STEPS"
+  );
+  assert.ok(sharedReopenable.includes("install_frontend"));
+  assert.ok(sharedReopenable.includes("verify_frontend"));
+  assert.ok(!sharedReopenable.includes("create_github_repo"));
+  assert.ok(!sharedReopenable.includes("push_initial_commit"));
+  assert.ok(folderCreatedSteps.includes("install_frontend"));
+  assert.ok(folderCreatedSteps.includes("verify_frontend"));
+  assert.ok(
+    consoleDrawerSrc.includes('from "../engine/reopenSteps"'),
+    "ConsoleDrawer.tsx must import REOPENABLE_STEPS from reopenSteps.ts"
+  );
+  assert.ok(
+    mockBridgeSrcForReopen.includes('from "./reopenSteps"'),
+    "mockBridge.ts must import REOPENABLE_STEPS from reopenSteps.ts"
+  );
+  assert.ok(
+    mockBridgeSrcForReopen.includes('mode === "install_frontend_failed"'),
+    "mockBridge.ts must support install_frontend_failed mock run mode"
   );
 
   // Verify shared AddonChipList component used for both Python and Frontend cards, with info popover and no inline adds list
@@ -1530,6 +1623,36 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
         "'Neues Projekt mit diesen Einstellungen' behält diese Einstellungen für das nächste Projekt, 'Neues Projekt, leer' beginnt leer."
       ),
     "header.completedNotice must match the renamed button labels in EN and DE"
+  );
+
+  // Verify Docker-for-frontend: ConsoleDrawer renders local_images & twoImagesHint, and disablePythonText keeps Docker
+  assert.ok(
+    consoleDrawerSrc.includes("result.local_images") &&
+      consoleDrawerSrc.includes('"run.localImages"') &&
+      consoleDrawerSrc.includes('"run.twoImagesHint"'),
+    "ConsoleDrawer.tsx must render all local_images and the two-image hint"
+  );
+  for (const key of ["run.localImages", "run.twoImagesHint"]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  const disablePyLines = uiStringsSrc
+    .split("\n")
+    .filter((l) => l.includes('"modal.disablePythonText"'))
+    .join(" ");
+  assert.ok(
+    disablePyLines.includes("Frontend, GitHub, Docker"),
+    "modal.disablePythonText must state that Docker stays when Python is switched off"
+  );
+  const presetResetSrc = readFileSync(
+    resolve(appRoot, "src/engine/presetReset.ts"),
+    "utf8"
+  );
+  assert.ok(
+    !presetResetSrc.includes("pyOn &&\n    (draft.docker_build"),
+    "presetReset.ts must not restrict Docker intention to Python-only"
   );
 }
 

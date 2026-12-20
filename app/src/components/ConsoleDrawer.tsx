@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { REOPENABLE_STEPS } from "../engine/reopenSteps";
 import { formatErrorDetails, tError } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type { Language, RunResult, StepItem } from "../types/contract";
@@ -65,14 +66,6 @@ export function getQuietHintKey(stepName: string | null | undefined): UiKey {
 function isSafeHttpsUrl(url: string | null): url is string {
   return Boolean(url && url.startsWith("https://"));
 }
-
-const REOPENABLE_STEPS = new Set([
-  "validate",
-  "create_project",
-  "install_packages",
-  "verify_project",
-  "init_git",
-]);
 
 export function ConsoleDrawer({
   lang,
@@ -349,14 +342,41 @@ export function ConsoleDrawer({
                     )}
                   </div>
                 )}
-                {result.local_image && (
-                  <div>
-                    <span className="muted-tag">
-                      {getUiText("run.localImage", lang)}:
-                    </span>{" "}
-                    <span className="mono-inline">{result.local_image}</span>
-                  </div>
-                )}
+                {(() => {
+                  const localImages =
+                    Array.isArray(result.local_images) &&
+                    result.local_images.length > 0
+                      ? result.local_images
+                      : result.local_image
+                        ? [result.local_image]
+                        : [];
+                  if (localImages.length === 0) return null;
+                  return (
+                    <div className="console-image-refs">
+                      <span className="muted-tag">
+                        {getUiText(
+                          localImages.length > 1
+                            ? "run.localImages"
+                            : "run.localImage",
+                          lang
+                        )}
+                        :
+                      </span>
+                      <div className="console-image-ref-list">
+                        {localImages.map((img) => (
+                          <div key={img} className="mono-inline">
+                            {img}
+                          </div>
+                        ))}
+                        {localImages.length > 1 && (
+                          <div className="muted-text">
+                            {getUiText("run.twoImagesHint", lang)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {(() => {
                   const refs =
                     Array.isArray(result.image_refs) &&
