@@ -2720,7 +2720,7 @@
         "id": "e7",
         "type": "error",
         "code": "not_a_rib_project",
-        "message": "This folder has no readable Rib manifest (.rib/manifest.json). Choose the folder of a project made with Rib.",
+        "message": "This folder is not a Git repository and has no Rib manifest (.rib/manifest.json). Choose the folder of a Git project or of a project made with Rib.",
         "details": {
           "reason": "no_manifest"
         }

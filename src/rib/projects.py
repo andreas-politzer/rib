@@ -89,6 +89,21 @@ def _has_manifest(folder: Path) -> bool:
         return False
 
 
+def _has_git(folder: Path) -> bool:
+    """A Git repository sits in the folder itself: `.git` is a folder, or a file (a
+    worktree or submodule), and not a link."""
+    git = folder / ".git"
+    try:
+        return not git.is_symlink() and (git.is_dir() or git.is_file())
+    except OSError:
+        return False
+
+
+def _listable(folder: Path) -> bool:
+    """A project made with Rib, or any other Git project the user added."""
+    return _has_manifest(folder) or _has_git(folder)
+
+
 def _is_dir(folder: Path) -> bool:
     try:
         return folder.is_dir()
@@ -103,10 +118,12 @@ def _not_found(path: Any) -> RibError:
     )
 
 
-def _not_a_project(reason: str, **details: Any) -> RibError:
+def _not_a_project(
+    reason: str, text_key: str = "error.not_a_rib_project", **details: Any
+) -> RibError:
     return RibError(
         "not_a_rib_project",
-        text("error.not_a_rib_project"),
+        text(text_key),
         {"reason": reason, **details},
     )
 
@@ -178,11 +195,16 @@ def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def read_project_manifest(folder: Path) -> tuple[str, dict[str, Any] | None]:
-    """`(manifest_state, manifest)`. The state is `ok`, `unreadable` or `newer_schema`;
-    the manifest is only given with `ok`. The file is read, never run, and only up to
-    1 MB."""
+    """`(manifest_state, manifest)`. The state is `ok`, `none` (no manifest at all: a
+    project that was not made with Rib), `unreadable` or `newer_schema`; the manifest is
+    only given with `ok`. The file is read, never run, and only up to 1 MB."""
     path = folder / MANIFEST_PATH
     if not _is_plain_manifest(folder):
+        return "unreadable", None
+    try:
+        if not path.exists():
+            return "none", None
+    except OSError:
         return "unreadable", None
     try:
         if path.stat().st_size > MAX_MANIFEST_BYTES:
@@ -303,7 +325,7 @@ class ProjectBook:
 
         def put(folder: Path, source: str) -> None:
             resolved = _resolve(folder)
-            if resolved is None or not _has_manifest(resolved):
+            if resolved is None or not _listable(resolved):
                 return  # a drive that is not connected, or a folder that is gone
             sources.setdefault(_key(resolved), (resolved, source))
 
@@ -367,11 +389,11 @@ class ProjectBook:
         resolved = _resolve(path)
         if resolved is None or not _is_dir(resolved):
             raise _not_a_project("not_a_folder")
-        if not _has_manifest(resolved):
-            raise _not_a_project("no_manifest")
-        state, _ = read_project_manifest(resolved)
-        if state == "unreadable":
-            raise _not_a_project("manifest_unreadable")
+        if _has_manifest(resolved):
+            if read_project_manifest(resolved)[0] == "unreadable":
+                raise _not_a_project("manifest_unreadable")
+        elif not _has_git(resolved) or read_project_manifest(resolved)[0] != "none":
+            raise _not_a_project("no_manifest", text_key="project.not_a_git_folder")
         wanted = _key(resolved)
         if any(key == wanted for key, _ in self._load()):
             raise RibError(

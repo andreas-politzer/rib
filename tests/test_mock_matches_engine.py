@@ -173,7 +173,12 @@ def test_the_mock_errors_of_my_projects_carry_the_engine_text():
         "project_already_listed",
     }
     for code, item in found.items():
-        assert item["message"] == en[f"error.{code}"]
+        key = f"error.{code}"
+        if item.get("details", {}).get("reason") == "no_manifest":
+            key = (
+                "project.not_a_git_folder"  # a folder that is neither project nor repo
+            )
+        assert item["message"] == en[key]
 
 
 def test_the_mock_template_diff_has_the_shape_of_the_engine_answer():

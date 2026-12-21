@@ -979,3 +979,123 @@ def test_the_answers_for_one_project_carry_the_field_too(engine, tmp_path):
     assert added["template_changed"] is True
     hidden = call(engine, "hide_project", path=added["path"], hidden=True)
     assert hidden["template_changed"] is True
+
+
+# --- Git projects that Rib did not make ------------------------------------------------
+
+
+def foreign_project(folder):
+    """A Git folder without a Rib manifest."""
+    folder.mkdir(parents=True)
+    (folder / ".git").mkdir()
+    return folder
+
+
+def test_a_git_folder_without_a_manifest_can_be_added(engine, tmp_path):
+    folder = foreign_project(tmp_path / "x" / "mail-assistant")
+    reply = call(engine, "add_project", path=str(folder))
+    assert reply["ok"] is True, reply
+    assert reply["manifest_state"] == "none"
+    assert reply["name"] == "mail-assistant"
+    assert reply["source"] == "added" and reply["removable"] is True
+    assert reply["ecosystems"] == [] and reply["extras"] == []
+    assert reply["frontend_framework"] is None and reply["rib_version"] is None
+    assert reply["template_changed"] is None
+    assert [item["path"] for item in listed(engine)] == [reply["path"]]
+
+
+def test_an_added_git_folder_is_removed_hidden_and_listed_again_like_any_other(
+    engine, tmp_path
+):
+    folder = foreign_project(tmp_path / "x" / "other")
+    path = call(engine, "add_project", path=str(folder))["path"]
+    assert call(engine, "hide_project", path=path, hidden=True)["hidden"] is True
+    assert listed(engine)[0]["hidden"] is True
+    assert call(engine, "remove_project", path=path)["removed"] is True
+    assert listed(engine) == []
+
+
+def test_the_search_never_collects_a_git_folder_without_a_manifest(engine, root):
+    foreign_project(root / "gamma")
+    foreign_project(root / "group" / "delta")
+    make_project(root / "alpha", "Alpha")
+    assert [item["name"] for item in listed(engine)] == ["alpha"]
+
+
+def test_a_folder_that_is_neither_a_project_nor_a_repository_is_refused(
+    engine, tmp_path
+):
+    repo = foreign_project(tmp_path / "repo")
+    inside = repo / "sub"
+    inside.mkdir()
+    for folder in (inside, tmp_path / "plain"):
+        folder.mkdir(exist_ok=True)
+        reply = call(engine, "add_project", path=str(folder))
+        assert reply["code"] == "not_a_rib_project", folder
+        assert reply["details"]["reason"] == "no_manifest", folder
+        assert "Git repository" in reply["message"]
+    assert not engine.state_path.exists()
+
+
+def test_a_git_link_is_not_a_repository(engine, tmp_path):
+    real = tmp_path / "real-git"
+    real.mkdir()
+    folder = tmp_path / "linked"
+    folder.mkdir()
+    (folder / ".git").symlink_to(real)
+    reply = call(engine, "add_project", path=str(folder))
+    assert reply["code"] == "not_a_rib_project"
+    assert reply["details"]["reason"] == "no_manifest"
+
+
+def test_a_git_file_counts_as_a_repository(engine, tmp_path):
+    folder = tmp_path / "worktree"
+    folder.mkdir()
+    (folder / ".git").write_text("gitdir: ../elsewhere\n", "utf-8")
+    assert call(engine, "add_project", path=str(folder))["ok"] is True
+
+
+def test_a_broken_manifest_in_a_git_folder_is_still_refused(engine, tmp_path):
+    folder = foreign_project(tmp_path / "broken")
+    (folder / ".rib").mkdir()
+    (folder / ".rib" / "manifest.json").write_text("{nope", "utf-8")
+    reply = call(engine, "add_project", path=str(folder))
+    assert reply["details"]["reason"] == "manifest_unreadable"
+
+
+def test_the_rib_functions_are_refused_for_a_project_without_a_manifest(
+    engine, tmp_path
+):
+    path = call(engine, "add_project", path=str(foreign_project(tmp_path / "p")))[
+        "path"
+    ]
+    for kind in (
+        "project_as_draft",
+        "project_template_diff",
+        "project_addition_preview",
+        "project_update_preview",
+    ):
+        reply = call(engine, kind, path=path)
+        assert reply["code"] == "not_a_rib_project", kind
+        assert reply["details"]["reason"] == "manifest_none", kind
+
+
+def test_the_status_and_the_publishing_work_for_a_project_without_a_manifest(
+    engine, tmp_path, tools
+):
+    path = call(engine, "add_project", path=str(foreign_project(tmp_path / "p")))[
+        "path"
+    ]
+    tools.captures[(*GIT, "symbolic-ref")] = "main\n"
+    tools.captures[(*GIT, "-c", "core.fsmonitor=false", "status")] = ""
+    git = call(engine, "get_project_status", path=path)["git"]
+    assert git["is_repo"] is True and git["branch"] == "main"
+    reply = call(engine, "project_push_preview", path=path)
+    assert reply["type"] != "error" or reply["code"] != "project_not_found"
+
+
+def test_a_removed_git_folder_disappears_from_the_list(engine, tmp_path):
+    folder = foreign_project(tmp_path / "p")
+    call(engine, "add_project", path=str(folder))
+    (folder / ".git").rmdir()
+    assert listed(engine) == []
