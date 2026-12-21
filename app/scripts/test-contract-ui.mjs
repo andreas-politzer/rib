@@ -3847,11 +3847,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     })
     .join("\n");
   assert.equal(
-    /Verknüpfung lösen|Löse Verknüpfung|Beim Lösen|\bUnlink(?:ing)?\b/i.test(
+    /Verknüpfung lösen|Löse Verknüpfung|Beim Lösen|\bUnlink(?:ing)?\b|sehen darf|cannot see it/i.test(
       publishUiValues
     ),
     false,
-    "No visible UI string value may use 'Verknüpfung lösen', 'Löse Verknüpfung', 'Beim Lösen', or 'Unlink(ing)'"
+    "No visible UI string value may use old unlink or account-visibility wording"
   );
   assert.ok(
     /\{unlinkError && \([\s\S]*?className="blocking-banner"[\s\S]*?\{unlinkError\}[\s\S]*?\)\}/.test(
