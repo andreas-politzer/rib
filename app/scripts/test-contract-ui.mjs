@@ -32,6 +32,8 @@ import {
   getProjectCardCapabilities,
   getProjectGitPills,
   getPublishBlockedReasonKey,
+  getPushErrorHintKey,
+  getPushPrimaryLabelKey,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isActiveProjectCard,
@@ -3629,10 +3631,60 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     `onConfirmPush( must appear exactly once in PublishModal body, found ${confirmPushCalls.length}`
   );
   assert.ok(
-    /onClick=\{\(\)\s*=>\s*void onConfirmPush\(project\)\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.pushingBtn"\s*:\s*"publish\.pushNowBtn"/.test(
+    /onClick=\{\(\)\s*=>\s*void onConfirmPush\(project\)\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.pushingBtn"\s*:\s*getPushPrimaryLabelKey\(pushError !== null\)/.test(
       publishModalBody
     ),
-    "The single onConfirmPush( call in PublishModal must be inside the onClick of the 'Jetzt pushen' button"
+    "The single onConfirmPush( call in PublishModal must be inside the onClick of the push/retry button"
+  );
+
+  // Block 8f: Push error hints and retry primary button label
+  assert.equal(
+    getPushPrimaryLabelKey(false),
+    "publish.pushNowBtn",
+    "Without push error, push button must use publish.pushNowBtn"
+  );
+  assert.equal(
+    getPushPrimaryLabelKey(true),
+    "publish.retryBtn",
+    "After push error, push button must use publish.retryBtn"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_hook_failed"),
+    "publish.pushHint.hook_failed",
+    "push_hook_failed must map to publish.pushHint.hook_failed"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_auth"),
+    "publish.pushHint.auth",
+    "push_auth must map to publish.pushHint.auth"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_rejected"),
+    "publish.pushHint.rejected",
+    "push_rejected must map to publish.pushHint.rejected"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_failed"),
+    "publish.pushHint.generic",
+    "push_failed must map to publish.pushHint.generic"
+  );
+  assert.equal(getPushErrorHintKey("unknown_code"), "publish.pushHint.generic");
+  assert.equal(getPushErrorHintKey(null), "publish.pushHint.generic");
+  for (const key of [
+    "publish.pushHint.hook_failed",
+    "publish.pushHint.auth",
+    "publish.pushHint.rejected",
+    "publish.pushHint.generic",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.ok(
+    publishModalBody.includes('pushError.code === "push_auth"') &&
+      publishModalBody.includes("CMD_GH_AUTH_LOGIN"),
+    "PublishModal must show copyable gh auth login command on push_auth"
   );
   const confirmCommitCalls =
     publishModalBody.match(/\bonConfirmCommit\s*\(/g) || [];

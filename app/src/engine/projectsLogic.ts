@@ -301,6 +301,31 @@ export function getCommitStateLabelKey(state: CommitChangeState): string {
   return COMMIT_STATE_LABEL_KEY_MAP[state];
 }
 
+export function getPushPrimaryLabelKey(
+  hasError: boolean
+): "publish.retryBtn" | "publish.pushNowBtn" {
+  return hasError ? "publish.retryBtn" : "publish.pushNowBtn";
+}
+
+export function getPushErrorHintKey(
+  code: string | null | undefined
+):
+  | "publish.pushHint.hook_failed"
+  | "publish.pushHint.auth"
+  | "publish.pushHint.rejected"
+  | "publish.pushHint.generic" {
+  switch (code) {
+    case "push_hook_failed":
+      return "publish.pushHint.hook_failed";
+    case "push_auth":
+      return "publish.pushHint.auth";
+    case "push_rejected":
+      return "publish.pushHint.rejected";
+    default:
+      return "publish.pushHint.generic";
+  }
+}
+
 // --- Create GitHub repo afterwards (Contract 5.13) ---
 
 const GITHUB_REPO_NAME_RE = /^[A-Za-z0-9._-]+$/;

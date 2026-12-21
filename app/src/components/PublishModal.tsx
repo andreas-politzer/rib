@@ -7,6 +7,8 @@ import {
   getCommitStateLabelKey,
   getDefaultCommitSelection,
   getPublishBlockedReasonKey,
+  getPushErrorHintKey,
+  getPushPrimaryLabelKey,
   isSafeGithubUrl,
   retainCommitSelection,
 } from "../engine/projectsLogic";
@@ -59,6 +61,7 @@ interface PublishModalProps {
 const CMD_UNSTAGE = "git restore --staged .";
 const CMD_GIT_NAME = 'git config --global user.name "Your Name"';
 const CMD_GIT_EMAIL = 'git config --global user.email "you@example.com"';
+const CMD_GH_AUTH_LOGIN = "gh auth login";
 
 export function PublishModal({
   lang,
@@ -551,6 +554,28 @@ export function PublishModal({
                       </pre>
                     </div>
                   )}
+                  <p className="publish-cmd-hint" style={{ marginTop: "8px" }}>
+                    {getUiText(getPushErrorHintKey(pushError.code), lang)}
+                  </p>
+                  {pushError.code === "push_auth" && (
+                    <div className="publish-cmd-block">
+                      <div className="publish-cmd-row">
+                        <code className="mono-inline">{CMD_GH_AUTH_LOGIN}</code>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() => handleCopyCommand(CMD_GH_AUTH_LOGIN)}
+                        >
+                          {getUiText(
+                            copiedCmd === CMD_GH_AUTH_LOGIN
+                              ? "publish.copiedBtn"
+                              : "publish.copyBtn",
+                            lang
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -679,7 +704,9 @@ export function PublishModal({
                 onClick={() => void onConfirmPush(project)}
               >
                 {getUiText(
-                  running ? "publish.pushingBtn" : "publish.pushNowBtn",
+                  running
+                    ? "publish.pushingBtn"
+                    : getPushPrimaryLabelKey(pushError !== null),
                   lang
                 )}
               </button>
