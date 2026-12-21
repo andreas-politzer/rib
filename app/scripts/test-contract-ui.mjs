@@ -35,6 +35,7 @@ import {
   isActiveProjectCard,
   isLatestRequest,
   isSafeGithubUrl,
+  isValidGithubDescription,
   isValidGithubRepoName,
   normalizeProjectPath,
   partitionProjects,
@@ -3835,6 +3836,66 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     }),
     false
   );
+  assert.equal(
+    isValidGithubDescription("Single line description"),
+    true
+  );
+  assert.equal(
+    isValidGithubDescription("Line 1\nLine 2"),
+    false,
+    "Description containing '\\n' must be rejected"
+  );
+  assert.equal(
+    isValidGithubDescription("Line 1\rLine 2"),
+    false,
+    "Description containing '\\r' must be rejected"
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "shop",
+      visibility: "private",
+      confirmPublic: false,
+      description: "Line 1\nLine 2",
+      running: false,
+    }),
+    false,
+    "canConfirmCreateGithubRepo must return false when description contains a line break"
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "shop",
+      visibility: "private",
+      confirmPublic: false,
+      description: "Line 1\rLine 2",
+      running: false,
+    }),
+    false,
+    "canConfirmCreateGithubRepo must return false when description contains CR"
+  );
+  assert.throws(
+    () =>
+      buildCreateGithubRepoPayload({
+        path: "/tmp/shop",
+        repoName: "shop",
+        visibility: "private",
+        confirmPublic: false,
+        description: "Line 1\nLine 2",
+      }),
+    "buildCreateGithubRepoPayload must reject description with line break"
+  );
+  assert.throws(
+    () =>
+      buildCreateGithubRepoPayload({
+        path: "/tmp/shop",
+        repoName: "shop",
+        visibility: "private",
+        confirmPublic: false,
+        description: "Line 1\rLine 2",
+      }),
+    "buildCreateGithubRepoPayload must reject description with CR"
+  );
 
   const privatePayload = buildCreateGithubRepoPayload({
     path: "/tmp/shop",
@@ -3890,6 +3951,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "githubRepo.resultOpenPush",
     "githubRepo.resultNeedFirstCommit",
     "githubRepo.nameTakenNote",
+    "githubRepo.descriptionSingleLineHint",
   ]) {
     const matches = uiStringsSrc.match(
       new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
@@ -3914,6 +3976,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     /onClick=\{\(\)\s*=>\s*void onConfirmCreate\(/.test(ghModalBody),
     "The single onConfirmCreate( call in GitHubRepoModal must be inside the create button onClick"
+  );
+  assert.equal(
+    ghModalBody.includes("<textarea"),
+    false,
+    "GitHubRepoModal description must be a single-line input, not a textarea"
   );
   const appSrcForGh = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   const reqGhCalls = appSrcForGh.match(/\brequestCreateGithubRepo\s*\(/g) || [];

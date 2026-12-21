@@ -122,6 +122,7 @@ export function GitHubRepoModal({
   }
 
   const nameValid = isValidGithubRepoName(repoName);
+  const descriptionHasLineBreak = /[\r\n]/.test(description);
   const canCreate = canConfirmCreateGithubRepo({
     preview,
     repoName,
@@ -360,10 +361,10 @@ export function GitHubRepoModal({
                         >
                           {getUiText("githubRepo.descriptionLabel", lang)}
                         </label>
-                        <textarea
+                        <input
                           id="github-repo-description"
-                          className="text-input publish-textarea"
-                          rows={2}
+                          type="text"
+                          className="text-input"
                           maxLength={350}
                           disabled={running}
                           value={description}
@@ -373,6 +374,14 @@ export function GitHubRepoModal({
                           )}
                           onChange={(e) => setDescription(e.target.value)}
                         />
+                        {descriptionHasLineBreak && (
+                          <p className="refit-warning-note" role="alert">
+                            {getUiText(
+                              "githubRepo.descriptionSingleLineHint",
+                              lang
+                            )}
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}

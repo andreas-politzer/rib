@@ -266,6 +266,12 @@ export function isValidGithubRepoName(name: string): boolean {
   return GITHUB_REPO_NAME_RE.test(name);
 }
 
+export function isValidGithubDescription(description: string): boolean {
+  if (description.length > 350) return false;
+  if (/[\r\n]/.test(description)) return false;
+  return true;
+}
+
 export function canConfirmCreateGithubRepo(input: {
   preview: ProjectGithubPreviewResponse | null | undefined;
   repoName: string;
@@ -278,7 +284,7 @@ export function canConfirmCreateGithubRepo(input: {
   if (!input.preview) return false;
   if (input.preview.blocked !== null) return false;
   if (!isValidGithubRepoName(input.repoName)) return false;
-  if (input.description.length > 350) return false;
+  if (!isValidGithubDescription(input.description)) return false;
   if (input.visibility === "public" && !input.confirmPublic) return false;
   return true;
 }
@@ -290,6 +296,11 @@ export function buildCreateGithubRepoPayload(input: {
   confirmPublic: boolean;
   description: string;
 }): CreateGithubRepoPayload {
+  if (!isValidGithubDescription(input.description)) {
+    throw new Error(
+      "GitHub repository description must be a single line of at most 350 characters"
+    );
+  }
   const payload: CreateGithubRepoPayload = {
     path: input.path,
     repo_name: input.repoName,
