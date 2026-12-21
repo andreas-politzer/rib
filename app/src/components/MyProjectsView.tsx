@@ -71,6 +71,7 @@ export function MyProjectsView({
     Record<string, AppChoice[]>
   >({});
   const openSuccessTimersRef = useRef<Record<string, number>>({});
+  const mountedRef = useRef(true);
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -200,8 +201,10 @@ export function MyProjectsView({
   }, [refreshNonce, enqueuePath]);
 
   useEffect(() => {
+    mountedRef.current = true;
     const timers = openSuccessTimersRef.current;
     return () => {
+      mountedRef.current = false;
       for (const id of Object.values(timers)) {
         window.clearTimeout(id);
       }
@@ -268,16 +271,18 @@ export function MyProjectsView({
   }
 
   async function handleStartClick(path: string) {
-    if (busyPath || effectiveDefaultApps.length === 0) return;
+    if (busyPath || loading || effectiveDefaultApps.length === 0) return;
     clearOpenedNotice(path);
     setBusyPath(path);
     try {
       const res = await onOpenProject(path);
+      if (!mountedRef.current) return;
       setOpenFailuresByPath((prev) => ({ ...prev, [path]: res.failed }));
       if (res.opened.length > 0) {
         setOpenedAppsByPath((prev) => ({ ...prev, [path]: res.opened }));
         openSuccessTimersRef.current[path] = window.setTimeout(() => {
           delete openSuccessTimersRef.current[path];
+          if (!mountedRef.current) return;
           setOpenedAppsByPath((prev) => {
             if (!(path in prev)) return prev;
             const copy = { ...prev };
@@ -287,51 +292,64 @@ export function MyProjectsView({
         }, 6000);
       }
     } finally {
-      setBusyPath(null);
+      if (mountedRef.current) {
+        setBusyPath(null);
+      }
     }
   }
 
   async function handleRestartClick(project: ProjectEntry) {
-    if (busyPath || project.manifest_state !== "ok") return;
+    if (busyPath || loading || project.manifest_state !== "ok") return;
     clearOpenedNotice(project.path);
     setBusyPath(project.path);
     try {
       await onRestartLikeProject(project);
     } finally {
-      setBusyPath(null);
+      if (mountedRef.current) {
+        setBusyPath(null);
+      }
     }
   }
 
   async function handleHideClick(path: string, nextHidden: boolean) {
-    if (busyPath) return;
+    if (busyPath || loading) return;
     clearOpenedNotice(path);
     setBusyPath(path);
     try {
       await onToggleHidden(path, nextHidden);
     } finally {
-      setBusyPath(null);
+      if (mountedRef.current) {
+        setBusyPath(null);
+      }
     }
   }
 
   async function handleAddClick() {
-    if (adding) return;
+    if (adding || loading) return;
     setAdding(true);
     try {
       await onAddProject();
     } finally {
-      setAdding(false);
+      if (mountedRef.current) {
+        setAdding(false);
+      }
     }
   }
 
-  function renderCard(project: ProjectEntry) {
+  function renderCard(project: ProjectEntry, cardIndex: number) {
     const chips = buildChips(project);
     const gitState = statusMap[project.path];
     const failures = openFailuresByPath[project.path] ?? [];
     const openedApps = openedAppsByPath[project.path] ?? [];
     const isBusy = busyPath === project.path;
     const anyBusy = busyPath !== null;
-    const canRestart = project.manifest_state === "ok" && !anyBusy;
-    const canStart = effectiveDefaultApps.length > 0 && !anyBusy;
+    const actionsDisabled = anyBusy || loading;
+    const canRestart = project.manifest_state === "ok" && !actionsDisabled;
+    const canStart = effectiveDefaultApps.length > 0 && !actionsDisabled;
+    const cardDomId = `project-card-${project.hidden ? "hidden" : "visible"}-${cardIndex}`;
+    const startDescId = `${cardDomId}-start-desc`;
+    const ribVerDescId = `${cardDomId}-rib-ver`;
+    const titleId = `${cardDomId}-title`;
     const gitBothUnknown =
       gitState &&
       typeof gitState === "object" &&
@@ -352,13 +370,19 @@ export function MyProjectsView({
         key={project.path}
         ref={registerCardRef(project.path)}
         data-project-path={project.path}
+        aria-labelledby={titleId}
+        aria-describedby={ribVersionTooltip ? ribVerDescId : undefined}
         aria-busy={isBusy || undefined}
         className={`project-card ${project.hidden ? "is-hidden-card" : ""} ${isBusy ? "is-busy" : ""}`}
       >
         <div className="project-card-head">
           <div className="project-card-title-col">
             <div className="project-card-title-row">
-              <h3 className="project-card-name" title={ribVersionTooltip}>
+              <h3
+                id={titleId}
+                className="project-card-name"
+                title={ribVersionTooltip}
+              >
                 {project.name}
                 {folderSuffix && (
                   <span className="project-card-folder-suffix">
@@ -367,6 +391,11 @@ export function MyProjectsView({
                   </span>
                 )}
               </h3>
+              {ribVersionTooltip && (
+                <span id={ribVerDescId} className="sr-only">
+                  {ribVersionTooltip}
+                </span>
+              )}
               {project.manifest_state === "unreadable" && (
                 <span className="warning-tag">
                   {getUiText("projects.manifestUnreadable", lang)}
@@ -386,7 +415,7 @@ export function MyProjectsView({
           <button
             type="button"
             className="btn-ghost btn-sm"
-            disabled={anyBusy}
+            disabled={actionsDisabled}
             onClick={() => void handleHideClick(project.path, !project.hidden)}
           >
             {getUiText(
@@ -419,6 +448,7 @@ export function MyProjectsView({
               <button
                 type="button"
                 className="link-btn"
+                disabled={loading}
                 onClick={() => handleRetryStatus(project.path)}
               >
                 {getUiText("projects.gitRetry", lang)}
@@ -473,6 +503,7 @@ export function MyProjectsView({
             type="button"
             className="btn-primary btn-sm"
             disabled={!canStart}
+            aria-describedby={startDescId}
             title={
               effectiveDefaultApps.length > 0
                 ? getUiText("projects.btnStartTooltip", lang, {
@@ -484,6 +515,13 @@ export function MyProjectsView({
           >
             {getUiText("projects.btnStart", lang)}
           </button>
+          {effectiveDefaultApps.length > 0 && (
+            <span id={startDescId} className="sr-only">
+              {getUiText("projects.btnStartTooltip", lang, {
+                apps: defaultAppsLabelText,
+              })}
+            </span>
+          )}
 
           <button
             type="button"
@@ -495,7 +533,7 @@ export function MyProjectsView({
           </button>
 
           {effectiveDefaultApps.length === 0 && (
-            <span className="project-no-apps-hint">
+            <span id={startDescId} className="project-no-apps-hint">
               {getUiText("projects.noDefaultAppsHint", lang)}
             </span>
           )}
@@ -560,7 +598,7 @@ export function MyProjectsView({
             <button
               type="button"
               className="btn-secondary btn-sm"
-              disabled={loading}
+              disabled={loading || adding || busyPath !== null}
               onClick={onRefresh}
             >
               {getUiText("projects.refresh", lang)}
@@ -599,7 +637,7 @@ export function MyProjectsView({
             <>
               {visible.length > 0 && (
                 <div className="projects-grid">
-                  {visible.map((p) => renderCard(p))}
+                  {visible.map((p, idx) => renderCard(p, idx))}
                 </div>
               )}
 
@@ -629,7 +667,7 @@ export function MyProjectsView({
 
               {showHidden && hidden.length > 0 && (
                 <div className="projects-grid projects-hidden-section">
-                  {hidden.map((p) => renderCard(p))}
+                  {hidden.map((p, idx) => renderCard(p, idx))}
                 </div>
               )}
             </>

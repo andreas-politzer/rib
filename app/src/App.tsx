@@ -2110,6 +2110,7 @@ export function App() {
         const entry = await sendEngineRequest<ProjectEntry>("add_project", {
           path: picked,
         });
+        projectsListRequestIdRef.current += 1;
         setProjects((prev) => upsertProjectInList(prev, entry));
       } catch (err) {
         const bErr = err as BridgeError;
@@ -2143,6 +2144,7 @@ export function App() {
       }
       return;
     }
+    projectsListRequestIdRef.current += 1;
     setProjects((prev) => upsertProjectInList(prev, res.project));
   }, [liveTauri, settings.project_root, projects, lang]);
 
@@ -2156,6 +2158,7 @@ export function App() {
               hidden,
             })
           : hideMockProject(projects, path, hidden);
+        projectsListRequestIdRef.current += 1;
         setProjects((prev) => upsertProjectInList(prev, entry));
       } catch (err) {
         setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));

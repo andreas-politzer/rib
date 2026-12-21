@@ -10,7 +10,7 @@ import {
   getDefaultFrontendFramework,
   normalizeEcosystems,
   sanitizeDraftForEngine,
-} from "./ecosystems";
+} from "./ecosystems.ts";
 
 export function getFolderNameFromPath(path: string): string {
   const clean = path.replace(/[\\/]+$/, "");

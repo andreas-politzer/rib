@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { isSafeGithubUrl } from "./projectsLogic";
 import type { Draft, RunEvent } from "../types/contract";
 
 export interface BridgeError {
@@ -161,6 +162,9 @@ export async function restartTauriEngine(): Promise<void> {
  * (its permission only allows GitHub repository addresses); in a plain browser the
  * normal link behaviour is kept, so this returns false and the caller does nothing. */
 export async function openExternalLink(url: string): Promise<boolean> {
+  if (!isSafeGithubUrl(url)) {
+    throw new Error("Unsupported external URL");
+  }
   if (!isTauriRuntime()) return false;
   await openUrl(url);
   return true;

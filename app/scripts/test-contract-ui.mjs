@@ -2,6 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  applyProjectEquipmentToDraft,
+  findDuplicateProjectNames,
+  formatDroppedItem,
+  formatDroppedValue,
+  getCardFolderSuffix,
+  getFolderNameFromPath,
+  hasUnsavedFormChanges,
+  isLatestRequest,
+  isSafeGithubUrl,
+  partitionProjects,
+  shouldAutoLoadProjects,
+  upsertProjectInList,
+} from "../src/engine/projectsLogic.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(__dirname, "..");
@@ -1775,29 +1789,23 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.ok(mocks.app.project_as_draft_dropped.dropped.length >= 1);
 
-  // Strict GitHub URL check (mirrors src/engine/projectsLogic.ts, rejecting "." and "..")
-  const checkGithubUrl = (url) => {
-    if (typeof url !== "string") return false;
-    const match =
-      /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/.exec(url);
-    if (!match) return false;
-    const [, owner, repo] = match;
-    return owner !== "." && owner !== ".." && repo !== "." && repo !== "..";
-  };
-  assert.equal(checkGithubUrl("https://github.com/andypol/shop"), true);
-  assert.equal(checkGithubUrl("https://github.com/andypol/rib"), true);
-  assert.equal(checkGithubUrl("http://github.com/andypol/shop"), false);
-  assert.equal(checkGithubUrl("https://github.com/./x"), false);
-  assert.equal(checkGithubUrl("https://github.com/x/.."), false);
-  assert.equal(checkGithubUrl("https://github.com/../x"), false);
-  assert.equal(checkGithubUrl("https://github.com/x/."), false);
-  assert.equal(checkGithubUrl("https://github.com/andypol/shop/issues"), false);
+  // Strict GitHub URL check (real isSafeGithubUrl from src/engine/projectsLogic.ts)
+  assert.equal(isSafeGithubUrl("https://github.com/andypol/shop"), true);
+  assert.equal(isSafeGithubUrl("https://github.com/andypol/rib"), true);
+  assert.equal(isSafeGithubUrl("http://github.com/andypol/shop"), false);
+  assert.equal(isSafeGithubUrl("https://github.com/./x"), false);
+  assert.equal(isSafeGithubUrl("https://github.com/x/.."), false);
+  assert.equal(isSafeGithubUrl("https://github.com/../x"), false);
+  assert.equal(isSafeGithubUrl("https://github.com/x/."), false);
+  assert.equal(isSafeGithubUrl("https://github.com/andypol/shop/issues"), false);
   assert.equal(
-    checkGithubUrl("https://user:token@github.com/andypol/shop"),
+    isSafeGithubUrl("https://user:token@github.com/andypol/shop"),
     false
   );
-  assert.equal(checkGithubUrl("https://evil-github.com/andypol/shop"), false);
-  assert.equal(checkGithubUrl("https://github.com/andypol/shop?tab=1"), false);
+  assert.equal(isSafeGithubUrl("https://evil-github.com/andypol/shop"), false);
+  assert.equal(isSafeGithubUrl("https://github.com/andypol/shop?tab=1"), false);
+  assert.equal(isSafeGithubUrl(null), false);
+  assert.equal(isSafeGithubUrl(undefined), false);
 
   // UI strings EN/DE parity for view switcher & My projects
   for (const key of [
@@ -1853,13 +1861,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     );
   }
 
-  // Verify loadProjects error path cannot loop automatically (idle -> loading -> error stops auto-load)
-  const shouldAutoLoad = (view, state) =>
-    view === "projects" && state === "idle";
+  // Verify loadProjects error path cannot loop automatically (real shouldAutoLoadProjects)
   let loadState = "idle";
   let listCalls = 0;
   const runEffect = (view, failOnce) => {
-    if (!shouldAutoLoad(view, loadState)) return;
+    if (!shouldAutoLoadProjects(view, loadState)) return;
     listCalls += 1;
     loadState = "loading";
     loadState = failOnce ? "error" : "loaded";
@@ -1873,22 +1879,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(listCalls, 1, "Failed list_projects must not auto-retry");
   // Switching away resets "error" -> "idle", so returning retries once
   if (loadState === "error") loadState = "idle";
+  assert.equal(shouldAutoLoadProjects("new", "idle"), false);
   runEffect("projects", false);
   assert.equal(listCalls, 2);
   assert.equal(loadState, "loaded");
 
-  // Verify formatDroppedItem handles string, boolean, number, array, object and includes field
-  const fmtVal = (v) => {
-    if (v === null || v === undefined) return "";
-    if (typeof v === "string") return v;
-    if (typeof v === "boolean" || typeof v === "number") return String(v);
-    if (Array.isArray(v)) return v.map(fmtVal).join(", ");
-    return JSON.stringify(v);
-  };
-  const fmtDropped = (it) => {
-    const val = fmtVal(it.value);
-    return val ? `${it.field}: ${val}` : it.field;
-  };
+  // Verify real formatDroppedValue / formatDroppedItem handles string, boolean, number, array, object, null
   const droppedFromMock = mocks.app.project_as_draft_dropped.dropped;
   assert.ok(
     droppedFromMock.some(
@@ -1898,16 +1894,188 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "mock project_as_draft_dropped must contain boolean value example"
   );
   assert.equal(
-    fmtDropped({ field: "template_options.shiny_new_option", value: true }),
+    formatDroppedItem({ field: "template_options.shiny_new_option", value: true }),
     "template_options.shiny_new_option: true"
   );
   assert.equal(
-    fmtDropped({ field: "template_options.addons", value: ["a", "b"] }),
+    formatDroppedItem({ field: "template_options.addons", value: ["a", "b"] }),
     "template_options.addons: a, b"
   );
   assert.equal(
-    fmtDropped({ field: "x", value: { k: 1 } }),
+    formatDroppedItem({ field: "x", value: { k: 1 } }),
     'x: {"k":1}'
+  );
+  assert.equal(formatDroppedValue(null), "");
+  assert.equal(formatDroppedItem({ field: "only_field", value: null }), "only_field");
+
+  // Verify real partitionProjects (normal mixed list + edge cases: empty, all hidden)
+  const mockProjectsList = mocks.app.list_projects.projects;
+  const partitioned = partitionProjects(mockProjectsList);
+  assert.equal(
+    partitioned.visible.length + partitioned.hidden.length,
+    mockProjectsList.length
+  );
+  assert.ok(partitioned.visible.every((p) => !p.hidden));
+  assert.ok(partitioned.hidden.every((p) => p.hidden));
+  assert.deepEqual(partitionProjects([]), { visible: [], hidden: [] });
+  const allHiddenPart = partitionProjects(
+    mockProjectsList.map((p) => ({ ...p, hidden: true }))
+  );
+  assert.equal(allHiddenPart.visible.length, 0);
+  assert.equal(allHiddenPart.hidden.length, mockProjectsList.length);
+
+  // Verify real upsertProjectInList (normal insert in sorted order + edge cases: update existing path, tie-break by path)
+  const makeEntry = (name, path, hidden = false) => ({
+    path,
+    display_path: path,
+    name,
+    ecosystems: ["python"],
+    frontend_framework: null,
+    addons: [],
+    frontend_addons: [],
+    rib_version: "0.10.0",
+    manifest_state: "ok",
+    source: "scan",
+    hidden,
+  });
+  const baseList = [
+    makeEntry("Beta", "/p/beta"),
+    makeEntry("alpha", "/p/alpha"),
+  ];
+  const inserted = upsertProjectInList(baseList, makeEntry("Alpha", "/p/a-first"));
+  assert.deepEqual(
+    inserted.map((p) => p.path),
+    ["/p/a-first", "/p/alpha", "/p/beta"],
+    "upsertProjectInList must sort case-insensitively by name, then plain-text by path"
+  );
+  const updatedExisting = upsertProjectInList(
+    inserted,
+    makeEntry("alpha", "/p/alpha", true)
+  );
+  assert.equal(updatedExisting.length, 3, "Updating an existing path must not duplicate it");
+  assert.equal(
+    updatedExisting.find((p) => p.path === "/p/alpha")?.hidden,
+    true
+  );
+
+  // Verify real applyProjectEquipmentToDraft (normal case from mock + edge case: frontend-only drops python fields & invalid frontend addons)
+  const mockOptions = mocks.app.get_options;
+  const emptyDefaults = {
+    ecosystems: [],
+    based_on_preset: null,
+    project_name: "",
+    project_slug: "",
+    package_name: "",
+    description: "",
+    readme_intro: "",
+    template_options: {
+      python_version: null,
+      addons: [],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: false,
+      frontend_framework: null,
+      frontend_addons: [],
+    },
+    catalog_packages: [],
+    suggested_extra_packages: [],
+    extra_packages: [],
+    folders: [],
+    github: { create: false, repo_name: "", visibility: "private", license: "", push: false },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+  const appliedNormal = applyProjectEquipmentToDraft(
+    mocks.app.project_as_draft.draft,
+    { ...structuredClone(emptyDefaults), project_name: "old-name", readme_intro: "old intro" },
+    mockOptions
+  );
+  assert.equal(appliedNormal.project_name, "", "applyProjectEquipmentToDraft must clear project_name");
+  assert.equal(appliedNormal.readme_intro, "", "applyProjectEquipmentToDraft must clear readme_intro");
+  assert.equal(appliedNormal.based_on_preset, null);
+  assert.deepEqual(appliedNormal.ecosystems, mocks.app.project_as_draft.draft.ecosystems);
+  assert.deepEqual(appliedNormal.folders, mocks.app.project_as_draft.draft.folders);
+
+  const appliedFeOnly = applyProjectEquipmentToDraft(
+    {
+      ecosystems: ["frontend"],
+      template_options: {
+        python_version: "3.12",
+        addons: ["api"],
+        ci: true,
+        dockerfile: true,
+        agents_md: true,
+        precommit: true,
+        frontend_framework: "svelte",
+        frontend_addons: ["react_router", "tailwind"],
+      },
+      catalog_packages: ["httpx2"],
+      extra_packages: ["rich"],
+      folders: ["assets"],
+    },
+    emptyDefaults,
+    mockOptions
+  );
+  assert.deepEqual(appliedFeOnly.ecosystems, ["frontend"]);
+  assert.equal(appliedFeOnly.template_options.python_version, null);
+  assert.deepEqual(appliedFeOnly.template_options.addons, []);
+  assert.equal(appliedFeOnly.template_options.precommit, false);
+  assert.deepEqual(appliedFeOnly.catalog_packages, []);
+  assert.deepEqual(appliedFeOnly.extra_packages, []);
+  assert.deepEqual(
+    appliedFeOnly.template_options.frontend_addons,
+    ["tailwind"],
+    "applyProjectEquipmentToDraft must drop frontend_addons that do not fit the framework"
+  );
+
+  // Verify real hasUnsavedFormChanges (normal untouched form + edge cases)
+  assert.equal(
+    hasUnsavedFormChanges(structuredClone(emptyDefaults), emptyDefaults, null, false),
+    false,
+    "Untouched empty form must report no unsaved changes"
+  );
+  assert.equal(
+    hasUnsavedFormChanges(
+      { ...structuredClone(emptyDefaults), project_name: "demo" },
+      emptyDefaults,
+      null,
+      false
+    ),
+    true
+  );
+  assert.equal(
+    hasUnsavedFormChanges(
+      { ...structuredClone(emptyDefaults), ecosystems: ["python"] },
+      emptyDefaults,
+      null,
+      false
+    ),
+    true
+  );
+  assert.equal(
+    hasUnsavedFormChanges(structuredClone(emptyDefaults), emptyDefaults, "draft-1", false),
+    true,
+    "Open engine draft must count as unsaved form state"
+  );
+  assert.equal(
+    hasUnsavedFormChanges(structuredClone(emptyDefaults), emptyDefaults, null, true),
+    true,
+    "Edited parentDir must count as unsaved form state"
+  );
+  assert.equal(
+    hasUnsavedFormChanges(
+      {
+        ...structuredClone(emptyDefaults),
+        github: { ...emptyDefaults.github, create: true },
+      },
+      emptyDefaults,
+      null,
+      false
+    ),
+    true
   );
 
   // Verify MyProjectsView does NOT filter "docker" out of default_apps and handles status "error" with retry
@@ -1982,50 +2150,34 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "projects.alreadyListedNamed must refer to the picked folder in EN and DE"
   );
 
-  // Verify folder name extraction (POSIX, trailing slashes, Windows backslashes) and duplicate-name detection
-  const getFolderName = (p) => {
-    const clean = p.replace(/[\\/]+$/, "");
-    if (!clean) return p;
-    const parts = clean.split(/[\\/]/);
-    return parts[parts.length - 1] || clean;
-  };
-  assert.equal(getFolderName("/Users/andy/Developer/rib-extern-test/"), "rib-extern-test");
-  assert.equal(getFolderName("C:\\Users\\andy\\rib-extern-test\\"), "rib-extern-test");
-  assert.equal(getFolderName("/Volumes/Extern/probelauf"), "probelauf");
+  // Verify real getFolderNameFromPath, findDuplicateProjectNames, getCardFolderSuffix
+  assert.equal(getFolderNameFromPath("/Users/andy/Developer/rib-extern-test/"), "rib-extern-test");
+  assert.equal(getFolderNameFromPath("C:\\Users\\andy\\rib-extern-test\\"), "rib-extern-test");
+  assert.equal(getFolderNameFromPath("/Volumes/Extern/probelauf"), "probelauf");
 
-  const findDupes = (list) => {
-    const counts = new Map();
-    for (const item of list) counts.set(item.name, (counts.get(item.name) ?? 0) + 1);
-    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
-  };
-  const dupes = findDupes([
-    { name: "rib-090-test", path: "/a/rib-090-test" },
-    { name: "rib-090-test", path: "/b/rib-extern-test" },
-    { name: "unique", path: "/c/unique" },
+  const dupes = findDuplicateProjectNames([
+    makeEntry("rib-090-test", "/a/rib-090-test"),
+    makeEntry("rib-090-test", "/b/rib-extern-test"),
+    makeEntry("unique", "/c/unique"),
   ]);
   assert.equal(dupes.has("rib-090-test"), true);
   assert.equal(dupes.has("unique"), false);
-  const getSuffix = (item, dupeSet) => {
-    if (!dupeSet.has(item.name)) return null;
-    const f = getFolderName(item.path);
-    return f && f !== item.name ? f : null;
-  };
   assert.equal(
-    getSuffix({ name: "rib-090-test", path: "/a/rib-090-test" }, dupes),
+    getCardFolderSuffix({ name: "rib-090-test", path: "/a/rib-090-test" }, dupes),
     null,
     "Card whose folder name equals project name must show no suffix"
   );
   assert.equal(
-    getSuffix({ name: "rib-090-test", path: "/b/rib-extern-test" }, dupes),
+    getCardFolderSuffix({ name: "rib-090-test", path: "/b/rib-extern-test" }, dupes),
     "rib-extern-test",
     "Card with duplicate project name and different folder name must show folder suffix"
   );
   assert.equal(
-    getSuffix({ name: "unique", path: "/c/other-folder" }, dupes),
+    getCardFolderSuffix({ name: "unique", path: "/c/other-folder" }, dupes),
     null,
     "Card with unique project name must show no suffix even if folder name differs"
   );
-  // Simulate stale list_projects answer arriving out of order (request counter drops older response & error)
+  // Simulate stale list_projects answer arriving out of order using real isLatestRequest
   let latestReqId = 0;
   let appliedProjects = [];
   let appliedState = "idle";
@@ -2035,12 +2187,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     appliedState = "loading";
     return {
       resolve(list) {
-        if (reqId !== latestReqId) return;
+        if (!isLatestRequest(reqId, latestReqId)) return;
         appliedProjects = list;
         appliedState = "loaded";
       },
       reject(errMsg) {
-        if (reqId !== latestReqId) return;
+        if (!isLatestRequest(reqId, latestReqId)) return;
         appliedError = errMsg;
         appliedState = "error";
       },
