@@ -555,7 +555,7 @@ Push ist **immer ein eigener Schritt mit eigener Bestätigung**, auch direkt nac
 
 **Die Adresse des Remotes verlässt Rib nie:** Weder Antwort noch Ausgabezeilen enthalten sie. Zeilen, die mit `To ` beginnen, entfallen, die Adresse selbst wird durch `origin` ersetzt, Benutzername und Passwort in einer Adresse fallen weg.
 
-**Fehler (`details`: `step`, `exit_code`, `timed_out`, `output`):** `push_rejected` (der Remote hat Neueres; nichts wurde gepusht, die Nutzerin oder der Nutzer holt es im Terminal), `push_auth` (Anmeldung oder Rechte fehlen), `push_hook_failed` (ein pre-push-Hook scheiterte; erkannt daran, dass der Hook existiert und kein anderer Grund passt), `push_failed` (alles andere, auch die Zeitgrenze). Rib speichert nie Zugangsdaten.
+**Fehler (`details`: `step`, `exit_code`, `timed_out`, `output`):** `push_rejected` (der Remote hat Neueres; nichts wurde gepusht, die Nutzerin oder der Nutzer holt es im Terminal), `push_auth` (Anmeldung oder Rechte fehlen; steht in der Ausgabe „repository not found“, kommt zusätzlich `details.reason` = `repository_not_found`, denn GitHub meldet das sowohl für ein gelöschtes Repository als auch für eines, das das angemeldete Konto nicht sehen darf; Rib prüft das nicht übers Netz), `push_hook_failed` (ein pre-push-Hook scheiterte; erkannt daran, dass der Hook existiert und kein anderer Grund passt), `push_failed` (alles andere, auch die Zeitgrenze). Rib speichert nie Zugangsdaten.
 
 ### 5.13 GitHub-Repo nachträglich anlegen (seit 0.13.0, Etappe 2b)
 

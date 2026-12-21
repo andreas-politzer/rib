@@ -598,6 +598,17 @@ def test_other_push_failures_are_told_apart(tools, tmp_path):
     assert error.code == "push_failed" and error.details["timed_out"] is True
 
 
+def test_a_missing_repository_is_marked_inside_the_auth_failure(tools, tmp_path):
+    folder = new_repo(tools, tmp_path)
+    tail = ["remote: Repository not found.", "fatal: repository 'origin/' not found"]
+    error = publish._push_failure(tools, folder, CommandResult(128, tail=tail), tail)
+    assert error.code == "push_auth"
+    assert error.details["reason"] == "repository_not_found"
+    plain = ["fatal: could not read Username for 'origin': terminal prompts disabled"]
+    other = publish._push_failure(tools, folder, CommandResult(128, tail=plain), plain)
+    assert other.code == "push_auth" and "reason" not in other.details
+
+
 def test_the_address_of_the_remote_never_leaves(tools, tmp_path):
     scrub = publish._scrubber("https://user:secret@example.com/o/r.git")
     assert scrub("To https://user:secret@example.com/o/r.git") is None

@@ -524,6 +524,10 @@ def _push_failure(
         code = "push_rejected"
     elif has(_AUTH):
         code = "push_auth"
+        if has(("repository not found",)):
+            # GitHub says this for a deleted repository and for one the signed-in
+            # account may not see; the app tells the two apart for the user
+            details["reason"] = "repository_not_found"
     elif has(_NETWORK):
         code = "push_failed"
     elif _hook_exists(tools, folder, "pre-push"):
