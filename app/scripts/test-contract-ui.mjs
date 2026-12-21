@@ -42,6 +42,7 @@ import {
   isValidGithubDescription,
   isValidGithubRepoName,
   normalizeProjectPath,
+  parsePublishBridgeError,
   partitionProjects,
   resolveAlreadyListedProject,
   retainCommitSelection,
@@ -3656,7 +3657,47 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(
     getPushErrorHintKey("push_auth"),
     "publish.pushHint.auth",
-    "push_auth must map to publish.pushHint.auth"
+    "push_auth without details must map to publish.pushHint.auth"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_auth", { reason: "other" }),
+    "publish.pushHint.auth",
+    "push_auth with another reason must map to publish.pushHint.auth"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_auth", "not-an-object"),
+    "publish.pushHint.auth",
+    "push_auth with non-object details must safely fall back to publish.pushHint.auth"
+  );
+  assert.equal(
+    getPushErrorHintKey("push_auth", { reason: "repository_not_found" }),
+    "publish.pushHint.repo_missing",
+    "push_auth with reason repository_not_found must map to publish.pushHint.repo_missing"
+  );
+  // Whole-chain pass-through: BridgeError -> parsePublishBridgeError -> getPushErrorHintKey
+  const parsedRepoMissing = parsePublishBridgeError(
+    {
+      code: "push_auth",
+      message: "Sign-in or rights rejected",
+      details: { reason: "repository_not_found", output: ["Repository not found."] },
+    },
+    "de",
+    {
+      getUiText: (k) => k,
+      translateFallback: (e) => e.message,
+    }
+  );
+  assert.equal(
+    parsedRepoMissing.reason,
+    "repository_not_found",
+    "parsePublishBridgeError must pass details.reason through"
+  );
+  assert.equal(
+    getPushErrorHintKey(parsedRepoMissing.code, {
+      reason: parsedRepoMissing.reason,
+    }),
+    "publish.pushHint.repo_missing",
+    "Whole chain BridgeError -> parsePublishBridgeError -> getPushErrorHintKey must yield publish.pushHint.repo_missing"
   );
   assert.equal(
     getPushErrorHintKey("push_rejected"),
@@ -3672,19 +3713,33 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(getPushErrorHintKey(null), "publish.pushHint.generic");
   for (const key of [
     "publish.pushHint.hook_failed",
+    "publish.pushHint.repo_missing",
     "publish.pushHint.auth",
     "publish.pushHint.rejected",
     "publish.pushHint.generic",
+    "githubRepo.resultEmptyExplanation",
   ]) {
     const matches = uiStringsSrc.match(
       new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
     );
     assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
   }
+  const repoMissingLines = uiStringsSrc
+    .split("\n")
+    .filter((l) => l.includes('"publish.pushHint.repo_missing"'))
+    .join("\n");
+  assert.equal(
+    repoMissingLines.includes("`"),
+    false,
+    "publish.pushHint.repo_missing must not contain raw markdown backticks"
+  );
   assert.ok(
-    publishModalBody.includes('pushError.code === "push_auth"') &&
-      publishModalBody.includes("CMD_GH_AUTH_LOGIN"),
-    "PublishModal must show copyable gh auth login command on push_auth"
+    publishModalBody.includes('pushHintKey === "publish.pushHint.auth"') &&
+      !publishModalBody.includes('pushError.code === "push_auth"') &&
+      publishModalBody.includes("CMD_GH_AUTH_LOGIN") &&
+      publishModalBody.includes('pushHintKey === "publish.pushHint.repo_missing"') &&
+      publishModalBody.includes("CMD_REMOVE_ORIGIN"),
+    "PublishModal must gate gh auth login strictly on publish.pushHint.auth (not repository_not_found) and show git remote remove origin on repo_missing"
   );
   const confirmCommitCalls =
     publishModalBody.match(/\bonConfirmCommit\s*\(/g) || [];
@@ -4035,6 +4090,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     ghModalBody.includes("<textarea"),
     false,
     "GitHubRepoModal description must be a single-line input, not a textarea"
+  );
+  assert.ok(
+    /\{result\.has_commits\s*\?\s*\([\s\S]*?githubRepo\.resultEmptyExplanation[\s\S]*?\)\s*:\s*\([\s\S]*?githubRepo\.resultNeedFirstCommit[\s\S]*?\)\}/.test(
+      ghModalBody
+    ),
+    "GitHubRepoModal must show githubRepo.resultEmptyExplanation ONLY when result.has_commits is true, and resultNeedFirstCommit when false"
   );
   const appSrcForGh = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   const reqGhCalls = appSrcForGh.match(/\brequestCreateGithubRepo\s*\(/g) || [];

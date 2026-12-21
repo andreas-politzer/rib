@@ -27,6 +27,7 @@ import type {
 export interface PublishRunError {
   message: string;
   code?: string;
+  reason?: string;
   output?: string[];
   timedOut?: boolean;
   fileChanged?: boolean;
@@ -62,6 +63,7 @@ const CMD_UNSTAGE = "git restore --staged .";
 const CMD_GIT_NAME = 'git config --global user.name "Your Name"';
 const CMD_GIT_EMAIL = 'git config --global user.email "you@example.com"';
 const CMD_GH_AUTH_LOGIN = "gh auth login";
+const CMD_REMOVE_ORIGIN = "git remote remove origin";
 
 export function PublishModal({
   lang,
@@ -232,6 +234,9 @@ export function PublishModal({
   const isCommitDoneNoRemote =
     step === "commit" && commitResult !== null && !commitResult.has_remote;
   const repoLabel = formatPushRepoLabel(pushPreview?.github_url);
+  const pushHintKey = pushError
+    ? getPushErrorHintKey(pushError.code, { reason: pushError.reason })
+    : null;
 
   return (
     <div
@@ -554,10 +559,12 @@ export function PublishModal({
                       </pre>
                     </div>
                   )}
-                  <p className="publish-cmd-hint" style={{ marginTop: "8px" }}>
-                    {getUiText(getPushErrorHintKey(pushError.code), lang)}
-                  </p>
-                  {pushError.code === "push_auth" && (
+                  {pushHintKey && (
+                    <p className="publish-cmd-hint" style={{ marginTop: "8px" }}>
+                      {getUiText(pushHintKey, lang)}
+                    </p>
+                  )}
+                  {pushHintKey === "publish.pushHint.auth" && (
                     <div className="publish-cmd-block">
                       <div className="publish-cmd-row">
                         <code className="mono-inline">{CMD_GH_AUTH_LOGIN}</code>
@@ -568,6 +575,25 @@ export function PublishModal({
                         >
                           {getUiText(
                             copiedCmd === CMD_GH_AUTH_LOGIN
+                              ? "publish.copiedBtn"
+                              : "publish.copyBtn",
+                            lang
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {pushHintKey === "publish.pushHint.repo_missing" && (
+                    <div className="publish-cmd-block">
+                      <div className="publish-cmd-row">
+                        <code className="mono-inline">{CMD_REMOVE_ORIGIN}</code>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() => handleCopyCommand(CMD_REMOVE_ORIGIN)}
+                        >
+                          {getUiText(
+                            copiedCmd === CMD_REMOVE_ORIGIN
                               ? "publish.copiedBtn"
                               : "publish.copyBtn",
                             lang

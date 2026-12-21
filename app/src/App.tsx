@@ -67,9 +67,9 @@ import {
   formatAddProjectError,
   formatDroppedItem,
   getFolderNameFromPath,
-  getPublishBlockedReasonKey,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
+  parsePublishBridgeError,
   shouldAutoLoadProjects,
   upsertProjectInList,
   type ProjectsLoadState,
@@ -192,7 +192,6 @@ import type {
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
-  PublishErrorDetails,
   PushProjectResponse,
   RefitOption,
   ReviewResponse,
@@ -2633,36 +2632,12 @@ export function App() {
   );
 
   const formatPublishError = useCallback(
-    (err: BridgeError): PublishRunError => {
-      const details = (err.details ?? {}) as PublishErrorDetails;
-      const output = Array.isArray(details.output)
-        ? details.output.filter((l): l is string => typeof l === "string")
-        : typeof details.output === "string" && details.output.length > 0
-          ? details.output.split(/\r?\n/)
-          : undefined;
-      if (err.code === "publish_blocked") {
-        const reasonKey = getPublishBlockedReasonKey(details.reason);
-        return {
-          code: err.code,
-          message: reasonKey
-            ? getUiText(reasonKey as UiKey, lang)
-            : translateBridgeOrEngineError(err, lang),
-        };
-      }
-      if (err.code === "file_changed") {
-        return {
-          code: err.code,
-          message: getUiText("publish.fileChangedNote", lang),
-          fileChanged: true,
-        };
-      }
-      return {
-        code: err.code,
-        message: translateBridgeOrEngineError(err, lang),
-        output,
-        timedOut: details.timed_out === true,
-      };
-    },
+    (err: BridgeError): PublishRunError =>
+      parsePublishBridgeError(err, lang, {
+        getUiText: (key, l) => getUiText(key as UiKey, l),
+        translateFallback: (e, l) =>
+          translateBridgeOrEngineError(e as BridgeError, l),
+      }),
     [lang]
   );
 

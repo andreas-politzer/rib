@@ -15,6 +15,7 @@ import type {
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
   ProjectPushPreviewResponse,
+  PublishErrorDetails,
 } from "../types/contract";
 import {
   filterValidFrontendAddonIds,
@@ -308,22 +309,90 @@ export function getPushPrimaryLabelKey(
 }
 
 export function getPushErrorHintKey(
-  code: string | null | undefined
+  code: string | null | undefined,
+  details?: unknown
 ):
   | "publish.pushHint.hook_failed"
+  | "publish.pushHint.repo_missing"
   | "publish.pushHint.auth"
   | "publish.pushHint.rejected"
   | "publish.pushHint.generic" {
+  const reason =
+    details &&
+    typeof details === "object" &&
+    typeof (details as { reason?: unknown }).reason === "string"
+      ? (details as { reason: string }).reason
+      : null;
   switch (code) {
     case "push_hook_failed":
       return "publish.pushHint.hook_failed";
     case "push_auth":
-      return "publish.pushHint.auth";
+      return reason === "repository_not_found"
+        ? "publish.pushHint.repo_missing"
+        : "publish.pushHint.auth";
     case "push_rejected":
       return "publish.pushHint.rejected";
     default:
       return "publish.pushHint.generic";
   }
+}
+
+export interface ParsedPublishError {
+  message: string;
+  code?: string;
+  reason?: string;
+  output?: string[];
+  timedOut?: boolean;
+  fileChanged?: boolean;
+}
+
+export function parsePublishBridgeError(
+  err: { code: string; message: string; details?: unknown },
+  lang: Language,
+  helpers: {
+    getUiText: (key: string, lang: Language) => string;
+    translateFallback: (
+      err: { code: string; message: string; details?: unknown },
+      lang: Language
+    ) => string;
+  }
+): ParsedPublishError {
+  const rawDetails =
+    err.details && typeof err.details === "object"
+      ? (err.details as PublishErrorDetails)
+      : {};
+  const reason =
+    typeof rawDetails.reason === "string" ? rawDetails.reason : undefined;
+  const output = Array.isArray(rawDetails.output)
+    ? rawDetails.output.filter((l): l is string => typeof l === "string")
+    : typeof rawDetails.output === "string" && rawDetails.output.length > 0
+      ? rawDetails.output.split(/\r?\n/)
+      : undefined;
+  if (err.code === "publish_blocked") {
+    const reasonKey = getPublishBlockedReasonKey(reason);
+    return {
+      code: err.code,
+      reason,
+      message: reasonKey
+        ? helpers.getUiText(reasonKey, lang)
+        : helpers.translateFallback(err, lang),
+    };
+  }
+  if (err.code === "file_changed") {
+    return {
+      code: err.code,
+      reason,
+      message: helpers.getUiText("publish.fileChangedNote", lang),
+      fileChanged: true,
+    };
+  }
+  return {
+    code: err.code,
+    reason,
+    message: helpers.translateFallback(err, lang),
+    output,
+    timedOut: rawDetails.timed_out === true,
+  };
 }
 
 // --- Create GitHub repo afterwards (Contract 5.13) ---

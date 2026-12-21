@@ -167,6 +167,15 @@ export function GitHubRepoModal({
               <div className="refit-clean-banner" role="status">
                 {getUiText("githubRepo.resultTitle", lang)}
               </div>
+              {result.has_commits ? (
+                <p className="refit-muted-note">
+                  {getUiText("githubRepo.resultEmptyExplanation", lang)}
+                </p>
+              ) : (
+                <p className="refit-muted-note">
+                  {getUiText("githubRepo.resultNeedFirstCommit", lang)}
+                </p>
+              )}
               {isSafeGithubUrl(result.repo_url) && (
                 <div>
                   <a
@@ -188,11 +197,6 @@ export function GitHubRepoModal({
                     {getUiText("publish.openGithubBtn", lang)}
                   </a>
                 </div>
-              )}
-              {!result.has_commits && (
-                <p className="refit-muted-note">
-                  {getUiText("githubRepo.resultNeedFirstCommit", lang)}
-                </p>
               )}
             </div>
           ) : (
