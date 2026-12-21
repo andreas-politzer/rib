@@ -3,6 +3,7 @@ import {
   buildSelectedCommitFiles,
   canConfirmCommit,
   canConfirmPush,
+  copyTextToClipboard,
   formatPushRepoLabel,
   getCommitStateLabelKey,
   getDefaultCommitSelection,
@@ -94,6 +95,7 @@ export function PublishModal({
   const [checkedPaths, setCheckedPaths] = useState<string[]>([]);
   const [message, setMessage] = useState<string>("");
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [copyFailedCmd, setCopyFailedCmd] = useState<string | null>(null);
 
   const [pushPreview, setPushPreview] =
     useState<ProjectPushPreviewResponse | null>(null);
@@ -199,14 +201,18 @@ export function PublishModal({
   }
 
   function handleCopyCommand(cmd: string) {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(cmd).then(() => {
+    void copyTextToClipboard(cmd).then((ok) => {
+      if (ok) {
+        setCopyFailedCmd(null);
         setCopiedCmd(cmd);
         window.setTimeout(() => {
           setCopiedCmd((cur) => (cur === cmd ? null : cur));
         }, 1800);
-      });
-    }
+      } else {
+        setCopiedCmd(null);
+        setCopyFailedCmd(cmd);
+      }
+    });
   }
 
   const selectedFiles = buildSelectedCommitFiles(commitPreview, checkedPaths);
@@ -369,6 +375,11 @@ export function PublishModal({
                                 )}
                               </button>
                             </div>
+                            {copyFailedCmd === CMD_UNSTAGE && (
+                              <p className="refit-warning-note" role="alert">
+                                {getUiText("publish.copyFailedNote", lang)}
+                              </p>
+                            )}
                           </div>
                         )}
 
@@ -378,20 +389,30 @@ export function PublishModal({
                               {getUiText("publish.identityMissingHint", lang)}
                             </p>
                             {[CMD_GIT_NAME, CMD_GIT_EMAIL].map((cmd) => (
-                              <div key={cmd} className="publish-cmd-row">
-                                <code className="mono-inline">{cmd}</code>
-                                <button
-                                  type="button"
-                                  className="btn-ghost btn-sm"
-                                  onClick={() => handleCopyCommand(cmd)}
-                                >
-                                  {getUiText(
-                                    copiedCmd === cmd
-                                      ? "publish.copiedBtn"
-                                      : "publish.copyBtn",
-                                    lang
-                                  )}
-                                </button>
+                              <div key={cmd}>
+                                <div className="publish-cmd-row">
+                                  <code className="mono-inline">{cmd}</code>
+                                  <button
+                                    type="button"
+                                    className="btn-ghost btn-sm"
+                                    onClick={() => handleCopyCommand(cmd)}
+                                  >
+                                    {getUiText(
+                                      copiedCmd === cmd
+                                        ? "publish.copiedBtn"
+                                        : "publish.copyBtn",
+                                      lang
+                                    )}
+                                  </button>
+                                </div>
+                                {copyFailedCmd === cmd && (
+                                  <p
+                                    className="refit-warning-note"
+                                    role="alert"
+                                  >
+                                    {getUiText("publish.copyFailedNote", lang)}
+                                  </p>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -581,6 +602,11 @@ export function PublishModal({
                           )}
                         </button>
                       </div>
+                      {copyFailedCmd === CMD_GH_AUTH_LOGIN && (
+                        <p className="refit-warning-note" role="alert">
+                          {getUiText("publish.copyFailedNote", lang)}
+                        </p>
+                      )}
                     </div>
                   )}
                   {pushHintKey === "publish.pushHint.repo_missing" && (
@@ -600,6 +626,11 @@ export function PublishModal({
                           )}
                         </button>
                       </div>
+                      {copyFailedCmd === CMD_REMOVE_ORIGIN && (
+                        <p className="refit-warning-note" role="alert">
+                          {getUiText("publish.copyFailedNote", lang)}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

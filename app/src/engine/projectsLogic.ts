@@ -411,10 +411,23 @@ export function isValidGithubRepoName(name: string): boolean {
   return GITHUB_REPO_NAME_RE.test(name);
 }
 
+export function getGithubDescriptionErrorKey(
+  description: string
+):
+  | "githubRepo.descriptionSingleLineHint"
+  | "githubRepo.descriptionTooLongHint"
+  | null {
+  if (/[\r\n]/.test(description)) {
+    return "githubRepo.descriptionSingleLineHint";
+  }
+  if (description.length > 350) {
+    return "githubRepo.descriptionTooLongHint";
+  }
+  return null;
+}
+
 export function isValidGithubDescription(description: string): boolean {
-  if (description.length > 350) return false;
-  if (/[\r\n]/.test(description)) return false;
-  return true;
+  return getGithubDescriptionErrorKey(description) === null;
 }
 
 export function canConfirmCreateGithubRepo(input: {
@@ -472,6 +485,22 @@ export function getGithubBlockedReasonKey(
 ): string | null {
   if (!reason) return null;
   return GITHUB_BLOCKED_REASON_KEY_MAP[reason] ?? null;
+}
+
+export async function copyTextToClipboard(
+  text: string,
+  nav:
+    | { clipboard?: { writeText?: (value: string) => Promise<void> } }
+    | undefined = typeof navigator !== "undefined" ? navigator : undefined
+): Promise<boolean> {
+  const writeText = nav?.clipboard?.writeText;
+  if (typeof writeText !== "function") return false;
+  try {
+    await writeText.call(nav!.clipboard, text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function findDuplicateProjectNames(

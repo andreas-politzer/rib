@@ -16,6 +16,7 @@ import {
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
   completeProjectsLoad,
+  copyTextToClipboard,
   createProjectsLoadTracker,
   findDuplicateProjectNames,
   formatAddProjectError,
@@ -28,6 +29,7 @@ import {
   getFolderNameFromPath,
   getFreshDraftAppsToOpen,
   getGithubBlockedReasonKey,
+  getGithubDescriptionErrorKey,
   getInitialOneTimeStartApps,
   getProjectCardCapabilities,
   getProjectGitPills,
@@ -1883,7 +1885,6 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "projects.hiddenHide",
     "projects.btnStart",
     "projects.btnStartTooltip",
-    "projects.noDefaultAppsHint",
     "projects.btnRestart",
     "projects.btnHide",
     "projects.btnShowAgain",
@@ -3306,7 +3307,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 
   // Block 7e: wording fixes (take-over result headline + git dirty/clean labels and tooltips)
-  for (const key of ["projects.gitDirtyTooltip", "projects.gitCleanTooltip"]) {
+  for (const key of ["projects.gitCleanTooltip"]) {
     const matches = uiStringsSrc.match(
       new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
     );
@@ -4314,8 +4315,96 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     formatAddProjectError(unreadableErr, "de", mockTranslators),
     messages.de["error.not_a_rib_project"]
   );
+
+  // Block 8h: App.tsx formatPublishError wiring, unused keys removed, description >350 hint, clipboard helper
+  const appSrc8h = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const fmtStart = appSrc8h.indexOf("const formatPublishError = useCallback");
+  const fmtEnd = appSrc8h.indexOf("const handleOpenCommit =", fmtStart);
+  const fmtBody = appSrc8h.slice(fmtStart, fmtEnd);
+  assert.ok(
+    fmtBody.includes("parsePublishBridgeError("),
+    "formatPublishError in App.tsx must call parsePublishBridgeError( so details.reason is preserved"
+  );
+  const pubModal8h = readFileSync(
+    resolve(appRoot, "src/components/PublishModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    pubModal8h.includes("getPushErrorHintKey(pushError.code, { reason: pushError.reason })"),
+    "PublishModal must pass pushError.reason into getPushErrorHintKey"
+  );
+
+  assert.equal(
+    uiStringsSrc.includes('"projects.noDefaultAppsHint"'),
+    false,
+    "Unused key projects.noDefaultAppsHint must be removed from uiStrings.ts"
+  );
+  assert.equal(
+    uiStringsSrc.includes('"projects.gitDirtyTooltip"'),
+    false,
+    "Unused key projects.gitDirtyTooltip must be removed from uiStrings.ts"
+  );
+
+  assert.equal(getGithubDescriptionErrorKey("Short valid description"), null);
+  assert.equal(
+    getGithubDescriptionErrorKey("x".repeat(350)),
+    null
+  );
+  assert.equal(
+    getGithubDescriptionErrorKey("x".repeat(351)),
+    "githubRepo.descriptionTooLongHint",
+    "Description longer than 350 characters must return githubRepo.descriptionTooLongHint"
+  );
+  assert.equal(
+    getGithubDescriptionErrorKey("Line 1\nLine 2"),
+    "githubRepo.descriptionSingleLineHint"
+  );
+  for (const key of [
+    "githubRepo.descriptionTooLongHint",
+    "publish.copyFailedNote",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+
+  // Clipboard helper tests: success, rejection, missing navigator.clipboard
+  let copiedValue = null;
+  assert.equal(
+    await copyTextToClipboard("gh auth login", {
+      clipboard: {
+        writeText: async (v) => {
+          copiedValue = v;
+        },
+      },
+    }),
+    true,
+    "copyTextToClipboard must return true on success"
+  );
+  assert.equal(copiedValue, "gh auth login");
+  assert.equal(
+    await copyTextToClipboard("gh auth login", {
+      clipboard: {
+        writeText: async () => {
+          throw new Error("denied");
+        },
+      },
+    }),
+    false,
+    "copyTextToClipboard must return false on rejection"
+  );
+  assert.equal(
+    await copyTextToClipboard("gh auth login", {}),
+    false,
+    "copyTextToClipboard must return false when navigator.clipboard is missing"
+  );
+  assert.equal(
+    await copyTextToClipboard("gh auth login", undefined),
+    false
+  );
 }
 
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), and publish commit/push (5.11/5.12) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), and manifest_state none verified.`
 );

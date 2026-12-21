@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   buildCreateGithubRepoPayload,
   canConfirmCreateGithubRepo,
+  copyTextToClipboard,
   getGithubBlockedReasonKey,
+  getGithubDescriptionErrorKey,
   isSafeGithubUrl,
   isValidGithubRepoName,
 } from "../engine/projectsLogic";
@@ -61,6 +63,7 @@ export function GitHubRepoModal({
   const [confirmPublic, setConfirmPublic] = useState<boolean>(false);
   const [description, setDescription] = useState<string>("");
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [copyFailedCmd, setCopyFailedCmd] = useState<string | null>(null);
   const reqRef = useRef<number>(0);
 
   useEffect(() => {
@@ -111,18 +114,22 @@ export function GitHubRepoModal({
   }, [runError, loadPreview]);
 
   function handleCopyCommand(cmd: string) {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(cmd).then(() => {
+    void copyTextToClipboard(cmd).then((ok) => {
+      if (ok) {
+        setCopyFailedCmd(null);
         setCopiedCmd(cmd);
         window.setTimeout(() => {
           setCopiedCmd((cur) => (cur === cmd ? null : cur));
         }, 1800);
-      });
-    }
+      } else {
+        setCopiedCmd(null);
+        setCopyFailedCmd(cmd);
+      }
+    });
   }
 
   const nameValid = isValidGithubRepoName(repoName);
-  const descriptionHasLineBreak = /[\r\n]/.test(description);
+  const descriptionErrorKey = getGithubDescriptionErrorKey(description);
   const canCreate = canConfirmCreateGithubRepo({
     preview,
     repoName,
@@ -261,6 +268,11 @@ export function GitHubRepoModal({
                               )}
                             </button>
                           </div>
+                          {copyFailedCmd === CMD_GH_AUTH_LOGIN && (
+                            <p className="refit-warning-note" role="alert">
+                              {getUiText("publish.copyFailedNote", lang)}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
@@ -378,12 +390,9 @@ export function GitHubRepoModal({
                           )}
                           onChange={(e) => setDescription(e.target.value)}
                         />
-                        {descriptionHasLineBreak && (
+                        {descriptionErrorKey && (
                           <p className="refit-warning-note" role="alert">
-                            {getUiText(
-                              "githubRepo.descriptionSingleLineHint",
-                              lang
-                            )}
+                            {getUiText(descriptionErrorKey, lang)}
                           </p>
                         )}
                       </div>
