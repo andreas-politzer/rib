@@ -675,11 +675,17 @@ export function MyProjectsView({
                   : gitState.branch ?? getUiText("projects.gitPending", lang)}
               </span>
               {gitState.dirty === true ? (
-                <span className="project-git-badge is-dirty">
+                <span
+                  className="project-git-badge is-dirty"
+                  title={getUiText("projects.gitDirtyTooltip", lang)}
+                >
                   {getUiText("projects.gitDirty", lang)}
                 </span>
               ) : gitState.dirty === false ? (
-                <span className="project-git-badge is-clean">
+                <span
+                  className="project-git-badge is-clean"
+                  title={getUiText("projects.gitCleanTooltip", lang)}
+                >
                   {getUiText("projects.gitClean", lang)}
                 </span>
               ) : (

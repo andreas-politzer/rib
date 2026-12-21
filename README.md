@@ -6,7 +6,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.11.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.12.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -38,15 +38,15 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.11.0_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.11.0_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.11.0_amd64.deb` |
-| Linux, other distributions | `Rib_0.11.0_amd64.AppImage` |
-| Windows 10 and 11 | `Rib_0.11.0_x64-setup.exe` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.12.0_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.12.0_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.12.0_amd64.deb` |
+| Linux, other distributions | `Rib_0.12.0_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.12.0_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.11.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.11.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.12.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.12.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
 - Beta. If your system is not listed, build from source (below).
 
@@ -143,7 +143,9 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: Playwright as a frontend add-on (config, example test, `npm run test:e2e`; the browser is a one-time download by the user, not part of the CI). The weekly test run starts Chromium on Linux; Windows and macOS only list the tests.
 - Done: "My projects" view: lists the projects Rib made (or you add), shows Git branch and state and a GitHub link, opens a project in your apps, starts a new project with the same setup, and hides projects from the list without deleting anything.
 - Done: "Refit", stage 1. "Differences from the template" compares a project with today's template and only reads. "Add options" adds GitHub Actions CI, a Dockerfile (with `nginx.conf` for a frontend) or `AGENTS.md` to an existing project. It only runs on a clean Git tree, works on its own branch `rib-refit`, shows a preview first, never overwrites or deletes a file and runs the checks afterwards. If a check fails, the result says so and the changes stay on that branch for you to look at or discard. If writing itself fails, Rib takes back what it did. Rib commits and pushes nothing; you do that in your terminal.
-- Next: refit stage 2 (take over files from the template, with a preview; commit and push from Rib, only after your confirmation) and stage 3 (add newer template parts), deleting a project from the list and from disk (type the name to confirm), npm package selection, a Tauri desktop project, further backend languages besides Python.
+- Done: "Refit", stage 2a. "Take over updates" replaces files that the template has improved since the project was made, but only files you never changed, and creates files that are new in the template. The same safety as before: clean Git tree, own branch, preview with a choice of files, checks afterwards, nothing deleted, nothing committed. Files you changed, files you deleted and files the template dropped are only reported; `pyproject.toml`, `README.md`, `LICENSE` and `AGENTS.md` are always left to you. A small "Updates possible" mark on a card shows that the template has changed since the project was made.
+- Done: "Remove from list" for folders outside the search folder (the folder stays untouched), and "New project with this setup" reads the packages a project really has from its `pyproject.toml`.
+- Next: refit stage 2b (commit and push from Rib, only after your confirmation), a Tauri desktop project, further backend languages besides Python, then refit stage 3 (add newer template parts and add-ons to existing projects), deleting a project (type the name to confirm, moved to the trash only), npm package selection.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 

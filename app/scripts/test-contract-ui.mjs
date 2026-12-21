@@ -3284,6 +3284,52 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     updateModalSrc.includes('<span className="mono-inline">{check.name}</span>:{" "}'),
     "UpdateFromTemplateModal check items must separate check name and verdict with ': '"
   );
+
+  // Block 7e: wording fixes (take-over result headline + git dirty/clean labels and tooltips)
+  for (const key of ["projects.gitDirtyTooltip", "projects.gitCleanTooltip"]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.ok(
+    uiStringsSrc.includes('"update.resultTitle": "Neuerungen übernommen"') &&
+      uiStringsSrc.includes('"update.resultTitle": "Updates taken over"'),
+    "update.resultTitle must read 'Neuerungen übernommen' / 'Updates taken over'"
+  );
+  assert.equal(
+    uiStringsSrc.includes("Dateien aus der Vorlage übernommen") ||
+      uiStringsSrc.includes("Files taken over from template"),
+    false,
+    "Old take-over result headline must be gone from uiStrings.ts"
+  );
+  assert.equal(
+    /aus der Vorlage (übernehmen|übernommen)|from the template|from template/i.test(
+      uiStringsSrc
+    ),
+    false,
+    "No take-over string may still say 'aus der Vorlage übernehmen/übernommen' or 'from (the) template'"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"projects.gitDirty": "Nicht committet"') &&
+      uiStringsSrc.includes('"projects.gitDirty": "Uncommitted"'),
+    "projects.gitDirty must read 'Nicht committet' / 'Uncommitted'"
+  );
+  assert.equal(
+    uiStringsSrc.includes('"projects.gitDirty": "Geändert"') ||
+      uiStringsSrc.includes('"projects.gitDirty": "Changed"'),
+    false,
+    "Old dirty label ('Geändert' / 'Changed') must be gone from uiStrings.ts"
+  );
+  const myProjectsViewSrc = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjectsViewSrc.includes('getUiText("projects.gitDirtyTooltip", lang)') &&
+      myProjectsViewSrc.includes('getUiText("projects.gitCleanTooltip", lang)'),
+    "MyProjectsView must attach projects.gitDirtyTooltip and projects.gitCleanTooltip to git badges"
+  );
 }
 
 console.log(
