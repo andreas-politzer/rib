@@ -7,6 +7,7 @@ import {
   beginProjectsLoad,
   buildOneTimeStartApps,
   canConfirmOneTimeStart,
+  classifyAlreadyListedAfterReload,
   classifyStartOutcome,
   completeProjectsLoad,
   createProjectsLoadTracker,
@@ -19,9 +20,13 @@ import {
   getInitialOneTimeStartApps,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
+  isActiveProjectCard,
   isLatestRequest,
   isSafeGithubUrl,
+  normalizeProjectPath,
   partitionProjects,
+  resolveAlreadyListedProject,
+  selectActiveProjectPath,
   shouldAutoLoadProjects,
   START_APP_ORDER,
   upsertProjectInList,
@@ -2617,6 +2622,138 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(canConfirmOneTimeStart(["warp"], true), false);
   assert.equal(canConfirmOneTimeStart(["editor"], false), true);
 
+  // Real normalizeProjectPath & resolveAlreadyListedProject (all 4 cases: visible with normalized path, hidden, not found, empty)
+  assert.equal(normalizeProjectPath("/Users/andy/dev/shop/"), "/Users/andy/dev/shop");
+  assert.equal(
+    normalizeProjectPath("C:\\Users\\Andy\\Shop\\"),
+    "c:/users/andy/shop",
+    "Windows drive paths must normalize slashes and case"
+  );
+  const sampleEntry = (name, path, hidden) => ({
+    path,
+    display_path: path,
+    name,
+    ecosystems: ["python"],
+    frontend_framework: null,
+    addons: [],
+    frontend_addons: [],
+    rib_version: "0.11.0",
+    manifest_state: "ok",
+    source: "scan",
+    hidden,
+  });
+  const sampleEntries = [
+    sampleEntry("shop", "/Users/andy/dev/shop", false),
+    sampleEntry("secret", "/Users/andy/dev/secret", true),
+    sampleEntry("winproj", "C:\\Users\\Andy\\WinProj", false),
+  ];
+  const visibleOutcome = resolveAlreadyListedProject(
+    sampleEntries,
+    "/Users/andy/dev/shop/"
+  );
+  assert.equal(visibleOutcome.kind, "visible");
+  assert.equal(visibleOutcome.project.name, "shop");
+
+  const winOutcome = resolveAlreadyListedProject(
+    sampleEntries,
+    "c:/users/andy/winproj/"
+  );
+  assert.equal(winOutcome.kind, "visible");
+  assert.equal(winOutcome.project.name, "winproj");
+
+  const hiddenOutcome = resolveAlreadyListedProject(
+    sampleEntries,
+    "/Users/andy/dev/secret"
+  );
+  assert.equal(hiddenOutcome.kind, "hidden");
+  assert.equal(hiddenOutcome.project.name, "secret");
+
+  assert.deepEqual(
+    resolveAlreadyListedProject(sampleEntries, "/Users/andy/dev/missing"),
+    { kind: "not_found" }
+  );
+  assert.deepEqual(
+    resolveAlreadyListedProject(sampleEntries, ""),
+    { kind: "not_found" }
+  );
+
+  // Real classifyAlreadyListedAfterReload: newly appeared, already visible, hidden, not found
+  const beforeEntries = [
+    sampleEntry("shop", "/Users/andy/dev/shop", false),
+    sampleEntry("secret", "/Users/andy/dev/secret", true),
+  ];
+  const afterEntries = [
+    ...beforeEntries,
+    sampleEntry("fresh", "/Users/andy/dev/fresh", false),
+  ];
+  const newlyAppeared = classifyAlreadyListedAfterReload(
+    beforeEntries,
+    afterEntries,
+    "/Users/andy/dev/fresh/"
+  );
+  assert.equal(
+    newlyAppeared.kind,
+    "newly_appeared",
+    "Folder absent before reload and visible after must be newly_appeared"
+  );
+  assert.equal(newlyAppeared.project.name, "fresh");
+
+  const alreadyVisible = classifyAlreadyListedAfterReload(
+    beforeEntries,
+    afterEntries,
+    "/Users/andy/dev/shop"
+  );
+  assert.equal(
+    alreadyVisible.kind,
+    "already_visible",
+    "Folder visible before and after reload must be already_visible"
+  );
+
+  const stillHidden = classifyAlreadyListedAfterReload(
+    beforeEntries,
+    afterEntries,
+    "/Users/andy/dev/secret"
+  );
+  assert.equal(stillHidden.kind, "hidden");
+
+  assert.deepEqual(
+    classifyAlreadyListedAfterReload(
+      beforeEntries,
+      afterEntries,
+      "/Users/andy/dev/missing"
+    ),
+    { kind: "not_found" }
+  );
+
+  // Real isActiveProjectCard & selectActiveProjectPath (normalized path comparison, outside click keeps active)
+  assert.equal(isActiveProjectCard("/Users/andy/dev/shop", null), false);
+  assert.equal(
+    isActiveProjectCard("/Users/andy/dev/shop", "/Users/andy/dev/shop/"),
+    true,
+    "isActiveProjectCard must compare normalized paths"
+  );
+  assert.equal(
+    isActiveProjectCard("C:\\Users\\Andy\\Shop", "c:/users/andy/shop/"),
+    true
+  );
+  assert.equal(
+    isActiveProjectCard("/Users/andy/dev/other", "/Users/andy/dev/shop"),
+    false
+  );
+  assert.equal(
+    selectActiveProjectPath(null, "/Users/andy/dev/shop"),
+    "/Users/andy/dev/shop"
+  );
+  assert.equal(
+    selectActiveProjectPath("/Users/andy/dev/shop", null),
+    "/Users/andy/dev/shop",
+    "Clicking outside (null) must not clear active card"
+  );
+  assert.equal(
+    selectActiveProjectPath("/Users/andy/dev/shop", "/Users/andy/dev/other"),
+    "/Users/andy/dev/other"
+  );
+
   for (const key of [
     "modal.defaultAppsHint",
     "projects.startNoAppsHint",
@@ -2624,6 +2761,10 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "projects.startMenuLabel",
     "projects.startMenuTitle",
     "projects.startMenuConfirm",
+    "projects.alreadyInListInfo",
+    "projects.alreadyInListHidden",
+    "refit.opt.ci.githubNote",
+    "refit.withoutGitNote",
     "projects.extraChip.ci",
     "projects.extraChip.dockerfile",
     "projects.extraChip.agents_md",

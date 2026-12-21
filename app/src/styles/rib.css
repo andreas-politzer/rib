@@ -2553,6 +2553,28 @@ body,
   margin-bottom: 10px;
 }
 
+.projects-info-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(59, 158, 255, 0.16);
+  border: 1px solid rgba(130, 200, 255, 0.55);
+  color: #e0f2fe;
+  font-size: 12.5px;
+}
+
+.projects-info-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .projects-error-close {
   flex-shrink: 0;
   font-size: 16px;
@@ -2610,6 +2632,12 @@ body,
 
 .project-card.is-busy {
   border-color: var(--accent);
+}
+
+.project-card.is-active-card {
+  border-color: rgba(130, 200, 255, 0.72);
+  background: rgba(16, 42, 92, 0.78);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .project-card-head {

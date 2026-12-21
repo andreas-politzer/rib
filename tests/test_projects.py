@@ -62,25 +62,33 @@ def test_the_search_reads_direct_folders_and_one_level_below_a_folder_without_ma
     (root / "plain").mkdir()
     make_project(root / ".hidden" / "x", "Hidden")
     make_project(root / "node_modules" / "x", "Modules")
-    assert [p["name"] for p in listed(engine)] == ["Alpha", "Beta"]
+    assert [p["name"] for p in listed(engine)] == ["alpha", "beta"]
 
 
 def test_a_project_folder_is_not_searched_for_more_projects(engine, root):
     make_project(root / "alpha", "Alpha")
     make_project(root / "alpha" / "inner", "Inner")
-    assert [p["name"] for p in listed(engine)] == ["Alpha"]
+    assert [p["name"] for p in listed(engine)] == ["alpha"]
 
 
-def test_the_list_is_sorted_by_name_ignoring_case_then_path(engine, root):
-    make_project(root / "z-folder", "alpha")
-    make_project(root / "b-folder", "Beta")
-    make_project(root / "a-folder", "Alpha")
+def test_the_list_is_sorted_by_folder_name_ignoring_case_then_path(engine, root):
+    make_project(root / "z-group" / "alpha", "alpha")
+    make_project(root / "b-group" / "Beta", "Beta")
+    make_project(root / "a-group" / "Alpha", "Alpha")
     entries = listed(engine)
-    assert [(p["name"], Path(p["path"]).name) for p in entries] == [
-        ("Alpha", "a-folder"),
-        ("alpha", "z-folder"),
-        ("Beta", "b-folder"),
+    assert [(p["name"], Path(p["path"]).parent.name) for p in entries] == [
+        ("Alpha", "a-group"),
+        ("alpha", "z-group"),
+        ("Beta", "b-group"),
     ]
+
+
+def test_a_copied_folder_shows_its_folder_name_not_the_name_in_the_manifest(
+    engine, root
+):
+    make_project(root / "fe-probe", "fe-probe")
+    make_project(root / "fe-copy", "fe-probe")
+    assert [p["name"] for p in listed(engine)] == ["fe-copy", "fe-probe"]
 
 
 def test_an_entry_has_the_fields_of_the_contract(engine, root):
@@ -96,7 +104,7 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
     assert entry == {
         "path": str((root / "shop").resolve()),
         "display_path": projects.display_path((root / "shop").resolve()),
-        "name": "Shop",
+        "name": "shop",
         "ecosystems": ["python", "frontend"],
         "frontend_framework": "react",
         "addons": ["api"],
@@ -139,7 +147,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
     (root / "broken" / ".rib").mkdir(parents=True)
     (root / "broken" / ".rib" / "manifest.json").write_text(text, "utf-8")
     by_name = {p["name"]: p for p in listed(engine)}
-    assert set(by_name) == {"Fine", "broken"}
+    assert set(by_name) == {"ok-one", "broken"}
     assert by_name["broken"] == {
         "path": str((root / "broken").resolve()),
         "display_path": projects.display_path((root / "broken").resolve()),
@@ -168,7 +176,7 @@ def test_a_link_to_a_folder_outside_the_root_is_skipped(engine, root, tmp_path):
     outside = make_project(tmp_path / "elsewhere" / "far", "Far")
     make_project(root / "near", "Near")
     (root / "link").symlink_to(outside, target_is_directory=True)
-    assert [p["name"] for p in listed(engine)] == ["Near"]
+    assert [p["name"] for p in listed(engine)] == ["near"]
 
 
 def test_the_list_needs_no_git_and_changes_nothing_in_a_project(engine, root, tools):
@@ -199,7 +207,7 @@ def test_a_generated_project_stays_listed_after_the_project_root_changes(
     saved = call(engine, "save_settings", project_root=str(other_root))
     assert saved["ok"] is True, saved
     (entry,) = listed(engine)
-    assert entry["name"] == "Mein Tool"
+    assert entry["name"] == "mein-tool"
     assert entry["source"] == "remembered"
     assert entry["manifest_state"] == "ok"
     assert state_of(engine)["known_projects"] == [str((root / "mein-tool").resolve())]
@@ -234,7 +242,7 @@ def test_a_remembered_folder_that_is_gone_is_skipped_but_not_forgotten(
     assert listed(engine) == []
     assert state_of(engine)["known_projects"] == [gone]
     make_project(Path(gone), "Back")
-    assert [p["name"] for p in listed(engine)] == ["Back"]
+    assert [p["name"] for p in listed(engine)] == ["proj"]
 
 
 def test_one_project_from_three_sources_is_listed_once_with_the_first_source(
@@ -271,10 +279,10 @@ def test_add_project_stores_the_absolute_path_and_lists_it(engine, root, tmp_pat
     outside = make_project(tmp_path / "other" / "proj", "Outside")
     reply = call(engine, "add_project", path=str(outside))
     assert reply["ok"] is True
-    assert reply["name"] == "Outside" and reply["source"] == "added"
+    assert reply["name"] == "proj" and reply["source"] == "added"
     assert reply["path"] == str(outside.resolve())
     assert state_of(engine)["added_projects"] == [str(outside.resolve())]
-    assert [p["name"] for p in listed(engine)] == ["Outside"]
+    assert [p["name"] for p in listed(engine)] == ["proj"]
 
 
 def test_add_project_resolves_a_leading_tilde(engine, tmp_path, monkeypatch):
@@ -340,8 +348,8 @@ def test_hide_and_show_again(engine, root):
     hidden = call(engine, "hide_project", path=alpha, hidden=True)
     assert hidden["ok"] is True and hidden["hidden"] is True
     assert [(p["name"], p["hidden"]) for p in listed(engine)] == [
-        ("Alpha", True),
-        ("Beta", False),
+        ("alpha", True),
+        ("beta", False),
     ]
     assert state_of(engine)["hidden_projects"] == [alpha]
     shown = call(engine, "hide_project", path=alpha, hidden=False)
@@ -881,9 +889,9 @@ def test_a_manifest_that_is_a_link_is_not_read(engine, root, tmp_path):
         assert reply["details"]["reason"] == "no_manifest", folder
 
 
-def test_the_list_shows_a_name_without_control_characters(engine, root):
-    make_project(root / "alpha", "\u202eAl\u200bpha\n")
-    make_project(root / "long", "x" * 300)
+def test_the_list_shows_a_folder_name_without_control_characters(engine, root):
+    make_project(root / "\u202eAl\u200bpha", "Alpha")
+    make_project(root / ("x" * 200), "long")
     names = sorted(project["name"] for project in listed(engine))
     assert names == ["Alpha", "x" * 100]
 

@@ -3985,7 +3985,7 @@
         {
           "path": "/Users/max/Developer/daten-notizbuch",
           "display_path": "~/Developer/daten-notizbuch",
-          "name": "Daten Notizbuch",
+          "name": "daten-notizbuch",
           "ecosystems": [
             "python"
           ],
@@ -4001,7 +4001,7 @@
         {
           "path": "/Volumes/Extern/probelauf",
           "display_path": "/Volumes/Extern/probelauf",
-          "name": "Probelauf",
+          "name": "probelauf",
           "ecosystems": [
             "python"
           ],
@@ -4017,7 +4017,7 @@
         {
           "path": "/Users/max/Developer/shop",
           "display_path": "~/Developer/shop",
-          "name": "Shop",
+          "name": "shop",
           "ecosystems": [
             "python",
             "frontend"
@@ -4204,7 +4204,7 @@
       "ok": true,
       "path": "/Volumes/Extern/probelauf",
       "display_path": "/Volumes/Extern/probelauf",
-      "name": "Probelauf",
+      "name": "probelauf",
       "ecosystems": [
         "python"
       ],
@@ -4222,7 +4222,7 @@
       "ok": true,
       "path": "/Users/max/Developer/shop",
       "display_path": "~/Developer/shop",
-      "name": "Shop",
+      "name": "shop",
       "ecosystems": [
         "python",
         "frontend"

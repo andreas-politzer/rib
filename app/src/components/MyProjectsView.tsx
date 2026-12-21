@@ -7,8 +7,10 @@ import {
   findDuplicateProjectNames,
   getCardFolderSuffix,
   getInitialOneTimeStartApps,
+  isActiveProjectCard,
   isSafeGithubUrl,
   partitionProjects,
+  selectActiveProjectPath,
   START_APP_ORDER,
 } from "../engine/projectsLogic";
 import {
@@ -37,6 +39,11 @@ interface MyProjectsViewProps {
   projects: ProjectEntry[];
   loading: boolean;
   errorMessage: string | null;
+  infoNotice?:
+    | { kind: "visible"; projectName: string }
+    | { kind: "hidden"; projectName: string; path: string }
+    | null;
+  focusCardSignal?: { path: string; nonce: number } | null;
   options: OptionsResponse;
   settings: AppSettings;
   canPickFolder: boolean;
@@ -47,6 +54,8 @@ interface MyProjectsViewProps {
   cardErrorsByPath?: Record<string, string>;
   onRefresh: () => void;
   onDismissError: () => void;
+  onDismissInfoNotice?: () => void;
+  onUnhideFromNotice?: (path: string) => Promise<void>;
   onDismissCardError?: (path: string) => void;
   onOpenLinkError: (message: string) => void;
   onOpenSettings: () => void;
@@ -67,6 +76,8 @@ export function MyProjectsView({
   projects,
   loading,
   errorMessage,
+  infoNotice = null,
+  focusCardSignal = null,
   options,
   settings,
   canPickFolder,
@@ -77,6 +88,8 @@ export function MyProjectsView({
   cardErrorsByPath = {},
   onRefresh,
   onDismissError,
+  onDismissInfoNotice,
+  onUnhideFromNotice,
   onDismissCardError,
   onOpenLinkError,
   onOpenSettings,
@@ -101,6 +114,7 @@ export function MyProjectsView({
   const [startNoAppsHintByPath, setStartNoAppsHintByPath] = useState<
     Record<string, boolean>
   >({});
+  const [activeCardPath, setActiveCardPath] = useState<string | null>(null);
   const [startMenu, setStartMenu] = useState<{
     path: string;
     selection: AppChoice[];
@@ -256,6 +270,16 @@ export function MyProjectsView({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!focusCardSignal?.path) return;
+    const targetPath = focusCardSignal.path;
+    setActiveCardPath((prev) => selectActiveProjectPath(prev, targetPath));
+    window.requestAnimationFrame(() => {
+      const node = cardNodesRef.current.get(targetPath);
+      node?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }, [focusCardSignal]);
 
   const closeStartMenu = useCallback((returnFocus: boolean) => {
     setStartMenu((prev) => {
@@ -523,7 +547,17 @@ export function MyProjectsView({
         aria-labelledby={titleId}
         aria-describedby={ribVersionTooltip ? ribVerDescId : undefined}
         aria-busy={isBusy || undefined}
-        className={`project-card ${project.hidden ? "is-hidden-card" : ""} ${isBusy ? "is-busy" : ""}`}
+        onMouseDown={() =>
+          setActiveCardPath((prev) =>
+            selectActiveProjectPath(prev, project.path)
+          )
+        }
+        onFocusCapture={() =>
+          setActiveCardPath((prev) =>
+            selectActiveProjectPath(prev, project.path)
+          )
+        }
+        className={`project-card ${project.hidden ? "is-hidden-card" : ""} ${isBusy ? "is-busy" : ""} ${isActiveProjectCard(project.path, activeCardPath) ? "is-active-card" : ""}`}
       >
         <div className="project-card-head">
           <div className="project-card-title-col">
@@ -842,6 +876,42 @@ export function MyProjectsView({
             </button>
           </div>
         </div>
+
+        {infoNotice && (
+          <div className="projects-info-banner" role="status">
+            <span>
+              <strong>{infoNotice.projectName}</strong> —{" "}
+              {getUiText(
+                infoNotice.kind === "hidden"
+                  ? "projects.alreadyInListHidden"
+                  : "projects.alreadyInListInfo",
+                lang
+              )}
+            </span>
+            <div className="projects-info-banner-actions">
+              {infoNotice.kind === "hidden" && onUnhideFromNotice && (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={loading || effectiveBusyPath !== null}
+                  onClick={() => void onUnhideFromNotice(infoNotice.path)}
+                >
+                  {getUiText("projects.btnShowAgain", lang)}
+                </button>
+              )}
+              {onDismissInfoNotice && (
+                <button
+                  type="button"
+                  className="link-btn projects-error-close"
+                  aria-label={getUiText("projects.dismissError", lang)}
+                  onClick={onDismissInfoNotice}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {errorMessage && (
           <div className="blocking-banner projects-error-banner" role="alert">

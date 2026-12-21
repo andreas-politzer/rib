@@ -21,6 +21,75 @@ export function getFolderNameFromPath(path: string): string {
   return parts[parts.length - 1] || clean;
 }
 
+export function normalizeProjectPath(path: string): string {
+  const unified = path.replace(/\\/g, "/").replace(/\/+$/, "");
+  if (/^[A-Za-z]:\//.test(unified) || /^[A-Za-z]:$/.test(unified)) {
+    return unified.toLowerCase();
+  }
+  return unified;
+}
+
+export type AlreadyListedOutcome =
+  | { kind: "visible"; project: ProjectEntry }
+  | { kind: "hidden"; project: ProjectEntry }
+  | { kind: "not_found" };
+
+export function resolveAlreadyListedProject(
+  projects: readonly ProjectEntry[],
+  targetPath: string
+): AlreadyListedOutcome {
+  const wanted = normalizeProjectPath(targetPath);
+  if (!wanted) return { kind: "not_found" };
+  const found = projects.find(
+    (p) => normalizeProjectPath(p.path) === wanted
+  );
+  if (!found) return { kind: "not_found" };
+  return found.hidden
+    ? { kind: "hidden", project: found }
+    : { kind: "visible", project: found };
+}
+
+export type AlreadyListedAfterReloadOutcome =
+  | { kind: "newly_appeared"; project: ProjectEntry }
+  | { kind: "already_visible"; project: ProjectEntry }
+  | { kind: "hidden"; project: ProjectEntry }
+  | { kind: "not_found" };
+
+export function classifyAlreadyListedAfterReload(
+  beforeProjects: readonly ProjectEntry[],
+  afterProjects: readonly ProjectEntry[],
+  targetPath: string
+): AlreadyListedAfterReloadOutcome {
+  const after = resolveAlreadyListedProject(afterProjects, targetPath);
+  if (after.kind === "not_found") return { kind: "not_found" };
+  if (after.kind === "hidden") {
+    return { kind: "hidden", project: after.project };
+  }
+  const before = resolveAlreadyListedProject(beforeProjects, targetPath);
+  if (before.kind === "visible") {
+    return { kind: "already_visible", project: after.project };
+  }
+  return { kind: "newly_appeared", project: after.project };
+}
+
+export function isActiveProjectCard(
+  cardPath: string,
+  activePath: string | null
+): boolean {
+  if (!activePath) return false;
+  return normalizeProjectPath(cardPath) === normalizeProjectPath(activePath);
+}
+
+export function selectActiveProjectPath(
+  currentActivePath: string | null,
+  nextPath: string | null
+): string | null {
+  if (typeof nextPath === "string" && nextPath.trim().length > 0) {
+    return nextPath;
+  }
+  return currentActivePath;
+}
+
 export function findDuplicateProjectNames(
   projects: ProjectEntry[]
 ): Set<string> {

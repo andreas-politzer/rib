@@ -58,6 +58,7 @@ import {
 import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
+  classifyAlreadyListedAfterReload,
   completeProjectsLoad,
   createProjectsLoadTracker,
   formatDroppedItem,
@@ -359,6 +360,15 @@ export function App() {
     path: string;
     nonce: number;
   } | null>(null);
+  const [focusCardSignal, setFocusCardSignal] = useState<{
+    path: string;
+    nonce: number;
+  } | null>(null);
+  const [projectsInfoNotice, setProjectsInfoNotice] = useState<
+    | { kind: "visible"; projectName: string }
+    | { kind: "hidden"; projectName: string; path: string }
+    | null
+  >(null);
   const [cardErrorsByPath, setCardErrorsByPath] = useState<
     Record<string, string>
   >({});
@@ -1972,19 +1982,21 @@ export function App() {
   }
 
   const loadProjects = useCallback(
-    async (bumpNonce = false, silent = false) => {
+    async (bumpNonce = false, silent = false): Promise<ProjectEntry[] | null> => {
       const started = beginProjectsLoad(projectsLoadTrackerRef.current, silent);
       projectsLoadTrackerRef.current = started.tracker;
       const requestId = started.requestId;
       if (!silent) {
         setProjectsLoadState(started.tracker.state);
         setProjectsError(null);
+        setProjectsInfoNotice(null);
       }
       try {
         const list = liveTauri
           ? (await sendEngineRequest<ListProjectsResponse>("list_projects"))
               ?.projects ?? []
           : getMockProjects();
+        const safeList = Array.isArray(list) ? list : [];
         const done = completeProjectsLoad(
           projectsLoadTrackerRef.current,
           requestId,
@@ -1994,12 +2006,13 @@ export function App() {
         projectsLoadTrackerRef.current = done.tracker;
         setProjectsLoadState(done.tracker.state);
         if (!done.applied) {
-          return;
+          return null;
         }
-        setProjects(Array.isArray(list) ? list : []);
+        setProjects(safeList);
         if (bumpNonce) {
           setProjectsRefreshNonce((n) => n + 1);
         }
+        return safeList;
       } catch (err) {
         const done = completeProjectsLoad(
           projectsLoadTrackerRef.current,
@@ -2010,9 +2023,10 @@ export function App() {
         projectsLoadTrackerRef.current = done.tracker;
         setProjectsLoadState(done.tracker.state);
         if (!done.applied) {
-          return;
+          return null;
         }
         setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
+        return null;
       }
     },
     [liveTauri, lang]
@@ -2173,8 +2187,58 @@ export function App() {
     ]
   );
 
+  const handleAlreadyListedProject = useCallback(
+    async (targetPath: string, fallbackFolderName: string) => {
+      const beforeProjects = projects;
+      const freshList = await loadProjects(false, true);
+      const outcome = classifyAlreadyListedAfterReload(
+        beforeProjects,
+        freshList ?? beforeProjects,
+        targetPath
+      );
+      if (outcome.kind === "newly_appeared") {
+        setProjectsError(null);
+        setProjectsInfoNotice(null);
+        setFocusCardSignal((prev) => ({
+          path: outcome.project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        return;
+      }
+      if (outcome.kind === "already_visible") {
+        setProjectsError(null);
+        setProjectsInfoNotice({
+          kind: "visible",
+          projectName: outcome.project.name,
+        });
+        setFocusCardSignal((prev) => ({
+          path: outcome.project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        return;
+      }
+      if (outcome.kind === "hidden") {
+        setProjectsError(null);
+        setProjectsInfoNotice({
+          kind: "hidden",
+          projectName: outcome.project.name,
+          path: outcome.project.path,
+        });
+        return;
+      }
+      setProjectsInfoNotice(null);
+      setProjectsError(
+        getUiText("projects.alreadyListedNamed", lang, {
+          name: fallbackFolderName,
+        })
+      );
+    },
+    [loadProjects, projects, lang]
+  );
+
   const handleAddProject = useCallback(async () => {
     setProjectsError(null);
+    setProjectsInfoNotice(null);
     if (liveTauri) {
       const picked = await pickFolderNative(settings.project_root);
       if (!picked) return;
@@ -2188,12 +2252,22 @@ export function App() {
         );
         setProjectsLoadState(projectsLoadTrackerRef.current.state);
         setProjects((prev) => upsertProjectInList(prev, entry));
+        setFocusCardSignal((prev) => ({
+          path: entry.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
       } catch (err) {
         const bErr = err as BridgeError;
         if (bErr.code === "project_already_listed") {
-          const folderName = getFolderNameFromPath(picked);
-          setProjectsError(
-            getUiText("projects.alreadyListedNamed", lang, { name: folderName })
+          const detailsPath =
+            bErr.details &&
+            typeof bErr.details === "object" &&
+            typeof (bErr.details as { path?: unknown }).path === "string"
+              ? (bErr.details as { path: string }).path
+              : picked;
+          await handleAlreadyListedProject(
+            detailsPath,
+            getFolderNameFromPath(picked)
           );
         } else {
           setProjectsError(translateBridgeOrEngineError(bErr, lang));
@@ -2204,11 +2278,10 @@ export function App() {
 
     const res = addMockProject(projects);
     if (!res.ok) {
-      if (res.error.code === "project_already_listed" && res.error.name) {
-        setProjectsError(
-          getUiText("projects.alreadyListedNamed", lang, {
-            name: res.error.name,
-          })
+      if (res.error.code === "project_already_listed") {
+        await handleAlreadyListedProject(
+          res.error.path ?? "",
+          res.error.name ?? ""
         );
       } else {
         setProjectsError(
@@ -2226,7 +2299,17 @@ export function App() {
     );
     setProjectsLoadState(projectsLoadTrackerRef.current.state);
     setProjects((prev) => upsertProjectInList(prev, res.project));
-  }, [liveTauri, settings.project_root, projects, lang]);
+    setFocusCardSignal((prev) => ({
+      path: res.project.path,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+  }, [
+    liveTauri,
+    settings.project_root,
+    projects,
+    lang,
+    handleAlreadyListedProject,
+  ]);
 
   const handleToggleProjectHidden = useCallback(
     async (path: string, hidden: boolean) => {
@@ -3079,6 +3162,8 @@ export function App() {
           projects={projects}
           loading={projectsLoadState === "loading"}
           errorMessage={projectsError}
+          infoNotice={projectsInfoNotice}
+          focusCardSignal={focusCardSignal}
           options={options}
           settings={settings}
           canPickFolder={tauriRuntime}
@@ -3095,6 +3180,15 @@ export function App() {
           cardErrorsByPath={cardErrorsByPath}
           onRefresh={() => void loadProjects(true)}
           onDismissError={() => setProjectsError(null)}
+          onDismissInfoNotice={() => setProjectsInfoNotice(null)}
+          onUnhideFromNotice={async (path) => {
+            await handleToggleProjectHidden(path, false);
+            setProjectsInfoNotice(null);
+            setFocusCardSignal((prev) => ({
+              path,
+              nonce: (prev?.nonce ?? 0) + 1,
+            }));
+          }}
           onDismissCardError={(p) =>
             setCardErrorsByPath((prev) => {
               const copy = { ...prev };

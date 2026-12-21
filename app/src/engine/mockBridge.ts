@@ -1376,7 +1376,10 @@ export function addMockProject(
   explicitPath?: string
 ):
   | { ok: true; project: ProjectEntry }
-  | { ok: false; error: { code: string; message: string; name?: string } } {
+  | {
+      ok: false;
+      error: { code: string; message: string; name?: string; path?: string };
+    } {
   const base = structuredClone(
     appMocks.add_project as unknown as ProjectEntry
   );
@@ -1392,6 +1395,7 @@ export function addMockProject(
           code: "project_already_listed",
           message: "This project is already in the list.",
           name: folderName,
+          path: dup.path,
         },
       };
     }

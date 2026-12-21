@@ -445,6 +445,12 @@ export function AddToProjectModal({
                                   `refit.opt.${opt}.desc` as UiKey,
                                   lang
                                 )}
+                                {opt === "ci" && (
+                                  <>
+                                    {" "}
+                                    {getUiText("refit.opt.ci.githubNote", lang)}
+                                  </>
+                                )}
                               </div>
                             </div>
                           </label>
@@ -471,8 +477,13 @@ export function AddToProjectModal({
                           setWithoutGitConfirmed(e.target.checked)
                         }
                       />
-                      <div className="toggle-title">
-                        {getUiText("refit.withoutGitConfirm", lang)}
+                      <div>
+                        <div className="toggle-title">
+                          {getUiText("refit.withoutGitConfirm", lang)}
+                        </div>
+                        <div className="toggle-hint">
+                          {getUiText("refit.withoutGitNote", lang)}
+                        </div>
                       </div>
                     </label>
                   )}

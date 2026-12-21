@@ -206,7 +206,7 @@ def _entry(folder: Path, source: str, hidden: bool) -> dict[str, Any]:
     return {
         "path": str(folder),
         "display_path": display_path(folder),
-        "name": info["name"] if info else folder.name,
+        "name": _display_name(folder.name) or folder.name,
         "ecosystems": info["ecosystems"] if info else [],
         "frontend_framework": info["frontend_framework"] if info else None,
         "addons": info["addons"] if info else [],
