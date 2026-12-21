@@ -35,6 +35,7 @@ from .publish import (
     github_preview,
     push_preview,
     push_project,
+    unlink_remote,
 )
 from .recipes import RecipeBook
 from .refit import (
@@ -157,6 +158,7 @@ class Engine:
             "project_commit_preview": self._project_commit_preview,
             "project_push_preview": self._project_push_preview,
             "project_github_preview": self._project_github_preview,
+            "unlink_remote": self._unlink_remote,
         }
         # These send progress lines too, but do not need a runner.
         self._emitting: dict[
@@ -475,6 +477,9 @@ class Engine:
         return push_project(
             self.tools, self._listed_folder(message), emit=emit, request_id=request_id
         )
+
+    def _unlink_remote(self, message: dict[str, Any]) -> dict[str, Any]:
+        return unlink_remote(self.tools, self._listed_folder(message))
 
     def _project_github_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         folder = self._listed_folder(message)

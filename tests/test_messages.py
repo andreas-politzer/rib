@@ -67,6 +67,7 @@ def test_every_error_code_has_a_text():
         "not_removable",
         "publish_blocked",
         "commit_failed",
+        "remote_unlink_failed",
         "push_rejected",
         "push_auth",
         "push_hook_failed",

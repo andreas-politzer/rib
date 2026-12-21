@@ -2893,6 +2893,21 @@
         "details": {
           "step": "create_repo"
         }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e20",
+        "type": "error",
+        "code": "remote_unlink_failed",
+        "message": "The link to the remote could not be removed. Nothing in the folder was changed.",
+        "details": {
+          "step": "unlink",
+          "exit_code": 1,
+          "output": [
+            "error: could not lock config file .git/config: File exists"
+          ]
+        }
       }
     ],
     "list_clients": {
@@ -4929,6 +4944,11 @@
       "description": "",
       "has_commits": true,
       "blocked": "gh_not_logged_in"
+    },
+    "unlink_remote_result": {
+      "_mock": true,
+      "ok": true,
+      "unlinked": true
     },
     "create_github_repo_result": {
       "_mock": true,

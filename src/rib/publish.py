@@ -534,7 +534,37 @@ def _push_failure(
         code = "push_hook_failed"
     else:
         code = "push_failed"
-    return RibError(code, text(f"error.{code}"), details)
+    message = text(f"error.{code}")
+    if details.get("reason") == "repository_not_found":
+        message = text("project.push_repo_missing")
+    return RibError(code, message, details)
+
+
+def unlink_remote(tools: Tools, folder: Path) -> dict[str, Any]:
+    """The answer to `unlink_remote`: take the entry `origin` out of the Git settings
+    of the folder, nothing else. No file, no commit and no other remote is touched, and
+    nothing is asked of the network. Only `origin` ever, whatever the request says."""
+    if not (folder / ".git").exists():
+        raise _blocked("not_a_repo")
+    raw = _git(tools, folder, "remote", "get-url", "origin")
+    if raw.returncode != 0:
+        raise _blocked("no_remote")
+    scrub = _scrubber(raw.stdout.strip() or None)
+    result = tools.capture(
+        ["git", "remote", "remove", "origin"], cwd=folder, timeout=GIT_TIMEOUT
+    )
+    if result.returncode != 0:
+        lines = [
+            cleaned
+            for line in (result.tail or [])
+            if (cleaned := scrub(line)) is not None
+        ][-20:]
+        raise RibError(
+            "remote_unlink_failed",
+            text("error.remote_unlink_failed"),
+            {"step": "unlink", "exit_code": result.returncode, "output": lines},
+        )
+    return {"unlinked": True}
 
 
 def push_project(

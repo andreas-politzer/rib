@@ -12,7 +12,7 @@ from test_refit import call, make_project
 
 from rib import publish
 from rib.errors import RibError
-from rib.messages import catalog
+from rib.messages import catalog, text
 from rib.projects import project_status
 from rib.publish import (
     commit_preview,
@@ -23,6 +23,7 @@ from rib.publish import (
     parse_status,
     push_preview,
     push_project,
+    unlink_remote,
 )
 from rib.tools import NOT_FOUND, TIMED_OUT, CommandResult
 
@@ -609,6 +610,60 @@ def test_a_missing_repository_is_marked_inside_the_auth_failure(tools, tmp_path)
     assert other.code == "push_auth" and "reason" not in other.details
 
 
+def test_the_link_to_the_remote_is_taken_out_and_nothing_else(tools, tmp_path):
+    folder = new_repo(tools, tmp_path)
+    (folder / "extra.txt").write_text("x\n", "utf-8")
+    sh(tools, folder, "add", "extra.txt")
+    sh(tools, folder, "commit", "-q", "-m", "two")
+    sh(tools, folder, "remote", "add", "other", str(tools.bare))
+    head = sh(tools, folder, "rev-parse", "HEAD")
+    assert unlink_remote(tools, folder) == {"unlinked": True}
+    assert "origin" not in sh(tools, folder, "remote").split()
+    assert "other" in sh(tools, folder, "remote").split()
+    assert sh(tools, folder, "rev-parse", "HEAD") == head
+    assert (folder / "extra.txt").is_file() and commits(tools, folder) == 2
+    assert push_preview(tools, folder)["blocked"] == "no_remote"
+    assert github_preview(tools, folder, None)["blocked"] is None
+    no_forbidden_flags(tools)
+
+
+def test_the_link_cannot_be_removed_where_there_is_none(tools, tmp_path):
+    folder = new_repo(tools, tmp_path, remote=False)
+    error = refused(unlink_remote, tools, folder)
+    assert error.code == "publish_blocked" and error.details["reason"] == "no_remote"
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    error = refused(unlink_remote, tools, plain)
+    assert error.code == "publish_blocked" and error.details["reason"] == "not_a_repo"
+
+
+def test_a_failed_unlink_names_the_step_and_hides_the_address(tools, tmp_path):
+    folder = new_repo(tools, tmp_path)
+    real = tools.capture
+
+    def broken(argv, **kwargs):
+        if argv[:3] == ["git", "remote", "remove"]:
+            return CommandResult(
+                1, tail=[f"error: cannot lock config {tools.bare}", "fatal: x"]
+            )
+        return real(argv, **kwargs)
+
+    tools.capture = broken
+    error = refused(unlink_remote, tools, folder)
+    assert error.code == "remote_unlink_failed"
+    assert error.details["step"] == "unlink" and error.details["exit_code"] == 1
+    assert str(tools.bare) not in " ".join(error.details["output"])
+    assert "origin" in sh(tools, folder, "remote").split()
+
+
+def test_a_missing_repository_gets_its_own_sentence(tools, tmp_path):
+    folder = new_repo(tools, tmp_path)
+    tail = ["remote: Repository not found."]
+    error = publish._push_failure(tools, folder, CommandResult(128, tail=tail), tail)
+    assert error.message == text("project.push_repo_missing")
+    assert error.message != text("error.push_auth")
+
+
 def test_the_address_of_the_remote_never_leaves(tools, tmp_path):
     scrub = publish._scrubber("https://user:secret@example.com/o/r.git")
     assert scrub("To https://user:secret@example.com/o/r.git") is None
@@ -815,6 +870,7 @@ def test_the_engine_refuses_unknown_projects_and_bad_requests(engine, root, tool
         "commit_project",
         "push_project",
         "create_github_repo",
+        "unlink_remote",
     ):
         reply = call(engine, kind, path=str(root / "nowhere"))
         assert reply["code"] == "project_not_found", kind
@@ -834,6 +890,28 @@ def test_the_engine_refuses_unknown_projects_and_bad_requests(engine, root, tool
     assert bad["code"] == "invalid_request"
     github = call(engine, "project_github_preview", path=str(project))
     assert github["ok"] is True and github["repo_name"] == "alpha"
+
+
+def test_the_engine_unlinks_the_remote_of_a_listed_project(engine, root, tools):
+    project = make_project(root / "alpha")
+    sh(tools, project, "init", "-q", "-b", "main")
+    sh(tools, project, "add", "-A")
+    sh(tools, project, "commit", "-q", "-m", "start")
+    subprocess.run(
+        ["git", "init", "-q", "--bare", "-b", "main", str(tools.bare)],
+        env=tools.env,
+        check=True,
+    )
+    sh(tools, project, "remote", "add", "origin", str(tools.bare))
+    path = str(project)
+    assert call(engine, "project_push_preview", path=path)["has_remote"] is True
+    reply = call(engine, "unlink_remote", path=path)
+    assert reply["ok"] is True and reply["unlinked"] is True
+    assert call(engine, "project_push_preview", path=path)["blocked"] == "no_remote"
+    assert call(engine, "project_github_preview", path=path)["blocked"] is None
+    again = call(engine, "unlink_remote", path=path)
+    assert again["code"] == "publish_blocked"
+    assert again["details"]["reason"] == "no_remote"
 
 
 # --- the mock follows the engine --------------------------------------------------------------
@@ -876,6 +954,7 @@ def test_the_mock_answers_have_the_fields_of_the_engine(engine, root, tools):
         }
     )[-1]
     assert shape(app["commit_project_result"]) == shape(done)
+    assert set(app["unlink_remote_result"]) - {"_mock", "ok"} == {"unlinked"}
 
     real = call(engine, "project_push_preview", path=path)
     for name in ("project_push_preview", "project_push_preview_blocked"):
@@ -920,6 +999,7 @@ def test_the_mock_errors_of_0_13_carry_the_engine_text():
         "push_hook_failed",
         "push_failed",
         "repo_name_taken",
+        "remote_unlink_failed",
     )
     for code in codes:
         (found,) = [e for e in MOCK["app"]["error_examples"] if e["code"] == code]

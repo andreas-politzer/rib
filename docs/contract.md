@@ -283,7 +283,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `connect_client` | Rib-MCP-Server in ein Chat-Programm eintragen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 | `disconnect_client` | Eintrag wieder entfernen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 
-`generate` und `resume` sind die einzigen Nachrichten, die ein Projekt anlegen oder verändern. Die Anfragen für „Meine Projekte“ (`list_projects`, `get_project_status`, `open_project`, `project_as_draft`, `add_project`, `hide_project`, `remove_project`) stehen in Abschnitt 5.6; sie ändern nie eine Datei in einem Projekt. Dasselbe gilt für `project_template_diff` (Abschnitt 5.7). `project_addition_preview` schreibt ebenfalls nichts; `add_to_project` (Abschnitt 5.8) legt neue Dateien an und ändert das Manifest. `project_update_preview` schreibt nichts; `update_from_template` (Abschnitt 5.9) ersetzt und legt Dateien an und ändert das Manifest. `project_commit_preview`, `project_push_preview` und `project_github_preview` schreiben nichts; `commit_project`, `push_project` und `create_github_repo` (Abschnitte 5.11 bis 5.13) committen, pushen oder legen ein GitHub-Repo an, jeweils nur, weil die Anfrage genau das verlangt. `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
+`generate` und `resume` sind die einzigen Nachrichten, die ein Projekt anlegen oder verändern. Die Anfragen für „Meine Projekte“ (`list_projects`, `get_project_status`, `open_project`, `project_as_draft`, `add_project`, `hide_project`, `remove_project`) stehen in Abschnitt 5.6; sie ändern nie eine Datei in einem Projekt. Dasselbe gilt für `project_template_diff` (Abschnitt 5.7). `project_addition_preview` schreibt ebenfalls nichts; `add_to_project` (Abschnitt 5.8) legt neue Dateien an und ändert das Manifest. `project_update_preview` schreibt nichts; `update_from_template` (Abschnitt 5.9) ersetzt und legt Dateien an und ändert das Manifest. `project_commit_preview`, `project_push_preview` und `project_github_preview` schreiben nichts; `commit_project`, `push_project` und `create_github_repo` (Abschnitte 5.11 bis 5.13) committen, pushen oder legen ein GitHub-Repo an, jeweils nur, weil die Anfrage genau das verlangt. `unlink_remote` (Abschnitt 5.14) entfernt nur die Verknüpfung `origin`. `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
 
 Antworten der Rezept-Nachrichten (alle mit `ok: true`):
 
@@ -568,6 +568,16 @@ Nur für Projekte mit Git und **ohne** Remote `origin`. Es wird nichts gepusht; 
 
 Schritte `check_state`, `create_repo`: `gh repo create <Name> --private|--public --source . --remote origin [--description …]` mit der vorhandenen `gh`-Anmeldung; das Konto ist das angemeldete (keine Organisationen in 0.13.0). Vergebener Name: `repo_name_taken`. Hindernisse bei der Ausführung: `publish_blocked` mit demselben `reason` wie `blocked`. Ohne Commit lässt sich das Repo anlegen, der Push danach ist `nothing_to_push`.
 
+### 5.14 Verknüpfung zum Remote lösen (seit 0.13.0)
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `unlink_remote` | entfernt den Eintrag `origin` aus der Git-Konfiguration des Ordners (`git remote remove origin`) | `path`. Antwort: `unlinked: true` |
+
+Das ist alles: keine Datei, kein Commit, kein Branch und kein anderer Remote wird angefasst, und es geht nichts übers Netz. Es wird immer nur `origin` entfernt, nie ein Name aus der Anfrage. Die App bietet das an, wenn ein Push mit `push_auth` und `details.reason` = `repository_not_found` scheiterte (Abschnitt 5.12), danach lässt sich über `create_github_repo` (Abschnitt 5.13) ein neues Repository anlegen. Hindernisse: `publish_blocked` mit `details.reason` = `not_a_repo` oder `no_remote`. Scheitert Git selbst, kommt `remote_unlink_failed` (`details`: `step` = `unlink`, `exit_code`, `output` ohne Remote-Adresse); der Ordner bleibt dann unverändert.
+
+Bei einem Push-Fehler mit `details.reason` = `repository_not_found` ist `message` ein eigener Satz („GitHub findet unter der gespeicherten Adresse kein Repository. Es wurde nichts gepusht, dein Commit ist auf diesem Rechner gesichert.“, Textschlüssel `project.push_repo_missing`) statt des allgemeinen `error.push_auth`.
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
@@ -608,6 +618,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `docker_push_denied` | die Registry hat den Upload abgelehnt (Ausgabe enthält `denied`, `unauthorized`, `insufficient_scope` oder `authentication required`): Anmeldung (Docker Desktop oder `docker login`) oder Hub-Benutzername prüfen. Der Lauf bleibt fortsetzbar (`image_push_pending`), `details` wie bei `step_failed` |
 | `node_unavailable` | `frontend` gewünscht, aber Node oder npm fehlt oder Node ist zu alt (`details.item` ist `frontend`; der Text nennt Version und Mindestversion) |
 | `docker_not_running` | ein Docker-Image gewünscht (`docker_build` oder `docker_push`), aber Docker läuft nicht oder fehlt |
+| `remote_unlink_failed` | `git remote remove origin` ist gescheitert, der Ordner bleibt unverändert (Abschnitt 5.14) |
 | `repo_name_taken` | GitHub-Name schon vergeben (auch bei `create_github_repo`, Abschnitt 5.13) |
 | `license_required` | öffentlich ohne Lizenz |
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
