@@ -2900,7 +2900,7 @@
         "id": "e20",
         "type": "error",
         "code": "remote_unlink_failed",
-        "message": "The link to the remote could not be removed. Nothing in the folder was changed.",
+        "message": "The link to GitHub could not be removed. Nothing in the folder was changed.",
         "details": {
           "step": "unlink",
           "exit_code": 1,

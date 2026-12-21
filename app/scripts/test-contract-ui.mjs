@@ -3742,7 +3742,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       !publishModalBody.includes("git remote remove origin") &&
       publishModalBody.includes('pushActionMode === "repo_missing"') &&
       publishModalBody.includes("onUnlinkAndCreateRepo(project)"),
-    "PublishModal must never show 'git remote remove origin', must gate unlink button on repo_missing, and keep gh auth login copyable"
+    "PublishModal must never show 'git remote remove origin', must gate remove-link button on repo_missing, and keep gh auth login copyable"
   );
 
   // Block 8i: unlink_remote + repository_not_found action mode & wiring
@@ -3837,7 +3837,21 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     /\{pushActionMode === "repo_missing" \? \([\s\S]*?onClick=\{\(\) => void onUnlinkAndCreateRepo\(project\)\}[\s\S]*?"publish\.unlinkAndCreateBtn"[\s\S]*?\) : \(/.test(
       pushFooterSlice
     ),
-    "Push footer must render the 'Unlink and create' button bound to onUnlinkAndCreateRepo inside the pushActionMode === 'repo_missing' branch"
+    "Push footer must render the 'Remove link and create' button bound to onUnlinkAndCreateRepo inside the pushActionMode === 'repo_missing' branch"
+  );
+  const publishUiValues = uiStringsSrc
+    .split("\n")
+    .map((l) => {
+      const idx = l.indexOf('": "');
+      return idx >= 0 ? l.slice(idx + 3) : "";
+    })
+    .join("\n");
+  assert.equal(
+    /Verknüpfung lösen|Löse Verknüpfung|Beim Lösen|\bUnlink(?:ing)?\b/i.test(
+      publishUiValues
+    ),
+    false,
+    "No visible UI string value may use 'Verknüpfung lösen', 'Löse Verknüpfung', 'Beim Lösen', or 'Unlink(ing)'"
   );
   assert.ok(
     /\{unlinkError && \([\s\S]*?className="blocking-banner"[\s\S]*?\{unlinkError\}[\s\S]*?\)\}/.test(

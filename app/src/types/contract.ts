@@ -649,7 +649,7 @@ export interface CreateGithubRepoResponse {
   has_commits: boolean;
 }
 
-// --- Unlink remote (Contract 5.14) ---
+// --- Remove remote link (Contract 5.14) ---
 
 export interface UnlinkRemoteResponse {
   unlinked: boolean;
