@@ -8,13 +8,13 @@ import {
   findDuplicateProjectNames,
   getCardFolderSuffix,
   getInitialOneTimeStartApps,
+  getProjectCardCapabilities,
   getProjectGitPills,
   isActiveProjectCard,
   isSafeGithubUrl,
   partitionProjects,
   selectActiveProjectPath,
   showCreateGithubButton,
-  showTemplateBadge,
   START_APP_ORDER,
 } from "../engine/projectsLogic";
 import {
@@ -527,9 +527,10 @@ export function MyProjectsView({
     const isBusy = effectiveBusyPath === project.path;
     const anyBusy = effectiveBusyPath !== null;
     const actionsDisabled = anyBusy || loading;
+    const cardCaps = getProjectCardCapabilities(project);
     const canRefit = canOpenRefitForProject(project, actionsDisabled);
     const canRestart = canRefit;
-    const canStart = !actionsDisabled;
+    const canStart = cardCaps.allowStart && !actionsDisabled;
     const showNoAppsCardHint = Boolean(startNoAppsHintByPath[project.path]);
     const isStartMenuOpen = startMenu?.path === project.path;
     const cardDomId = `project-card-${project.hidden ? "hidden" : "visible"}-${cardIndex}`;
@@ -592,17 +593,17 @@ export function MyProjectsView({
                   {ribVersionTooltip}
                 </span>
               )}
-              {project.manifest_state === "unreadable" && (
+              {cardCaps.showManifestWarning === "unreadable" && (
                 <span className="warning-tag">
                   {getUiText("projects.manifestUnreadable", lang)}
                 </span>
               )}
-              {project.manifest_state === "newer_schema" && (
+              {cardCaps.showManifestWarning === "newer_schema" && (
                 <span className="warning-tag">
                   {getUiText("projects.manifestNewerSchema", lang)}
                 </span>
               )}
-              {showTemplateBadge(project) && (
+              {cardCaps.showTemplateBadge && (
                 <button
                   type="button"
                   className="project-template-badge"
@@ -646,7 +647,11 @@ export function MyProjectsView({
           </div>
         </div>
 
-        {chips.length > 0 && (
+        {cardCaps.showNonRibNote ? (
+          <div className="project-non-rib-note">
+            {getUiText("projects.nonRibNote", lang)}
+          </div>
+        ) : chips.length > 0 ? (
           <div className="project-chip-row" title={ribVersionTooltip}>
             {chips.map((label) => (
               <span key={label} className="project-tech-chip">
@@ -654,7 +659,7 @@ export function MyProjectsView({
               </span>
             ))}
           </div>
-        )}
+        ) : null}
 
         <div className="project-git-row">
           {!gitState || gitState === "loading" ? (
@@ -686,7 +691,7 @@ export function MyProjectsView({
                 const pills = getProjectGitPills(gitState);
                 return (
                   <>
-                    {pills.showUncommitted ? (
+                    {pills.showUncommitted && cardCaps.allowGitActions ? (
                       <button
                         type="button"
                         className="project-git-action is-dirty"
@@ -711,7 +716,7 @@ export function MyProjectsView({
                         {getUiText("projects.gitPending", lang)}
                       </span>
                     )}
-                    {pills.showNotPushed && (
+                    {pills.showNotPushed && cardCaps.allowGitActions && (
                       <button
                         type="button"
                         className="project-git-action is-ahead"
@@ -751,7 +756,7 @@ export function MyProjectsView({
                 >
                   {getUiText("projects.githubLink", lang)}
                 </a>
-              ) : showCreateGithubButton(gitState) ? (
+              ) : showCreateGithubButton(gitState) && cardCaps.allowGitActions ? (
                 <button
                   type="button"
                   className="project-git-action is-create-github"
@@ -815,34 +820,38 @@ export function MyProjectsView({
                 : getUiText("projects.startNoAppsHint", lang)}
             </span>
 
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              disabled={!canRefit}
-              onClick={() => onCompareTemplate(project)}
-            >
-              {getUiText("projects.btnCompareTemplate", lang)}
-            </button>
+            {cardCaps.showRibButtons && (
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={!canRefit}
+                onClick={() => onCompareTemplate(project)}
+              >
+                {getUiText("projects.btnCompareTemplate", lang)}
+              </button>
+            )}
           </div>
 
-          <div className="project-card-secondary-actions">
-            <button
-              type="button"
-              className="btn-card-secondary"
-              disabled={!canRefit}
-              onClick={() => onOpenAddOptions(project)}
-            >
-              {getUiText("projects.btnAddOptions", lang)}
-            </button>
-            <button
-              type="button"
-              className="btn-card-secondary"
-              disabled={!canRestart}
-              onClick={() => void handleRestartClick(project)}
-            >
-              {getUiText("projects.btnRestart", lang)}
-            </button>
-          </div>
+          {cardCaps.showRibButtons && (
+            <div className="project-card-secondary-actions">
+              <button
+                type="button"
+                className="btn-card-secondary"
+                disabled={!canRefit}
+                onClick={() => onOpenAddOptions(project)}
+              >
+                {getUiText("projects.btnAddOptions", lang)}
+              </button>
+              <button
+                type="button"
+                className="btn-card-secondary"
+                disabled={!canRestart}
+                onClick={() => void handleRestartClick(project)}
+              >
+                {getUiText("projects.btnRestart", lang)}
+              </button>
+            </div>
+          )}
         </div>
 
         {showNoAppsCardHint && (
@@ -947,7 +956,7 @@ export function MyProjectsView({
               title={
                 !canPickFolder && !isMockMode
                   ? getUiText("projects.addAppOnly", lang)
-                  : undefined
+                  : getUiText("projects.addBtnTooltip", lang)
               }
               onClick={() => void handleAddClick()}
             >

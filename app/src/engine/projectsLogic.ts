@@ -5,6 +5,7 @@ import type {
   CreateGithubRepoPayload,
   Draft,
   GithubRepoVisibility,
+  Language,
   OpenProjectResponse,
   OptionsResponse,
   ProjectAsDraftDroppedItem,
@@ -113,6 +114,56 @@ export function showTemplateBadge(
   return (
     project?.manifest_state === "ok" && project?.template_changed === true
   );
+}
+
+export interface ProjectCardCapabilities {
+  showManifestWarning: "unreadable" | "newer_schema" | null;
+  showNonRibNote: boolean;
+  showRibButtons: boolean;
+  showTemplateBadge: boolean;
+  allowStart: boolean;
+  allowGitActions: boolean;
+  allowHideAndRemove: boolean;
+}
+
+export function getProjectCardCapabilities(
+  project: Pick<ProjectEntry, "manifest_state" | "template_changed">
+): ProjectCardCapabilities {
+  const state = project.manifest_state;
+  const isNone = state === "none";
+  return {
+    showManifestWarning:
+      state === "unreadable" || state === "newer_schema" ? state : null,
+    showNonRibNote: isNone,
+    showRibButtons: !isNone,
+    showTemplateBadge: showTemplateBadge(project),
+    allowStart: true,
+    allowGitActions: true,
+    allowHideAndRemove: true,
+  };
+}
+
+export function formatAddProjectError(
+  err: { code: string; message: string; details?: unknown },
+  lang: Language,
+  translators: {
+    tEngine: (key: string, params: undefined, lang: Language) => string;
+    translateFallback: (
+      err: { code: string; message: string; details?: unknown },
+      lang: Language
+    ) => string;
+  }
+): string {
+  const reason =
+    err.details &&
+    typeof err.details === "object" &&
+    typeof (err.details as { reason?: unknown }).reason === "string"
+      ? (err.details as { reason: string }).reason
+      : null;
+  if (err.code === "not_a_rib_project" && reason === "no_manifest") {
+    return translators.tEngine("project.not_a_git_folder", undefined, lang);
+  }
+  return translators.translateFallback(err, lang);
 }
 
 // --- Publish stage 2b (Contract 5.11 & 5.12: Commit & Push) ---

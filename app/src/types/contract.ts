@@ -306,7 +306,7 @@ export interface ClientActionResponse {
   needs_restart: boolean;
 }
 
-export type ProjectManifestState = "ok" | "unreadable" | "newer_schema";
+export type ProjectManifestState = "ok" | "none" | "unreadable" | "newer_schema";
 
 export type ProjectSource = "scan" | "remembered" | "added";
 

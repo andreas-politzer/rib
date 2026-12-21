@@ -1393,7 +1393,13 @@ export function addMockProject(
   | { ok: true; project: ProjectEntry }
   | {
       ok: false;
-      error: { code: string; message: string; name?: string; path?: string };
+      error: {
+        code: string;
+        message: string;
+        name?: string;
+        path?: string;
+        details?: Record<string, unknown>;
+      };
     } {
   const base = structuredClone(
     appMocks.add_project as unknown as ProjectEntry
@@ -1402,6 +1408,17 @@ export function addMockProject(
   if (explicitPath) {
     const cleanPath = explicitPath.replace(/[\\/]+$/, "");
     const folderName = cleanPath.split(/[\\/]/).pop() || base.name;
+    if (cleanPath.toLowerCase().includes("no-git")) {
+      return {
+        ok: false,
+        error: {
+          code: "not_a_rib_project",
+          message:
+            "This folder has neither a Rib manifest (.rib/manifest.json) nor a Git repository (.git).",
+          details: { reason: "no_manifest" },
+        },
+      };
+    }
     const dup = existing.find((p) => p.path === cleanPath);
     if (dup) {
       return {
@@ -1414,33 +1431,73 @@ export function addMockProject(
         },
       };
     }
+    const isPlainGit = !cleanPath.toLowerCase().includes("rib");
     return {
       ok: true,
-      project: {
-        ...base,
-        path: cleanPath,
-        display_path: cleanPath,
-        name: folderName,
-        hidden: false,
-        source: "added",
-      },
+      project: isPlainGit
+        ? {
+            path: cleanPath,
+            display_path: cleanPath,
+            name: folderName,
+            ecosystems: [],
+            frontend_framework: null,
+            addons: [],
+            frontend_addons: [],
+            extras: [],
+            rib_version: null,
+            manifest_state: "none",
+            source: "added",
+            hidden: false,
+            removable: true,
+            template_changed: null,
+          }
+        : {
+            ...base,
+            path: cleanPath,
+            display_path: cleanPath,
+            name: folderName,
+            hidden: false,
+            source: "added",
+            removable: true,
+          },
     };
   }
 
   let candidate: ProjectEntry;
   do {
     mockAddedProjectSeq += 1;
-    const nextName = `${base.name}-${mockAddedProjectSeq}`;
+    const isPlainGit = mockAddedProjectSeq % 2 === 0;
+    const nextName = isPlainGit
+      ? `git-folder-${mockAddedProjectSeq}`
+      : `${base.name}-${mockAddedProjectSeq}`;
     const parent = base.path.replace(/\/[^/]+$/, "");
     const displayParent = base.display_path.replace(/\/[^/]+$/, "");
-    candidate = {
-      ...base,
-      name: nextName,
-      path: `${parent}/${nextName}`,
-      display_path: `${displayParent}/${nextName}`,
-      hidden: false,
-      source: "added",
-    };
+    candidate = isPlainGit
+      ? {
+          path: `${parent}/${nextName}`,
+          display_path: `${displayParent}/${nextName}`,
+          name: nextName,
+          ecosystems: [],
+          frontend_framework: null,
+          addons: [],
+          frontend_addons: [],
+          extras: [],
+          rib_version: null,
+          manifest_state: "none",
+          source: "added",
+          hidden: false,
+          removable: true,
+          template_changed: null,
+        }
+      : {
+          ...base,
+          name: nextName,
+          path: `${parent}/${nextName}`,
+          display_path: `${displayParent}/${nextName}`,
+          hidden: false,
+          source: "added",
+          removable: true,
+        };
   } while (existing.some((p) => p.path === candidate.path));
 
   return { ok: true, project: candidate };

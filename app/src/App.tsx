@@ -64,6 +64,7 @@ import {
   classifyAlreadyListedAfterReload,
   completeProjectsLoad,
   createProjectsLoadTracker,
+  formatAddProjectError,
   formatDroppedItem,
   getFolderNameFromPath,
   getPublishBlockedReasonKey,
@@ -2327,7 +2328,12 @@ export function App() {
             getFolderNameFromPath(picked)
           );
         } else {
-          setProjectsError(translateBridgeOrEngineError(bErr, lang));
+          setProjectsError(
+            formatAddProjectError(bErr, lang, {
+              tEngine,
+              translateFallback: translateBridgeOrEngineError,
+            })
+          );
         }
       }
       return;
@@ -2342,9 +2348,17 @@ export function App() {
         );
       } else {
         setProjectsError(
-          translateBridgeOrEngineError(
-            { code: res.error.code, message: res.error.message, details: {} },
-            lang
+          formatAddProjectError(
+            {
+              code: res.error.code,
+              message: res.error.message,
+              details: res.error.details ?? {},
+            },
+            lang,
+            {
+              tEngine,
+              translateFallback: translateBridgeOrEngineError,
+            }
           )
         );
       }

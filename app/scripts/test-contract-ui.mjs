@@ -18,6 +18,7 @@ import {
   completeProjectsLoad,
   createProjectsLoadTracker,
   findDuplicateProjectNames,
+  formatAddProjectError,
   formatDroppedItem,
   formatDroppedValue,
   formatPushRepoLabel,
@@ -28,6 +29,7 @@ import {
   getFreshDraftAppsToOpen,
   getGithubBlockedReasonKey,
   getInitialOneTimeStartApps,
+  getProjectCardCapabilities,
   getProjectGitPills,
   getPublishBlockedReasonKey,
   hasUnsavedFormChanges,
@@ -3999,6 +4001,205 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     appSrcForGh.includes("onConfirmCreate={handleRunCreateGithubRepo}"),
     "handleRunCreateGithubRepo must only be passed as onConfirmCreate"
+  );
+}
+
+// 24. Plain Git folders without Rib manifest (manifest_state: "none", Block 8d)
+{
+  const capsOk = getProjectCardCapabilities({
+    manifest_state: "ok",
+    template_changed: true,
+  });
+  assert.deepEqual(capsOk, {
+    showManifestWarning: null,
+    showNonRibNote: false,
+    showRibButtons: true,
+    showTemplateBadge: true,
+    allowStart: true,
+    allowGitActions: true,
+    allowHideAndRemove: true,
+  });
+
+  const capsNone = getProjectCardCapabilities({
+    manifest_state: "none",
+    template_changed: null,
+  });
+  assert.equal(
+    capsNone.showManifestWarning,
+    null,
+    "manifest_state 'none' must NOT show an unreadable/newer_schema warning"
+  );
+  assert.equal(
+    capsNone.showNonRibNote,
+    true,
+    "manifest_state 'none' must show the calm non-Rib note"
+  );
+  assert.equal(
+    capsNone.showRibButtons,
+    false,
+    "manifest_state 'none' must hide Refit and setup-restart buttons"
+  );
+  assert.equal(
+    capsNone.showTemplateBadge,
+    false,
+    "manifest_state 'none' must never show template-changed badge"
+  );
+  assert.equal(
+    capsNone.allowGitActions,
+    true,
+    "manifest_state 'none' must keep Commit, Push and Create on GitHub available"
+  );
+  assert.equal(capsNone.allowStart, true);
+  assert.equal(capsNone.allowHideAndRemove, true);
+
+  // Even if template_changed were true on 'none', badge must stay false
+  assert.equal(
+    getProjectCardCapabilities({
+      manifest_state: "none",
+      template_changed: true,
+    }).showTemplateBadge,
+    false
+  );
+
+  const capsUnreadable = getProjectCardCapabilities({
+    manifest_state: "unreadable",
+    template_changed: null,
+  });
+  assert.equal(capsUnreadable.showManifestWarning, "unreadable");
+  assert.equal(capsUnreadable.showNonRibNote, false);
+  assert.equal(capsUnreadable.showRibButtons, true);
+  assert.equal(capsUnreadable.allowGitActions, true);
+
+  const capsNewer = getProjectCardCapabilities({
+    manifest_state: "newer_schema",
+    template_changed: null,
+  });
+  assert.equal(capsNewer.showManifestWarning, "newer_schema");
+  assert.equal(capsNewer.showNonRibNote, false);
+  assert.equal(capsNewer.showRibButtons, true);
+  assert.equal(capsNewer.allowGitActions, true);
+
+  assert.equal(
+    canOpenRefitForProject({ manifest_state: "none" }, false),
+    false,
+    "canOpenRefitForProject must return false for manifest_state 'none'"
+  );
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "none",
+        ecosystems: [],
+        frontend_framework: null,
+        addons: [],
+        frontend_addons: [],
+        extras: [],
+      },
+      {
+        python: "Python",
+        frontend: "Frontend",
+        frameworks: {},
+        addons: {},
+        frontendAddons: {},
+        extras: { ci: "CI", dockerfile: "Docker", agents_md: "AGENTS.md" },
+      }
+    ),
+    []
+  );
+
+  for (const key of ["projects.nonRibNote", "projects.addBtnTooltip"]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.ok(
+    uiStringsSrc.includes("Kein Rib-Projekt (nur Starten und Git)") &&
+      uiStringsSrc.includes("Not a Rib project (start and Git only)"),
+    "projects.nonRibNote must have the calm EN/DE text"
+  );
+
+  const myProjSrc = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjSrc.includes("getProjectCardCapabilities(project)") &&
+      myProjSrc.includes("cardCaps.showRibButtons") &&
+      myProjSrc.includes("cardCaps.showNonRibNote") &&
+      myProjSrc.includes("cardCaps.allowGitActions"),
+    "MyProjectsView must drive card buttons, warning, non-Rib note, and Git actions via getProjectCardCapabilities"
+  );
+
+  // Extract all `{cardCaps.showRibButtons && ( ... )}` JSX blocks by balanced parens
+  const ribButtonBlocks = [];
+  const marker = "{cardCaps.showRibButtons && (";
+  let searchPos = 0;
+  while (true) {
+    const idx = myProjSrc.indexOf(marker, searchPos);
+    if (idx < 0) break;
+    let depth = 0;
+    let end = idx + marker.length - 1;
+    for (let i = end; i < myProjSrc.length; i += 1) {
+      if (myProjSrc[i] === "(") depth += 1;
+      else if (myProjSrc[i] === ")") {
+        depth -= 1;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    ribButtonBlocks.push(myProjSrc.slice(idx, end));
+    searchPos = end;
+  }
+  const combinedRibBlocks = ribButtonBlocks.join("\n");
+  assert.ok(
+    combinedRibBlocks.includes("onClick={() => onCompareTemplate(project)}"),
+    "Compare-template button onClick must be inside a cardCaps.showRibButtons && block"
+  );
+  assert.ok(
+    combinedRibBlocks.includes("onClick={() => onOpenAddOptions(project)}"),
+    "Add-options button onClick must be inside a cardCaps.showRibButtons && block"
+  );
+  assert.ok(
+    combinedRibBlocks.includes("onClick={() => void handleRestartClick(project)}"),
+    "Restart-with-setup button onClick must be inside a cardCaps.showRibButtons && block"
+  );
+
+  // Localized add_project error (project.not_a_git_folder for no_manifest, catalog fallback otherwise)
+  assert.ok(messages.en["project.not_a_git_folder"]);
+  assert.ok(messages.de["project.not_a_git_folder"]);
+  const mockTranslators = {
+    tEngine: (key, _params, l) => messages[l][key],
+    translateFallback: (e, l) => messages[l][`error.${e.code}`] ?? e.message,
+  };
+  const noManifestErr = {
+    code: "not_a_rib_project",
+    message: "English engine fallback",
+    details: { reason: "no_manifest" },
+  };
+  assert.equal(
+    formatAddProjectError(noManifestErr, "en", mockTranslators),
+    messages.en["project.not_a_git_folder"],
+    "no_manifest must resolve to EN project.not_a_git_folder"
+  );
+  assert.equal(
+    formatAddProjectError(noManifestErr, "de", mockTranslators),
+    messages.de["project.not_a_git_folder"],
+    "no_manifest must resolve to DE project.not_a_git_folder (not English err.message)"
+  );
+  const unreadableErr = {
+    code: "not_a_rib_project",
+    message: "English engine fallback",
+    details: { reason: "manifest_unreadable" },
+  };
+  assert.equal(
+    formatAddProjectError(unreadableErr, "en", mockTranslators),
+    messages.en["error.not_a_rib_project"]
+  );
+  assert.equal(
+    formatAddProjectError(unreadableErr, "de", mockTranslators),
+    messages.de["error.not_a_rib_project"]
   );
 }
 
