@@ -1,6 +1,9 @@
 """Adding options to a project (docs/contract.md, section 5.8), with real git."""
 
 import json
+import os
+import shutil
+import stat
 import subprocess
 from pathlib import Path
 
@@ -43,6 +46,12 @@ class GitTools(FakeTools):
 @pytest.fixture
 def tools():
     return GitTools()
+
+
+def _make_writable(function, path, _info):
+    """Git marks its object files read-only; Windows then refuses to delete them."""
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
 
 
 def git(folder: Path, *args: str) -> str:
@@ -144,7 +153,7 @@ def test_the_preview_names_why_the_project_is_blocked(engine, root, prepare, rea
     elif prepare == "detached":
         git(project, "checkout", "-q", "--detach")
     else:
-        subprocess.run(["rm", "-rf", str(project / ".git")], check=True)
+        shutil.rmtree(project / ".git", onerror=_make_writable)
     reply = call(engine, "project_addition_preview", path=str(project), options=["ci"])
     assert reply["ok"] is True
     assert reply["blocked"] == reason

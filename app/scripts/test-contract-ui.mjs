@@ -12,6 +12,7 @@ import {
   formatDroppedValue,
   getCardFolderSuffix,
   getFolderNameFromPath,
+  getFreshDraftAppsToOpen,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isLatestRequest,
@@ -1347,14 +1348,16 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "python+frontend always_included must include all items"
   );
 
-  // Verify tab.publishNoDocker and tab.optionsNoPackages exist in EN and DE
+  // Verify tab.publish uses Open/Öffnen, tab.publishNoDocker is removed, and tab.optionsNoPackages exists
   assert.ok(
-    uiStringsSrc.includes('"tab.publishNoDocker": "3. GitHub & Apps"'),
-    "uiStrings.ts must define EN tab.publishNoDocker"
+    uiStringsSrc.includes('"tab.publish": "3. GitHub, Docker & Open"') &&
+      uiStringsSrc.includes('"tab.publish": "3. GitHub, Docker & Öffnen"'),
+    "uiStrings.ts must define EN/DE tab.publish with Open / Öffnen"
   );
-  assert.ok(
-    uiStringsSrc.includes('"tab.publishNoDocker": "3. GitHub & Öffnen"'),
-    "uiStrings.ts must define DE tab.publishNoDocker"
+  assert.equal(
+    uiStringsSrc.includes('"tab.publishNoDocker"'),
+    false,
+    "unused tab.publishNoDocker must be removed from uiStrings.ts"
   );
   assert.ok(
     uiStringsSrc.includes('"tab.optionsNoPackages": "2. Options"'),
@@ -2519,8 +2522,49 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "Shop mock project must render CI and Docker extra chips at the end"
   );
 
-  // Verify new EN/DE keys for extras chips, console idle, dockerNeedsPart, neutral open-afterwards labels
+  // Real silent list reload via ProjectsLoadTracker (no loading flash, keeps old list on failure, respects request ids)
+  let silentTracker = { latestRequestId: 2, inFlightCount: 0, state: "loaded" };
+  const silentStart = beginProjectsLoad(silentTracker, true);
+  silentTracker = silentStart.tracker;
+  assert.equal(
+    silentTracker.state,
+    "loaded",
+    "Silent reload must not flash state to 'loading'"
+  );
+  assert.equal(silentTracker.inFlightCount, 1);
+  const silentFail = completeProjectsLoad(silentTracker, silentStart.requestId, false, true);
+  assert.equal(
+    silentFail.applied,
+    false,
+    "Failed silent reload must not overwrite existing list or set error"
+  );
+  assert.equal(
+    silentFail.tracker.state,
+    "loaded",
+    "Failed silent reload must keep state as 'loaded'"
+  );
+  assert.equal(silentFail.tracker.inFlightCount, 0);
+
+  const silentStart2 = beginProjectsLoad(silentFail.tracker, true);
+  const silentOk = completeProjectsLoad(silentStart2.tracker, silentStart2.requestId, true, true);
+  assert.equal(silentOk.applied, true);
+  assert.equal(silentOk.tracker.state, "loaded");
+
+  // Real getFreshDraftAppsToOpen: new drafts must start with an explicit empty list []
+  assert.deepEqual(
+    getFreshDraftAppsToOpen(),
+    [],
+    "Fresh drafts must start with explicit apps_to_open: []"
+  );
+
+  // Verify updated Settings modal default_apps wording (EN and DE)
+  assert.ok(
+    uiStringsSrc.includes('"modal.defaultApps": "Open when starting a project"') &&
+      uiStringsSrc.includes('"modal.defaultApps": "Beim Starten eines Projekts öffnen"'),
+    "modal.defaultApps must use updated EN/DE wording"
+  );
   for (const key of [
+    "modal.defaultAppsHint",
     "projects.extraChip.ci",
     "projects.extraChip.dockerfile",
     "projects.extraChip.agents_md",

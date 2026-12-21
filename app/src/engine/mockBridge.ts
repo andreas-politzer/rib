@@ -7,6 +7,7 @@ import {
   normalizeEcosystems,
 } from "./ecosystems";
 import { REOPENABLE_STEPS } from "./reopenSteps";
+import { getFreshDraftAppsToOpen } from "./projectsLogic";
 import type {
   AddToProjectResponse,
   AppChoice,
@@ -560,7 +561,7 @@ export function updateMockDraft(
 
 export function createEmptyDraft(
   options: OptionsResponse,
-  settings: AppSettings
+  _settings?: AppSettings
 ): Draft {
   const ecosystems = normalizeEcosystems(options.defaults.ecosystems);
   const pyOn = ecosystems.includes("python");
@@ -595,7 +596,7 @@ export function createEmptyDraft(
     docker_build: false,
     docker_push: [],
     docker_hub_user: "",
-    apps_to_open: settings.default_apps.filter((a) => a !== "docker"),
+    apps_to_open: getFreshDraftAppsToOpen(),
   };
 }
 

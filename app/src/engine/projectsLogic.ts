@@ -1,4 +1,5 @@
 import type {
+  AppChoice,
   Draft,
   OptionsResponse,
   ProjectAsDraftDroppedItem,
@@ -155,7 +156,14 @@ export function createProjectsLoadTracker(): ProjectsLoadTracker {
   };
 }
 
-export function beginProjectsLoad(tracker: ProjectsLoadTracker): {
+export function getFreshDraftAppsToOpen(): AppChoice[] {
+  return [];
+}
+
+export function beginProjectsLoad(
+  tracker: ProjectsLoadTracker,
+  silent = false
+): {
   tracker: ProjectsLoadTracker;
   requestId: number;
 } {
@@ -165,7 +173,7 @@ export function beginProjectsLoad(tracker: ProjectsLoadTracker): {
     tracker: {
       latestRequestId: requestId,
       inFlightCount: tracker.inFlightCount + 1,
-      state: "loading",
+      state: silent ? tracker.state : "loading",
     },
   };
 }
@@ -173,10 +181,22 @@ export function beginProjectsLoad(tracker: ProjectsLoadTracker): {
 export function completeProjectsLoad(
   tracker: ProjectsLoadTracker,
   requestId: number,
-  ok: boolean
+  ok: boolean,
+  silent = false
 ): { tracker: ProjectsLoadTracker; applied: boolean } {
   const nextInFlight = Math.max(0, tracker.inFlightCount - 1);
   if (requestId === tracker.latestRequestId) {
+    if (!ok && silent) {
+      // Silent reload failed: keep existing list and state untouched
+      return {
+        applied: false,
+        tracker: {
+          latestRequestId: tracker.latestRequestId,
+          inFlightCount: nextInFlight,
+          state: tracker.state,
+        },
+      };
+    }
     return {
       applied: true,
       tracker: {

@@ -180,6 +180,9 @@ export function SettingsModal({
                 );
               })}
             </div>
+            <span className="field-hint">
+              {getUiText("modal.defaultAppsHint", lang)}
+            </span>
           </div>
         </div>
 

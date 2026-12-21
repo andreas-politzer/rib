@@ -1972,12 +1972,14 @@ export function App() {
   }
 
   const loadProjects = useCallback(
-    async (bumpNonce = false) => {
-      const started = beginProjectsLoad(projectsLoadTrackerRef.current);
+    async (bumpNonce = false, silent = false) => {
+      const started = beginProjectsLoad(projectsLoadTrackerRef.current, silent);
       projectsLoadTrackerRef.current = started.tracker;
       const requestId = started.requestId;
-      setProjectsLoadState(started.tracker.state);
-      setProjectsError(null);
+      if (!silent) {
+        setProjectsLoadState(started.tracker.state);
+        setProjectsError(null);
+      }
       try {
         const list = liveTauri
           ? (await sendEngineRequest<ListProjectsResponse>("list_projects"))
@@ -1986,7 +1988,8 @@ export function App() {
         const done = completeProjectsLoad(
           projectsLoadTrackerRef.current,
           requestId,
-          true
+          true,
+          silent
         );
         projectsLoadTrackerRef.current = done.tracker;
         setProjectsLoadState(done.tracker.state);
@@ -2001,7 +2004,8 @@ export function App() {
         const done = completeProjectsLoad(
           projectsLoadTrackerRef.current,
           requestId,
-          false
+          false,
+          silent
         );
         projectsLoadTrackerRef.current = done.tracker;
         setProjectsLoadState(done.tracker.state);
@@ -2423,6 +2427,7 @@ export function App() {
           path: project.path,
           nonce: (prev?.nonce ?? 0) + 1,
         }));
+        void loadProjects(false, true);
       } catch (err) {
         const bErr = err as BridgeError;
         const msg = formatRefitError(bErr);
@@ -2447,7 +2452,14 @@ export function App() {
         setRefitRunning(false);
       }
     },
-    [isRunning, refitRunning, liveTauri, formatRefitError, applyRefitRunEvent]
+    [
+      isRunning,
+      refitRunning,
+      liveTauri,
+      formatRefitError,
+      applyRefitRunEvent,
+      loadProjects,
+    ]
   );
 
   async function handleSaveNewRecipe(
@@ -4449,10 +4461,6 @@ export function App() {
                         `sec5.app.${app}` as UiKey,
                         lang
                       );
-                      const detected = options.app_labels?.[app]?.trim() || "";
-                      const showDetected =
-                        Boolean(detected) &&
-                        detected.toLowerCase() !== neutralLabel.toLowerCase();
                       return (
                         <button
                           key={app}
@@ -4460,12 +4468,7 @@ export function App() {
                           className={`pill-toggle ${active ? "is-active" : ""}`}
                           onClick={() => handleToggleApp(app)}
                         >
-                          <span>{neutralLabel}</span>
-                          {showDetected && (
-                            <span className="pill-app-detected">
-                              ({detected})
-                            </span>
-                          )}
+                          {neutralLabel}
                         </button>
                       );
                     })}
@@ -4498,7 +4501,6 @@ export function App() {
           reopenedAfterFolderCreated={reopenedAfterFolderCreated}
           onRemoveFolder={handleRemoveFolder}
           onApplyPackageSuggestion={handleApplyPackageSuggestion}
-          onOpenSettings={() => setSettingsModalOpen(true)}
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
           onNewProject={handleStartFresh}

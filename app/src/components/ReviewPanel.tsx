@@ -22,7 +22,6 @@ interface ReviewPanelProps {
   reopenedAfterFolderCreated?: boolean;
   onRemoveFolder: (folder: string) => void;
   onApplyPackageSuggestion?: (unknownPackage: string, chosenName: string) => void;
-  onOpenSettings?: () => void;
   onGenerate: () => void;
   onBackToReview: () => void;
   onNewProject?: () => void;
@@ -40,7 +39,6 @@ export function ReviewPanel({
   reopenedAfterFolderCreated = false,
   onRemoveFolder,
   onApplyPackageSuggestion,
-  onOpenSettings,
   onGenerate,
   onBackToReview,
   onNewProject,
@@ -246,26 +244,6 @@ export function ReviewPanel({
                           )}
                         </span>
                       ))}
-                    </div>
-                  )}
-
-                {item.id === "apps" &&
-                  item.key === "apps.none" &&
-                  !isLocked && (
-                    <div className="review-extra">
-                      {onOpenSettings ? (
-                        <button
-                          type="button"
-                          className="link-btn review-apps-empty-hint"
-                          onClick={onOpenSettings}
-                        >
-                          {getUiText("review.appsEmptyHint", lang)}
-                        </button>
-                      ) : (
-                        <span className="review-apps-empty-hint">
-                          {getUiText("review.appsEmptyHint", lang)}
-                        </span>
-                      )}
                     </div>
                   )}
               </div>

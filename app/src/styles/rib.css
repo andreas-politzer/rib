@@ -2792,13 +2792,6 @@ body,
   cursor: not-allowed;
 }
 
-.pill-app-detected {
-  margin-left: 5px;
-  font-size: 11px;
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
 .project-card-error {
   display: flex;
   align-items: center;
