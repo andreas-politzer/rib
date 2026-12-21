@@ -101,6 +101,7 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "frontend_framework": "react",
         "addons": ["api"],
         "frontend_addons": ["tailwind"],
+        "extras": [],
         "rib_version": "0.9.0",
         "manifest_state": "ok",
         "source": "scan",
@@ -147,6 +148,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "frontend_framework": None,
         "addons": [],
         "frontend_addons": [],
+        "extras": [],
         "rib_version": None,
         "manifest_state": "unreadable",
         "source": "scan",
@@ -891,3 +893,23 @@ def test_a_name_of_only_control_characters_is_an_unreadable_manifest(engine, roo
     [entry] = listed(engine)
     assert entry["manifest_state"] == "unreadable"
     assert entry["name"] == "blank"
+
+
+def test_extras_list_the_options_that_the_manifest_has_switched_on(engine, root):
+    project = make_project(root / "extra", "Extra")
+    manifest_file = project / ".rib" / "manifest.json"
+    manifest = json.loads(manifest_file.read_text("utf-8"))
+    template = manifest["options"].setdefault("template_options", {})
+    template.update({"dockerfile": True, "agents_md": True, "ci": False, "other": True})
+    manifest_file.write_text(json.dumps(manifest), "utf-8")
+    assert listed(engine)[0]["extras"] == ["dockerfile", "agents_md"]
+
+
+def test_a_value_that_is_not_true_does_not_count_as_an_extra(engine, root):
+    project = make_project(root / "odd", "Odd")
+    manifest_file = project / ".rib" / "manifest.json"
+    manifest = json.loads(manifest_file.read_text("utf-8"))
+    template = manifest["options"].setdefault("template_options", {})
+    template.update({"ci": "yes", "dockerfile": 1, "agents_md": None})
+    manifest_file.write_text(json.dumps(manifest), "utf-8")
+    assert listed(engine)[0]["extras"] == []

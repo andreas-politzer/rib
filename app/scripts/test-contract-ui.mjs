@@ -21,6 +21,7 @@ import {
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
 import {
+  buildProjectCardChips,
   canConfirmAddition,
   canOpenRefitForProject,
   DIFF_STATE_ORDER,
@@ -2452,6 +2453,88 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(selectConsoleSource("projects", true), "refit");
   assert.equal(selectConsoleSource("new", true), "refit");
   assert.equal(selectConsoleSource("new", false), "generate");
+
+  // Real buildProjectCardChips: order (parts -> addons -> frontend_addons -> extras in ci/dockerfile/agents_md order), empty extras, unknown extra ignored, non-ok manifest
+  const chipLabels = {
+    python: "Python",
+    frontend: "Frontend",
+    frameworks: { react: "React + TypeScript" },
+    addons: { api: "API service" },
+    frontendAddons: { tailwind: "Tailwind CSS" },
+    extras: { ci: "CI", dockerfile: "Docker", agents_md: "AGENTS.md" },
+  };
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "ok",
+        ecosystems: ["python", "frontend"],
+        frontend_framework: "react",
+        addons: ["api"],
+        frontend_addons: ["tailwind"],
+        extras: ["agents_md", "unknown_opt", "ci", "dockerfile"],
+      },
+      chipLabels
+    ),
+    ["Python", "React + TypeScript", "API service", "Tailwind CSS", "CI", "Docker", "AGENTS.md"],
+    "buildProjectCardChips must order extras as ci, dockerfile, agents_md and ignore unknown ids"
+  );
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "ok",
+        ecosystems: ["python"],
+        frontend_framework: null,
+        addons: [],
+        frontend_addons: [],
+        extras: [],
+      },
+      chipLabels
+    ),
+    ["Python"],
+    "buildProjectCardChips with empty extras must only show part chip"
+  );
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "unreadable",
+        ecosystems: ["python"],
+        frontend_framework: null,
+        addons: [],
+        frontend_addons: [],
+        extras: ["ci"],
+      },
+      chipLabels
+    ),
+    [],
+    "buildProjectCardChips with non-ok manifest must return empty list"
+  );
+  const shopMock = mocks.app.list_projects.projects.find((p) =>
+    p.path.endsWith("/shop")
+  );
+  assert.ok(shopMock && Array.isArray(shopMock.extras));
+  const shopChips = buildProjectCardChips(shopMock, chipLabels);
+  assert.deepEqual(
+    shopChips.slice(-2),
+    ["CI", "Docker"],
+    "Shop mock project must render CI and Docker extra chips at the end"
+  );
+
+  // Verify new EN/DE keys for extras chips, console idle, dockerNeedsPart, neutral open-afterwards labels
+  for (const key of [
+    "projects.extraChip.ci",
+    "projects.extraChip.dockerfile",
+    "projects.extraChip.agents_md",
+    "console.idleProjects",
+    "sec4.dockerNeedsPart",
+    "sec5.app.warp",
+    "sec5.app.editor",
+    "sec5.app.finder",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
 
   assert.equal(canOpenRefitForProject({ manifest_state: "ok" }, false), true);
   assert.equal(canOpenRefitForProject({ manifest_state: "ok" }, true), false);

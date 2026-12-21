@@ -23,6 +23,7 @@ interface ConsoleDrawerProps {
   result: RunResult | null;
   savedPresetName: string | null;
   startError: string | null;
+  idleText?: string;
   showDockerHubResumeField?: boolean;
   dockerHubResumeValue?: string;
   dockerHubResumeError?: string | null;
@@ -76,6 +77,7 @@ export function ConsoleDrawer({
   result,
   savedPresetName,
   startError,
+  idleText,
   showDockerHubResumeField = false,
   dockerHubResumeValue = "",
   dockerHubResumeError = null,
@@ -267,7 +269,7 @@ export function ConsoleDrawer({
           <div className="console-stream" role="log" aria-live="polite">
             {consoleLines.length === 0 ? (
               <div className="console-line stream-system">
-                [rib] Ready. Waiting for confirmation.
+                {idleText ?? "[rib] Ready. Waiting for confirmation."}
               </div>
             ) : (
               consoleLines.map((line) => (

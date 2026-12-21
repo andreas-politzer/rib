@@ -58,13 +58,13 @@ export function TemplateDiffModal({
       aria-labelledby="diff-modal-title"
     >
       <div className="modal-card refit-modal-card">
-        <div className="modal-head">
+        <div className="modal-header">
           <h2 id="diff-modal-title" className="modal-title">
             {getUiText("diff.title", lang, { name: project.name })}
           </h2>
           <button
             type="button"
-            className="link-btn"
+            className="link-btn refit-modal-close"
             aria-label={getUiText("diff.close", lang)}
             onClick={onClose}
           >
@@ -154,7 +154,7 @@ export function TemplateDiffModal({
           ) : null}
         </div>
 
-        <div className="modal-foot">
+        <div className="modal-footer">
           {project.manifest_state === "ok" && !loading && !errorMessage && (
             <button
               type="button"
@@ -285,13 +285,13 @@ export function AddToProjectModal({
       aria-labelledby="refit-modal-title"
     >
       <div className="modal-card refit-modal-card">
-        <div className="modal-head">
+        <div className="modal-header">
           <h2 id="refit-modal-title" className="modal-title">
             {getUiText("refit.title", lang, { name: project.name })}
           </h2>
           <button
             type="button"
-            className="link-btn"
+            className="link-btn refit-modal-close"
             disabled={running}
             aria-label={getUiText("refit.closeBtn", lang)}
             onClick={onClose}
@@ -555,7 +555,7 @@ export function AddToProjectModal({
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="modal-footer">
           {result ? (
             <button type="button" className="btn-primary" onClick={onClose}>
               {getUiText("refit.closeBtn", lang)}

@@ -1714,13 +1714,17 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
   padding: 13px 18px;
   border-bottom: 1px solid var(--panel-border);
 }
 
+.modal-header h2,
 .modal-header h3 {
   margin: 0;
   font-size: 15px;
+  min-width: 0;
 }
 
 .modal-body {
@@ -1736,6 +1740,7 @@ body,
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-shrink: 0;
   padding: 12px 18px;
   border-top: 1px solid var(--panel-border);
 }
@@ -2758,6 +2763,42 @@ body,
   gap: 6px;
 }
 
+.btn-card-secondary {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(198, 226, 255, 0.28);
+  background: rgba(130, 200, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-card-secondary:hover:not(:disabled) {
+  border-color: var(--panel-border-strong);
+  background: rgba(130, 200, 255, 0.16);
+  color: #ffffff;
+}
+
+.btn-card-secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-card-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pill-app-detected {
+  margin-left: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .project-card-error {
   display: flex;
   align-items: center;
@@ -2852,9 +2893,16 @@ body,
 /* Refit (5.7 Diff & 5.8 Add options) modals */
 .refit-modal-card {
   width: min(680px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
+  max-width: min(680px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
   display: flex;
   flex-direction: column;
+}
+
+.refit-modal-close {
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .modal-backdrop.is-hidden-while-running {
@@ -2865,8 +2913,10 @@ body,
   display: flex;
   flex-direction: column;
   gap: 12px;
-  overflow-y: auto;
+  flex: 1 1 auto;
   min-height: 0;
+  max-height: none;
+  overflow-y: auto;
 }
 
 .refit-meta-strip {

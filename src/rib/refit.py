@@ -27,7 +27,7 @@ from .draft import validate_draft
 from .errors import RibError
 from .manifest import MANIFEST_PATH, file_digest, manifest_text, project_files
 from .messages import text
-from .projects import project_draft, project_status
+from .projects import EXTRAS, project_draft, project_status
 from .render import copier_answers, create_project_dir, derive_names
 from .system import template_revision
 from .tools import Tools, program
@@ -222,7 +222,7 @@ def template_diff(
 
 # --- adding options (docs/contract.md, section 5.8) ------------------------------------
 
-ADDITIONS = ("ci", "dockerfile", "agents_md")
+ADDITIONS = EXTRAS
 BRANCH = "rib-refit"
 BRANCH_TRIES = 9
 CHECK_TIMEOUT = 900

@@ -5,7 +5,11 @@ import {
   isSafeGithubUrl,
   partitionProjects,
 } from "../engine/projectsLogic";
-import { canOpenRefitForProject } from "../engine/refitLogic";
+import {
+  buildProjectCardChips,
+  canOpenRefitForProject,
+  type ProjectChipLabels,
+} from "../engine/refitLogic";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { resolveLocalized } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
@@ -250,29 +254,35 @@ export function MyProjectsView({
     [enqueuePath]
   );
 
+  const chipLabels: ProjectChipLabels = useMemo(() => {
+    const frameworks: Record<string, string> = {};
+    for (const fw of options.frontend_frameworks ?? []) {
+      frameworks[fw.id] = resolveLocalized(fw.label, lang);
+    }
+    const addons: Record<string, string> = {};
+    for (const a of options.addons ?? []) {
+      addons[a.id] = resolveLocalized(a.label, lang);
+    }
+    const frontendAddons: Record<string, string> = {};
+    for (const fa of options.frontend_addons ?? []) {
+      frontendAddons[fa.id] = resolveLocalized(fa.label, lang);
+    }
+    return {
+      python: getUiText("sec1.partPython", lang),
+      frontend: getUiText("sec1.partFrontend", lang),
+      frameworks,
+      addons,
+      frontendAddons,
+      extras: {
+        ci: getUiText("projects.extraChip.ci", lang),
+        dockerfile: getUiText("projects.extraChip.dockerfile", lang),
+        agents_md: getUiText("projects.extraChip.agents_md", lang),
+      },
+    };
+  }, [options.frontend_frameworks, options.addons, options.frontend_addons, lang]);
+
   function buildChips(project: ProjectEntry): string[] {
-    if (project.manifest_state !== "ok") return [];
-    const chips: string[] = [];
-    if (project.ecosystems.includes("python")) {
-      chips.push(getUiText("sec1.partPython", lang));
-    }
-    if (project.ecosystems.includes("frontend")) {
-      const fw = options.frontend_frameworks?.find(
-        (f) => f.id === project.frontend_framework
-      );
-      chips.push(
-        fw ? resolveLocalized(fw.label, lang) : getUiText("sec1.partFrontend", lang)
-      );
-    }
-    for (const id of project.addons) {
-      const found = options.addons?.find((a) => a.id === id);
-      chips.push(found ? resolveLocalized(found.label, lang) : id);
-    }
-    for (const id of project.frontend_addons) {
-      const found = options.frontend_addons?.find((a) => a.id === id);
-      chips.push(found ? resolveLocalized(found.label, lang) : id);
-    }
-    return chips;
+    return buildProjectCardChips(project, chipLabels);
   }
 
   function clearOpenedNotice(path: string) {
@@ -560,7 +570,7 @@ export function MyProjectsView({
           <div className="project-card-secondary-actions">
             <button
               type="button"
-              className="btn-ghost btn-sm"
+              className="btn-card-secondary"
               disabled={!canRefit}
               onClick={() => onOpenAddOptions(project)}
             >
@@ -568,7 +578,7 @@ export function MyProjectsView({
             </button>
             <button
               type="button"
-              className="btn-ghost btn-sm"
+              className="btn-card-secondary"
               disabled={!canRestart}
               onClick={() => void handleRestartClick(project)}
             >

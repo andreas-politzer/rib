@@ -120,6 +120,61 @@ export function getAddModalDisplayMode(input: {
   return "form";
 }
 
+export const REFIT_EXTRA_ORDER: readonly RefitOption[] = [
+  "ci",
+  "dockerfile",
+  "agents_md",
+];
+
+export interface ProjectChipLabels {
+  python: string;
+  frontend: string;
+  frameworks: Record<string, string>;
+  addons: Record<string, string>;
+  frontendAddons: Record<string, string>;
+  extras: Record<RefitOption, string>;
+}
+
+export function buildProjectCardChips(
+  project: Pick<
+    ProjectEntry,
+    | "manifest_state"
+    | "ecosystems"
+    | "frontend_framework"
+    | "addons"
+    | "frontend_addons"
+    | "extras"
+  >,
+  labels: ProjectChipLabels
+): string[] {
+  if (project.manifest_state !== "ok") return [];
+  const chips: string[] = [];
+  if (project.ecosystems.includes("python")) {
+    chips.push(labels.python);
+  }
+  if (project.ecosystems.includes("frontend")) {
+    const fwLabel =
+      project.frontend_framework &&
+      labels.frameworks[project.frontend_framework];
+    chips.push(fwLabel || labels.frontend);
+  }
+  for (const id of project.addons) {
+    chips.push(labels.addons[id] || id);
+  }
+  for (const id of project.frontend_addons) {
+    chips.push(labels.frontendAddons[id] || id);
+  }
+  if (Array.isArray(project.extras) && project.extras.length > 0) {
+    const present = new Set<string>(project.extras);
+    for (const extraId of REFIT_EXTRA_ORDER) {
+      if (present.has(extraId)) {
+        chips.push(labels.extras[extraId]);
+      }
+    }
+  }
+  return chips;
+}
+
 export type ConsoleSource = "generate" | "refit";
 
 export function selectConsoleSource(

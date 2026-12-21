@@ -318,6 +318,7 @@ export interface ProjectEntry {
   frontend_framework: string | null;
   addons: string[];
   frontend_addons: string[];
+  extras?: RefitOption[];
   rib_version: string | null;
   manifest_state: ProjectManifestState;
   source: ProjectSource;

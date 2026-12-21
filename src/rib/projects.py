@@ -132,6 +132,10 @@ def _display_name(name: str) -> str:
     return kept.strip()[:MAX_NAME_CHARS]
 
 
+# The options `add_to_project` can switch on later (docs/contract.md, section 5.8).
+EXTRAS = ("ci", "dockerfile", "agents_md")
+
+
 def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
     """The fields of the list from a manifest, or None if one has the wrong type."""
     options = data.get("options")
@@ -151,6 +155,7 @@ def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
         return None
     addons = _string_list(template.get("addons", []))
     frontend_addons = _string_list(template.get("frontend_addons", []))
+    extras = [name for name in EXTRAS if template.get(name) is True]
     framework = template.get("frontend_framework")
     if addons is None or frontend_addons is None:
         return None
@@ -165,6 +170,7 @@ def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
         "frontend_framework": framework if "frontend" in ecosystems else None,
         "addons": addons,
         "frontend_addons": frontend_addons,
+        "extras": extras,
         "rib_version": rib_version,
     }
 
@@ -205,6 +211,7 @@ def _entry(folder: Path, source: str, hidden: bool) -> dict[str, Any]:
         "frontend_framework": info["frontend_framework"] if info else None,
         "addons": info["addons"] if info else [],
         "frontend_addons": info["frontend_addons"] if info else [],
+        "extras": info["extras"] if info else [],
         "rib_version": info["rib_version"] if info else None,
         "manifest_state": state,
         "source": source,

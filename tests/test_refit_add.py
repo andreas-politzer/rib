@@ -390,3 +390,12 @@ def test_plan_addition_does_not_need_git(tmp_path):
         assert plan.add == ["AGENTS.md"]
     with pytest.raises(RibError):
         refit_module.checked_options(["nope"], manifest)
+
+
+def test_after_adding_the_list_names_the_new_option(engine, root):
+    project = committed_project(root)
+    before = call(engine, "list_projects")["projects"][0]
+    assert before["extras"] == []
+    run_add(engine, project, ["ci", "agents_md"])
+    after = call(engine, "list_projects")["projects"][0]
+    assert after["extras"] == ["ci", "agents_md"]

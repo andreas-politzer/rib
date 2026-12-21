@@ -3133,10 +3133,7 @@ export function App() {
                 className={`tab-btn ${activeTab === "publish" ? "is-active" : ""}`}
                 onClick={() => setActiveTab("publish")}
               >
-                {getUiText(
-                  hasSelectedPart ? "tab.publish" : "tab.publishNoDocker",
-                  lang
-                )}
+                {getUiText("tab.publish", lang)}
               </button>
             </div>
 
@@ -4280,7 +4277,6 @@ export function App() {
                   </div>
                 )}
 
-                {hasSelectedPart && (
                 <div className="docker-section">
                   <span className="field-label">
                     {getUiText("sec4.dockerTitle", lang)}
@@ -4306,6 +4302,7 @@ export function App() {
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          disabled={!hasSelectedPart}
                           className={`pill-toggle ${active ? "is-active" : ""}`}
                           onClick={() => handleSelectDockerStage(stageId)}
                         >
@@ -4316,16 +4313,18 @@ export function App() {
                   </div>
 
                   <div className="field-hint">
-                    {getUiText(
-                      dockerStage === "none"
-                        ? "sec4.dockerStageHintNone"
-                        : dockerStage === "file"
-                          ? "sec4.dockerStageHintFile"
-                          : dockerStage === "build"
-                            ? "sec4.dockerStageHintBuild"
-                            : "sec4.dockerStageHintPush",
-                      lang
-                    )}
+                    {!hasSelectedPart
+                      ? getUiText("sec4.dockerNeedsPart", lang)
+                      : getUiText(
+                          dockerStage === "none"
+                            ? "sec4.dockerStageHintNone"
+                            : dockerStage === "file"
+                              ? "sec4.dockerStageHintFile"
+                              : dockerStage === "build"
+                                ? "sec4.dockerStageHintBuild"
+                                : "sec4.dockerStageHintPush",
+                          lang
+                        )}
                   </div>
 
                   {dockerStage === "push" && (
@@ -4438,7 +4437,6 @@ export function App() {
                       </label>
                     )}
                 </div>
-                )}
 
                 <div className="apps-section">
                   <span className="field-label">
@@ -4447,7 +4445,14 @@ export function App() {
                   <div className="pill-row">
                     {(["warp", "editor", "finder"] as AppChoice[]).map((app) => {
                       const active = draft.apps_to_open.includes(app);
-                      const label = options.app_labels?.[app] || app;
+                      const neutralLabel = getUiText(
+                        `sec5.app.${app}` as UiKey,
+                        lang
+                      );
+                      const detected = options.app_labels?.[app]?.trim() || "";
+                      const showDetected =
+                        Boolean(detected) &&
+                        detected.toLowerCase() !== neutralLabel.toLowerCase();
                       return (
                         <button
                           key={app}
@@ -4455,7 +4460,12 @@ export function App() {
                           className={`pill-toggle ${active ? "is-active" : ""}`}
                           onClick={() => handleToggleApp(app)}
                         >
-                          {label}
+                          <span>{neutralLabel}</span>
+                          {showDetected && (
+                            <span className="pill-app-detected">
+                              ({detected})
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -4510,6 +4520,11 @@ export function App() {
             result={showRefitConsole ? null : runResult}
             savedPresetName={showRefitConsole ? null : savedPresetName}
             startError={showRefitConsole ? null : startError}
+            idleText={
+              showRefitConsole
+                ? getUiText("console.idleProjects", lang)
+                : undefined
+            }
             showDockerHubResumeField={
               showRefitConsole ? false : showDockerHubResumeField
             }
