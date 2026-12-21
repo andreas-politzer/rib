@@ -598,7 +598,8 @@ export type PublishErrorCode =
   | "push_auth"
   | "push_hook_failed"
   | "push_failed"
-  | "repo_name_taken";
+  | "repo_name_taken"
+  | "remote_unlink_failed";
 
 export interface PublishErrorDetails {
   reason?: string;
@@ -646,4 +647,10 @@ export interface CreateGithubRepoResponse {
   repo_url: string | null;
   visibility: GithubRepoVisibility;
   has_commits: boolean;
+}
+
+// --- Unlink remote (Contract 5.14) ---
+
+export interface UnlinkRemoteResponse {
+  unlinked: boolean;
 }

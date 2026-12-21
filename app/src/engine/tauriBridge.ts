@@ -20,6 +20,7 @@ import type {
   RefitOption,
   RemoveProjectResponse,
   RunEvent,
+  UnlinkRemoteResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
 
@@ -315,6 +316,12 @@ export async function requestCreateGithubRepo(
     payload as unknown as Record<string, unknown>,
     onEvent
   );
+}
+
+export async function requestUnlinkRemote(
+  path: string
+): Promise<UnlinkRemoteResponse> {
+  return sendEngineRequest<UnlinkRemoteResponse>("unlink_remote", { path });
 }
 
 /** Opens a link in the system browser. Inside the desktop app the plugin does it

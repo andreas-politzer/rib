@@ -45,6 +45,7 @@ import type {
   ReviewResponse,
   RunEvent,
   RunResult,
+  UnlinkRemoteResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
 
@@ -2011,4 +2012,13 @@ export async function runMockCreateGithubRepo(
     visibility: payload.visibility,
     repo_url: `https://github.com/Some-Owner/${payload.repo_name}`,
   };
+}
+
+export async function unlinkMockRemote(
+  _project: ProjectEntry
+): Promise<UnlinkRemoteResponse> {
+  await delay(120);
+  return structuredClone(
+    appMocks.unlink_remote_result as unknown as UnlinkRemoteResponse
+  );
 }

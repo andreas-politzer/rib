@@ -125,6 +125,7 @@ import {
   runMockUpdateFromTemplate,
   saveMockRecipe,
   suggestMockPackages,
+  unlinkMockRemote,
   updateMockDraft,
 } from "./engine/mockBridge";
 import {
@@ -145,6 +146,7 @@ import {
   requestProjectUpdatePreview,
   requestPushProject,
   requestRemoveProject,
+  requestUnlinkRemote,
   requestUpdateFromTemplate,
   restartTauriEngine,
   sendEngineRequest,
@@ -430,6 +432,8 @@ export function App() {
     project: ProjectEntry;
     initialMode: "commit" | "push";
     running: boolean;
+    unlinking: boolean;
+    unlinkError: string | null;
     commitResult: CommitProjectResponse | null;
     commitError: PublishRunError | null;
     pushResult: PushProjectResponse | null;
@@ -2637,6 +2641,7 @@ export function App() {
         getUiText: (key, l) => getUiText(key as UiKey, l),
         translateFallback: (e, l) =>
           translateBridgeOrEngineError(e as BridgeError, l),
+        tEngine,
       }),
     [lang]
   );
@@ -2646,6 +2651,8 @@ export function App() {
       project,
       initialMode: "commit",
       running: false,
+      unlinking: false,
+      unlinkError: null,
       commitResult: null,
       commitError: null,
       pushResult: null,
@@ -2658,6 +2665,8 @@ export function App() {
       project,
       initialMode: "push",
       running: false,
+      unlinking: false,
+      unlinkError: null,
       commitResult: null,
       commitError: null,
       pushResult: null,
@@ -2819,6 +2828,44 @@ export function App() {
       error: null,
     });
   }, []);
+
+  const handleUnlinkAndCreateRepo = useCallback(
+    async (project: ProjectEntry) => {
+      if (isRunning || refitRunning) return;
+      setPublishModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, unlinking: true, unlinkError: null }
+          : prev
+      );
+      try {
+        if (liveTauri) {
+          await requestUnlinkRemote(project.path);
+        } else {
+          await unlinkMockRemote(project);
+        }
+        setPublishModal(null);
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        handleOpenCreateGithub(project);
+      } catch (err) {
+        const parsed = formatPublishError(err as BridgeError);
+        setPublishModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, unlinking: false, unlinkError: parsed.message }
+            : prev
+        );
+      }
+    },
+    [
+      isRunning,
+      refitRunning,
+      liveTauri,
+      handleOpenCreateGithub,
+      formatPublishError,
+    ]
+  );
 
   const handleFetchGithubPreview = useCallback(
     async (project: ProjectEntry): Promise<ProjectGithubPreviewResponse> => {
@@ -5313,10 +5360,13 @@ export function App() {
           commitError={publishModal.commitError}
           pushResult={publishModal.pushResult}
           pushError={publishModal.pushError}
+          unlinking={publishModal.unlinking}
+          unlinkError={publishModal.unlinkError}
           onFetchCommitPreview={handleFetchCommitPreview}
           onConfirmCommit={handleRunCommitProject}
           onFetchPushPreview={handleFetchPushPreview}
           onConfirmPush={handleRunPushProject}
+          onUnlinkAndCreateRepo={handleUnlinkAndCreateRepo}
           onClearCommitError={() =>
             setPublishModal((prev) =>
               prev ? { ...prev, commitError: null } : prev

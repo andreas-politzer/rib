@@ -8,6 +8,7 @@ import {
   getCommitStateLabelKey,
   getDefaultCommitSelection,
   getPublishBlockedReasonKey,
+  getPushActionMode,
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
   isSafeGithubUrl,
@@ -43,6 +44,8 @@ interface PublishModalProps {
   commitError: PublishRunError | null;
   pushResult: PushProjectResponse | null;
   pushError: PublishRunError | null;
+  unlinking?: boolean;
+  unlinkError?: string | null;
   onFetchCommitPreview: (
     project: ProjectEntry
   ) => Promise<ProjectCommitPreviewResponse>;
@@ -55,6 +58,7 @@ interface PublishModalProps {
     project: ProjectEntry
   ) => Promise<ProjectPushPreviewResponse>;
   onConfirmPush: (project: ProjectEntry) => Promise<void>;
+  onUnlinkAndCreateRepo: (project: ProjectEntry) => Promise<void>;
   onClearCommitError: () => void;
   onOpenLinkError: (message: string) => void;
   onClose: () => void;
@@ -64,7 +68,6 @@ const CMD_UNSTAGE = "git restore --staged .";
 const CMD_GIT_NAME = 'git config --global user.name "Your Name"';
 const CMD_GIT_EMAIL = 'git config --global user.email "you@example.com"';
 const CMD_GH_AUTH_LOGIN = "gh auth login";
-const CMD_REMOVE_ORIGIN = "git remote remove origin";
 
 export function PublishModal({
   lang,
@@ -75,10 +78,13 @@ export function PublishModal({
   commitError,
   pushResult,
   pushError,
+  unlinking = false,
+  unlinkError = null,
   onFetchCommitPreview,
   onConfirmCommit,
   onFetchPushPreview,
   onConfirmPush,
+  onUnlinkAndCreateRepo,
   onClearCommitError,
   onOpenLinkError,
   onClose,
@@ -240,6 +246,7 @@ export function PublishModal({
   const isCommitDoneNoRemote =
     step === "commit" && commitResult !== null && !commitResult.has_remote;
   const repoLabel = formatPushRepoLabel(pushPreview?.github_url);
+  const pushActionMode = getPushActionMode(pushError);
   const pushHintKey = pushError
     ? getPushErrorHintKey(pushError.code, { reason: pushError.reason })
     : null;
@@ -585,8 +592,14 @@ export function PublishModal({
                       {getUiText(pushHintKey, lang)}
                     </p>
                   )}
-                  {pushHintKey === "publish.pushHint.auth" && (
+                  {pushActionMode === "repo_missing" && (
                     <div className="publish-cmd-block">
+                      <p className="publish-cmd-hint">
+                        {getUiText(
+                          "publish.repoMissingAccountException",
+                          lang
+                        )}
+                      </p>
                       <div className="publish-cmd-row">
                         <code className="mono-inline">{CMD_GH_AUTH_LOGIN}</code>
                         <button
@@ -609,30 +622,46 @@ export function PublishModal({
                       )}
                     </div>
                   )}
-                  {pushHintKey === "publish.pushHint.repo_missing" && (
-                    <div className="publish-cmd-block">
-                      <div className="publish-cmd-row">
-                        <code className="mono-inline">{CMD_REMOVE_ORIGIN}</code>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          onClick={() => handleCopyCommand(CMD_REMOVE_ORIGIN)}
-                        >
-                          {getUiText(
-                            copiedCmd === CMD_REMOVE_ORIGIN
-                              ? "publish.copiedBtn"
-                              : "publish.copyBtn",
-                            lang
-                          )}
-                        </button>
+                  {pushActionMode === "retry" &&
+                    pushHintKey === "publish.pushHint.auth" && (
+                      <div className="publish-cmd-block">
+                        <div className="publish-cmd-row">
+                          <code className="mono-inline">
+                            {CMD_GH_AUTH_LOGIN}
+                          </code>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm"
+                            onClick={() =>
+                              handleCopyCommand(CMD_GH_AUTH_LOGIN)
+                            }
+                          >
+                            {getUiText(
+                              copiedCmd === CMD_GH_AUTH_LOGIN
+                                ? "publish.copiedBtn"
+                                : "publish.copyBtn",
+                              lang
+                            )}
+                          </button>
+                        </div>
+                        {copyFailedCmd === CMD_GH_AUTH_LOGIN && (
+                          <p className="refit-warning-note" role="alert">
+                            {getUiText("publish.copyFailedNote", lang)}
+                          </p>
+                        )}
                       </div>
-                      {copyFailedCmd === CMD_REMOVE_ORIGIN && (
-                        <p className="refit-warning-note" role="alert">
-                          {getUiText("publish.copyFailedNote", lang)}
-                        </p>
-                      )}
-                    </div>
+                    )}
+                  {pushActionMode === "retry" && (
+                    <p className="publish-cmd-hint" style={{ marginTop: "8px" }}>
+                      {getUiText("publish.closeStaysLocalNote", lang)}
+                    </p>
                   )}
+                </div>
+              )}
+
+              {unlinkError && (
+                <div className="blocking-banner" role="alert">
+                  {unlinkError}
                 </div>
               )}
 
@@ -749,24 +778,45 @@ export function PublishModal({
               <button
                 type="button"
                 className="btn-secondary"
-                disabled={running}
+                disabled={running || unlinking}
                 onClick={onClose}
               >
-                {getUiText("publish.laterBtn", lang)}
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={!canPush}
-                onClick={() => void onConfirmPush(project)}
-              >
                 {getUiText(
-                  running
-                    ? "publish.pushingBtn"
-                    : getPushPrimaryLabelKey(pushError !== null),
+                  pushActionMode === "default"
+                    ? "publish.laterBtn"
+                    : "publish.closeBtn",
                   lang
                 )}
               </button>
+              {pushActionMode === "repo_missing" ? (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={running || unlinking}
+                  onClick={() => void onUnlinkAndCreateRepo(project)}
+                >
+                  {getUiText(
+                    unlinking
+                      ? "publish.unlinkingBtn"
+                      : "publish.unlinkAndCreateBtn",
+                    lang
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={!canPush}
+                  onClick={() => void onConfirmPush(project)}
+                >
+                  {getUiText(
+                    running
+                      ? "publish.pushingBtn"
+                      : getPushPrimaryLabelKey(pushError !== null),
+                    lang
+                  )}
+                </button>
+              )}
             </>
           )}
         </div>

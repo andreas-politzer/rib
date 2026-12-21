@@ -34,6 +34,7 @@ import {
   getProjectCardCapabilities,
   getProjectGitPills,
   getPublishBlockedReasonKey,
+  getPushActionMode,
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
   hasUnsavedFormChanges,
@@ -3738,9 +3739,122 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     publishModalBody.includes('pushHintKey === "publish.pushHint.auth"') &&
       !publishModalBody.includes('pushError.code === "push_auth"') &&
       publishModalBody.includes("CMD_GH_AUTH_LOGIN") &&
-      publishModalBody.includes('pushHintKey === "publish.pushHint.repo_missing"') &&
-      publishModalBody.includes("CMD_REMOVE_ORIGIN"),
-    "PublishModal must gate gh auth login strictly on publish.pushHint.auth (not repository_not_found) and show git remote remove origin on repo_missing"
+      !publishModalBody.includes("git remote remove origin") &&
+      publishModalBody.includes('pushActionMode === "repo_missing"') &&
+      publishModalBody.includes("onUnlinkAndCreateRepo(project)"),
+    "PublishModal must never show 'git remote remove origin', must gate unlink button on repo_missing, and keep gh auth login copyable"
+  );
+
+  // Block 8i: unlink_remote + repository_not_found action mode & wiring
+  assert.equal(mocks.app.unlink_remote_result?.unlinked, true);
+  assert.ok(messages.en["project.push_repo_missing"]);
+  assert.ok(messages.de["project.push_repo_missing"]);
+  assert.ok(messages.en["error.remote_unlink_failed"]);
+  assert.ok(messages.de["error.remote_unlink_failed"]);
+  assert.ok(
+    (mocks.app.error_examples || []).some(
+      (e) => e.code === "remote_unlink_failed"
+    ),
+    "error_examples must include remote_unlink_failed"
+  );
+
+  assert.equal(getPushActionMode(null), "default");
+  assert.equal(
+    getPushActionMode({ code: "push_auth", reason: "repository_not_found" }),
+    "repo_missing",
+    "push_auth with repository_not_found must select repo_missing button set"
+  );
+  assert.equal(getPushActionMode({ code: "push_auth" }), "retry");
+  assert.equal(
+    getPushActionMode({ code: "push_auth", reason: "other" }),
+    "retry"
+  );
+  assert.equal(getPushActionMode({ code: "push_rejected" }), "retry");
+  assert.equal(getPushActionMode({ code: "push_hook_failed" }), "retry");
+  assert.equal(getPushActionMode({ code: "push_failed" }), "retry");
+
+  const parsedRepoMissingMsg = parsePublishBridgeError(
+    {
+      code: "push_auth",
+      message: "raw",
+      details: { reason: "repository_not_found" },
+    },
+    "de",
+    {
+      getUiText: (k) => k,
+      translateFallback: (e) => e.message,
+      tEngine: (k, _p, l) => messages[l][k],
+    }
+  );
+  assert.equal(
+    parsedRepoMissingMsg.message,
+    messages.de["project.push_repo_missing"],
+    "push_auth + repository_not_found must use project.push_repo_missing as main message"
+  );
+
+  for (const key of [
+    "publish.closeBtn",
+    "publish.unlinkAndCreateBtn",
+    "publish.unlinkingBtn",
+    "publish.repoMissingAccountException",
+    "publish.closeStaysLocalNote",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.ok(
+    publishModalBody.includes('"publish.closeBtn"') &&
+      publishModalBody.includes('"publish.closeStaysLocalNote"'),
+    "PublishModal must use publish.closeBtn and publish.closeStaysLocalNote on push errors"
+  );
+
+  const appSrc8i = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const unlinkStart = appSrc8i.indexOf("const handleUnlinkAndCreateRepo");
+  const unlinkEnd = appSrc8i.indexOf("const handleFetchGithubPreview", unlinkStart);
+  const unlinkBody = appSrc8i.slice(unlinkStart, unlinkEnd);
+  assert.ok(
+    unlinkBody.includes("requestUnlinkRemote(project.path)"),
+    "handleUnlinkAndCreateRepo must call requestUnlinkRemote(project.path)"
+  );
+  assert.ok(
+    unlinkBody.includes("setPublishModal(null)") &&
+      unlinkBody.includes("setStatusReloadSignal") &&
+      unlinkBody.includes("handleOpenCreateGithub(project)"),
+    "handleUnlinkAndCreateRepo must close PublishModal, reload card status, and open GitHubRepoModal"
+  );
+
+  // Block 8j: tight wiring checks for (1)-(4)
+  const pushFooterSlice = publishModalBody.slice(
+    publishModalBody.indexOf(") : pushResult ? (")
+  );
+  assert.ok(
+    publishModalBody.includes("const pushActionMode = getPushActionMode(pushError);"),
+    "PublishModal must derive pushActionMode from getPushActionMode(pushError)"
+  );
+  assert.ok(
+    /\{pushActionMode === "repo_missing" \? \([\s\S]*?onClick=\{\(\) => void onUnlinkAndCreateRepo\(project\)\}[\s\S]*?"publish\.unlinkAndCreateBtn"[\s\S]*?\) : \(/.test(
+      pushFooterSlice
+    ),
+    "Push footer must render the 'Unlink and create' button bound to onUnlinkAndCreateRepo inside the pushActionMode === 'repo_missing' branch"
+  );
+  assert.ok(
+    /\{unlinkError && \([\s\S]*?className="blocking-banner"[\s\S]*?\{unlinkError\}[\s\S]*?\)\}/.test(
+      publishModalBody
+    ),
+    "PublishModal must render the unlinkError blocking-banner from the unlinkError prop"
+  );
+  assert.ok(
+    /pushActionMode === "default"\s*\?\s*"publish\.laterBtn"\s*:\s*"publish\.closeBtn"/.test(
+      pushFooterSlice
+    ),
+    "Push footer secondary button must switch between publish.laterBtn (default) and publish.closeBtn (error) via pushActionMode"
+  );
+  const unlinkCatchSlice = unlinkBody.slice(unlinkBody.indexOf("} catch (err) {"));
+  assert.ok(
+    unlinkCatchSlice.includes("unlinkError: parsed.message"),
+    "handleUnlinkAndCreateRepo catch branch must store unlinkError: parsed.message (not swallow it)"
   );
   const confirmCommitCalls =
     publishModalBody.match(/\bonConfirmCommit\s*\(/g) || [];

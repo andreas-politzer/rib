@@ -308,6 +308,21 @@ export function getPushPrimaryLabelKey(
   return hasError ? "publish.retryBtn" : "publish.pushNowBtn";
 }
 
+export type PushErrorActionMode = "default" | "repo_missing" | "retry";
+
+export function getPushActionMode(
+  pushError: { code?: string; reason?: string } | null | undefined
+): PushErrorActionMode {
+  if (!pushError) return "default";
+  if (
+    pushError.code === "push_auth" &&
+    pushError.reason === "repository_not_found"
+  ) {
+    return "repo_missing";
+  }
+  return "retry";
+}
+
 export function getPushErrorHintKey(
   code: string | null | undefined,
   details?: unknown
@@ -355,6 +370,7 @@ export function parsePublishBridgeError(
       err: { code: string; message: string; details?: unknown },
       lang: Language
     ) => string;
+    tEngine?: (key: string, params: undefined, lang: Language) => string;
   }
 ): ParsedPublishError {
   const rawDetails =
@@ -384,6 +400,19 @@ export function parsePublishBridgeError(
       reason,
       message: helpers.getUiText("publish.fileChangedNote", lang),
       fileChanged: true,
+    };
+  }
+  if (
+    err.code === "push_auth" &&
+    reason === "repository_not_found" &&
+    helpers.tEngine
+  ) {
+    return {
+      code: err.code,
+      reason,
+      message: helpers.tEngine("project.push_repo_missing", undefined, lang),
+      output,
+      timedOut: rawDetails.timed_out === true,
     };
   }
   return {
