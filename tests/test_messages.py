@@ -61,6 +61,7 @@ def test_every_error_code_has_a_text():
         "resume_not_possible",
         "project_not_found",
         "not_a_rib_project",
+        "diff_not_possible",
         "project_already_listed",
         "internal_error",
     }

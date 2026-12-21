@@ -28,6 +28,7 @@ from .projects import (
     remember_created,
 )
 from .recipes import RecipeBook
+from .refit import template_diff
 from .render import DEFAULT_TEMPLATE_DIR, render_fingerprint
 from .runner import Runner
 from .settings import (
@@ -134,6 +135,7 @@ class Engine:
             "project_as_draft": self._project_as_draft,
             "add_project": self._add_project,
             "hide_project": self._hide_project,
+            "project_template_diff": self._project_template_diff,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -378,6 +380,10 @@ class Engine:
         return self._projects().hide(
             self._field(message, "path", str), self._field(message, "hidden", bool)
         )
+
+    def _project_template_diff(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return template_diff(self.template_dir, folder, manifest)
 
     def _runner(self, request_id: Any, emit: Emit) -> Runner:
         settings = self._settings()

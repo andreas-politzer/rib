@@ -283,7 +283,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `connect_client` | Rib-MCP-Server in ein Chat-Programm eintragen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 | `disconnect_client` | Eintrag wieder entfernen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 
-`generate` und `resume` sind die einzigen Nachrichten, die ein Projekt anlegen oder verändern. Die Anfragen für „Meine Projekte“ (`list_projects`, `get_project_status`, `open_project`, `project_as_draft`, `add_project`, `hide_project`) stehen in Abschnitt 5.6; sie ändern nie eine Datei in einem Projekt. `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
+`generate` und `resume` sind die einzigen Nachrichten, die ein Projekt anlegen oder verändern. Die Anfragen für „Meine Projekte“ (`list_projects`, `get_project_status`, `open_project`, `project_as_draft`, `add_project`, `hide_project`) stehen in Abschnitt 5.6; sie ändern nie eine Datei in einem Projekt. Dasselbe gilt für `project_template_diff` (Abschnitt 5.7). `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
 
 Antworten der Rezept-Nachrichten (alle mit `ok: true`):
 
@@ -418,6 +418,43 @@ Ziel: Rib zeigt die Projekte, die es selbst erzeugt hat (Ordner mit `.rib/manife
 - Eine Liste mit `dropped` zeigt nach dem Laden einen kurzen Hinweis im Formular.
 - Leere Liste: ein Satz, dass nur Projekte ab Rib 0.9.0 erscheinen und dass die Liste dem Projektordner aus den Einstellungen folgt.
 
+### 5.7 Unterschiede zur Vorlage (seit 0.11.0, Etappe 1a)
+
+Ziel: Rib zeigt für ein Projekt, was sich seit dem Anlegen verändert hat: in der Vorlage, in den Dateien des Projekts oder auf beiden Seiten. Diese Etappe **liest nur**. Sie schreibt nie in ein Projekt, ruft dort kein Programm auf und ändert weder Manifest noch Git. Das Aktualisieren einzelner Dateien folgt später und ist nicht Teil von 0.11.0.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `project_template_diff` | ein Projekt mit der heutigen Vorlage vergleichen | `path`: ein Pfad aus `list_projects`. Nur bei `manifest_state` = `ok`, sonst `not_a_rib_project` (wie bei `project_as_draft`). Antwort: `template_revision` (`project`: der Stand im Manifest oder `null`, `current`: der heutige), `files` (nur Dateien mit Unterschied, Liste von `{path, state}`, nach `path` sortiert), `counts` (Anzahl je Zustand, dazu `same`), `not_compared` (Liste von Pfaden) |
+
+**So rechnet die Engine:** Sie rendert die heutige Vorlage mit den Angaben aus dem Manifest (`options`, dazu `render.year` und `render.uv_build_range`) in einen temporären Ordner (mit den Zusatzordnern aus `options.folders`) und löscht ihn danach wieder. Dann vergleicht sie je Datei drei Prüfsummen: **Manifest** (so hat Rib die Datei geschrieben), **Projekt** (jetzt) und **Vorlage** (heute). Zeilenenden zählen nicht (CRLF wird wie LF gelesen, Abschnitt 1.7).
+
+| `state` | Bedeutung (Manifest, Projekt, Vorlage) |
+|---|---|
+| `template_newer` | Die Vorlage hat sich geändert, die Datei im Projekt nicht |
+| `yours` | Die Datei im Projekt ist geändert, die Vorlage nicht (auch: die Vorlage hat die Datei gestrichen, du hast sie geändert) |
+| `both_changed` | Beide haben sich geändert und sind nicht gleich (auch: die Vorlage bringt eine Datei, an deren Stelle schon eine andere von dir liegt) |
+| `new_in_template` | Die Vorlage hat eine Datei, die das Projekt nicht hat und nie hatte |
+| `removed_in_template` | Die Vorlage hat die Datei gestrichen, im Projekt liegt sie unverändert |
+| `deleted_by_you` | Rib hat die Datei geschrieben, du hast sie gelöscht (oder durch einen Link ersetzt), die Vorlage hat sie noch |
+
+`same` (gleich) steht nur in `counts`, nie in `files`. Dateien, die weder im Manifest noch in der heutigen Vorlage stehen (eigene Dateien, Code, `uv.lock`), erscheinen nirgends. Ist eine Datei im Projekt und in der Vorlage gleich, ist sie `same`, auch wenn beide sich gegenüber dem Manifest geändert haben.
+
+**Nie verglichen (`not_compared`):** `pyproject.toml`, `README.md`, `LICENSE`, `AGENTS.md` im Projektordner. Ihr Inhalt hängt von Angaben ab, die das Manifest nicht hält (Kurzbeschreibung, Lizenz, Name im Lizenztext), oder `uv add` hat die Datei nach dem Rendern umgeschrieben. Ein frischer Render wäre dort kein fairer Vergleich und würde Unterschiede melden, die es nicht gibt. Die Antwort nennt sie, soweit sie im Manifest oder in der heutigen Vorlage vorkommen; die App sagt in einem Satz, warum. Dasselbe gilt für Dateien, die sich nicht lesen lassen. `package.json` und `frontend/package.json` werden verglichen: `npm install` ändert sie nicht.
+
+**Sicherheit (verbindlich):**
+- Das Manifest kommt aus einem Ordner, der von irgendwoher kopiert sein kann. Pfade aus `files` gelten nur, wenn sie relativ sind, mit `/` getrennt, ohne `..`, `.`, leere Teile, `\`, `:` oder NUL und höchstens 500 Zeichen lang. Alles andere wird übergangen.
+- Gelesen werden nur gewöhnliche Dateien im Projektordner. Ein Link (auch ein Link als Ordner auf dem Weg) zählt als nicht vorhanden; sein Ziel wird nie gelesen.
+- Die Optionen aus dem Manifest laufen durch dieselbe Prüfung wie jeder Entwurf (Katalog, Namen, Zusatzordner). Die Vorlage ist die mitgelieferte; ein Projekt bringt nie eigene Vorlagen mit.
+- Die Antwort enthält Pfade, Zustände, Zahlen und Revisionen, **keine Dateiinhalte**.
+
+**Wann es nicht geht:** Gibt es einen Wert, den diese Rib-Version nicht mehr kennt (entferntes Add-on oder Paket, unbekannte Option, ungültiger Name), oder lässt sich die Vorlage nicht rendern, antwortet die Engine mit `diff_not_possible` und `details.reason`: `options_not_supported` (dazu `dropped`: Liste von `{field, value}` wie bei `project_as_draft`), `render_failed` oder `template_missing`. Es gibt keinen Teilvergleich: ein Render mit anderen Optionen zeigt Unterschiede, die keine sind.
+
+**Für die App (nicht Teil des Vertrags der Engine, aber Voraussetzung):**
+- Die Engine beantwortet Anfragen nacheinander, und das Rendern dauert einen Moment. Die App ruft `project_template_diff` darum nur auf Klick auf, nie für die ganze Liste, und sperrt währenddessen die anderen Aktionen der Karte.
+- Solange es keinen Knopf zum Aktualisieren gibt, steht in der App nirgends „Update“ oder „aktualisieren“. Die Texte sagen, was Sache ist („Die Vorlage hat sich geändert, deine Datei nicht“), nicht was die App tun könnte.
+- Eigene Dateien erscheinen nicht. Die App sagt das in einem Satz.
+- Mit `template_revision.project` = `current` und `files` leer: „Dein Projekt entspricht der heutigen Vorlage.“
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
@@ -465,6 +502,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `project_not_found` | `path` steht nicht in der aktuellen Projektliste, oder der Ordner wurde verschoben oder gelöscht (Abschnitt 5.6) |
 | `not_a_rib_project` | kein lesbares Manifest für diese Anfrage; `details.reason` nennt den Grund (Abschnitt 5.6) |
 | `project_already_listed` | das Projekt steht schon in der Liste (Abschnitt 5.6) |
+| `diff_not_possible` | der Vergleich mit der Vorlage ist nicht möglich; `details.reason` ist `options_not_supported` (mit `dropped`), `render_failed` oder `template_missing` (Abschnitt 5.7) |
 | `internal_error` | unerwarteter Fehler, ohne Zugangsdaten in der Meldung |
 
 ## 8. Mock-Modus

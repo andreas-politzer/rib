@@ -360,6 +360,15 @@ class ProjectBook:
             raise _not_a_project(f"manifest_{state}")
         return project_draft(manifest)
 
+    def readable(self, raw: Any) -> tuple[Path, dict[str, Any]]:
+        """The folder and manifest of a listed project with a readable manifest."""
+        entry = self.find(raw)
+        folder = Path(entry["path"])
+        state, manifest = read_project_manifest(folder)
+        if manifest is None:
+            raise _not_a_project(f"manifest_{state}")
+        return folder, manifest
+
 
 def remember_created(state_path: Path, folder: Path) -> None:
     """A project Rib has just made: keep it in the list wherever it lies."""

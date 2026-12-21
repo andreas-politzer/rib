@@ -169,3 +169,46 @@ def test_the_mock_errors_of_my_projects_carry_the_engine_text():
     }
     for code, item in found.items():
         assert item["message"] == en[f"error.{code}"]
+
+
+def test_the_mock_template_diff_has_the_shape_of_the_engine_answer():
+    from rib.refit import NOT_COMPARED, STATES
+
+    for name in ("project_template_diff", "project_template_diff_clean"):
+        reply = MOCK["app"][name]
+        assert set(reply) - {"_mock", "ok"} == {
+            "template_revision",
+            "files",
+            "counts",
+            "not_compared",
+        }
+        assert set(reply["template_revision"]) == {"project", "current"}
+        assert set(reply["counts"]) == {"same", *STATES}
+        assert set(reply["not_compared"]) <= NOT_COMPARED
+        paths = [item["path"] for item in reply["files"]]
+        assert paths == sorted(paths)
+        assert all(item["state"] in STATES for item in reply["files"])
+        for state in STATES:
+            listed = sum(1 for item in reply["files"] if item["state"] == state)
+            assert reply["counts"][state] == listed
+    assert MOCK["app"]["project_template_diff"]["files"]
+    assert MOCK["app"]["project_template_diff_clean"]["files"] == []
+    assert {
+        item["state"] for item in MOCK["app"]["project_template_diff"]["files"]
+    } == set(STATES)
+
+
+def test_the_mock_error_for_a_diff_that_cannot_be_made_carries_the_engine_text():
+    en = catalog()["en"]
+    found = [
+        item
+        for item in MOCK["app"]["error_examples"]
+        if item["code"] == "diff_not_possible"
+    ]
+    assert len(found) == 1
+    assert found[0]["message"] == en["error.diff_not_possible"]
+    assert found[0]["details"]["reason"] in {
+        "options_not_supported",
+        "render_failed",
+        "template_missing",
+    }

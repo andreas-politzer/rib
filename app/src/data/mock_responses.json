@@ -2735,6 +2735,23 @@
         "details": {
           "path": "/Users/max/Developer/shop"
         }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e9",
+        "type": "error",
+        "code": "diff_not_possible",
+        "message": "This project cannot be compared with the template: it uses options this version of Rib no longer has, or the template could not be rendered.",
+        "details": {
+          "reason": "options_not_supported",
+          "dropped": [
+            {
+              "field": "template_options.addons",
+              "value": "old_addon"
+            }
+          ]
+        }
       }
     ],
     "list_clients": {
@@ -4203,6 +4220,77 @@
       "manifest_state": "ok",
       "source": "scan",
       "hidden": true
+    },
+    "project_template_diff": {
+      "_mock": true,
+      "ok": true,
+      "template_revision": {
+        "project": "a1b2c3d4e5f60718",
+        "current": "9f8e7d6c5b4a3921"
+      },
+      "files": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "state": "template_newer"
+        },
+        {
+          "path": ".gitignore",
+          "state": "yours"
+        },
+        {
+          "path": "frontend/biome.json",
+          "state": "new_in_template"
+        },
+        {
+          "path": "frontend/package.json",
+          "state": "both_changed"
+        },
+        {
+          "path": "src/old_helper.py",
+          "state": "removed_in_template"
+        },
+        {
+          "path": "tests/test_smoke.py",
+          "state": "deleted_by_you"
+        }
+      ],
+      "counts": {
+        "same": 21,
+        "template_newer": 1,
+        "yours": 1,
+        "both_changed": 1,
+        "new_in_template": 1,
+        "removed_in_template": 1,
+        "deleted_by_you": 1
+      },
+      "not_compared": [
+        "AGENTS.md",
+        "LICENSE",
+        "README.md",
+        "pyproject.toml"
+      ]
+    },
+    "project_template_diff_clean": {
+      "_mock": true,
+      "ok": true,
+      "template_revision": {
+        "project": "9f8e7d6c5b4a3921",
+        "current": "9f8e7d6c5b4a3921"
+      },
+      "files": [],
+      "counts": {
+        "same": 27,
+        "template_newer": 0,
+        "yours": 0,
+        "both_changed": 0,
+        "new_in_template": 0,
+        "removed_in_template": 0,
+        "deleted_by_you": 0
+      },
+      "not_compared": [
+        "README.md",
+        "pyproject.toml"
+      ]
     }
   }
 }
