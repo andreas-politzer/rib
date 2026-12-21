@@ -1,11 +1,16 @@
 import type {
   AppChoice,
+  CommitChangeItem,
+  CommitChangeState,
   Draft,
   OpenProjectResponse,
   OptionsResponse,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftEquipment,
+  ProjectCommitPreviewResponse,
   ProjectEntry,
+  ProjectGitStatus,
+  ProjectPushPreviewResponse,
 } from "../types/contract";
 import {
   filterValidFrontendAddonIds,
@@ -105,6 +110,138 @@ export function showTemplateBadge(
   return (
     project?.manifest_state === "ok" && project?.template_changed === true
   );
+}
+
+// --- Publish stage 2b (Contract 5.11 & 5.12: Commit & Push) ---
+
+export interface ProjectGitPillsState {
+  showUncommitted: boolean;
+  showClean: boolean;
+  showNotPushed: boolean;
+  aheadCount: number;
+}
+
+export function getProjectGitPills(
+  git: ProjectGitStatus | null | undefined
+): ProjectGitPillsState {
+  if (!git || !git.is_repo) {
+    return {
+      showUncommitted: false,
+      showClean: false,
+      showNotPushed: false,
+      aheadCount: 0,
+    };
+  }
+  const aheadCount =
+    typeof git.ahead === "number" && Number.isFinite(git.ahead) && git.ahead > 0
+      ? git.ahead
+      : 0;
+  return {
+    showUncommitted: git.dirty === true,
+    showClean: git.dirty === false,
+    showNotPushed: git.has_remote === true && aheadCount > 0,
+    aheadCount,
+  };
+}
+
+export function getDefaultCommitSelection(
+  changes: CommitChangeItem[]
+): string[] {
+  return changes.filter((c) => !c.suspicious).map((c) => c.path);
+}
+
+export function retainCommitSelection(
+  previousSelected: Iterable<string>,
+  nextChanges: CommitChangeItem[]
+): string[] {
+  const prev = new Set<string>(previousSelected);
+  return nextChanges.filter((c) => prev.has(c.path)).map((c) => c.path);
+}
+
+export function buildSelectedCommitFiles(
+  preview: ProjectCommitPreviewResponse | null | undefined,
+  checkedPaths: Iterable<string>
+): string[] {
+  if (!preview) return [];
+  const chosen = new Set<string>(checkedPaths);
+  const out: string[] = [];
+  for (const item of preview.changes) {
+    if (chosen.has(item.path)) {
+      out.push(item.path);
+    }
+  }
+  return out;
+}
+
+export function canConfirmCommit(input: {
+  preview: ProjectCommitPreviewResponse | null | undefined;
+  selectedPaths: Iterable<string>;
+  message: string;
+  running: boolean;
+}): boolean {
+  if (input.running) return false;
+  if (!input.preview) return false;
+  if (input.preview.blocked !== null) return false;
+  if (input.message.trim().length === 0) return false;
+  return (
+    buildSelectedCommitFiles(input.preview, input.selectedPaths).length > 0
+  );
+}
+
+export function canConfirmPush(input: {
+  preview: ProjectPushPreviewResponse | null | undefined;
+  running: boolean;
+}): boolean {
+  if (input.running) return false;
+  if (!input.preview) return false;
+  if (input.preview.blocked !== null) return false;
+  return input.preview.ahead > 0;
+}
+
+export function formatPushRepoLabel(
+  githubUrl: string | null | undefined
+): string {
+  if (isSafeGithubUrl(githubUrl)) {
+    try {
+      const parsed = new URL(githubUrl);
+      const path = parsed.pathname.replace(/^\/+/, "").replace(/\/+$/, "");
+      if (path.length > 0) return path;
+    } catch {
+      return "origin";
+    }
+  }
+  return "origin";
+}
+
+const PUBLISH_BLOCKED_REASON_KEY_MAP: Record<string, string> = {
+  not_a_repo: "publish.reason.not_a_repo",
+  git_unreadable: "publish.reason.git_unreadable",
+  detached: "publish.reason.detached",
+  operation_in_progress: "publish.reason.operation_in_progress",
+  already_staged: "publish.reason.already_staged",
+  identity_missing: "publish.reason.identity_missing",
+  too_many_changes: "publish.reason.too_many_changes",
+  nothing_to_commit: "publish.reason.nothing_to_commit",
+  no_remote: "publish.reason.no_remote",
+  nothing_to_push: "publish.reason.nothing_to_push",
+};
+
+export function getPublishBlockedReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return PUBLISH_BLOCKED_REASON_KEY_MAP[reason] ?? null;
+}
+
+const COMMIT_STATE_LABEL_KEY_MAP: Record<CommitChangeState, string> = {
+  modified: "publish.state.modified",
+  new: "publish.state.new",
+  deleted: "publish.state.deleted",
+  renamed: "publish.state.renamed",
+};
+
+export function getCommitStateLabelKey(state: CommitChangeState): string {
+  return COMMIT_STATE_LABEL_KEY_MAP[state];
 }
 
 export function findDuplicateProjectNames(

@@ -8,6 +8,7 @@ import {
   findDuplicateProjectNames,
   getCardFolderSuffix,
   getInitialOneTimeStartApps,
+  getProjectGitPills,
   isActiveProjectCard,
   isSafeGithubUrl,
   partitionProjects,
@@ -72,6 +73,8 @@ interface MyProjectsViewProps {
   onAddProject: () => Promise<void>;
   onToggleHidden: (path: string, hidden: boolean) => Promise<void>;
   onRequestRemoveProject: (project: ProjectEntry) => void;
+  onOpenCommit: (project: ProjectEntry) => void;
+  onOpenPush: (project: ProjectEntry) => void;
 }
 
 export function MyProjectsView({
@@ -104,6 +107,8 @@ export function MyProjectsView({
   onAddProject,
   onToggleHidden,
   onRequestRemoveProject,
+  onOpenCommit,
+  onOpenPush,
 }: MyProjectsViewProps) {
   const [showHidden, setShowHidden] = useState(false);
   const [statusMap, setStatusMap] = useState<
@@ -674,25 +679,56 @@ export function MyProjectsView({
                   ? getUiText("projects.gitDetached", lang)
                   : gitState.branch ?? getUiText("projects.gitPending", lang)}
               </span>
-              {gitState.dirty === true ? (
-                <span
-                  className="project-git-badge is-dirty"
-                  title={getUiText("projects.gitDirtyTooltip", lang)}
-                >
-                  {getUiText("projects.gitDirty", lang)}
-                </span>
-              ) : gitState.dirty === false ? (
-                <span
-                  className="project-git-badge is-clean"
-                  title={getUiText("projects.gitCleanTooltip", lang)}
-                >
-                  {getUiText("projects.gitClean", lang)}
-                </span>
-              ) : (
-                <span className="project-git-placeholder">
-                  {getUiText("projects.gitPending", lang)}
-                </span>
-              )}
+              {(() => {
+                const pills = getProjectGitPills(gitState);
+                return (
+                  <>
+                    {pills.showUncommitted ? (
+                      <button
+                        type="button"
+                        className="project-git-action is-dirty"
+                        disabled={actionsDisabled}
+                        title={getUiText("projects.gitDirtyActionTooltip", lang)}
+                        onClick={() => onOpenCommit(project)}
+                      >
+                        <span>{getUiText("projects.gitDirty", lang)}</span>
+                        <span aria-hidden="true" className="project-git-action-sign">
+                          ▸
+                        </span>
+                      </button>
+                    ) : pills.showClean ? (
+                      <span
+                        className="project-git-badge is-clean"
+                        title={getUiText("projects.gitCleanTooltip", lang)}
+                      >
+                        {getUiText("projects.gitClean", lang)}
+                      </span>
+                    ) : (
+                      <span className="project-git-placeholder">
+                        {getUiText("projects.gitPending", lang)}
+                      </span>
+                    )}
+                    {pills.showNotPushed && (
+                      <button
+                        type="button"
+                        className="project-git-action is-ahead"
+                        disabled={actionsDisabled}
+                        title={getUiText("projects.gitNotPushedTooltip", lang)}
+                        onClick={() => onOpenPush(project)}
+                      >
+                        <span>
+                          {getUiText("projects.gitNotPushed", lang, {
+                            count: pills.aheadCount,
+                          })}
+                        </span>
+                        <span aria-hidden="true" className="project-git-action-sign">
+                          ↑
+                        </span>
+                      </button>
+                    )}
+                  </>
+                );
+              })()}
               {isSafeGithubUrl(gitState.github_url) && (
                 <a
                   href={gitState.github_url}

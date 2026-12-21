@@ -337,6 +337,8 @@ export interface ProjectGitStatus {
   detached: boolean | null;
   dirty: boolean | null;
   github_url: string | null;
+  has_remote?: boolean | null;
+  ahead?: number | null;
 }
 
 export interface GetProjectStatusResponse {
@@ -521,3 +523,89 @@ export interface UpdateFromTemplateResponse {
 export interface RemoveProjectResponse {
   removed: boolean;
 }
+
+// --- Publish stage 2b (Contract 5.11 & 5.12: Commit & Push) ---
+
+export type CommitChangeState = "modified" | "new" | "deleted" | "renamed";
+
+export interface CommitChangeItem {
+  path: string;
+  state: CommitChangeState;
+  suspicious: boolean;
+}
+
+export type CommitBlockedReason =
+  | "not_a_repo"
+  | "git_unreadable"
+  | "detached"
+  | "operation_in_progress"
+  | "already_staged"
+  | "identity_missing"
+  | "too_many_changes"
+  | "nothing_to_commit";
+
+export interface ProjectCommitPreviewResponse {
+  branch: string | null;
+  detached: boolean;
+  has_remote: boolean;
+  identity: {
+    name: boolean;
+    email: boolean;
+  };
+  changes: CommitChangeItem[];
+  left_out: string[];
+  suggested_message: string;
+  blocked: CommitBlockedReason | null;
+}
+
+export interface CommitProjectResponse {
+  branch: string | null;
+  committed: string[];
+  commit: string;
+  has_remote: boolean;
+}
+
+export type PushBlockedReason =
+  | "not_a_repo"
+  | "git_unreadable"
+  | "detached"
+  | "no_remote"
+  | "nothing_to_push";
+
+export interface ProjectPushPreviewResponse {
+  branch: string | null;
+  detached: boolean;
+  has_remote: boolean;
+  github_url: string | null;
+  upstream: boolean;
+  ahead: number;
+  dirty: boolean;
+  is_default_branch: boolean;
+  blocked: PushBlockedReason | null;
+}
+
+export interface PushProjectResponse {
+  branch: string | null;
+  pushed: number;
+  upstream_set: boolean;
+  github_url: string | null;
+}
+
+export type PublishErrorCode =
+  | "publish_blocked"
+  | "commit_failed"
+  | "push_rejected"
+  | "push_auth"
+  | "push_hook_failed"
+  | "push_failed";
+
+export interface PublishErrorDetails {
+  reason?: string;
+  step?: string;
+  exit_code?: number;
+  timed_out?: boolean;
+  output?: string[] | string;
+  path?: string;
+}
+
+export type PublishStepName = "check_state" | "stage_files" | "commit" | "push";

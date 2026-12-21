@@ -6,10 +6,14 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { isSafeGithubUrl } from "./projectsLogic";
 import type {
   AddToProjectResponse,
+  CommitProjectResponse,
   Draft,
   ProjectAdditionPreviewResponse,
+  ProjectCommitPreviewResponse,
+  ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
+  PushProjectResponse,
   RefitOption,
   RemoveProjectResponse,
   RunEvent,
@@ -246,6 +250,48 @@ export async function requestRemoveProject(
   path: string
 ): Promise<RemoveProjectResponse> {
   return sendEngineRequest<RemoveProjectResponse>("remove_project", { path });
+}
+
+export async function requestProjectCommitPreview(
+  path: string
+): Promise<ProjectCommitPreviewResponse> {
+  return sendEngineRequest<ProjectCommitPreviewResponse>(
+    "project_commit_preview",
+    { path }
+  );
+}
+
+export async function requestCommitProject(
+  path: string,
+  files: string[],
+  message: string,
+  onEvent: (ev: RunEvent) => void
+): Promise<CommitProjectResponse> {
+  return sendEngineRequest<CommitProjectResponse>(
+    "commit_project",
+    { path, files, message },
+    onEvent
+  );
+}
+
+export async function requestProjectPushPreview(
+  path: string
+): Promise<ProjectPushPreviewResponse> {
+  return sendEngineRequest<ProjectPushPreviewResponse>(
+    "project_push_preview",
+    { path }
+  );
+}
+
+export async function requestPushProject(
+  path: string,
+  onEvent: (ev: RunEvent) => void
+): Promise<PushProjectResponse> {
+  return sendEngineRequest<PushProjectResponse>(
+    "push_project",
+    { path },
+    onEvent
+  );
 }
 
 /** Opens a link in the system browser. Inside the desktop app the plugin does it

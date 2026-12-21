@@ -12,6 +12,7 @@ import {
   TemplateDiffModal,
   UpdateFromTemplateModal,
 } from "./components/RefitModals";
+import { PublishModal, type PublishRunError } from "./components/PublishModal";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
   canSendDraftToEngine,
@@ -64,6 +65,7 @@ import {
   createProjectsLoadTracker,
   formatDroppedItem,
   getFolderNameFromPath,
+  getPublishBlockedReasonKey,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   shouldAutoLoadProjects,
@@ -99,6 +101,8 @@ import {
   getMockOptions,
   getMockProjectAdditionPreview,
   getMockProjectAsDraft,
+  getMockProjectCommitPreview,
+  getMockProjectPushPreview,
   getMockProjects,
   getMockProjectStatus,
   getMockProjectTemplateDiff,
@@ -110,7 +114,9 @@ import {
   removeMockProject,
   reopenMockDraft,
   runMockAddToProject,
+  runMockCommitProject,
   runMockGenerate,
+  runMockPushProject,
   runMockResume,
   runMockUpdateFromTemplate,
   saveMockRecipe,
@@ -125,9 +131,13 @@ import {
   isTauriRuntime,
   pickFolderNative,
   requestAddToProject,
+  requestCommitProject,
   requestProjectAdditionPreview,
+  requestProjectCommitPreview,
+  requestProjectPushPreview,
   requestProjectTemplateDiff,
   requestProjectUpdatePreview,
+  requestPushProject,
   requestRemoveProject,
   requestUpdateFromTemplate,
   restartTauriEngine,
@@ -148,6 +158,7 @@ import type {
   CatalogPackage,
   CheckTargetResponse,
   ClientActionResponse,
+  CommitProjectResponse,
   DockerPushTarget,
   Draft,
   Ecosystem,
@@ -166,10 +177,14 @@ import type {
   ProjectAdditionPreviewResponse,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftResponse,
+  ProjectCommitPreviewResponse,
   ProjectEntry,
   ProjectGitStatus,
+  ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
+  PublishErrorDetails,
+  PushProjectResponse,
   RefitOption,
   ReviewResponse,
   RunEvent,
@@ -402,6 +417,15 @@ export function App() {
     result: UpdateFromTemplateResponse | null;
     error: string | null;
     fileChanged: boolean;
+  } | null>(null);
+  const [publishModal, setPublishModal] = useState<{
+    project: ProjectEntry;
+    initialMode: "commit" | "push";
+    running: boolean;
+    commitResult: CommitProjectResponse | null;
+    commitError: PublishRunError | null;
+    pushResult: PushProjectResponse | null;
+    pushError: PublishRunError | null;
   } | null>(null);
 
   const isRunningRef = useRef(false);
@@ -2580,6 +2604,210 @@ export function App() {
     ]
   );
 
+  const formatPublishError = useCallback(
+    (err: BridgeError): PublishRunError => {
+      const details = (err.details ?? {}) as PublishErrorDetails;
+      const output = Array.isArray(details.output)
+        ? details.output.filter((l): l is string => typeof l === "string")
+        : typeof details.output === "string" && details.output.length > 0
+          ? details.output.split(/\r?\n/)
+          : undefined;
+      if (err.code === "publish_blocked") {
+        const reasonKey = getPublishBlockedReasonKey(details.reason);
+        return {
+          code: err.code,
+          message: reasonKey
+            ? getUiText(reasonKey as UiKey, lang)
+            : translateBridgeOrEngineError(err, lang),
+        };
+      }
+      if (err.code === "file_changed") {
+        return {
+          code: err.code,
+          message: getUiText("publish.fileChangedNote", lang),
+          fileChanged: true,
+        };
+      }
+      return {
+        code: err.code,
+        message: translateBridgeOrEngineError(err, lang),
+        output,
+        timedOut: details.timed_out === true,
+      };
+    },
+    [lang]
+  );
+
+  const handleOpenCommit = useCallback((project: ProjectEntry) => {
+    setPublishModal({
+      project,
+      initialMode: "commit",
+      running: false,
+      commitResult: null,
+      commitError: null,
+      pushResult: null,
+      pushError: null,
+    });
+  }, []);
+
+  const handleOpenPush = useCallback((project: ProjectEntry) => {
+    setPublishModal({
+      project,
+      initialMode: "push",
+      running: false,
+      commitResult: null,
+      commitError: null,
+      pushResult: null,
+      pushError: null,
+    });
+  }, []);
+
+  const handleFetchCommitPreview = useCallback(
+    async (project: ProjectEntry): Promise<ProjectCommitPreviewResponse> => {
+      try {
+        return liveTauri
+          ? await requestProjectCommitPreview(project.path)
+          : await getMockProjectCommitPreview(project);
+      } catch (err) {
+        throw new Error(formatPublishError(err as BridgeError).message);
+      }
+    },
+    [liveTauri, formatPublishError]
+  );
+
+  const handleFetchPushPreview = useCallback(
+    async (project: ProjectEntry): Promise<ProjectPushPreviewResponse> => {
+      try {
+        return liveTauri
+          ? await requestProjectPushPreview(project.path)
+          : await getMockProjectPushPreview(project);
+      } catch (err) {
+        throw new Error(formatPublishError(err as BridgeError).message);
+      }
+    },
+    [liveTauri, formatPublishError]
+  );
+
+  const handleRunCommitProject = useCallback(
+    async (project: ProjectEntry, files: string[], message: string) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setRefitRunKind(null);
+      setRefitSteps([]);
+      setRefitConsoleLines([]);
+      setConsoleExpanded(true);
+      setPublishModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, commitError: null }
+          : prev
+      );
+      try {
+        const res = liveTauri
+          ? await requestCommitProject(
+              project.path,
+              files,
+              message,
+              applyRefitRunEvent
+            )
+          : await runMockCommitProject(
+              project,
+              files,
+              message,
+              applyRefitRunEvent
+            );
+        setPublishModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, commitResult: res, commitError: null }
+            : prev
+        );
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } catch (err) {
+        const parsed = formatPublishError(err as BridgeError);
+        setRefitConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `commit-err-${prev.length}`,
+            step: "commit",
+            stream: "error",
+            text: parsed.message,
+          },
+        ]);
+        setPublishModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, commitError: parsed }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [
+      isRunning,
+      refitRunning,
+      liveTauri,
+      applyRefitRunEvent,
+      formatPublishError,
+    ]
+  );
+
+  const handleRunPushProject = useCallback(
+    async (project: ProjectEntry) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setRefitRunKind(null);
+      setRefitSteps([]);
+      setRefitConsoleLines([]);
+      setConsoleExpanded(true);
+      setPublishModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, pushError: null }
+          : prev
+      );
+      try {
+        const res = liveTauri
+          ? await requestPushProject(project.path, applyRefitRunEvent)
+          : await runMockPushProject(project, applyRefitRunEvent);
+        setPublishModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, pushResult: res, pushError: null }
+            : prev
+        );
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } catch (err) {
+        const parsed = formatPublishError(err as BridgeError);
+        setRefitConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `push-err-${prev.length}`,
+            step: "push",
+            stream: "error",
+            text: parsed.message,
+          },
+        ]);
+        setPublishModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, pushError: parsed }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [
+      isRunning,
+      refitRunning,
+      liveTauri,
+      applyRefitRunEvent,
+      formatPublishError,
+    ]
+  );
+
   const handleRemoveProject = useCallback(
     async (project: ProjectEntry) => {
       setProjectsError(null);
@@ -3323,7 +3551,9 @@ export function App() {
                 ? addOptionsModal.project.path
                 : updateModal?.running
                   ? updateModal.project.path
-                  : null
+                  : publishModal?.running
+                    ? publishModal.project.path
+                    : null
           }
           statusReloadSignal={statusReloadSignal}
           cardErrorsByPath={cardErrorsByPath}
@@ -3357,6 +3587,8 @@ export function App() {
           onRequestRemoveProject={(p) =>
             setConfirmDialog({ type: "remove_project", project: p })
           }
+          onOpenCommit={handleOpenCommit}
+          onOpenPush={handleOpenPush}
         />
       ) : (
       <main className="workspace-main">
@@ -4983,6 +5215,34 @@ export function App() {
           onClose={() => {
             if (!updateModal.running) {
               setUpdateModal(null);
+            }
+          }}
+        />
+      )}
+
+      {publishModal && (
+        <PublishModal
+          lang={lang}
+          project={publishModal.project}
+          initialMode={publishModal.initialMode}
+          running={publishModal.running}
+          commitResult={publishModal.commitResult}
+          commitError={publishModal.commitError}
+          pushResult={publishModal.pushResult}
+          pushError={publishModal.pushError}
+          onFetchCommitPreview={handleFetchCommitPreview}
+          onConfirmCommit={handleRunCommitProject}
+          onFetchPushPreview={handleFetchPushPreview}
+          onConfirmPush={handleRunPushProject}
+          onClearCommitError={() =>
+            setPublishModal((prev) =>
+              prev ? { ...prev, commitError: null } : prev
+            )
+          }
+          onOpenLinkError={(msg) => setProjectsError(msg)}
+          onClose={() => {
+            if (!publishModal.running) {
+              setPublishModal(null);
             }
           }}
         />

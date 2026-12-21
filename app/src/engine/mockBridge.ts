@@ -15,6 +15,7 @@ import type {
   ChatClientInfo,
   CheckTargetResponse,
   ClientActionResponse,
+  CommitProjectResponse,
   DerivedNames,
   DockerPushTarget,
   Draft,
@@ -28,10 +29,13 @@ import type {
   Preset,
   ProjectAdditionPreviewResponse,
   ProjectAsDraftResponse,
+  ProjectCommitPreviewResponse,
   ProjectEntry,
   ProjectGitStatus,
+  ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
+  PushProjectResponse,
   RefitOption,
   RemoveProjectResponse,
   ResumeDockerOverrides,
@@ -1308,7 +1312,12 @@ export async function getMockProjectStatus(
   await delay(140);
   if (path.endsWith("/shop")) {
     return structuredClone(
-      appMocks.get_project_status_dirty.git as unknown as ProjectGitStatus
+      appMocks.get_project_status_ahead.git as unknown as ProjectGitStatus
+    );
+  }
+  if (path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.get_project_status_no_remote.git as unknown as ProjectGitStatus
     );
   }
   if (path.endsWith("/alte-sachen")) {
@@ -1749,5 +1758,132 @@ export function removeMockProject(
   }
   return structuredClone(
     appMocks.remove_project as unknown as RemoveProjectResponse
+  );
+}
+
+// --- Publish stage 2b (Contract 5.11 & 5.12: Commit & Push) mock functions ---
+
+export async function getMockProjectCommitPreview(
+  project: ProjectEntry
+): Promise<ProjectCommitPreviewResponse> {
+  await delay(120);
+  if (project.path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.project_commit_preview_blocked as unknown as ProjectCommitPreviewResponse
+    );
+  }
+  return structuredClone(
+    appMocks.project_commit_preview as unknown as ProjectCommitPreviewResponse
+  );
+}
+
+export async function runMockCommitProject(
+  _project: ProjectEntry,
+  files: string[],
+  message: string,
+  onEvent: (event: RunEvent) => void
+): Promise<CommitProjectResponse> {
+  const stepsList: Array<{ step: string; status: "pending" }> = [
+    { step: "check_state", status: "pending" },
+    { step: "stage_files", status: "pending" },
+    { step: "commit", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "commit-1", type: "progress", steps: stepsList });
+  await delay(100);
+  for (const s of stepsList) {
+    onEvent({
+      v: 1,
+      id: "commit-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "stage_files") {
+      onEvent({
+        v: 1,
+        id: "commit-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `Staging ${files.length} file(s)...`,
+      });
+    } else if (s.step === "commit") {
+      onEvent({
+        v: 1,
+        id: "commit-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `[rib-refit a1b2c3d] ${message.trim()}`,
+      });
+    }
+    await delay(140);
+    onEvent({
+      v: 1,
+      id: "commit-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  const res = structuredClone(
+    appMocks.commit_project_result as unknown as CommitProjectResponse
+  );
+  return { ...res, committed: [...files] };
+}
+
+export async function getMockProjectPushPreview(
+  project: ProjectEntry
+): Promise<ProjectPushPreviewResponse> {
+  await delay(120);
+  if (project.path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.project_push_preview_blocked as unknown as ProjectPushPreviewResponse
+    );
+  }
+  return structuredClone(
+    appMocks.project_push_preview as unknown as ProjectPushPreviewResponse
+  );
+}
+
+export async function runMockPushProject(
+  _project: ProjectEntry,
+  onEvent: (event: RunEvent) => void
+): Promise<PushProjectResponse> {
+  const stepsList: Array<{ step: string; status: "pending" }> = [
+    { step: "check_state", status: "pending" },
+    { step: "push", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "push-1", type: "progress", steps: stepsList });
+  await delay(100);
+  for (const s of stepsList) {
+    onEvent({
+      v: 1,
+      id: "push-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "push") {
+      onEvent({
+        v: 1,
+        id: "push-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: "Pushing branch to origin...",
+      });
+    }
+    await delay(160);
+    onEvent({
+      v: 1,
+      id: "push-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  return structuredClone(
+    appMocks.push_project_result as unknown as PushProjectResponse
   );
 }

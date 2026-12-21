@@ -6,7 +6,10 @@ import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
   buildOneTimeStartApps,
+  buildSelectedCommitFiles,
+  canConfirmCommit,
   canConfirmOneTimeStart,
+  canConfirmPush,
   canRemoveProjectFromList,
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
@@ -15,10 +18,15 @@ import {
   findDuplicateProjectNames,
   formatDroppedItem,
   formatDroppedValue,
+  formatPushRepoLabel,
   getCardFolderSuffix,
+  getCommitStateLabelKey,
+  getDefaultCommitSelection,
   getFolderNameFromPath,
   getFreshDraftAppsToOpen,
   getInitialOneTimeStartApps,
+  getProjectGitPills,
+  getPublishBlockedReasonKey,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isActiveProjectCard,
@@ -27,6 +35,7 @@ import {
   normalizeProjectPath,
   partitionProjects,
   resolveAlreadyListedProject,
+  retainCommitSelection,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
   showTemplateBadge,
@@ -3326,12 +3335,268 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "utf8"
   );
   assert.ok(
-    myProjectsViewSrc.includes('getUiText("projects.gitDirtyTooltip", lang)') &&
-      myProjectsViewSrc.includes('getUiText("projects.gitCleanTooltip", lang)'),
-    "MyProjectsView must attach projects.gitDirtyTooltip and projects.gitCleanTooltip to git badges"
+    myProjectsViewSrc.includes('getUiText("projects.gitDirtyActionTooltip", lang)') &&
+      myProjectsViewSrc.includes('getUiText("projects.gitCleanTooltip", lang)') &&
+      myProjectsViewSrc.includes('getUiText("projects.gitNotPushedTooltip", lang)'),
+    "MyProjectsView must attach dirty-action, clean, and not-pushed tooltips to git pills"
+  );
+}
+
+// 22. Publish stage 2b (Contract 5.11 & 5.12: Commit & Push from project card)
+{
+  // Error keys in messages.json (EN & DE) and error_examples in mocks
+  const publishErrorCodes = [
+    "publish_blocked",
+    "commit_failed",
+    "push_rejected",
+    "push_auth",
+    "push_hook_failed",
+    "push_failed",
+  ];
+  const allErrCodes = (mocks.app.error_examples || []).map((e) => e.code);
+  for (const code of publishErrorCodes) {
+    assert.ok(messages.en[`error.${code}`], `Missing en message key error.${code}`);
+    assert.ok(messages.de[`error.${code}`], `Missing de message key error.${code}`);
+    assert.ok(allErrCodes.includes(code), `error_examples must include ${code}`);
+  }
+
+  // Mock response shapes
+  const commitPreview = mocks.app.project_commit_preview;
+  const commitBlocked = mocks.app.project_commit_preview_blocked;
+  const commitResult = mocks.app.commit_project_result;
+  const pushPreview = mocks.app.project_push_preview;
+  const pushBlocked = mocks.app.project_push_preview_blocked;
+  const pushResult = mocks.app.push_project_result;
+  const statusAhead = mocks.app.get_project_status_ahead;
+  const statusNoRemote = mocks.app.get_project_status_no_remote;
+
+  assert.equal(commitPreview.ok, true);
+  assert.equal(commitPreview.blocked, null);
+  assert.ok(commitPreview.changes.some((c) => c.suspicious === true));
+  assert.equal(commitBlocked.blocked, "identity_missing");
+  assert.equal(commitResult.has_remote, true);
+  assert.equal(pushPreview.ahead, 2);
+  assert.equal(pushPreview.upstream, false);
+  assert.equal(pushPreview.is_default_branch, false);
+  assert.equal(pushPreview.dirty, true);
+  assert.equal(pushBlocked.blocked, "nothing_to_push");
+  assert.equal(pushResult.pushed, 2);
+  assert.equal(statusAhead.git.has_remote, true);
+  assert.equal(statusAhead.git.ahead, 2);
+  assert.equal(statusNoRemote.git.has_remote, false);
+  assert.equal(statusNoRemote.git.ahead, null);
+
+  // Real getProjectGitPills
+  assert.deepEqual(getProjectGitPills(statusAhead.git), {
+    showUncommitted: false,
+    showClean: true,
+    showNotPushed: true,
+    aheadCount: 2,
+  });
+  assert.deepEqual(getProjectGitPills(statusNoRemote.git), {
+    showUncommitted: true,
+    showClean: false,
+    showNotPushed: false,
+    aheadCount: 0,
+  });
+  assert.deepEqual(
+    getProjectGitPills({
+      is_repo: true,
+      branch: "rib-refit",
+      detached: false,
+      dirty: true,
+      github_url: "https://github.com/Some-Owner/shop",
+      has_remote: true,
+      ahead: 3,
+    }),
+    {
+      showUncommitted: true,
+      showClean: false,
+      showNotPushed: true,
+      aheadCount: 3,
+    },
+    "Not pushed pill must also show when tree is dirty"
+  );
+  assert.deepEqual(getProjectGitPills(null), {
+    showUncommitted: false,
+    showClean: false,
+    showNotPushed: false,
+    aheadCount: 0,
+  });
+
+  // Real getDefaultCommitSelection: suspicious files MUST start unchecked
+  const defaultSelected = getDefaultCommitSelection(commitPreview.changes);
+  assert.equal(
+    defaultSelected.includes(".env.local"),
+    false,
+    "Suspicious file .env.local must be unchecked by default"
+  );
+  assert.deepEqual(defaultSelected, [
+    ".github/workflows/ci.yml",
+    "notes/Übersicht.md",
+    "src/old_helper.py",
+  ]);
+
+  // Real retainCommitSelection: keeps still-existing selected paths, drops vanished ones
+  assert.deepEqual(
+    retainCommitSelection(
+      [".github/workflows/ci.yml", "src/old_helper.py", "gone.py"],
+      commitPreview.changes
+    ),
+    [".github/workflows/ci.yml", "src/old_helper.py"]
+  );
+
+  // Real buildSelectedCommitFiles & canConfirmCommit
+  assert.deepEqual(
+    buildSelectedCommitFiles(commitPreview, ["notes/Übersicht.md"]),
+    ["notes/Übersicht.md"]
+  );
+  assert.equal(
+    canConfirmCommit({
+      preview: commitPreview,
+      selectedPaths: defaultSelected,
+      message: "Update files",
+      running: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmCommit({
+      preview: commitPreview,
+      selectedPaths: [],
+      message: "Update files",
+      running: false,
+    }),
+    false,
+    "Commit button must be disabled with 0 selected files"
+  );
+  assert.equal(
+    canConfirmCommit({
+      preview: commitPreview,
+      selectedPaths: defaultSelected,
+      message: "   ",
+      running: false,
+    }),
+    false,
+    "Commit button must be disabled with empty/whitespace message"
+  );
+  assert.equal(
+    canConfirmCommit({
+      preview: commitBlocked,
+      selectedPaths: ["README.md"],
+      message: "Update",
+      running: false,
+    }),
+    false,
+    "Commit button must be disabled when preview.blocked is set"
+  );
+
+  // Real canConfirmPush
+  assert.equal(
+    canConfirmPush({ preview: pushPreview, running: false }),
+    true
+  );
+  assert.equal(
+    canConfirmPush({ preview: pushBlocked, running: false }),
+    false
+  );
+  assert.equal(
+    canConfirmPush({ preview: pushPreview, running: true }),
+    false
+  );
+
+  // Real formatPushRepoLabel: GitHub owner/repo or literal "origin", never raw non-GitHub URL
+  assert.equal(
+    formatPushRepoLabel("https://github.com/Some-Owner/shop"),
+    "Some-Owner/shop"
+  );
+  assert.equal(formatPushRepoLabel(null), "origin");
+  assert.equal(formatPushRepoLabel("https://gitlab.com/team/repo"), "origin");
+  assert.equal(
+    formatPushRepoLabel("https://user:secret@github.com/Some-Owner/shop"),
+    "origin"
+  );
+
+  // Every Commit & Push blocked reason maps to an EN & DE string
+  for (const reason of [
+    "not_a_repo",
+    "git_unreadable",
+    "detached",
+    "operation_in_progress",
+    "already_staged",
+    "identity_missing",
+    "too_many_changes",
+    "nothing_to_commit",
+    "no_remote",
+    "nothing_to_push",
+  ]) {
+    const mapped = getPublishBlockedReasonKey(reason);
+    assert.ok(mapped, `Missing publish blocked reason mapping for ${reason}`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${mapped.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(
+      matches?.length,
+      2,
+      `uiStrings.ts must define ${mapped} in EN and DE`
+    );
+  }
+
+  // Commit state labels exist in EN & DE and never say "Geändert" alone
+  for (const st of ["modified", "new", "deleted", "renamed"]) {
+    const key = getCommitStateLabelKey(st);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.equal(
+    uiStringsSrc.includes('"publish.state.modified": "Geändert"'),
+    false,
+    "publish.state.modified must not use 'Geändert' alone"
+  );
+
+  // New step & publish UI strings exist in EN & DE
+  for (const key of [
+    "step.stage_files",
+    "step.commit",
+    "step.push",
+    "projects.gitDirtyActionTooltip",
+    "projects.gitNotPushed",
+    "projects.gitNotPushedTooltip",
+    "publish.commitTitle",
+    "publish.pushTitle",
+    "publish.suspiciousNote",
+    "publish.leftOutNote",
+    "publish.alreadyStagedHint",
+    "publish.identityMissingHint",
+    "publish.pushUpstreamNote",
+    "publish.pushNonDefaultNote",
+    "publish.pushDirtyNote",
+    "publish.pushNowBtn",
+    "publish.laterBtn",
+    "publish.retryBtn",
+    "publish.timedOutNote",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+
+  // PublishModal must never auto-call onConfirmPush inside an effect; push requires explicit button click
+  const publishModalSrc = readFileSync(
+    resolve(appRoot, "src/components/PublishModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    publishModalSrc.includes("onClick={() => void onConfirmPush(project)}") &&
+      publishModalSrc.includes("setStep(\"push\")") &&
+      publishModalSrc.includes("loadPushPreview()"),
+    "PublishModal must transition to push preview after commit and only push on explicit button click"
   );
 }
 
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), and refit stage 2a/remove_project (5.9/5.10) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), and publish commit/push (5.11/5.12) verified.`
 );
