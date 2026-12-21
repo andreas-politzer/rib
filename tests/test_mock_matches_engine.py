@@ -212,3 +212,50 @@ def test_the_mock_error_for_a_diff_that_cannot_be_made_carries_the_engine_text()
         "render_failed",
         "template_missing",
     }
+
+
+def test_the_mock_addition_answers_have_the_shape_of_the_engine_answers():
+    for name in ("project_addition_preview", "project_addition_preview_blocked"):
+        reply = MOCK["app"][name]
+        assert set(reply) - {"_mock", "ok"} == {
+            "available",
+            "options",
+            "would_add",
+            "would_skip",
+            "git",
+            "blocked",
+            "branch",
+            "checks",
+        }
+        assert set(reply["git"]) == {"is_repo", "branch", "detached", "dirty"}
+    assert MOCK["app"]["project_addition_preview"]["blocked"] is None
+    assert MOCK["app"]["project_addition_preview_blocked"]["blocked"] == "dirty"
+    done = MOCK["app"]["add_to_project_result"]
+    assert set(done) - {"_mock", "ok"} == {
+        "branch",
+        "previous_branch",
+        "added",
+        "skipped",
+        "checks",
+    }
+    assert all(set(item) == {"name", "ok"} for item in done["checks"])
+
+
+def test_the_mock_error_for_a_blocked_addition_carries_the_engine_text():
+    en = catalog()["en"]
+    found = [
+        item
+        for item in MOCK["app"]["error_examples"]
+        if item["code"] == "refit_blocked"
+    ]
+    assert len(found) == 1
+    assert found[0]["message"] == en["error.refit_blocked"]
+    assert found[0]["details"]["reason"] in {
+        "not_a_repo",
+        "dirty",
+        "detached",
+        "git_unknown",
+        "nothing_to_add",
+        "branch_taken",
+        "already_enabled",
+    }

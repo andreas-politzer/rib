@@ -283,7 +283,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `connect_client` | Rib-MCP-Server in ein Chat-Programm eintragen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 | `disconnect_client` | Eintrag wieder entfernen (Nebenwirkung, Abschnitt 5.5) | `client_id` |
 
-`generate` und `resume` sind die einzigen Nachrichten, die ein Projekt anlegen oder verändern. Die Anfragen für „Meine Projekte“ (`list_projects`, `get_project_status`, `open_project`, `project_as_draft`, `add_project`, `hide_project`) stehen in Abschnitt 5.6; sie ändern nie eine Datei in einem Projekt. Dasselbe gilt für `project_template_diff` (Abschnitt 5.7). `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
+`generate` und `resume` sind die einzigen Nachrichten, die ein Projekt anlegen oder verändern. Die Anfragen für „Meine Projekte“ (`list_projects`, `get_project_status`, `open_project`, `project_as_draft`, `add_project`, `hide_project`) stehen in Abschnitt 5.6; sie ändern nie eine Datei in einem Projekt. Dasselbe gilt für `project_template_diff` (Abschnitt 5.7). `project_addition_preview` schreibt ebenfalls nichts; `add_to_project` (Abschnitt 5.8) legt neue Dateien an und ändert das Manifest. `connect_client` und `disconnect_client` verändern nur die Einstellungsdatei eines Chat-Programms (Abschnitt 5.5). Sie arbeiten nur mit `draft_id`, nicht mit einem mitgeschickten Entwurf. `save_recipe` kommt als eigener Knopf nach dem Erfolg und ist kein Schritt der Erzeugung.
 
 Antworten der Rezept-Nachrichten (alle mit `ok: true`):
 
@@ -455,6 +455,39 @@ Ziel: Rib zeigt für ein Projekt, was sich seit dem Anlegen verändert hat: in d
 - Eigene Dateien erscheinen nicht. Die App sagt das in einem Satz.
 - Mit `template_revision.project` = `current` und `files` leer: „Dein Projekt entspricht der heutigen Vorlage.“
 
+### 5.8 Optionen nachrüsten (seit 0.11.0, Etappe 1b)
+
+Ziel: Ein Projekt bekommt Optionen, die es beim Anlegen nicht hatte. Nur **rein additive** Optionen gehen: `ci` (`.github/workflows/ci.yml`), `dockerfile` (`Dockerfile`, `.dockerignore`, bei Frontend dazu `nginx.conf` bzw. `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`) und `agents_md` (`AGENTS.md`). Rib legt nur Dateien an, die es noch nicht gibt. Es überschreibt, ändert und löscht nie eine vorhandene Datei. Committen, Pushen und Zusammenführen bleiben bei der Nutzerin oder dem Nutzer.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `project_addition_preview` | zeigen, was nachgerüstet würde; **schreibt nichts** | `path` (aus `list_projects`, Manifest `ok`), `options` (Liste, optional), `without_git` (bool, Standard `false`). Antwort: `available` (Optionen, die das Projekt noch nicht hat), `options`, `would_add` (Pfade), `would_skip` (`{path, reason}`), `git` (`is_repo`, `branch`, `detached`, `dirty`), `blocked` (`null` oder Grund), `branch` (Name des Branches, den Rib anlegen würde, oder `null`), `checks` (Namen der Prüfungen). Ohne `options` sind nur `available`, `git` und `blocked` gefüllt |
+| `add_to_project` | nachrüsten (streamend wie `generate`) | `path`, `options` (nicht leer), `without_git` (bool), `run_checks` (bool, Standard `true`). Antwort: `branch`, `previous_branch` (oder `null` ohne Repo), `added`, `skipped` (`{path, reason}`), `checks` (`{name, ok}`) |
+
+`available` ist, was im Manifest unter `options.template_options` nicht `true` ist. Unbekannte Optionen und eine leere Liste ergeben `invalid_request`. Eine Option, die das Projekt schon hat, ergibt `refit_blocked` mit `reason` = `already_enabled` (dazu `options`).
+
+**Vorbedingungen (`blocked` in der Vorschau, `refit_blocked` mit `details.reason` bei `add_to_project`):**
+
+| `reason` | Bedeutung |
+|---|---|
+| `not_a_repo` | kein Git-Repo; geht nur mit `without_git: true` (dann kein Branch) |
+| `dirty` | der Arbeitsbaum ist nicht sauber |
+| `detached` | ein Commit ist ausgecheckt, kein Branch |
+| `git_unknown` | der Git-Stand ließ sich nicht lesen |
+| `nothing_to_add` | alles Neue ist schon da oder im Weg (siehe `would_skip`) |
+| `branch_taken` | `rib-refit` bis `rib-refit-9` gibt es schon |
+| `already_enabled` | nur bei `add_to_project` und der Vorschau mit `options` |
+
+**So rechnet die Engine:** Sie rendert das Projekt zweimal in einen temporären Ordner, einmal mit den Optionen aus dem Manifest, einmal mit den gewählten dazu. Neu ist, was nur der zweite Render hat. Dateien, die beide haben und die sich nur unterscheiden (README), werden nie angefasst. Liegt an einem Zielpfad schon etwas (`exists`: Datei, Ordner oder Link; `link`: ein Ordner auf dem Weg ist ein Link; `not_a_folder`: eine Datei liegt, wo ein Ordner sein müsste), wird er übersprungen und steht in `skipped`.
+
+**Ablauf von `add_to_project`** (Fortschritt wie in Abschnitt 4, die erste Meldung kündigt die Schritte an): `check_state`, `create_branch` (`git switch -c rib-refit`, bei Kollision `-2` bis `-9`; entfällt ohne Repo), `write_files` (jede Datei wird exklusiv angelegt, nie überschrieben), `write_manifest` (atomar; die Optionen werden `true`, die neuen Dateien mit Prüfsumme eingetragen, `template_revision` bleibt), `run_checks`. Die Prüfungen sind bei Python `uv run pytest -q`, `uv run ruff check .`, `uv run ty check`, bei Frontend im Frontend-Ordner `npm run lint`, `npm test`, `npm run build`. **Eine fehlgeschlagene Prüfung macht die Antwort nicht zum Fehler**: `ok` bleibt `true`, die Prüfung steht mit `ok: false` in `checks`. Danach liefert `project_template_diff` für die hinzugefügten Dateien keine Unterschiede.
+
+**Rollback:** Schlägt `create_branch`, `write_files` oder `write_manifest` fehl, nimmt Rib zurück, was diese Anfrage selbst gemacht hat: die neuen Dateien und Ordner, das alte Manifest und den neuen Branch (`git switch` zurück, `git branch -d`). Sonst nichts. Die Antwort ist `step_failed` mit `details.step` und `details.rolled_back` (`true`, wenn alles zurückgenommen werden konnte).
+
+**Sicherheit (verbindlich):** Es werden nur Dateien aus der mitgelieferten Vorlage geschrieben. Ein Link auf dem Weg wird nie verfolgt. Die Antworten enthalten Pfade, Namen und Zahlen, keine Dateiinhalte und nie die GitHub-Adresse. Rib speichert und fragt keine Zugangsdaten.
+
+**Für die App:** Vorschau zeigen und ausdrücklich bestätigen lassen, bevor `add_to_project` läuft; der Fortschritt kommt in der Konsole. Danach den Git-Stand der Karte neu laden.
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
@@ -503,6 +536,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `not_a_rib_project` | kein lesbares Manifest für diese Anfrage; `details.reason` nennt den Grund (Abschnitt 5.6) |
 | `project_already_listed` | das Projekt steht schon in der Liste (Abschnitt 5.6) |
 | `diff_not_possible` | der Vergleich mit der Vorlage ist nicht möglich; `details.reason` ist `options_not_supported` (mit `dropped`), `render_failed` oder `template_missing` (Abschnitt 5.7) |
+| `refit_blocked` | Nachrüsten ist gerade nicht möglich; `details.reason` nennt den Grund, `details.options` bei `already_enabled` (Abschnitt 5.8) |
 | `internal_error` | unerwarteter Fehler, ohne Zugangsdaten in der Meldung |
 
 ## 8. Mock-Modus

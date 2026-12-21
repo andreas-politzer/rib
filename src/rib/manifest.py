@@ -80,12 +80,16 @@ def build_manifest(
     }
 
 
+def manifest_text(manifest: Mapping[str, Any]) -> str:
+    """The text of the manifest file."""
+    return json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
 def write_manifest(root: Path, manifest: Mapping[str, Any]) -> None:
     path = root / MANIFEST_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     with path.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
+        handle.write(manifest_text(manifest))
 
 
 def read_manifest(root: Path) -> dict[str, Any] | None:

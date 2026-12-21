@@ -28,7 +28,7 @@ from .projects import (
     remember_created,
 )
 from .recipes import RecipeBook
-from .refit import template_diff
+from .refit import add_to_project, addition_preview, template_diff
 from .render import DEFAULT_TEMPLATE_DIR, render_fingerprint
 from .runner import Runner
 from .settings import (
@@ -136,7 +136,12 @@ class Engine:
             "add_project": self._add_project,
             "hide_project": self._hide_project,
             "project_template_diff": self._project_template_diff,
+            "project_addition_preview": self._project_addition_preview,
         }
+        # These send progress lines too, but do not need a runner.
+        self._emitting: dict[
+            str, Callable[[dict[str, Any], Emit, Any], dict[str, Any]]
+        ] = {"add_to_project": self._add_to_project}
         # These send progress lines while they work.
         self._streaming: dict[
             str, Callable[[dict[str, Any], Runner], dict[str, Any]]
@@ -180,8 +185,11 @@ class Engine:
                     "not_available", text("error.not_available"), {"type": kind}
                 )
             streaming = self._streaming.get(kind)
+            emitting = self._emitting.get(kind)
             handler = self._handlers.get(kind)
-            if streaming is not None:
+            if emitting is not None:
+                data = emitting(message, sink, request_id)
+            elif streaming is not None:
                 runner = self._runner(request_id, sink)
                 data = streaming(message, runner)
             elif handler is not None:
@@ -384,6 +392,40 @@ class Engine:
     def _project_template_diff(self, message: dict[str, Any]) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
         return template_diff(self.template_dir, folder, manifest)
+
+    @staticmethod
+    def _optional_flag(message: dict[str, Any], name: str, default: bool) -> bool:
+        value = message.get(name, default)
+        if not isinstance(value, bool):
+            raise _invalid(f"{name} must be true or false", field=name)
+        return value
+
+    def _project_addition_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return addition_preview(
+            self.tools,
+            self.template_dir,
+            folder,
+            manifest,
+            message.get("options"),
+            without_git=self._optional_flag(message, "without_git", False),
+        )
+
+    def _add_to_project(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return add_to_project(
+            self.tools,
+            self.template_dir,
+            folder,
+            manifest,
+            message.get("options"),
+            without_git=self._optional_flag(message, "without_git", False),
+            run_checks=self._optional_flag(message, "run_checks", True),
+            emit=emit,
+            request_id=request_id,
+        )
 
     def _runner(self, request_id: Any, emit: Emit) -> Runner:
         settings = self._settings()

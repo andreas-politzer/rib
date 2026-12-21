@@ -62,6 +62,7 @@ def test_every_error_code_has_a_text():
         "project_not_found",
         "not_a_rib_project",
         "diff_not_possible",
+        "refit_blocked",
         "project_already_listed",
         "internal_error",
     }

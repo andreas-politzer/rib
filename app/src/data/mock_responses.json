@@ -2752,6 +2752,17 @@
             }
           ]
         }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e10",
+        "type": "error",
+        "code": "refit_blocked",
+        "message": "These options cannot be added to the project right now. The reason says why.",
+        "details": {
+          "reason": "dirty"
+        }
       }
     ],
     "list_clients": {
@@ -4290,6 +4301,101 @@
       "not_compared": [
         "README.md",
         "pyproject.toml"
+      ]
+    },
+    "project_addition_preview": {
+      "_mock": true,
+      "ok": true,
+      "available": [
+        "ci",
+        "dockerfile",
+        "agents_md"
+      ],
+      "options": [
+        "dockerfile",
+        "agents_md"
+      ],
+      "would_add": [
+        ".dockerignore",
+        "Dockerfile"
+      ],
+      "would_skip": [
+        {
+          "path": "AGENTS.md",
+          "reason": "exists"
+        }
+      ],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": false
+      },
+      "blocked": null,
+      "branch": "rib-refit",
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty"
+      ]
+    },
+    "project_addition_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "available": [
+        "ci",
+        "dockerfile",
+        "agents_md"
+      ],
+      "options": [
+        "ci"
+      ],
+      "would_add": [
+        ".github/workflows/ci.yml"
+      ],
+      "would_skip": [],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": true
+      },
+      "blocked": "dirty",
+      "branch": null,
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty"
+      ]
+    },
+    "add_to_project_result": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "previous_branch": "main",
+      "added": [
+        ".dockerignore",
+        "Dockerfile"
+      ],
+      "skipped": [
+        {
+          "path": "AGENTS.md",
+          "reason": "exists"
+        }
+      ],
+      "checks": [
+        {
+          "name": "pytest",
+          "ok": true
+        },
+        {
+          "name": "ruff",
+          "ok": false
+        },
+        {
+          "name": "ty",
+          "ok": true
+        }
       ]
     }
   }
