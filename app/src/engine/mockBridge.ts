@@ -1327,8 +1327,11 @@ export function openMockProject(
   path: string,
   apps?: AppChoice[]
 ): OpenProjectResponse {
-  if (Array.isArray(apps) && apps.length === 0) {
-    return { opened: [], failed: [] };
+  if (Array.isArray(apps)) {
+    if (apps.length === 0) {
+      return { opened: [], failed: [] };
+    }
+    return { opened: [...apps], failed: [] };
   }
   if (path.endsWith("/daten-notizbuch")) {
     return structuredClone(

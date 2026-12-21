@@ -2792,6 +2792,103 @@ body,
   cursor: not-allowed;
 }
 
+.settings-default-apps-hint {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.app-detected-meta {
+  margin-left: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.start-split-btn {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.start-split-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.start-split-arrow {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  padding-left: 7px;
+  padding-right: 7px;
+  min-width: 24px;
+}
+
+.start-split-menu {
+  position: fixed;
+  z-index: 120;
+  width: 250px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--panel-bg-modal);
+  border: 1px solid var(--panel-border-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.start-split-menu-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.start-split-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.start-split-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.start-split-menu-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px solid rgba(190, 222, 255, 0.2);
+}
+
+.project-start-no-apps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(59, 158, 255, 0.14);
+  border: 1px solid rgba(130, 200, 255, 0.45);
+  color: #e0f2fe;
+  font-size: 11.5px;
+}
+
+.project-start-no-apps-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .project-card-error {
   display: flex;
   align-items: center;

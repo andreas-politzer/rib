@@ -2064,13 +2064,17 @@ export function App() {
   );
 
   const handleOpenProject = useCallback(
-    async (path: string): Promise<OpenProjectResponse> => {
+    async (
+      path: string,
+      apps?: AppChoice[]
+    ): Promise<OpenProjectResponse> => {
       try {
         const res = liveTauri
-          ? await sendEngineRequest<OpenProjectResponse>("open_project", {
-              path,
-            })
-          : openMockProject(path);
+          ? await sendEngineRequest<OpenProjectResponse>(
+              "open_project",
+              apps !== undefined ? { path, apps } : { path }
+            )
+          : openMockProject(path, apps);
         return {
           opened: Array.isArray(res?.opened) ? res.opened : [],
           failed: Array.isArray(res?.failed) ? res.failed : [],
@@ -3099,6 +3103,7 @@ export function App() {
             })
           }
           onOpenLinkError={(msg) => setProjectsError(msg)}
+          onOpenSettings={() => setSettingsModalOpen(true)}
           onFetchStatus={handleFetchProjectStatus}
           onOpenProject={handleOpenProject}
           onRestartLikeProject={handleRestartLikeProject}

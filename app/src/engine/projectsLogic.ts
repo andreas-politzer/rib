@@ -1,6 +1,7 @@
 import type {
   AppChoice,
   Draft,
+  OpenProjectResponse,
   OptionsResponse,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftEquipment,
@@ -158,6 +159,55 @@ export function createProjectsLoadTracker(): ProjectsLoadTracker {
 
 export function getFreshDraftAppsToOpen(): AppChoice[] {
   return [];
+}
+
+export const START_APP_ORDER: readonly AppChoice[] = [
+  "warp",
+  "editor",
+  "finder",
+];
+
+export type StartOutcomeKind =
+  | "needs_settings"
+  | "opened"
+  | "failed_only"
+  | "mixed";
+
+export function classifyStartOutcome(
+  defaultApps: readonly AppChoice[],
+  response: OpenProjectResponse | null
+): StartOutcomeKind {
+  if (response === null) {
+    return defaultApps.length === 0 ? "needs_settings" : "opened";
+  }
+  const hasOpened = response.opened.length > 0;
+  const hasFailed = response.failed.length > 0;
+  if (!hasOpened && !hasFailed) return "needs_settings";
+  if (hasOpened && hasFailed) return "mixed";
+  if (hasOpened) return "opened";
+  return "failed_only";
+}
+
+export function getInitialOneTimeStartApps(
+  defaultApps: readonly AppChoice[]
+): AppChoice[] {
+  const present = new Set<AppChoice>(defaultApps);
+  return START_APP_ORDER.filter((id) => present.has(id));
+}
+
+export function buildOneTimeStartApps(
+  selected: Iterable<AppChoice>
+): AppChoice[] {
+  const present = new Set<AppChoice>(selected);
+  return START_APP_ORDER.filter((id) => present.has(id));
+}
+
+export function canConfirmOneTimeStart(
+  selected: readonly AppChoice[],
+  disabled: boolean
+): boolean {
+  if (disabled) return false;
+  return buildOneTimeStartApps(selected).length > 0;
 }
 
 export function beginProjectsLoad(

@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
+  buildOneTimeStartApps,
+  canConfirmOneTimeStart,
+  classifyStartOutcome,
   completeProjectsLoad,
   createProjectsLoadTracker,
   findDuplicateProjectNames,
@@ -13,12 +16,14 @@ import {
   getCardFolderSuffix,
   getFolderNameFromPath,
   getFreshDraftAppsToOpen,
+  getInitialOneTimeStartApps,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isLatestRequest,
   isSafeGithubUrl,
   partitionProjects,
   shouldAutoLoadProjects,
+  START_APP_ORDER,
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
 import {
@@ -2557,14 +2562,68 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "Fresh drafts must start with explicit apps_to_open: []"
   );
 
-  // Verify updated Settings modal default_apps wording (EN and DE)
+  // Verify updated Settings modal default_apps wording (EN and DE) & new start-menu keys
   assert.ok(
-    uiStringsSrc.includes('"modal.defaultApps": "Open when starting a project"') &&
-      uiStringsSrc.includes('"modal.defaultApps": "Beim Starten eines Projekts öffnen"'),
+    uiStringsSrc.includes('"modal.defaultApps": "What “Start” on a project card opens"') &&
+      uiStringsSrc.includes('"modal.defaultApps": "Was „Starten“ auf der Projektkarte öffnet"'),
     "modal.defaultApps must use updated EN/DE wording"
   );
+
+  // Real classifyStartOutcome: empty settings, empty answer, opened, failed_only, mixed
+  assert.equal(classifyStartOutcome([], null), "needs_settings");
+  assert.equal(classifyStartOutcome(["warp"], null), "opened");
+  assert.equal(
+    classifyStartOutcome(["warp"], { opened: [], failed: [] }),
+    "needs_settings",
+    "Empty open_project response must trigger needs_settings hint"
+  );
+  assert.equal(
+    classifyStartOutcome(["warp"], { opened: ["warp"], failed: [] }),
+    "opened"
+  );
+  assert.equal(
+    classifyStartOutcome(["editor"], {
+      opened: [],
+      failed: [{ id: "editor", reason: "not_installed" }],
+    }),
+    "failed_only"
+  );
+  assert.equal(
+    classifyStartOutcome(["warp", "editor"], {
+      opened: ["warp"],
+      failed: [{ id: "editor", reason: "not_installed" }],
+    }),
+    "mixed"
+  );
+
+  // Real one-time start menu helpers: fixed order warp/editor/finder, initial from settings, empty disabled
+  assert.deepEqual(START_APP_ORDER, ["warp", "editor", "finder"]);
+  assert.deepEqual(
+    getInitialOneTimeStartApps(["finder", "docker", "warp"]),
+    ["warp", "finder"],
+    "getInitialOneTimeStartApps must order as warp, editor, finder and skip docker"
+  );
+  assert.deepEqual(getInitialOneTimeStartApps([]), []);
+  assert.deepEqual(
+    buildOneTimeStartApps(["finder", "warp", "editor", "warp"]),
+    ["warp", "editor", "finder"],
+    "buildOneTimeStartApps must return deduplicated ids in warp, editor, finder order"
+  );
+  assert.equal(
+    canConfirmOneTimeStart([], false),
+    false,
+    "Empty one-time selection must disable confirm button"
+  );
+  assert.equal(canConfirmOneTimeStart(["warp"], true), false);
+  assert.equal(canConfirmOneTimeStart(["editor"], false), true);
+
   for (const key of [
     "modal.defaultAppsHint",
+    "projects.startNoAppsHint",
+    "projects.openSettingsBtn",
+    "projects.startMenuLabel",
+    "projects.startMenuTitle",
+    "projects.startMenuConfirm",
     "projects.extraChip.ci",
     "projects.extraChip.dockerfile",
     "projects.extraChip.agents_md",

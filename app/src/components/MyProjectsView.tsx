@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
+  buildOneTimeStartApps,
+  canConfirmOneTimeStart,
+  classifyStartOutcome,
   findDuplicateProjectNames,
   getCardFolderSuffix,
+  getInitialOneTimeStartApps,
   isSafeGithubUrl,
   partitionProjects,
+  START_APP_ORDER,
 } from "../engine/projectsLogic";
 import {
   buildProjectCardChips,
@@ -43,8 +49,12 @@ interface MyProjectsViewProps {
   onDismissError: () => void;
   onDismissCardError?: (path: string) => void;
   onOpenLinkError: (message: string) => void;
+  onOpenSettings: () => void;
   onFetchStatus: (path: string) => Promise<ProjectGitStatus | null>;
-  onOpenProject: (path: string) => Promise<OpenProjectResponse>;
+  onOpenProject: (
+    path: string,
+    apps?: AppChoice[]
+  ) => Promise<OpenProjectResponse>;
   onRestartLikeProject: (project: ProjectEntry) => Promise<void>;
   onCompareTemplate: (project: ProjectEntry) => void;
   onOpenAddOptions: (project: ProjectEntry) => void;
@@ -69,6 +79,7 @@ export function MyProjectsView({
   onDismissError,
   onDismissCardError,
   onOpenLinkError,
+  onOpenSettings,
   onFetchStatus,
   onOpenProject,
   onRestartLikeProject,
@@ -87,6 +98,18 @@ export function MyProjectsView({
   const [openedAppsByPath, setOpenedAppsByPath] = useState<
     Record<string, AppChoice[]>
   >({});
+  const [startNoAppsHintByPath, setStartNoAppsHintByPath] = useState<
+    Record<string, boolean>
+  >({});
+  const [startMenu, setStartMenu] = useState<{
+    path: string;
+    selection: AppChoice[];
+    top: number;
+    left: number;
+  } | null>(null);
+  const startMenuRef = useRef<HTMLDivElement | null>(null);
+  const startMenuFirstInputRef = useRef<HTMLInputElement | null>(null);
+  const startArrowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const openSuccessTimersRef = useRef<Record<string, number>>({});
   const mountedRef = useRef(true);
   const [busyPath, setBusyPath] = useState<string | null>(null);
@@ -234,6 +257,50 @@ export function MyProjectsView({
     };
   }, []);
 
+  const closeStartMenu = useCallback((returnFocus: boolean) => {
+    setStartMenu((prev) => {
+      if (prev && returnFocus) {
+        const arrow = startArrowRefs.current.get(prev.path);
+        window.setTimeout(() => arrow?.focus(), 0);
+      }
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!startMenu) return;
+    startMenuFirstInputRef.current?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeStartMenu(true);
+      }
+    }
+    function onPointerDown(e: MouseEvent) {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (startMenuRef.current?.contains(target)) return;
+      const arrow = startArrowRefs.current.get(startMenu!.path);
+      if (arrow?.contains(target)) return;
+      closeStartMenu(false);
+    }
+    function onScrollOrResize() {
+      closeStartMenu(false);
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+    };
+  }, [startMenu, closeStartMenu]);
+
   const registerCardRef = useCallback(
     (path: string) => (el: HTMLElement | null) => {
       const prev = cardNodesRef.current.get(path);
@@ -301,13 +368,61 @@ export function MyProjectsView({
 
   const effectiveBusyPath = busyPath ?? externalBusyPath;
 
-  async function handleStartClick(path: string) {
-    if (effectiveBusyPath || loading || effectiveDefaultApps.length === 0) return;
+  function openStartMenuFor(path: string) {
+    if (effectiveBusyPath || loading) return;
+    if (startMenu?.path === path) {
+      closeStartMenu(false);
+      return;
+    }
+    const anchor = startArrowRefs.current.get(path);
+    const rect = anchor?.getBoundingClientRect();
+    const menuWidth = 250;
+    const menuHeight = 195;
+    let left = rect ? rect.left - menuWidth + rect.width : 20;
+    let top = rect ? rect.bottom + 6 : 20;
+    if (left < 12) left = 12;
+    if (left + menuWidth > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - menuWidth - 12);
+    }
+    if (rect && top + menuHeight > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - menuHeight - 6);
+    }
+    setStartMenu({
+      path,
+      selection: getInitialOneTimeStartApps(effectiveDefaultApps),
+      top,
+      left,
+    });
+  }
+
+  async function handleStartClick(path: string, explicitApps?: AppChoice[]) {
+    if (effectiveBusyPath || loading) return;
     clearOpenedNotice(path);
+    setStartNoAppsHintByPath((prev) => {
+      if (!prev[path]) return prev;
+      const copy = { ...prev };
+      delete copy[path];
+      return copy;
+    });
+
+    if (
+      explicitApps === undefined &&
+      classifyStartOutcome(effectiveDefaultApps, null) === "needs_settings"
+    ) {
+      setStartNoAppsHintByPath((prev) => ({ ...prev, [path]: true }));
+      return;
+    }
+
     setBusyPath(path);
     try {
-      const res = await onOpenProject(path);
+      const res = await onOpenProject(path, explicitApps);
       if (!mountedRef.current) return;
+      const outcome = classifyStartOutcome(effectiveDefaultApps, res);
+      if (outcome === "needs_settings") {
+        setOpenFailuresByPath((prev) => ({ ...prev, [path]: [] }));
+        setStartNoAppsHintByPath((prev) => ({ ...prev, [path]: true }));
+        return;
+      }
       setOpenFailuresByPath((prev) => ({ ...prev, [path]: res.failed }));
       if (res.opened.length > 0) {
         setOpenedAppsByPath((prev) => ({ ...prev, [path]: res.opened }));
@@ -378,7 +493,9 @@ export function MyProjectsView({
     const actionsDisabled = anyBusy || loading;
     const canRefit = canOpenRefitForProject(project, actionsDisabled);
     const canRestart = canRefit;
-    const canStart = effectiveDefaultApps.length > 0 && !actionsDisabled;
+    const canStart = !actionsDisabled;
+    const showNoAppsCardHint = Boolean(startNoAppsHintByPath[project.path]);
+    const isStartMenuOpen = startMenu?.path === project.path;
     const cardDomId = `project-card-${project.hidden ? "hidden" : "visible"}-${cardIndex}`;
     const startDescId = `${cardDomId}-start-desc`;
     const ribVerDescId = `${cardDomId}-rib-ver`;
@@ -533,29 +650,49 @@ export function MyProjectsView({
 
         <div className="project-card-actions-wrap">
           <div className="project-card-actions">
-            <button
-              type="button"
-              className="btn-primary btn-sm"
-              disabled={!canStart}
-              aria-describedby={startDescId}
-              title={
-                effectiveDefaultApps.length > 0
-                  ? getUiText("projects.btnStartTooltip", lang, {
-                      apps: defaultAppsLabelText,
-                    })
-                  : getUiText("projects.noDefaultAppsHint", lang)
-              }
-              onClick={() => void handleStartClick(project.path)}
-            >
-              {getUiText("projects.btnStart", lang)}
-            </button>
-            {effectiveDefaultApps.length > 0 && (
-              <span id={startDescId} className="sr-only">
-                {getUiText("projects.btnStartTooltip", lang, {
-                  apps: defaultAppsLabelText,
-                })}
-              </span>
-            )}
+            <div className="start-split-btn">
+              <button
+                type="button"
+                className="btn-primary btn-sm start-split-main"
+                disabled={!canStart}
+                aria-describedby={startDescId}
+                title={
+                  effectiveDefaultApps.length > 0
+                    ? getUiText("projects.btnStartTooltip", lang, {
+                        apps: defaultAppsLabelText,
+                      })
+                    : getUiText("projects.startNoAppsHint", lang)
+                }
+                onClick={() => void handleStartClick(project.path)}
+              >
+                {getUiText("projects.btnStart", lang)}
+              </button>
+              <button
+                type="button"
+                ref={(el) => {
+                  if (el) {
+                    startArrowRefs.current.set(project.path, el);
+                  } else {
+                    startArrowRefs.current.delete(project.path);
+                  }
+                }}
+                className="btn-primary btn-sm start-split-arrow"
+                disabled={actionsDisabled}
+                aria-label={getUiText("projects.startMenuLabel", lang)}
+                aria-haspopup="dialog"
+                aria-expanded={isStartMenuOpen}
+                onClick={() => openStartMenuFor(project.path)}
+              >
+                ▾
+              </button>
+            </div>
+            <span id={startDescId} className="sr-only">
+              {effectiveDefaultApps.length > 0
+                ? getUiText("projects.btnStartTooltip", lang, {
+                    apps: defaultAppsLabelText,
+                  })
+                : getUiText("projects.startNoAppsHint", lang)}
+            </span>
 
             <button
               type="button"
@@ -585,13 +722,43 @@ export function MyProjectsView({
               {getUiText("projects.btnRestart", lang)}
             </button>
           </div>
-
-          {effectiveDefaultApps.length === 0 && (
-            <span id={startDescId} className="project-no-apps-hint">
-              {getUiText("projects.noDefaultAppsHint", lang)}
-            </span>
-          )}
         </div>
+
+        {showNoAppsCardHint && (
+          <div className="project-start-no-apps" role="status">
+            <span>{getUiText("projects.startNoAppsHint", lang)}</span>
+            <div className="project-start-no-apps-actions">
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  setStartNoAppsHintByPath((prev) => {
+                    const copy = { ...prev };
+                    delete copy[project.path];
+                    return copy;
+                  });
+                  onOpenSettings();
+                }}
+              >
+                {getUiText("projects.openSettingsBtn", lang)}
+              </button>
+              <button
+                type="button"
+                className="link-btn projects-error-close"
+                aria-label={getUiText("projects.dismissError", lang)}
+                onClick={() =>
+                  setStartNoAppsHintByPath((prev) => {
+                    const copy = { ...prev };
+                    delete copy[project.path];
+                    return copy;
+                  })
+                }
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
 
         {cardError && (
           <div className="project-card-error" role="alert">
@@ -744,6 +911,82 @@ export function MyProjectsView({
           )}
         </div>
       </section>
+
+      {startMenu &&
+        createPortal(
+          <div
+            ref={startMenuRef}
+            className="start-split-menu"
+            role="dialog"
+            aria-label={getUiText("projects.startMenuLabel", lang)}
+            style={{ top: `${startMenu.top}px`, left: `${startMenu.left}px` }}
+          >
+            <div className="start-split-menu-title">
+              {getUiText("projects.startMenuTitle", lang)}
+            </div>
+            <div className="start-split-menu-list">
+              {START_APP_ORDER.map((app, index) => {
+                const checked = startMenu.selection.includes(app);
+                const neutralLabel = getUiText(
+                  `sec5.app.${app}` as UiKey,
+                  lang
+                );
+                const detected = options.app_labels?.[app]?.trim() || "";
+                const showDetected =
+                  Boolean(detected) &&
+                  detected.toLowerCase() !== neutralLabel.toLowerCase();
+                return (
+                  <label key={app} className="start-split-menu-item">
+                    <input
+                      ref={index === 0 ? startMenuFirstInputRef : undefined}
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setStartMenu((prev) => {
+                          if (!prev) return null;
+                          const nextSel = prev.selection.includes(app)
+                            ? prev.selection.filter((id) => id !== app)
+                            : [...prev.selection, app];
+                          return {
+                            ...prev,
+                            selection: buildOneTimeStartApps(nextSel),
+                          };
+                        })
+                      }
+                    />
+                    <span>
+                      {neutralLabel}
+                      {showDetected && (
+                        <span className="app-detected-meta">({detected})</span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="start-split-menu-foot">
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                disabled={
+                  !canConfirmOneTimeStart(
+                    startMenu.selection,
+                    effectiveBusyPath !== null || loading
+                  )
+                }
+                onClick={() => {
+                  const chosenPath = startMenu.path;
+                  const chosenApps = buildOneTimeStartApps(startMenu.selection);
+                  closeStartMenu(true);
+                  void handleStartClick(chosenPath, chosenApps);
+                }}
+              >
+                {getUiText("projects.startMenuConfirm", lang)}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </main>
   );
 }

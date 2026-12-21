@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { resolveLocalized, tError } from "../i18n/translate";
-import { getUiText } from "../i18n/uiStrings";
+import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
   AddOn,
   AppChoice,
@@ -165,9 +165,20 @@ export function SettingsModal({
             <span className="field-label">
               {getUiText("modal.defaultApps", lang)}
             </span>
+            <p className="settings-default-apps-hint">
+              {getUiText("modal.defaultAppsHint", lang)}
+            </p>
             <div className="pill-row">
               {visibleApps.map((app) => {
                 const active = defaultApps.includes(app);
+                const neutralLabel = getUiText(
+                  `sec5.app.${app}` as UiKey,
+                  lang
+                );
+                const detected = appLabels[app]?.trim() || "";
+                const showDetected =
+                  Boolean(detected) &&
+                  detected.toLowerCase() !== neutralLabel.toLowerCase();
                 return (
                   <button
                     key={app}
@@ -175,14 +186,14 @@ export function SettingsModal({
                     className={`pill-toggle ${active ? "is-active" : ""}`}
                     onClick={() => toggleApp(app)}
                   >
-                    {appLabels[app] || app}
+                    <span>{neutralLabel}</span>
+                    {showDetected && (
+                      <span className="app-detected-meta">({detected})</span>
+                    )}
                   </button>
                 );
               })}
             </div>
-            <span className="field-hint">
-              {getUiText("modal.defaultAppsHint", lang)}
-            </span>
           </div>
         </div>
 
