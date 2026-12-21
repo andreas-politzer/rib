@@ -29,6 +29,7 @@ import {
   resolveAlreadyListedProject,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
+  showTemplateBadge,
   START_APP_ORDER,
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
@@ -41,6 +42,7 @@ import {
   DIFF_STATE_ORDER,
   getAddModalDisplayMode,
   getRefitReasonKey,
+  getRefitStepLabelKey,
   getSkipReasonKey,
   getUpdateSkipReasonKey,
   groupDiffFiles,
@@ -3160,6 +3162,127 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     /Voreinstellung|\bPreset\b/i.test(uiStringValueLines),
     false,
     "No user-visible UI string value may still say Voreinstellung or Preset"
+  );
+
+  // Block 7d: showTemplateBadge, step label override, wording & component checks
+  assert.equal(
+    showTemplateBadge({ manifest_state: "ok", template_changed: true }),
+    true
+  );
+  assert.equal(
+    showTemplateBadge({ manifest_state: "ok", template_changed: false }),
+    false
+  );
+  assert.equal(
+    showTemplateBadge({ manifest_state: "ok", template_changed: null }),
+    false
+  );
+  assert.equal(
+    showTemplateBadge({ manifest_state: "unreadable", template_changed: true }),
+    false,
+    "showTemplateBadge must return false when manifest_state is unreadable even if template_changed is true"
+  );
+  assert.equal(
+    showTemplateBadge({ manifest_state: "newer_schema", template_changed: true }),
+    false,
+    "showTemplateBadge must return false when manifest_state is newer_schema even if template_changed is true"
+  );
+  assert.equal(showTemplateBadge(null), false);
+
+  const badgeMockNames = mocks.app.list_projects.projects
+    .filter((p) => showTemplateBadge(p))
+    .map((p) => p.name);
+  assert.deepEqual(
+    badgeMockNames,
+    ["daten-notizbuch", "shop"],
+    "Mock projects with manifest_state ok and template_changed true must show the badge"
+  );
+
+  // Step label override ONLY in update flow, never leaking into add-options or generate
+  assert.equal(
+    getRefitStepLabelKey("write_files", "update"),
+    "step.write_files.update",
+    "write_files in update flow must use step.write_files.update"
+  );
+  assert.equal(
+    getRefitStepLabelKey("write_files", "add"),
+    "step.write_files",
+    "write_files in add-options flow must NOT use update label"
+  );
+  assert.equal(
+    getRefitStepLabelKey("write_files", null),
+    "step.write_files",
+    "write_files with null runKind must use default step.write_files"
+  );
+  assert.equal(
+    getRefitStepLabelKey("run_checks", "update"),
+    "step.run_checks"
+  );
+
+  // New/changed Block 7d UI strings exist in EN & DE, old strings are gone
+  for (const key of [
+    "projects.templateChangedBadge",
+    "projects.templateChangedTooltip",
+    "step.write_files.update",
+    "diff.state.template_newer.hint",
+    "update.safetyNote",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.equal(
+    uiStringsSrc.includes("Aus der Vorlage übernehmen"),
+    false,
+    "Old wording 'Aus der Vorlage übernehmen' must be gone from uiStrings.ts"
+  );
+  assert.equal(
+    uiStringsSrc.includes("keine unveränderten"),
+    false,
+    "Old wording 'keine unveränderten' must be gone from uiStrings.ts"
+  );
+  assert.equal(
+    uiStringsSrc.includes("Die Vorlage hat sich geändert, deine Datei nicht"),
+    false,
+    "Old heading 'Die Vorlage hat sich geändert, deine Datei nicht' must be replaced"
+  );
+
+  // Verify real RefitModals.tsx & rib.css wiring (disabled take-over button, safety banner, check separator)
+  const refitModalsSrc = readFileSync(
+    resolve(appRoot, "src/components/RefitModals.tsx"),
+    "utf8"
+  );
+  const ribCssSrc = readFileSync(
+    resolve(appRoot, "src/styles/rib.css"),
+    "utf8"
+  );
+  const diffModalEndIdx = refitModalsSrc.indexOf("interface AddToProjectModalProps");
+  const diffModalSrc = refitModalsSrc.slice(0, diffModalEndIdx);
+  assert.ok(
+    diffModalSrc.includes("const canTakeOver = diff ? hasTakeableDiffFiles(diff) : false;") &&
+      diffModalSrc.includes("disabled={!canTakeOver}"),
+    "TemplateDiffModal must disable the take-over button whenever hasTakeableDiffFiles(diff) is false"
+  );
+  assert.ok(
+    ribCssSrc.includes(".btn-secondary:disabled"),
+    "rib.css must style .btn-secondary:disabled so disabled secondary buttons look disabled"
+  );
+  const updateModalIdx = refitModalsSrc.indexOf("export function UpdateFromTemplateModal");
+  const addModalSrc = refitModalsSrc.slice(diffModalEndIdx, updateModalIdx);
+  const updateModalSrc = refitModalsSrc.slice(updateModalIdx);
+  assert.ok(
+    addModalSrc.includes('getUiText("refit.safetyNote"'),
+    "AddToProjectModal must keep refit.safetyNote"
+  );
+  assert.ok(
+    updateModalSrc.includes('getUiText("update.safetyNote"') &&
+      !updateModalSrc.includes('getUiText("refit.safetyNote"'),
+    "UpdateFromTemplateModal must use update.safetyNote, not refit.safetyNote"
+  );
+  assert.ok(
+    updateModalSrc.includes('<span className="mono-inline">{check.name}</span>:{" "}'),
+    "UpdateFromTemplateModal check items must separate check name and verdict with ': '"
   );
 }
 

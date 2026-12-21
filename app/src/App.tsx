@@ -74,6 +74,7 @@ import {
 import {
   getRefitReasonKey,
   selectConsoleSource,
+  type RefitRunKind,
 } from "./engine/refitLogic";
 import {
   ConfirmModal,
@@ -341,6 +342,7 @@ export function App() {
   const [runResult, setRunResult] = useState<RunResult | null>(null);
   // Separate console/run state for Refit (5.8) so it never clobbers New project state
   const [refitRunning, setRefitRunning] = useState(false);
+  const [refitRunKind, setRefitRunKind] = useState<RefitRunKind>(null);
   const [refitSteps, setRefitSteps] = useState<StepItem[]>([]);
   const [refitConsoleLines, setRefitConsoleLines] = useState<ConsoleLine[]>([]);
   const [resumeHubUser, setResumeHubUser] = useState("");
@@ -2514,6 +2516,7 @@ export function App() {
     async (project: ProjectEntry, files: string[]) => {
       if (isRunning || refitRunning) return;
       setRefitRunning(true);
+      setRefitRunKind("update");
       setRefitSteps([]);
       setRefitConsoleLines([]);
       setConsoleExpanded(true);
@@ -2625,6 +2628,7 @@ export function App() {
     ) => {
       if (isRunning || refitRunning) return;
       setRefitRunning(true);
+      setRefitRunKind("add");
       setRefitSteps([]);
       setRefitConsoleLines([]);
       setConsoleExpanded(true);
@@ -4769,6 +4773,7 @@ export function App() {
             result={showRefitConsole ? null : runResult}
             savedPresetName={showRefitConsole ? null : savedPresetName}
             startError={showRefitConsole ? null : startError}
+            refitRunKind={showRefitConsole ? refitRunKind : null}
             idleText={
               showRefitConsole
                 ? getUiText("console.idleProjects", lang)

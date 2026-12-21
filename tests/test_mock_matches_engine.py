@@ -96,6 +96,8 @@ def test_the_mock_projects_have_the_fields_of_the_engine(engine, root):
     assert MOCK["app"]["remove_project"] == {"_mock": True, "ok": True, "removed": True}
     for entry in MOCK["app"]["list_projects"]["projects"]:
         assert entry["removable"] is (entry["source"] != "scan")
+        assert entry["template_changed"] in (True, False, None)
+        assert (entry["template_changed"] is None) == (entry["manifest_state"] != "ok")
     for entry in MOCK["app"]["list_projects"]["projects"]:
         assert set(entry) == set(real)
     for name in ("add_project", "hide_project"):

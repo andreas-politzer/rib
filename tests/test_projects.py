@@ -115,6 +115,7 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "source": "scan",
         "hidden": False,
         "removable": False,
+        "template_changed": True,
     }
 
 
@@ -163,6 +164,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "source": "scan",
         "hidden": False,
         "removable": False,
+        "template_changed": None,
     }
 
 
@@ -932,3 +934,44 @@ def test_a_value_that_is_not_true_does_not_count_as_an_extra(engine, root):
     template.update({"ci": "yes", "dockerfile": 1, "agents_md": None})
     manifest_file.write_text(json.dumps(manifest), "utf-8")
     assert listed(engine)[0]["extras"] == []
+
+
+# --- template_changed (docs/contract.md, section 5.10) -------------------------------------
+
+
+def with_revision(folder, revision):
+    path = folder / ".rib" / "manifest.json"
+    data = json.loads(path.read_text("utf-8"))
+    if revision is None:
+        data.pop("template_revision", None)
+    else:
+        data["template_revision"] = revision
+    path.write_text(json.dumps(data), "utf-8")
+
+
+def test_a_project_made_with_today_s_template_is_not_flagged(engine, root):
+    from rib.render import DEFAULT_TEMPLATE_DIR
+    from rib.system import template_revision
+
+    project = make_project(root / "fresh", "Fresh")
+    with_revision(project, template_revision(DEFAULT_TEMPLATE_DIR))
+    assert listed(engine)[0]["template_changed"] is False
+
+
+def test_a_project_with_another_revision_is_flagged(engine, root):
+    with_revision(make_project(root / "old", "Old"), "0123456789abcdef")
+    assert listed(engine)[0]["template_changed"] is True
+
+
+@pytest.mark.parametrize("revision", [None, "", 7])
+def test_a_missing_or_odd_revision_is_neither_yes_nor_no(engine, root, revision):
+    with_revision(make_project(root / "odd", "Odd"), revision)
+    assert listed(engine)[0]["template_changed"] is None
+
+
+def test_the_answers_for_one_project_carry_the_field_too(engine, tmp_path):
+    outside = make_project(tmp_path / "other" / "proj", "Outside")
+    added = call(engine, "add_project", path=str(outside))
+    assert added["template_changed"] is True
+    hidden = call(engine, "hide_project", path=added["path"], hidden=True)
+    assert hidden["template_changed"] is True

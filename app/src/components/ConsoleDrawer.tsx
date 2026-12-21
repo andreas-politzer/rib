@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isSafeGithubUrl } from "../engine/projectsLogic";
+import { getRefitStepLabelKey, type RefitRunKind } from "../engine/refitLogic";
 import { REOPENABLE_STEPS } from "../engine/reopenSteps";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { formatErrorDetails, tError } from "../i18n/translate";
@@ -24,6 +25,7 @@ interface ConsoleDrawerProps {
   savedPresetName: string | null;
   startError: string | null;
   idleText?: string;
+  refitRunKind?: RefitRunKind;
   showDockerHubResumeField?: boolean;
   dockerHubResumeValue?: string;
   dockerHubResumeError?: string | null;
@@ -43,8 +45,12 @@ function formatElapsed(totalSeconds: number): string {
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
-function getStepLabel(stepName: string, lang: Language): string {
-  const key = `step.${stepName}` as UiKey;
+function getStepLabel(
+  stepName: string,
+  lang: Language,
+  refitRunKind: RefitRunKind = null
+): string {
+  const key = getRefitStepLabelKey(stepName, refitRunKind) as UiKey;
   const translated = getUiText(key, lang);
   return translated === key ? stepName : translated;
 }
@@ -78,6 +84,7 @@ export function ConsoleDrawer({
   savedPresetName,
   startError,
   idleText,
+  refitRunKind = null,
   showDockerHubResumeField = false,
   dockerHubResumeValue = "",
   dockerHubResumeError = null,
@@ -223,7 +230,7 @@ export function ConsoleDrawer({
                   ) : (
                     "○"
                   )}{" "}
-                  {getStepLabel(s.step, lang)}
+                  {getStepLabel(s.step, lang, refitRunKind)}
                 </span>
               ))}
             </div>

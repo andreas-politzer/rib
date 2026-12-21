@@ -372,7 +372,9 @@ class Engine:
     def _projects(self, settings: dict[str, Any] | None = None) -> ProjectBook:
         settings = settings or self._settings()
         root = Path(settings["project_root"]).expanduser()
-        return ProjectBook(self.state_path, root)
+        return ProjectBook(
+            self.state_path, root, lambda: template_revision(self.template_dir)
+        )
 
     def _list_projects(self, message: dict[str, Any]) -> dict[str, Any]:
         return {"projects": self._projects().listing()}

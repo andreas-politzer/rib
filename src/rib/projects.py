@@ -202,7 +202,26 @@ def read_project_manifest(folder: Path) -> tuple[str, dict[str, Any] | None]:
     return "ok", data
 
 
-def _entry(folder: Path, source: str, hidden: bool, removable: bool) -> dict[str, Any]:
+def _template_changed(
+    manifest: dict[str, Any] | None, current: str | None
+) -> bool | None:
+    """Has the template changed since the project was made? Two short hashes are
+    compared, no file is rendered; None where one of them is not known."""
+    if manifest is None or current is None:
+        return None
+    recorded = manifest.get("template_revision")
+    if not isinstance(recorded, str) or not recorded:
+        return None
+    return recorded != current
+
+
+def _entry(
+    folder: Path,
+    source: str,
+    hidden: bool,
+    removable: bool,
+    current_revision: str | None = None,
+) -> dict[str, Any]:
     state, manifest = read_project_manifest(folder)
     info = _describe(manifest) if manifest is not None else None
     return {
@@ -219,6 +238,7 @@ def _entry(folder: Path, source: str, hidden: bool, removable: bool) -> dict[str
         "source": source,
         "hidden": hidden,
         "removable": removable,
+        "template_changed": _template_changed(manifest, current_revision),
     }
 
 
@@ -229,9 +249,15 @@ class ProjectBook:
     """The list for one request. It is built from the folders every time; only the three
     lists in `state.yaml` are kept."""
 
-    def __init__(self, state_path: Path, project_root: Path) -> None:
+    def __init__(
+        self,
+        state_path: Path,
+        project_root: Path,
+        revision: Callable[[], str] | None = None,
+    ) -> None:
         self.state_path = state_path
         self.project_root = project_root
+        self.revision = revision
 
     def _stored(self, key: str) -> list[Path]:
         folders = []
@@ -295,8 +321,12 @@ class ProjectBook:
             for folder in self._stored(HIDDEN_PROJECTS)
             if (resolved := _resolve(folder)) is not None
         }
+        current = self.revision() if self.revision is not None else None
         entries = [
-            (key, _entry(folder, source, key in hidden, key not in scanned))
+            (
+                key,
+                _entry(folder, source, key in hidden, key not in scanned, current),
+            )
             for key, (folder, source) in sources.items()
         ]
         entries.sort(key=lambda item: (item[1]["name"].casefold(), item[1]["path"]))

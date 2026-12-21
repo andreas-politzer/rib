@@ -123,6 +123,11 @@ export function TemplateDiffModal({
                           ({group.files.length})
                         </span>
                       </h3>
+                      {group.state === "template_newer" && (
+                        <p className="refit-muted-note">
+                          {getUiText("diff.state.template_newer.hint", lang)}
+                        </p>
+                      )}
                       <ul className="refit-file-list">
                         {group.files.map((item) => (
                           <li
@@ -842,7 +847,7 @@ export function UpdateFromTemplateModal({
                   <h3 className="refit-group-heading">
                     {getUiText("refit.resultChecks", lang)}
                   </h3>
-                  <ul className="refit-checks-list">
+                  <ul className="refit-check-list">
                     {result.checks.map((check) => {
                       const isSkipped = Boolean(check.skipped);
                       const statusClass = isSkipped
@@ -855,7 +860,7 @@ export function UpdateFromTemplateModal({
                           key={check.name}
                           className={`refit-check-item ${statusClass}`}
                         >
-                          <span>{check.name}</span>
+                          <span className="mono-inline">{check.name}</span>:{" "}
                           <span>
                             {isSkipped
                               ? check.skipped === "needs_install"
@@ -887,7 +892,7 @@ export function UpdateFromTemplateModal({
           ) : (
             <>
               <p className="refit-safety-note">
-                {getUiText("refit.safetyNote", lang)}
+                {getUiText("update.safetyNote", lang)}
               </p>
 
               {runError && (

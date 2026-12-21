@@ -4004,7 +4004,8 @@
           "manifest_state": "unreadable",
           "source": "scan",
           "hidden": false,
-          "removable": false
+          "removable": false,
+          "template_changed": null
         },
         {
           "path": "/Users/max/Developer/daten-notizbuch",
@@ -4021,7 +4022,8 @@
           "manifest_state": "ok",
           "source": "remembered",
           "hidden": false,
-          "removable": true
+          "removable": true,
+          "template_changed": true
         },
         {
           "path": "/Volumes/Extern/probelauf",
@@ -4038,7 +4040,8 @@
           "manifest_state": "ok",
           "source": "added",
           "hidden": true,
-          "removable": true
+          "removable": true,
+          "template_changed": false
         },
         {
           "path": "/Users/max/Developer/shop",
@@ -4064,7 +4067,8 @@
           "manifest_state": "ok",
           "source": "scan",
           "hidden": false,
-          "removable": false
+          "removable": false,
+          "template_changed": true
         }
       ]
     },
@@ -4243,7 +4247,8 @@
       "manifest_state": "ok",
       "source": "added",
       "hidden": false,
-      "removable": true
+      "removable": true,
+      "template_changed": false
     },
     "hide_project": {
       "_mock": true,
@@ -4271,7 +4276,8 @@
       "manifest_state": "ok",
       "source": "scan",
       "hidden": true,
-      "removable": false
+      "removable": false,
+      "template_changed": true
     },
     "project_template_diff": {
       "_mock": true,

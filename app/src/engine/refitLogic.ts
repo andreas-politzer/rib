@@ -257,3 +257,15 @@ export function selectionNeedsInstall(
       (item.path === "package.json" || item.path.endsWith("/package.json"))
   );
 }
+
+export type RefitRunKind = "add" | "update" | null;
+
+export function getRefitStepLabelKey(
+  stepName: string,
+  runKind: RefitRunKind
+): string {
+  if (runKind === "update" && stepName === "write_files") {
+    return "step.write_files.update";
+  }
+  return `step.${stepName}`;
+}

@@ -324,6 +324,7 @@ export interface ProjectEntry {
   source: ProjectSource;
   hidden: boolean;
   removable?: boolean;
+  template_changed: boolean | null;
 }
 
 export interface ListProjectsResponse {

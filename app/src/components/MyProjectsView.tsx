@@ -12,6 +12,7 @@ import {
   isSafeGithubUrl,
   partitionProjects,
   selectActiveProjectPath,
+  showTemplateBadge,
   START_APP_ORDER,
 } from "../engine/projectsLogic";
 import {
@@ -592,6 +593,17 @@ export function MyProjectsView({
                 <span className="warning-tag">
                   {getUiText("projects.manifestNewerSchema", lang)}
                 </span>
+              )}
+              {showTemplateBadge(project) && (
+                <button
+                  type="button"
+                  className="project-template-badge"
+                  disabled={actionsDisabled}
+                  title={getUiText("projects.templateChangedTooltip", lang)}
+                  onClick={() => onCompareTemplate(project)}
+                >
+                  {getUiText("projects.templateChangedBadge", lang)}
+                </button>
               )}
             </div>
             <div className="project-card-path mono-inline">

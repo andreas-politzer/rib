@@ -96,6 +96,17 @@ export function canRemoveProjectFromList(
   return project?.removable === true;
 }
 
+export function showTemplateBadge(
+  project:
+    | Pick<ProjectEntry, "manifest_state" | "template_changed">
+    | null
+    | undefined
+): boolean {
+  return (
+    project?.manifest_state === "ok" && project?.template_changed === true
+  );
+}
+
 export function findDuplicateProjectNames(
   projects: ProjectEntry[]
 ): Set<string> {
