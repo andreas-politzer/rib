@@ -28,7 +28,13 @@ from .projects import (
     remember_created,
 )
 from .recipes import RecipeBook
-from .refit import add_to_project, addition_preview, template_diff
+from .refit import (
+    add_to_project,
+    addition_preview,
+    template_diff,
+    update_from_template,
+    update_preview,
+)
 from .render import DEFAULT_TEMPLATE_DIR, render_fingerprint
 from .runner import Runner
 from .settings import (
@@ -135,13 +141,18 @@ class Engine:
             "project_as_draft": self._project_as_draft,
             "add_project": self._add_project,
             "hide_project": self._hide_project,
+            "remove_project": self._remove_project,
             "project_template_diff": self._project_template_diff,
             "project_addition_preview": self._project_addition_preview,
+            "project_update_preview": self._project_update_preview,
         }
         # These send progress lines too, but do not need a runner.
         self._emitting: dict[
             str, Callable[[dict[str, Any], Emit, Any], dict[str, Any]]
-        ] = {"add_to_project": self._add_to_project}
+        ] = {
+            "add_to_project": self._add_to_project,
+            "update_from_template": self._update_from_template,
+        }
         # These send progress lines while they work.
         self._streaming: dict[
             str, Callable[[dict[str, Any], Runner], dict[str, Any]]
@@ -389,6 +400,9 @@ class Engine:
             self._field(message, "path", str), self._field(message, "hidden", bool)
         )
 
+    def _remove_project(self, message: dict[str, Any]) -> dict[str, Any]:
+        return self._projects().remove(self._field(message, "path", str))
+
     def _project_template_diff(self, message: dict[str, Any]) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
         return template_diff(self.template_dir, folder, manifest)
@@ -409,6 +423,27 @@ class Engine:
             manifest,
             message.get("options"),
             without_git=self._optional_flag(message, "without_git", False),
+        )
+
+    def _project_update_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return update_preview(
+            self.tools, self.template_dir, folder, manifest, message.get("files")
+        )
+
+    def _update_from_template(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return update_from_template(
+            self.tools,
+            self.template_dir,
+            folder,
+            manifest,
+            message.get("files"),
+            run_checks=self._optional_flag(message, "run_checks", True),
+            emit=emit,
+            request_id=request_id,
         )
 
     def _add_to_project(

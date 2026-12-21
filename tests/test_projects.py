@@ -114,6 +114,7 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "manifest_state": "ok",
         "source": "scan",
         "hidden": False,
+        "removable": False,
     }
 
 
@@ -161,6 +162,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "manifest_state": "unreadable",
         "source": "scan",
         "hidden": False,
+        "removable": False,
     }
 
 
@@ -732,6 +734,15 @@ def test_a_generated_project_comes_back_as_its_equipment(engine, root):
         readme_intro="A text that belongs to one project.",
     )
     run(engine, "generate", draft_id, root)
+    # the fake `uv add` writes nothing, so the file gets what it would have got
+    pyproject = root / "mein-tool" / "pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text("utf-8").replace(
+            "dependencies = []", 'dependencies = ["pandas>=2.0"]'
+        )
+        + '\n[dependency-groups]\ndev = ["ipykernel>=6"]\n',
+        "utf-8",
+    )
     reply = restart_draft(engine, root / "mein-tool")
     assert reply["ok"] is True, reply
     assert reply["dropped"] == []

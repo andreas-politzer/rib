@@ -93,6 +93,9 @@ def test_the_mock_projects_have_the_fields_of_the_engine(engine, root):
     real = engine.handle({"v": 1, "id": "p", "type": "list_projects"})[0]["projects"][0]
     for name in ("list_projects", "add_project", "hide_project"):
         assert MOCK["app"][name]["ok"] is True
+    assert MOCK["app"]["remove_project"] == {"_mock": True, "ok": True, "removed": True}
+    for entry in MOCK["app"]["list_projects"]["projects"]:
+        assert entry["removable"] is (entry["source"] != "scan")
     for entry in MOCK["app"]["list_projects"]["projects"]:
         assert set(entry) == set(real)
     for name in ("add_project", "hide_project"):
@@ -259,3 +262,55 @@ def test_the_mock_error_for_a_blocked_addition_carries_the_engine_text():
         "branch_taken",
         "already_enabled",
     }
+
+
+def test_the_mock_update_answers_have_the_fields_of_the_engine():
+    preview = {
+        "update",
+        "skip",
+        "by_hand",
+        "git",
+        "blocked",
+        "branch",
+        "checks",
+        "needs_install",
+    }
+    for name in (
+        "project_update_preview",
+        "project_update_preview_blocked",
+        "project_update_preview_needs_install",
+    ):
+        page = MOCK["app"][name]
+        assert set(page) - {"_mock", "ok"} == preview, name
+        assert all(set(item) == {"path", "action"} for item in page["update"])
+        assert all(item["action"] in {"replace", "create"} for item in page["update"])
+        assert all(set(item) == {"path", "state", "reason"} for item in page["skip"])
+    assert MOCK["app"]["project_update_preview"]["blocked"] is None
+    assert MOCK["app"]["project_update_preview_blocked"]["blocked"] == "dirty"
+    assert MOCK["app"]["project_update_preview_needs_install"]["needs_install"] is True
+    result = {
+        "branch",
+        "previous_branch",
+        "replaced",
+        "created",
+        "skipped",
+        "checks",
+        "needs_install",
+        "revision_updated",
+    }
+    for name in (
+        "update_from_template_result",
+        "update_from_template_result_needs_install",
+    ):
+        assert set(MOCK["app"][name]) - {"_mock", "ok"} == result, name
+    skipped = MOCK["app"]["update_from_template_result_needs_install"]["checks"]
+    assert [c for c in skipped if "skipped" in c] == [
+        {"name": name, "skipped": "needs_install"} for name in ("lint", "test", "build")
+    ]
+
+
+def test_the_mock_errors_of_0_12_carry_the_engine_text():
+    en = catalog()["en"]
+    for code in ("file_changed", "not_removable"):
+        (found,) = [e for e in MOCK["app"]["error_examples"] if e["code"] == code]
+        assert found["message"] == en[f"error.{code}"]

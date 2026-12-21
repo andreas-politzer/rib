@@ -1,5 +1,5 @@
-"""Compare a project with the template, and add options to it (docs/contract.md,
-sections 5.7 and 5.8).
+"""Compare a project with the template, add options to it and take over template files
+(docs/contract.md, sections 5.7, 5.8 and 5.9).
 
 The comparison only reads. The template is rendered into a temporary folder with the
 options the manifest recorded, and every file is looked at with three digests: what
@@ -9,12 +9,16 @@ today. Nothing is written into the project and nothing is run in it.
 Adding an option (`ci`, `dockerfile`, `agents_md`) only ever creates files that are
 not there yet: a file that exists, a link or a folder in the way is left alone and
 reported. Nothing is deleted or overwritten.
+
+Taking over template files replaces a file only where the project still holds it as Rib
+wrote it, and only on a branch of its own in a Git repository.
 """
 
 from __future__ import annotations
 
 import copy
 import os
+import shutil
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -25,7 +29,13 @@ from typing import Any
 from . import catalog
 from .draft import validate_draft
 from .errors import RibError
-from .manifest import MANIFEST_PATH, file_digest, manifest_text, project_files
+from .manifest import (
+    MANIFEST_PATH,
+    file_digest,
+    manifest_text,
+    project_files,
+    rib_version,
+)
 from .messages import text
 from .projects import EXTRAS, project_draft, project_status
 from .render import copier_answers, create_project_dir, derive_names
@@ -455,6 +465,22 @@ def _replace_manifest(root: Path, data: Mapping[str, Any]) -> None:
         temp.unlink(missing_ok=True)
 
 
+def _write_replacing(path: Path, data: bytes) -> None:
+    """Replace `path` with `data` in one step (a temporary file next to it, then a
+    rename), keeping the permissions of the file that was there."""
+    temp = path.with_name(path.name + ".rib-tmp")
+    try:
+        temp.write_bytes(data)
+        if path.exists():
+            try:
+                shutil.copymode(path, temp)
+            except OSError:
+                pass
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def _roll_back(
     tools: Tools,
     folder: Path,
@@ -463,11 +489,17 @@ def _roll_back(
     branch: str | None,
     previous: str | None,
     manifest_backup: bytes | None = None,
+    replaced: Mapping[Path, bytes] | None = None,
 ) -> bool:
     """Take back what this request made: its new files, its new folders, its new
-    branch and the manifest it replaced. Never touches anything else. True if all of
-    it worked."""
+    branch, the files it replaced and the manifest it replaced. Never touches anything
+    else. True if all of it worked."""
     complete = True
+    for path, data in reversed(list((replaced or {}).items())):
+        try:
+            _write_replacing(path, data)
+        except OSError:
+            complete = False
     if manifest_backup is not None:
         path = folder / MANIFEST_PATH
         temp = path.with_name(path.name + ".tmp")
@@ -658,12 +690,342 @@ def _undo(
     previous: str | None,
     manifest_backup: bytes | None,
     error: RibError,
+    replaced: Mapping[Path, bytes] | None = None,
 ) -> None:
     """Take back this request's changes after `error`, and say in the error whether that
     worked (`details.rolled_back`) when something had been changed."""
-    if not (created or made or branch or manifest_backup is not None):
+    if not (created or made or branch or manifest_backup is not None or replaced):
         return
     complete = _roll_back(
-        tools, folder, created, made, branch, previous, manifest_backup
+        tools, folder, created, made, branch, previous, manifest_backup, replaced
     )
     error.details["rolled_back"] = complete
+
+
+# --- taking over template files (docs/contract.md, section 5.9) ------------------------
+
+FRONTEND_CHECKS = frozenset({"lint", "test", "build"})
+PACKAGE_FILE = "package.json"
+
+
+@dataclass
+class UpdatePlan:
+    source: Path  # the project as the template makes it today
+    digests: dict[str, str]  # of every file there
+    base: dict[str, str]  # the digests the manifest recorded
+    update: list[dict[str, str]]  # {path, action}: `replace` or `create`
+    skip: list[dict[str, str]]  # {path, state, reason}: left alone
+    by_hand: list[str]  # never taken over
+    answers: dict[str, Any]
+
+
+_SKIP_REASONS = {
+    YOURS: "changed_by_you",
+    BOTH_CHANGED: "both_changed",
+    DELETED_BY_YOU: "deleted_by_you",
+    REMOVED_IN_TEMPLATE: "removed_in_template",
+}
+
+
+@contextmanager
+def plan_update(
+    template_dir: Path, folder: Path, manifest: Mapping[str, Any]
+) -> Iterator[UpdatePlan]:
+    """Sort every file of the project and the template into: take over (`replace` where
+    only the template changed, `create` where the template brings a file and the way is
+    free), leave alone (`skip`) and never take over (`by_hand`). The rendered folder
+    lives until the block ends."""
+    if template_revision(template_dir) == "none":
+        raise _not_possible("template_missing")
+    answers, folders = _answers(manifest)
+    root = folder.resolve()
+    base: dict[str, str] = {}
+    listed = manifest.get("files")
+    for raw, digest in (listed if isinstance(listed, dict) else {}).items():
+        relative = _relative(raw)
+        if relative is not None and isinstance(digest, str):
+            base[relative] = digest
+    with tempfile.TemporaryDirectory(prefix="rib-update-") as scratch:
+        target = Path(scratch) / "project"
+        _render(template_dir, target, answers, folders)
+        new = project_files(target)
+        update: list[dict[str, str]] = []
+        skip: list[dict[str, str]] = []
+        by_hand: list[str] = []
+        for relative in sorted(set(base) | set(new)):
+            if relative in NOT_COMPARED:
+                by_hand.append(relative)
+                continue
+            mine = _digest(root, relative)
+            if mine is _UNREADABLE:
+                by_hand.append(relative)
+                continue
+            state = _state(base.get(relative), mine, new.get(relative))
+            if state is None or state == SAME:
+                continue
+            if state == TEMPLATE_NEWER:
+                update.append({"path": relative, "action": "replace"})
+            elif state == NEW_IN_TEMPLATE:
+                reason = _in_the_way(root, relative)
+                if reason is None:
+                    update.append({"path": relative, "action": "create"})
+                else:
+                    skip.append({"path": relative, "state": state, "reason": reason})
+            else:
+                skip.append(
+                    {"path": relative, "state": state, "reason": _SKIP_REASONS[state]}
+                )
+        yield UpdatePlan(target, new, base, update, skip, by_hand, answers)
+
+
+def _invalid_files(reason: str, **details: Any) -> RibError:
+    return RibError(
+        "invalid_request",
+        text("error.invalid_request"),
+        {"reason": reason, "field": "files", **details},
+    )
+
+
+def checked_files(raw: Any, plan: UpdatePlan) -> list[dict[str, str]]:
+    """The entries of `plan.update` that were asked for: all of them without a list,
+    otherwise exactly the listed ones. Anything that is not an entry of the plan (an
+    unknown path, a path with `..`, a file that is left alone, a double) is an
+    invalid request and nothing is written."""
+    if raw is None:
+        return list(plan.update)
+    if not isinstance(raw, list) or not raw:
+        raise _invalid_files("files must be a list of paths")
+    by_path = {item["path"]: item for item in plan.update}
+    chosen: list[str] = []
+    for item in raw:
+        if not isinstance(item, str) or item not in by_path or item in chosen:
+            raise _invalid_files(
+                "files must be paths that can be taken over, each once",
+                path=item if isinstance(item, str) else None,
+            )
+        chosen.append(item)
+    return [by_path[path] for path in sorted(chosen)]
+
+
+def _needs_install(selection: Sequence[Mapping[str, str]]) -> bool:
+    return any(PurePosixPath(item["path"]).name == PACKAGE_FILE for item in selection)
+
+
+def update_preview(
+    tools: Tools,
+    template_dir: Path,
+    folder: Path,
+    manifest: Mapping[str, Any],
+    raw_files: Any,
+) -> dict[str, Any]:
+    """The answer to `project_update_preview`. Nothing is written."""
+    git = _git_state(tools, folder)
+    with plan_update(template_dir, folder, manifest) as plan:
+        selection = checked_files(raw_files, plan)
+        needs_install = _needs_install(selection)
+        checks = [
+            name
+            for name, _, _ in planned_checks(plan.answers)
+            if not (needs_install and name in FRONTEND_CHECKS)
+        ]
+        result: dict[str, Any] = {
+            "update": selection,
+            "skip": list(plan.skip),
+            "by_hand": list(plan.by_hand),
+            "git": git,
+            "blocked": None,
+            "branch": None,
+            "checks": checks,
+            "needs_install": needs_install,
+        }
+    reason = _block_reason(git, False)
+    if reason is None and not selection:
+        reason = "nothing_to_update"
+    if reason is None:
+        result["branch"] = _free_branch(tools, folder)
+        if result["branch"] is None:
+            reason = "branch_taken"
+    result["blocked"] = reason
+    return result
+
+
+def update_from_template(
+    tools: Tools,
+    template_dir: Path,
+    folder: Path,
+    manifest: Mapping[str, Any],
+    raw_files: Any,
+    *,
+    run_checks: bool,
+    emit: Emit,
+    request_id: Any,
+) -> dict[str, Any]:
+    """The answer to `update_from_template`. Replaces files the project still holds as
+    Rib wrote them and creates files that are new in the template, on a new branch of
+    its own, and records them in the manifest. Rolls everything back if writing fails.
+    Commits and pushes stay with the user."""
+
+    def progress(**fields: Any) -> None:
+        emit({"v": 1, "id": request_id, "type": "progress", **fields})
+
+    def line(step: str) -> Callable[[str, str], None]:
+        def send(stream: str, content: str) -> None:
+            emit(
+                {
+                    "v": 1,
+                    "id": request_id,
+                    "type": "output",
+                    "step": step,
+                    "stream": stream,
+                    "text": content,
+                }
+            )
+
+        return send
+
+    progress(steps=[{"step": step, "status": "pending"} for step in STEPS])
+    progress(step="check_state", status="started")
+    git = _git_state(tools, folder)
+    reason = _block_reason(git, False)
+    if reason is not None:
+        progress(step="check_state", status="failed")
+        raise _blocked(reason)
+    root = folder.resolve()
+    created: list[Path] = []
+    made: list[Path] = []
+    replaced: dict[Path, bytes] = {}
+    branch: str | None = None
+    previous: str | None = git["branch"]
+    saved: bytes | None = None
+    step = "check_state"
+    try:
+        with plan_update(template_dir, folder, manifest) as plan:
+            selection = checked_files(raw_files, plan)
+            if not selection:
+                raise _blocked("nothing_to_update")
+            answers = dict(plan.answers)
+            needs_install = _needs_install(selection)
+            progress(step="check_state", status="done")
+
+            step = "create_branch"
+            progress(step=step, status="started")
+            branch = _free_branch(tools, folder)
+            if branch is None:
+                raise _blocked("branch_taken")
+            argv = ["git", "switch", "-c", branch]
+            line(step)("stdout", "$ " + " ".join(argv))
+            switched = tools.run(argv, cwd=folder, on_line=line(step), timeout=60)
+            if not switched.ok:
+                branch = None
+                raise RibError(
+                    "step_failed",
+                    text("error.step_failed"),
+                    {
+                        "step": step,
+                        "exit_code": switched.returncode,
+                        "output": switched.tail,
+                    },
+                )
+            progress(step=step, status="done")
+
+            step = "write_files"
+            progress(step=step, status="started")
+            done: list[dict[str, str]] = []
+            for item in selection:
+                relative = item["path"]
+                target = root / relative
+                if item["action"] == "replace":
+                    # still as Rib wrote it? Something may have changed since the preview.
+                    if _digest(root, relative) != plan.base.get(relative):
+                        raise RibError(
+                            "file_changed",
+                            text("error.file_changed"),
+                            {"path": relative},
+                        )
+                    replaced[target] = target.read_bytes()
+                    _write_replacing(target, (plan.source / relative).read_bytes())
+                    line(step)("stdout", f"Replaced {relative}")
+                else:
+                    if _in_the_way(root, relative) is not None:
+                        raise RibError(
+                            "file_changed",
+                            text("error.file_changed"),
+                            {"path": relative},
+                        )
+                    _make_folders(target.parent, made)
+                    with target.open("xb") as handle:
+                        created.append(target)
+                        handle.write((plan.source / relative).read_bytes())
+                    line(step)("stdout", f"Added {relative}")
+                done.append(item)
+            progress(step=step, status="done")
+
+            step = "write_manifest"
+            progress(step=step, status="started")
+            data = copy.deepcopy(dict(manifest))
+            for item in done:
+                data["files"][item["path"]] = plan.digests[item["path"]]
+            taken = {item["path"] for item in done}
+            pending = any(item["path"] not in taken for item in plan.update) or any(
+                entry["state"] == NEW_IN_TEMPLATE for entry in plan.skip
+            )
+            revision_updated = not pending
+            if revision_updated:
+                data["template_revision"] = template_revision(template_dir)
+                data["rib_version"] = rib_version()
+            before = (root / MANIFEST_PATH).read_bytes()
+            _replace_manifest(root, data)
+            saved = before
+            line(step)("stdout", "Updated .rib/manifest.json")
+            progress(step=step, status="done")
+            skipped = [
+                {"path": entry["path"], "reason": entry["reason"]}
+                for entry in plan.skip
+            ]
+    except RibError as error:
+        _undo(tools, folder, created, made, branch, previous, saved, error, replaced)
+        progress(step=step, status="failed")
+        raise
+    except Exception as error:  # noqa: BLE001 - never leak details of the unexpected
+        complete = _roll_back(
+            tools, folder, created, made, branch, previous, saved, replaced
+        )
+        progress(step=step, status="failed")
+        raise RibError(
+            "step_failed",
+            text("error.step_failed"),
+            {"step": step, "reason": type(error).__name__, "rolled_back": complete},
+        ) from None
+
+    checks: list[dict[str, Any]] = []
+    if run_checks:
+        progress(step="run_checks", status="started")
+        for name, argv, sub in planned_checks(answers):
+            if needs_install and name in FRONTEND_CHECKS:
+                checks.append({"name": name, "skipped": "needs_install"})
+                continue
+            line("run_checks")("stdout", "$ " + " ".join(argv))
+            try:
+                outcome = tools.run(
+                    argv,
+                    cwd=root / sub if sub else root,
+                    on_line=line("run_checks"),
+                    timeout=CHECK_TIMEOUT,
+                )
+                passed = outcome.ok
+            except Exception:  # noqa: BLE001 - a missing program is a failed check
+                passed = False
+            checks.append({"name": name, "ok": passed})
+        progress(step="run_checks", status="done")
+    else:
+        progress(step="run_checks", status="skipped")
+    return {
+        "branch": branch,
+        "previous_branch": previous,
+        "replaced": [item["path"] for item in done if item["action"] == "replace"],
+        "created": [item["path"] for item in done if item["action"] == "create"],
+        "skipped": skipped,
+        "checks": checks,
+        "needs_install": needs_install,
+        "revision_updated": revision_updated,
+    }

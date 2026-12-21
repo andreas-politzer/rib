@@ -30,6 +30,11 @@ def catalog_kinds() -> dict[str, str]:
     return {entry["id"]: entry["kind"] for entry in _data()["catalog"]}
 
 
+def addons() -> list[dict[str, Any]]:
+    """The add-ons of the catalog file, as they are written there."""
+    return _data()["addons"]
+
+
 def preset_ids() -> set[str]:
     return {preset["id"] for preset in _data()["presets"]}
 

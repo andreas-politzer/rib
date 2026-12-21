@@ -70,6 +70,10 @@ def build_manifest(
     render: Mapping[str, Any],
 ) -> dict[str, Any]:
     options = {key: draft[key] for key in OPTION_KEYS if key in draft}
+    github = draft.get("github") or {}
+    options["description"] = github.get("description") or ""
+    # The license only with a chosen one; never the holder's name (docs/contract.md, 5.10)
+    options["license"] = github.get("license")
     return {
         "schema_version": SCHEMA_VERSION,
         "rib_version": rib_version(),

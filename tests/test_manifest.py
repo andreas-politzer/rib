@@ -22,7 +22,7 @@ def rendered(tmp_path, ecosystems=("python", "frontend"), **options):
                 **({"frontend_framework": "vue"} if "frontend" in ecosystems else {}),
                 **options,
             },
-            "github": {"create": True, "description": "secret-ish text"},
+            "github": {"create": True, "description": "A short text"},
             "docker_hub_user": "someone",
         }
     )
@@ -72,9 +72,35 @@ def test_the_manifest_holds_the_project_but_nothing_of_one_machine(tmp_path):
     assert options["project_name"] == "Manifest Probe"
     manifest.write_manifest(root, data)
     text = (root / ".rib" / "manifest.json").read_text(encoding="utf-8")
-    for forbidden in ("github", "docker_hub", "someone", "secret-ish", str(tmp_path)):
+    for forbidden in ("github", "docker_hub", "someone", str(tmp_path)):
         assert forbidden not in text
     assert "\r" not in text and text.endswith("}\n")
+
+
+def test_the_manifest_keeps_the_description_and_the_license_but_no_name(tmp_path):
+    root, validated = rendered(tmp_path, ecosystems=("python",))
+    options = manifest.build_manifest(
+        root, validated, template_revision="abc", render={}
+    )["options"]
+    assert options["description"] == "A short text"
+    assert options["license"] is None
+    licensed = {**validated, "github": {**validated["github"], "license": "mit"}}
+    options = manifest.build_manifest(
+        root, licensed, template_revision="abc", render={}
+    )["options"]
+    assert options["license"] == "mit"
+    assert set(options) >= {"description", "license"}
+    assert "holder" not in json.dumps(options)
+
+
+def test_a_draft_without_github_gives_an_empty_description(tmp_path):
+    root, validated = rendered(tmp_path, ecosystems=("python",))
+    bare = {k: v for k, v in validated.items() if k != "github"}
+    options = manifest.build_manifest(root, bare, template_revision="abc", render={})[
+        "options"
+    ]
+    assert options["description"] == ""
+    assert options["license"] is None
 
 
 def test_refreshing_takes_over_changes_but_adds_no_files(tmp_path):

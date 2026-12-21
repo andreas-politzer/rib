@@ -11,6 +11,7 @@ import json
 import os
 import re
 import time
+import tomllib
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,7 @@ from .draft import (
     ECOSYSTEMS,
     FRONTEND_ADDONS,
     FRONTEND_FRAMEWORKS,
+    MAX_ACTIVE_EXTRA,
     validate_draft,
 )
 from .errors import RibError
@@ -200,7 +202,7 @@ def read_project_manifest(folder: Path) -> tuple[str, dict[str, Any] | None]:
     return "ok", data
 
 
-def _entry(folder: Path, source: str, hidden: bool) -> dict[str, Any]:
+def _entry(folder: Path, source: str, hidden: bool, removable: bool) -> dict[str, Any]:
     state, manifest = read_project_manifest(folder)
     info = _describe(manifest) if manifest is not None else None
     return {
@@ -216,6 +218,7 @@ def _entry(folder: Path, source: str, hidden: bool) -> dict[str, Any]:
         "manifest_state": state,
         "source": source,
         "hidden": hidden,
+        "removable": removable,
     }
 
 
@@ -282,15 +285,18 @@ class ProjectBook:
             put(folder, "added")
         for folder in self._stored(KNOWN_PROJECTS):
             put(folder, "remembered")
+        scanned: set[str] = set()
         for folder in self._scan():
             put(folder, "scan")
+            if (resolved := _resolve(folder)) is not None:
+                scanned.add(_key(resolved))
         hidden = {
             _key(resolved)
             for folder in self._stored(HIDDEN_PROJECTS)
             if (resolved := _resolve(folder)) is not None
         }
         entries = [
-            (key, _entry(folder, source, key in hidden))
+            (key, _entry(folder, source, key in hidden, key not in scanned))
             for key, (folder, source) in sources.items()
         ]
         entries.sort(key=lambda item: (item[1]["name"].casefold(), item[1]["path"]))
@@ -359,13 +365,36 @@ class ProjectBook:
         save_paths(self.state_path, HIDDEN_PROJECTS, kept)
         return self.find(entry["path"])
 
+    def remove(self, raw: Any) -> dict[str, Any]:
+        """`remove_project`: take a folder out of the three stored lists. The folder
+        itself is never touched, and a folder the search finds would come straight back."""
+        entry = self.find(raw)
+        if not entry["removable"]:
+            raise RibError(
+                "not_removable",
+                text("error.not_removable"),
+                {"path": entry["path"]},
+            )
+        wanted = _key(Path(entry["path"]))
+        for name in (ADDED_PROJECTS, KNOWN_PROJECTS, HIDDEN_PROJECTS):
+            stored = self._stored(name)
+            kept = [
+                str(folder)
+                for folder in stored
+                if (resolved := _resolve(folder)) is None or _key(resolved) != wanted
+            ]
+            if len(kept) != len(stored):
+                save_paths(self.state_path, name, kept)
+        return {"removed": True}
+
     def restart_draft(self, raw: Any) -> dict[str, Any]:
         """`project_as_draft`: only a project with a readable manifest has one."""
         entry = self.find(raw)
-        state, manifest = read_project_manifest(Path(entry["path"]))
+        folder = Path(entry["path"])
+        state, manifest = read_project_manifest(folder)
         if manifest is None:
             raise _not_a_project(f"manifest_{state}")
-        return project_draft(manifest)
+        return project_draft(manifest, folder)
 
     def readable(self, raw: Any) -> tuple[Path, dict[str, Any]]:
         """The folder and manifest of a listed project with a readable manifest."""
@@ -560,9 +589,106 @@ def _plain_option(key: str, value: Any) -> bool:
     return False
 
 
-def project_draft(manifest: dict[str, Any]) -> dict[str, Any]:
+MAX_PYPROJECT_BYTES = 1_000_000
+_REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def _package_key(requirement: str) -> str | None:
+    """The normalized package name at the start of a requirement, or None."""
+    match = _REQUIREMENT_NAME.match(requirement.strip())
+    return re.sub(r"[-_.]+", "-", match.group()).lower() if match else None
+
+
+def _is_plain(requirement: str) -> bool:
+    """A name with an optional version, without a marker, a link or a path."""
+    return not any(mark in requirement for mark in (";", "@", "://"))
+
+
+def _declared_packages(folder: Path) -> tuple[list[str], list[str]] | None:
+    """`([project].dependencies, the dev group)` of the project's `pyproject.toml`, or
+    None where the file is missing, is a link, is too big, cannot be read or has no
+    `[project]` table. The file is only read, never run."""
+    path = folder / "pyproject.toml"
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        if path.stat().st_size > MAX_PYPROJECT_BYTES:
+            return None
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    project = data.get("project")
+    if not isinstance(project, dict):
+        return None
+    runtime = project.get("dependencies", [])
+    groups = data.get("dependency-groups", {})
+    dev = groups.get("dev", []) if isinstance(groups, dict) else []
+    if not isinstance(runtime, list) or not isinstance(dev, list):
+        return None
+    return (
+        [item for item in runtime if isinstance(item, str)],
+        [item for item in dev if isinstance(item, str)],
+    )
+
+
+def _addon_packages(addon_ids: Any) -> set[str]:
+    """The packages that the chosen add-ons bring on their own."""
+    chosen = set(addon_ids) if isinstance(addon_ids, list) else set()
+    found: set[str] = set()
+    for addon in catalog.addons():
+        if addon.get("id") in chosen:
+            found.update(
+                key
+                for item in addon.get("auto_packages", [])
+                if (key := _package_key(item))
+            )
+    return found
+
+
+def _packages_from_pyproject(
+    declared: tuple[list[str], list[str]],
+    known: dict[str, str],
+    from_addons: set[str],
+    chosen: set[str],
+    drop: Callable[[str, Any], None],
+) -> tuple[list[str], list[str]]:
+    """Catalog packages and extra packages as the project's own file lists them. What an
+    add-on brings on its own is skipped, unless the manifest has it as a chosen package."""
+    runtime, dev = declared
+    by_key = {key: item for item in known if (key := _package_key(item))}
+    packages: list[str] = []
+    extras: list[str] = []
+    seen: set[str] = set()
+    own = from_addons - chosen
+    for requirement in [*runtime, *dev]:
+        key = _package_key(requirement)
+        if key in own or not _is_plain(requirement):
+            continue
+        if key in by_key and by_key[key] not in packages:
+            packages.append(by_key[key])
+    for requirement in runtime:
+        key = _package_key(requirement)
+        if key is not None and _is_plain(requirement) and (key in by_key or key in own):
+            continue
+        if (
+            key is None
+            or key in seen
+            or not _accepts({"extra_packages": [requirement]})
+            or len(extras) >= MAX_ACTIVE_EXTRA
+        ):
+            drop("extra_packages", requirement)
+        else:
+            extras.append(requirement)
+        seen.add(key or requirement)
+    return packages, extras
+
+
+def project_draft(
+    manifest: dict[str, Any], folder: Path | None = None
+) -> dict[str, Any]:
     """The equipment of a project as a draft, plus `dropped`: the values this version of
-    Rib no longer has. No name, description, target, GitHub, Docker or programs."""
+    Rib no longer has. No name, description, target, GitHub, Docker or programs. With a
+    `folder`, the packages come from its `pyproject.toml` (docs/contract.md, 5.10)."""
     options = manifest["options"]
     dropped: list[dict[str, Any]] = []
 
@@ -614,19 +740,33 @@ def project_draft(manifest: dict[str, Any]) -> dict[str, Any]:
         template["frontend_addons"] = kept
 
     known = catalog.catalog_kinds()
-    packages = []
-    for item in options.get("catalog_packages", []):
-        if item in known:
-            if item not in packages:
-                packages.append(item)
-        else:
-            drop("catalog_packages", item)
-    extras = []
-    for item in options.get("extra_packages", []):
-        if _accepts({"extra_packages": [item]}):
-            extras.append(item)
-        else:
-            drop("extra_packages", item)
+    declared = _declared_packages(folder) if folder is not None else None
+    packages: list[str] = []
+    extras: list[str] = []
+    if declared is not None:
+        packages, extras = _packages_from_pyproject(
+            declared,
+            known,
+            _addon_packages(template.get("addons", [])),
+            {
+                key
+                for item in options.get("catalog_packages", [])
+                if isinstance(item, str) and (key := _package_key(item))
+            },
+            drop,
+        )
+    else:
+        for item in options.get("catalog_packages", []):
+            if item in known:
+                if item not in packages:
+                    packages.append(item)
+            else:
+                drop("catalog_packages", item)
+        for item in options.get("extra_packages", []):
+            if _accepts({"extra_packages": [item]}):
+                extras.append(item)
+            else:
+                drop("extra_packages", item)
     folders = []
     for item in options.get("folders", []):
         if _accepts({"folders": [item]}):

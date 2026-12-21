@@ -2759,9 +2759,32 @@
         "id": "e10",
         "type": "error",
         "code": "refit_blocked",
-        "message": "These options cannot be added to the project right now. The reason says why.",
+        "message": "This cannot be done to the project right now. The reason says why.",
         "details": {
           "reason": "dirty"
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e11",
+        "type": "error",
+        "code": "file_changed",
+        "message": "A file changed since the preview. Nothing was taken over. Look at the differences again.",
+        "details": {
+          "path": ".github/workflows/ci.yml",
+          "rolled_back": true
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e12",
+        "type": "error",
+        "code": "not_removable",
+        "message": "Rib finds this folder itself, so it would come back at once. Hide it instead.",
+        "details": {
+          "path": "/Users/max/Developer/shop"
         }
       }
     ],
@@ -3980,7 +4003,8 @@
           "rib_version": null,
           "manifest_state": "unreadable",
           "source": "scan",
-          "hidden": false
+          "hidden": false,
+          "removable": false
         },
         {
           "path": "/Users/max/Developer/daten-notizbuch",
@@ -3996,7 +4020,8 @@
           "rib_version": "0.9.0",
           "manifest_state": "ok",
           "source": "remembered",
-          "hidden": false
+          "hidden": false,
+          "removable": true
         },
         {
           "path": "/Volumes/Extern/probelauf",
@@ -4012,7 +4037,8 @@
           "rib_version": "0.9.0",
           "manifest_state": "ok",
           "source": "added",
-          "hidden": true
+          "hidden": true,
+          "removable": true
         },
         {
           "path": "/Users/max/Developer/shop",
@@ -4037,7 +4063,8 @@
           "rib_version": "0.9.0",
           "manifest_state": "ok",
           "source": "scan",
-          "hidden": false
+          "hidden": false,
+          "removable": false
         }
       ]
     },
@@ -4215,7 +4242,8 @@
       "rib_version": "0.9.0",
       "manifest_state": "ok",
       "source": "added",
-      "hidden": false
+      "hidden": false,
+      "removable": true
     },
     "hide_project": {
       "_mock": true,
@@ -4242,7 +4270,8 @@
       "rib_version": "0.9.0",
       "manifest_state": "ok",
       "source": "scan",
-      "hidden": true
+      "hidden": true,
+      "removable": false
     },
     "project_template_diff": {
       "_mock": true,
@@ -4409,6 +4438,228 @@
           "ok": true
         }
       ]
+    },
+    "project_update_preview": {
+      "_mock": true,
+      "ok": true,
+      "update": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "action": "replace"
+        },
+        {
+          "path": "frontend/biome.json",
+          "action": "create"
+        }
+      ],
+      "skip": [
+        {
+          "path": ".gitignore",
+          "state": "yours",
+          "reason": "changed_by_you"
+        },
+        {
+          "path": "frontend/package.json",
+          "state": "both_changed",
+          "reason": "both_changed"
+        },
+        {
+          "path": "src/old_helper.py",
+          "state": "removed_in_template",
+          "reason": "removed_in_template"
+        },
+        {
+          "path": "tests/test_smoke.py",
+          "state": "deleted_by_you",
+          "reason": "deleted_by_you"
+        }
+      ],
+      "by_hand": [
+        "AGENTS.md",
+        "LICENSE",
+        "README.md",
+        "pyproject.toml"
+      ],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": false
+      },
+      "blocked": null,
+      "branch": "rib-refit",
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty"
+      ],
+      "needs_install": false
+    },
+    "project_update_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "update": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "action": "replace"
+        },
+        {
+          "path": "frontend/biome.json",
+          "action": "create"
+        }
+      ],
+      "skip": [
+        {
+          "path": ".gitignore",
+          "state": "yours",
+          "reason": "changed_by_you"
+        },
+        {
+          "path": "frontend/package.json",
+          "state": "both_changed",
+          "reason": "both_changed"
+        },
+        {
+          "path": "src/old_helper.py",
+          "state": "removed_in_template",
+          "reason": "removed_in_template"
+        },
+        {
+          "path": "tests/test_smoke.py",
+          "state": "deleted_by_you",
+          "reason": "deleted_by_you"
+        }
+      ],
+      "by_hand": [
+        "AGENTS.md",
+        "LICENSE",
+        "README.md",
+        "pyproject.toml"
+      ],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": true
+      },
+      "blocked": "dirty",
+      "branch": null,
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty"
+      ],
+      "needs_install": false
+    },
+    "project_update_preview_needs_install": {
+      "_mock": true,
+      "ok": true,
+      "update": [
+        {
+          "path": "frontend/package.json",
+          "action": "replace"
+        }
+      ],
+      "skip": [],
+      "by_hand": [
+        "AGENTS.md",
+        "LICENSE",
+        "README.md",
+        "pyproject.toml"
+      ],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": false
+      },
+      "blocked": null,
+      "branch": "rib-refit",
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty"
+      ],
+      "needs_install": true
+    },
+    "update_from_template_result": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "previous_branch": "main",
+      "replaced": [
+        ".github/workflows/ci.yml"
+      ],
+      "created": [
+        "frontend/biome.json"
+      ],
+      "skipped": [
+        {
+          "path": ".gitignore",
+          "state": "yours",
+          "reason": "changed_by_you"
+        }
+      ],
+      "checks": [
+        {
+          "name": "pytest",
+          "ok": true
+        },
+        {
+          "name": "ruff",
+          "ok": false
+        },
+        {
+          "name": "ty",
+          "ok": true
+        }
+      ],
+      "needs_install": false,
+      "revision_updated": false
+    },
+    "update_from_template_result_needs_install": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "previous_branch": "main",
+      "replaced": [
+        "frontend/package.json"
+      ],
+      "created": [],
+      "skipped": [],
+      "checks": [
+        {
+          "name": "pytest",
+          "ok": true
+        },
+        {
+          "name": "ruff",
+          "ok": true
+        },
+        {
+          "name": "ty",
+          "ok": true
+        },
+        {
+          "name": "lint",
+          "skipped": "needs_install"
+        },
+        {
+          "name": "test",
+          "skipped": "needs_install"
+        },
+        {
+          "name": "build",
+          "skipped": "needs_install"
+        }
+      ],
+      "needs_install": true,
+      "revision_updated": true
+    },
+    "remove_project": {
+      "_mock": true,
+      "ok": true,
+      "removed": true
     }
   }
 }

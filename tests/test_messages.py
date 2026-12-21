@@ -63,6 +63,8 @@ def test_every_error_code_has_a_text():
         "not_a_rib_project",
         "diff_not_possible",
         "refit_blocked",
+        "file_changed",
+        "not_removable",
         "project_already_listed",
         "internal_error",
     }
