@@ -25,7 +25,16 @@ from .projects import (
     checked_apps,
     open_apps,
     project_status,
+    read_project_manifest,
     remember_created,
+)
+from .publish import (
+    commit_preview,
+    commit_project,
+    create_github_repo,
+    github_preview,
+    push_preview,
+    push_project,
 )
 from .recipes import RecipeBook
 from .refit import (
@@ -145,6 +154,9 @@ class Engine:
             "project_template_diff": self._project_template_diff,
             "project_addition_preview": self._project_addition_preview,
             "project_update_preview": self._project_update_preview,
+            "project_commit_preview": self._project_commit_preview,
+            "project_push_preview": self._project_push_preview,
+            "project_github_preview": self._project_github_preview,
         }
         # These send progress lines too, but do not need a runner.
         self._emitting: dict[
@@ -152,6 +164,9 @@ class Engine:
         ] = {
             "add_to_project": self._add_to_project,
             "update_from_template": self._update_from_template,
+            "commit_project": self._commit_project,
+            "push_project": self._push_project,
+            "create_github_repo": self._create_github_repo,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -431,6 +446,51 @@ class Engine:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
         return update_preview(
             self.tools, self.template_dir, folder, manifest, message.get("files")
+        )
+
+    def _listed_folder(self, message: dict[str, Any]) -> Path:
+        return Path(self._projects().find(self._field(message, "path", str))["path"])
+
+    def _project_commit_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        return commit_preview(self.tools, self._listed_folder(message))
+
+    def _commit_project(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        return commit_project(
+            self.tools,
+            self._listed_folder(message),
+            message.get("files"),
+            message.get("message"),
+            emit=emit,
+            request_id=request_id,
+        )
+
+    def _project_push_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        return push_preview(self.tools, self._listed_folder(message))
+
+    def _push_project(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        return push_project(
+            self.tools, self._listed_folder(message), emit=emit, request_id=request_id
+        )
+
+    def _project_github_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder = self._listed_folder(message)
+        return github_preview(self.tools, folder, read_project_manifest(folder)[1])
+
+    def _create_github_repo(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        folder = self._listed_folder(message)
+        return create_github_repo(
+            self.tools,
+            folder,
+            read_project_manifest(folder)[1],
+            message,
+            emit=emit,
+            request_id=request_id,
         )
 
     def _update_from_template(

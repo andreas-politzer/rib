@@ -2786,6 +2786,113 @@
         "details": {
           "path": "/Users/max/Developer/shop"
         }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e13",
+        "type": "error",
+        "code": "publish_blocked",
+        "message": "This cannot be done to the project right now. The reason says why.",
+        "details": {
+          "reason": "already_staged"
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e14",
+        "type": "error",
+        "code": "commit_failed",
+        "message": "The commit did not happen, and nothing was committed. The output shows why.",
+        "details": {
+          "step": "commit",
+          "exit_code": 1,
+          "timed_out": false,
+          "output": [
+            "ruff....................................................Failed",
+            "- hook id: ruff-format",
+            "- files were modified by this hook",
+            "1 file reformatted"
+          ]
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e15",
+        "type": "error",
+        "code": "push_rejected",
+        "message": "The remote has newer commits. Nothing was pushed. Bring them in with a terminal first.",
+        "details": {
+          "step": "push",
+          "exit_code": 1,
+          "timed_out": false,
+          "output": [
+            " ! [rejected]        main -> main (fetch first)",
+            "error: failed to push some refs to 'origin'"
+          ]
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e16",
+        "type": "error",
+        "code": "push_auth",
+        "message": "The sign-in or the rights were not accepted. Nothing was pushed.",
+        "details": {
+          "step": "push",
+          "exit_code": 128,
+          "timed_out": false,
+          "output": [
+            "fatal: could not read Username for 'origin': terminal prompts disabled"
+          ]
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e17",
+        "type": "error",
+        "code": "push_hook_failed",
+        "message": "A hook of the project stopped the push. The output shows why.",
+        "details": {
+          "step": "push",
+          "exit_code": 1,
+          "timed_out": false,
+          "output": [
+            "pytest...................................................Failed",
+            "error: failed to push some refs to 'origin'"
+          ]
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e18",
+        "type": "error",
+        "code": "push_failed",
+        "message": "The push did not work. Nothing was pushed. The output shows why.",
+        "details": {
+          "step": "push",
+          "exit_code": 128,
+          "timed_out": true,
+          "output": [
+            "timed out after 600 seconds"
+          ]
+        }
+      },
+      {
+        "_mock": true,
+        "v": 1,
+        "id": "e19",
+        "type": "error",
+        "code": "repo_name_taken",
+        "message": "This repository name is already taken on GitHub.",
+        "details": {
+          "step": "create_repo"
+        }
       }
     ],
     "list_clients": {
@@ -4085,7 +4192,9 @@
         "branch": "main",
         "detached": false,
         "dirty": false,
-        "github_url": "https://github.com/Some-Owner/shop"
+        "github_url": "https://github.com/Some-Owner/shop",
+        "has_remote": true,
+        "ahead": 0
       }
     },
     "get_project_status_dirty": {
@@ -4096,7 +4205,9 @@
         "branch": "feature/warenkorb",
         "detached": false,
         "dirty": true,
-        "github_url": "https://github.com/Some-Owner/shop"
+        "github_url": "https://github.com/Some-Owner/shop",
+        "has_remote": true,
+        "ahead": 0
       }
     },
     "get_project_status_detached": {
@@ -4107,7 +4218,9 @@
         "branch": null,
         "detached": true,
         "dirty": false,
-        "github_url": null
+        "github_url": null,
+        "has_remote": true,
+        "ahead": null
       }
     },
     "get_project_status_no_repo": {
@@ -4118,7 +4231,9 @@
         "branch": null,
         "detached": null,
         "dirty": null,
-        "github_url": null
+        "github_url": null,
+        "has_remote": null,
+        "ahead": null
       }
     },
     "get_project_status_timeout": {
@@ -4129,7 +4244,9 @@
         "branch": "main",
         "detached": false,
         "dirty": null,
-        "github_url": null
+        "github_url": null,
+        "has_remote": null,
+        "ahead": null
       }
     },
     "open_project": {
@@ -4666,6 +4783,159 @@
       "_mock": true,
       "ok": true,
       "removed": true
+    },
+    "get_project_status_ahead": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": true,
+        "branch": "rib-refit",
+        "detached": false,
+        "dirty": false,
+        "github_url": "https://github.com/Some-Owner/shop",
+        "has_remote": true,
+        "ahead": 2
+      }
+    },
+    "get_project_status_no_remote": {
+      "_mock": true,
+      "ok": true,
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": true,
+        "github_url": null,
+        "has_remote": false,
+        "ahead": null
+      }
+    },
+    "project_commit_preview": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "detached": false,
+      "has_remote": true,
+      "identity": {
+        "name": true,
+        "email": true
+      },
+      "changes": [
+        {
+          "path": ".env.local",
+          "state": "new",
+          "suspicious": true
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "state": "modified",
+          "suspicious": false
+        },
+        {
+          "path": "notes/Übersicht.md",
+          "state": "new",
+          "suspicious": false
+        },
+        {
+          "path": "src/old_helper.py",
+          "state": "deleted",
+          "suspicious": false
+        }
+      ],
+      "left_out": [],
+      "suggested_message": "Update project files",
+      "blocked": null
+    },
+    "project_commit_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "branch": "main",
+      "detached": false,
+      "has_remote": false,
+      "identity": {
+        "name": false,
+        "email": true
+      },
+      "changes": [
+        {
+          "path": "README.md",
+          "state": "modified",
+          "suspicious": false
+        }
+      ],
+      "left_out": [],
+      "suggested_message": "Update project files",
+      "blocked": "identity_missing"
+    },
+    "commit_project_result": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "committed": [
+        ".github/workflows/ci.yml",
+        "notes/Übersicht.md"
+      ],
+      "commit": "a1b2c3d",
+      "has_remote": true
+    },
+    "project_push_preview": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "detached": false,
+      "has_remote": true,
+      "github_url": "https://github.com/Some-Owner/shop",
+      "upstream": false,
+      "ahead": 2,
+      "dirty": true,
+      "is_default_branch": false,
+      "blocked": null
+    },
+    "project_push_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "branch": "main",
+      "detached": false,
+      "has_remote": true,
+      "github_url": null,
+      "upstream": true,
+      "ahead": 0,
+      "dirty": false,
+      "is_default_branch": true,
+      "blocked": "nothing_to_push"
+    },
+    "push_project_result": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "pushed": 2,
+      "upstream_set": true,
+      "github_url": "https://github.com/Some-Owner/shop"
+    },
+    "project_github_preview": {
+      "_mock": true,
+      "ok": true,
+      "repo_name": "shop",
+      "visibility": "private",
+      "description": "A small web shop",
+      "has_commits": true,
+      "blocked": null
+    },
+    "project_github_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "repo_name": "shop",
+      "visibility": "private",
+      "description": "",
+      "has_commits": true,
+      "blocked": "gh_not_logged_in"
+    },
+    "create_github_repo_result": {
+      "_mock": true,
+      "ok": true,
+      "repo_url": "https://github.com/Some-Owner/shop",
+      "visibility": "private",
+      "has_commits": true
     }
   }
 }

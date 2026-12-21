@@ -65,6 +65,12 @@ def test_every_error_code_has_a_text():
         "refit_blocked",
         "file_changed",
         "not_removable",
+        "publish_blocked",
+        "commit_failed",
+        "push_rejected",
+        "push_auth",
+        "push_hook_failed",
+        "push_failed",
         "project_already_listed",
         "internal_error",
     }

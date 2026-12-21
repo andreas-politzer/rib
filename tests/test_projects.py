@@ -448,6 +448,8 @@ def test_status_of_a_clean_repository(engine, root, tools):
         "detached": False,
         "dirty": False,
         "github_url": "https://github.com/Some-Owner/alpha",
+        "has_remote": True,
+        "ahead": None,
     }
 
 
@@ -478,6 +480,8 @@ def test_a_folder_without_git_is_not_a_repository_and_runs_nothing(engine, root,
         "detached": None,
         "dirty": None,
         "github_url": None,
+        "has_remote": None,
+        "ahead": None,
     }
 
 

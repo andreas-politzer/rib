@@ -494,7 +494,7 @@ def project_status(
     budget: float = GIT_BUDGET_SECONDS,
     clock: Clock = time.monotonic,
 ) -> dict[str, Any]:
-    """The `git` object of `get_project_status`: three `git` calls at most, all together
+    """The `git` object of `get_project_status`: four `git` calls at most, all together
     within `budget` seconds. What is missing when time runs out is `None`."""
     git: dict[str, Any] = {
         "is_repo": (folder / ".git").exists(),
@@ -502,6 +502,8 @@ def project_status(
         "detached": None,
         "dirty": None,
         "github_url": None,
+        "has_remote": None,
+        "ahead": None,
     }
     if not git["is_repo"]:
         return {"git": git}
@@ -522,8 +524,17 @@ def project_status(
         elif head.returncode == 1:  # HEAD points at a commit, not at a branch
             git["detached"] = True
     remote = ask("remote", "get-url", "origin")
+    if remote is not None:
+        git["has_remote"] = remote.returncode == 0
     if remote is not None and remote.returncode == 0:
         git["github_url"] = github_url(remote.stdout.strip())
+        if git["detached"] is False:
+            # Commits that no ref of `origin` holds. This also counts on a branch that
+            # was never pushed and so has no upstream.
+            count = ask("rev-list", "--count", "HEAD", "--not", "--remotes=origin")
+            if count is not None and count.returncode == 0:
+                text_count = count.stdout.strip()
+                git["ahead"] = int(text_count) if text_count.isdigit() else None
     # A project may carry its own git settings; never let `status` start a helper.
     changes = ask("-c", "core.fsmonitor=false", "status", "--porcelain")
     if changes is not None and changes.returncode == 0:
