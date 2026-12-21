@@ -2,6 +2,7 @@ import type {
   ProjectAdditionPreviewResponse,
   ProjectEntry,
   ProjectTemplateDiffResponse,
+  ProjectUpdatePreviewResponse,
   RefitOption,
   TemplateDiffFile,
   TemplateDiffState,
@@ -55,6 +56,7 @@ const REFIT_REASON_KEY_MAP: Record<string, string> = {
   detached: "refit.reason.detached",
   git_unknown: "refit.reason.git_unknown",
   nothing_to_add: "refit.reason.nothing_to_add",
+  nothing_to_update: "refit.reason.nothing_to_update",
   branch_taken: "refit.reason.branch_taken",
   already_enabled: "refit.reason.already_enabled",
   options_not_supported: "refit.reason.options_not_supported",
@@ -183,4 +185,75 @@ export function selectConsoleSource(
 ): ConsoleSource {
   if (refitRunning || activeView === "projects") return "refit";
   return "generate";
+}
+
+const UPDATE_SKIP_REASON_KEY_MAP: Record<string, string> = {
+  changed_by_you: "update.skipReason.changed_by_you",
+  both_changed: "update.skipReason.both_changed",
+  deleted_by_you: "update.skipReason.deleted_by_you",
+  removed_in_template: "update.skipReason.removed_in_template",
+  exists: "refit.skipReason.exists",
+  link: "refit.skipReason.link",
+  not_a_folder: "refit.skipReason.not_a_folder",
+};
+
+export function getUpdateSkipReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return UPDATE_SKIP_REASON_KEY_MAP[reason] ?? null;
+}
+
+export function hasTakeableDiffFiles(
+  diff: ProjectTemplateDiffResponse | null
+): boolean {
+  if (!diff) return false;
+  return diff.files.some(
+    (f) => f.state === "template_newer" || f.state === "new_in_template"
+  );
+}
+
+export function buildSelectedUpdateFiles(
+  preview: ProjectUpdatePreviewResponse | null,
+  checkedPaths: Iterable<string>
+): string[] {
+  if (!preview) return [];
+  const chosen = new Set<string>(checkedPaths);
+  const result: string[] = [];
+  for (const item of preview.update) {
+    if (chosen.has(item.path)) {
+      result.push(item.path);
+    }
+  }
+  return result;
+}
+
+export function canConfirmTemplateUpdate(input: {
+  preview: ProjectUpdatePreviewResponse | null;
+  selectedPaths: Iterable<string>;
+  running: boolean;
+}): boolean {
+  if (input.running) return false;
+  if (!input.preview) return false;
+  if (input.preview.blocked !== null) return false;
+  return buildSelectedUpdateFiles(input.preview, input.selectedPaths).length > 0;
+}
+
+export function shouldShowNeedsInstallHint(
+  data: { needs_install?: boolean } | null | undefined
+): boolean {
+  return data?.needs_install === true;
+}
+
+export function selectionNeedsInstall(
+  preview: ProjectUpdatePreviewResponse | null | undefined,
+  checkedPaths: Iterable<string>
+): boolean {
+  if (!preview) return false;
+  const chosen = new Set<string>(checkedPaths);
+  return preview.update.some(
+    (item) =>
+      chosen.has(item.path) &&
+      (item.path === "package.json" || item.path.endsWith("/package.json"))
+  );
 }

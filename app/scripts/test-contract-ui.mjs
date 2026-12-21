@@ -7,6 +7,7 @@ import {
   beginProjectsLoad,
   buildOneTimeStartApps,
   canConfirmOneTimeStart,
+  canRemoveProjectFromList,
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
   completeProjectsLoad,
@@ -33,15 +34,21 @@ import {
 } from "../src/engine/projectsLogic.ts";
 import {
   buildProjectCardChips,
+  buildSelectedUpdateFiles,
   canConfirmAddition,
+  canConfirmTemplateUpdate,
   canOpenRefitForProject,
   DIFF_STATE_ORDER,
   getAddModalDisplayMode,
   getRefitReasonKey,
   getSkipReasonKey,
+  getUpdateSkipReasonKey,
   groupDiffFiles,
+  hasTakeableDiffFiles,
   isDiffClean,
   selectConsoleSource,
+  selectionNeedsInstall,
+  shouldShowNeedsInstallHint,
 } from "../src/engine/refitLogic.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -2853,6 +2860,309 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// 21. Refit 2a (5.9 update from template), 5.10 (remove_project), and Preset -> Saved setups rename
+{
+  // Error keys in messages.json (EN & DE) and error_examples in mocks
+  for (const key of ["error.file_changed", "error.not_removable"]) {
+    assert.ok(messages.en[key], `Missing en message key: ${key}`);
+    assert.ok(messages.de[key], `Missing de message key: ${key}`);
+  }
+  const allErrorCodes = (mocks.app.error_examples || []).map((e) => e.code);
+  assert.ok(allErrorCodes.includes("file_changed"), "error_examples must include file_changed");
+  assert.ok(allErrorCodes.includes("not_removable"), "error_examples must include not_removable");
+
+  // Mock response shapes for 5.9 & 5.10
+  const updPreview = mocks.app.project_update_preview;
+  const updBlocked = mocks.app.project_update_preview_blocked;
+  const updNeedsInstall = mocks.app.project_update_preview_needs_install;
+  const updResult = mocks.app.update_from_template_result;
+  const updResultNeedsInstall = mocks.app.update_from_template_result_needs_install;
+  const rmMock = mocks.app.remove_project;
+
+  assert.equal(updPreview.ok, true);
+  assert.equal(updPreview.update.length, 2);
+  assert.equal(updPreview.blocked, null);
+  assert.equal(updPreview.needs_install, false);
+
+  assert.equal(updBlocked.blocked, "dirty");
+  assert.equal(updBlocked.branch, null);
+
+  assert.equal(updNeedsInstall.needs_install, true);
+  assert.equal(updResult.revision_updated, false);
+  assert.ok(updResult.checks.some((c) => c.ok === false));
+  assert.equal(updResultNeedsInstall.needs_install, true);
+  assert.ok(updResultNeedsInstall.checks.some((c) => c.skipped === "needs_install"));
+  assert.equal(rmMock.removed, true);
+
+  // Real hasTakeableDiffFiles
+  assert.equal(hasTakeableDiffFiles(null), false);
+  assert.equal(
+    hasTakeableDiffFiles({
+      template_revision: { project: "a", current: "b" },
+      files: [{ path: "a.py", state: "template_newer" }],
+      counts: { same: 1, template_newer: 1, yours: 0, both_changed: 0, new_in_template: 0, removed_in_template: 0, deleted_by_you: 0 },
+      not_compared: [],
+    }),
+    true
+  );
+  assert.equal(
+    hasTakeableDiffFiles({
+      template_revision: { project: "a", current: "b" },
+      files: [{ path: "b.py", state: "new_in_template" }],
+      counts: { same: 1, template_newer: 0, yours: 0, both_changed: 0, new_in_template: 1, removed_in_template: 0, deleted_by_you: 0 },
+      not_compared: [],
+    }),
+    true
+  );
+  assert.equal(
+    hasTakeableDiffFiles({
+      template_revision: { project: "a", current: "b" },
+      files: [
+        { path: "a.py", state: "yours" },
+        { path: "b.py", state: "both_changed" },
+        { path: "c.py", state: "removed_in_template" },
+        { path: "d.py", state: "deleted_by_you" },
+      ],
+      counts: { same: 1, template_newer: 0, yours: 1, both_changed: 1, new_in_template: 0, removed_in_template: 1, deleted_by_you: 1 },
+      not_compared: [],
+    }),
+    false,
+    "Diff with only yours/both_changed/removed_in_template/deleted_by_you must not enable take over"
+  );
+
+  // Real buildSelectedUpdateFiles: must respect unchecked boxes and preserve preview order
+  assert.deepEqual(
+    buildSelectedUpdateFiles(updPreview, [
+      ".github/workflows/ci.yml",
+      "frontend/biome.json",
+    ]),
+    [".github/workflows/ci.yml", "frontend/biome.json"]
+  );
+  assert.deepEqual(
+    buildSelectedUpdateFiles(updPreview, ["frontend/biome.json"]),
+    ["frontend/biome.json"],
+    "Unchecking a file must exclude it from the files list sent to update_from_template"
+  );
+  assert.deepEqual(
+    buildSelectedUpdateFiles(updPreview, ["nonexistent.txt"]),
+    []
+  );
+  assert.deepEqual(buildSelectedUpdateFiles(null, [".github/workflows/ci.yml"]), []);
+
+  // Real canConfirmTemplateUpdate
+  assert.equal(
+    canConfirmTemplateUpdate({
+      preview: updPreview,
+      selectedPaths: [".github/workflows/ci.yml"],
+      running: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmTemplateUpdate({
+      preview: updPreview,
+      selectedPaths: [],
+      running: false,
+    }),
+    false,
+    "Confirm must be disabled when no files are checked"
+  );
+  assert.equal(
+    canConfirmTemplateUpdate({
+      preview: updBlocked,
+      selectedPaths: [".github/workflows/ci.yml"],
+      running: false,
+    }),
+    false,
+    "Confirm must be disabled when preview.blocked is set"
+  );
+  assert.equal(
+    canConfirmTemplateUpdate({
+      preview: updPreview,
+      selectedPaths: [".github/workflows/ci.yml"],
+      running: true,
+    }),
+    false,
+    "Confirm must be disabled while running"
+  );
+
+  // Real shouldShowNeedsInstallHint (for engine result)
+  assert.equal(shouldShowNeedsInstallHint(updNeedsInstall), true);
+  assert.equal(shouldShowNeedsInstallHint(updResultNeedsInstall), true);
+  assert.equal(shouldShowNeedsInstallHint(updPreview), false);
+  assert.equal(shouldShowNeedsInstallHint(updResult), false);
+  assert.equal(shouldShowNeedsInstallHint(null), false);
+
+  // Real selectionNeedsInstall (for preview based on checked files)
+  assert.equal(
+    selectionNeedsInstall(updNeedsInstall, ["frontend/package.json"]),
+    true,
+    "frontend/package.json checked with action replace must trigger needs_install hint"
+  );
+  assert.equal(
+    selectionNeedsInstall(updNeedsInstall, []),
+    false,
+    "Unchecking frontend/package.json must hide needs_install hint"
+  );
+  assert.equal(
+    selectionNeedsInstall(updPreview, [
+      ".github/workflows/ci.yml",
+      "frontend/biome.json",
+    ]),
+    false,
+    "Checking only non-package.json files must not trigger needs_install hint"
+  );
+  assert.equal(
+    selectionNeedsInstall(
+      { ...updPreview, update: [{ path: "package.json", action: "replace" }] },
+      ["package.json"]
+    ),
+    true,
+    "Root package.json checked with action replace must trigger needs_install hint"
+  );
+  assert.equal(
+    selectionNeedsInstall(
+      {
+        ...updPreview,
+        update: [
+          { path: "package.json.bak", action: "replace" },
+          { path: "notes/package.json-old", action: "replace" },
+        ],
+      },
+      ["package.json.bak", "notes/package.json-old"]
+    ),
+    false,
+    "Files like package.json.bak or notes/package.json-old must not trigger needs_install hint"
+  );
+  assert.equal(
+    selectionNeedsInstall(
+      {
+        ...updPreview,
+        update: [{ path: "frontend/package.json", action: "create" }],
+      },
+      ["frontend/package.json"]
+    ),
+    true,
+    "frontend/package.json with action create must trigger needs_install hint"
+  );
+  assert.equal(
+    selectionNeedsInstall(
+      {
+        ...updPreview,
+        update: [{ path: "package.json", action: "create" }],
+      },
+      ["package.json"]
+    ),
+    true,
+    "package.json with action create must trigger needs_install hint"
+  );
+  assert.equal(selectionNeedsInstall(null, ["package.json"]), false);
+
+  // Real getUpdateSkipReasonKey & getRefitReasonKey("nothing_to_update")
+  assert.equal(
+    getRefitReasonKey("nothing_to_update"),
+    "refit.reason.nothing_to_update"
+  );
+  for (const reason of [
+    "changed_by_you",
+    "both_changed",
+    "deleted_by_you",
+    "removed_in_template",
+    "exists",
+    "link",
+    "not_a_folder",
+  ]) {
+    const mapped = getUpdateSkipReasonKey(reason);
+    assert.ok(mapped, `Missing skip reason mapping for ${reason}`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${mapped.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(
+      matches?.length,
+      2,
+      `uiStrings.ts must define ${mapped} in EN and DE`
+    );
+  }
+  assert.ok(
+    uiStringsSrc.includes("Rib never deletes files") &&
+      uiStringsSrc.includes("Rib löscht sie nie"),
+    "removed_in_template skip reason must explicitly state Rib never deletes files (EN & DE)"
+  );
+
+  // Real canRemoveProjectFromList (5.10)
+  assert.equal(canRemoveProjectFromList({ removable: true }), true);
+  assert.equal(
+    canRemoveProjectFromList({ removable: false }),
+    false,
+    "removable: false must NOT allow removing project from list"
+  );
+  assert.equal(canRemoveProjectFromList({}), false);
+  assert.equal(canRemoveProjectFromList(null), false);
+
+  // list_projects mock entries carry removable boolean
+  for (const p of mocks.app.list_projects.projects) {
+    assert.equal(
+      typeof p.removable,
+      "boolean",
+      `Mock list_projects entry ${p.name} must carry boolean removable`
+    );
+  }
+
+  // All 0.12.0 UI strings exist in EN & DE
+  for (const key of [
+    "refit.reason.nothing_to_update",
+    "projects.btnRemove",
+    "modal.removeProjectTitle",
+    "modal.removeProjectText",
+    "modal.removeProjectConfirm",
+    "update.openBtn",
+    "update.noTakeableFilesHint",
+    "update.title",
+    "update.loading",
+    "update.filesTitle",
+    "update.action.replace",
+    "update.action.create",
+    "update.skipTitle",
+    "update.byHandTitle",
+    "update.byHandNote",
+    "update.needsInstallPreview",
+    "update.needsInstallResult",
+    "update.checkSkippedNeedsInstall",
+    "update.checkFailedStays",
+    "update.revisionNotUpdated",
+    "update.confirmBtn",
+    "update.runningBtn",
+    "update.resultTitle",
+    "update.resultReplaced",
+    "update.resultCreated",
+    "update.reloadDiffBtn",
+    "update.backToDiffBtn",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+
+  // Preset -> Saved setups / Gespeicherte Setups rename check
+  assert.ok(uiStringsSrc.includes('"header.recipes": "Saved setups"'));
+  assert.ok(uiStringsSrc.includes('"header.recipes": "Gespeicherte Setups"'));
+  assert.ok(uiStringsSrc.includes('"run.saveRecipeBtn": "Save as setup"'));
+  assert.ok(uiStringsSrc.includes('"run.saveRecipeBtn": "Als Setup speichern"'));
+  const uiStringValueLines = uiStringsSrc
+    .split("\n")
+    .map((l) => {
+      const idx = l.indexOf('": "');
+      return idx >= 0 ? l.slice(idx + 3) : "";
+    })
+    .join("\n");
+  assert.equal(
+    /Voreinstellung|\bPreset\b/i.test(uiStringValueLines),
+    false,
+    "No user-visible UI string value may still say Voreinstellung or Preset"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), and refit stage 1 (5.7/5.8) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), and refit stage 2a/remove_project (5.9/5.10) verified.`
 );

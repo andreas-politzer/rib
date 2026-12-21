@@ -2647,6 +2647,13 @@ body,
   gap: 10px;
 }
 
+.project-card-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .project-card-title-wrap {
   display: flex;
   flex-direction: column;
@@ -3148,6 +3155,54 @@ body,
 
 .refit-check-item.is-failed {
   color: #fde68a;
+}
+
+.refit-check-item.is-failed-red {
+  color: #fca5a5;
+}
+
+.refit-check-item.is-skipped {
+  color: var(--text-muted);
+}
+
+.update-needs-install-banner {
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+  font-size: 12px;
+}
+
+.update-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.update-file-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.update-action-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.update-skip-details summary {
+  cursor: pointer;
+  list-style: disclosure-closed;
+}
+
+.update-skip-details[open] summary {
+  list-style: disclosure-open;
+  margin-bottom: 4px;
 }
 
 .projects-hidden-toggle {

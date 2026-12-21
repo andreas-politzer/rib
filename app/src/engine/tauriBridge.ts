@@ -9,8 +9,11 @@ import type {
   Draft,
   ProjectAdditionPreviewResponse,
   ProjectTemplateDiffResponse,
+  ProjectUpdatePreviewResponse,
   RefitOption,
+  RemoveProjectResponse,
   RunEvent,
+  UpdateFromTemplateResponse,
 } from "../types/contract";
 
 export interface BridgeError {
@@ -206,6 +209,43 @@ export async function requestAddToProject(
     },
     onEvent
   );
+}
+
+export async function requestProjectUpdatePreview(
+  path: string,
+  files?: string[]
+): Promise<ProjectUpdatePreviewResponse> {
+  const payload: Record<string, unknown> = { path };
+  if (files && files.length > 0) {
+    payload.files = files;
+  }
+  return sendEngineRequest<ProjectUpdatePreviewResponse>(
+    "project_update_preview",
+    payload
+  );
+}
+
+export async function requestUpdateFromTemplate(
+  path: string,
+  files: string[],
+  runChecks: boolean,
+  onEvent: (ev: RunEvent) => void
+): Promise<UpdateFromTemplateResponse> {
+  return sendEngineRequest<UpdateFromTemplateResponse>(
+    "update_from_template",
+    {
+      path,
+      files,
+      run_checks: runChecks,
+    },
+    onEvent
+  );
+}
+
+export async function requestRemoveProject(
+  path: string
+): Promise<RemoveProjectResponse> {
+  return sendEngineRequest<RemoveProjectResponse>("remove_project", { path });
 }
 
 /** Opens a link in the system browser. Inside the desktop app the plugin does it

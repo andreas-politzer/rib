@@ -90,6 +90,12 @@ export function selectActiveProjectPath(
   return currentActivePath;
 }
 
+export function canRemoveProjectFromList(
+  project: Pick<ProjectEntry, "removable"> | null | undefined
+): boolean {
+  return project?.removable === true;
+}
+
 export function findDuplicateProjectNames(
   projects: ProjectEntry[]
 ): Set<string> {

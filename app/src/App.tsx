@@ -10,6 +10,7 @@ import { MyProjectsView } from "./components/MyProjectsView";
 import {
   AddToProjectModal,
   TemplateDiffModal,
+  UpdateFromTemplateModal,
 } from "./components/RefitModals";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
@@ -100,14 +101,17 @@ import {
   getMockProjects,
   getMockProjectStatus,
   getMockProjectTemplateDiff,
+  getMockProjectUpdatePreview,
   getMockSettings,
   hideMockProject,
   normalizeDraftDockerFields,
   openMockProject,
+  removeMockProject,
   reopenMockDraft,
   runMockAddToProject,
   runMockGenerate,
   runMockResume,
+  runMockUpdateFromTemplate,
   saveMockRecipe,
   suggestMockPackages,
   updateMockDraft,
@@ -122,6 +126,9 @@ import {
   requestAddToProject,
   requestProjectAdditionPreview,
   requestProjectTemplateDiff,
+  requestProjectUpdatePreview,
+  requestRemoveProject,
+  requestUpdateFromTemplate,
   restartTauriEngine,
   sendEngineRequest,
   type BridgeError,
@@ -161,12 +168,14 @@ import type {
   ProjectEntry,
   ProjectGitStatus,
   ProjectTemplateDiffResponse,
+  ProjectUpdatePreviewResponse,
   RefitOption,
   ReviewResponse,
   RunEvent,
   RunResult,
   StepItem,
   TargetBlockedReason,
+  UpdateFromTemplateResponse,
 } from "./types/contract";
 
 type ConfigTab = "project" | "blocks" | "publish";
@@ -295,6 +304,7 @@ export function App() {
     | { type: "disable_python"; clearUnfitPreset: boolean }
     | { type: "disable_frontend_unfit_preset" }
     | { type: "restart_like_project"; project: ProjectEntry }
+    | { type: "remove_project"; project: ProjectEntry }
     | null
   >(null);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
@@ -383,6 +393,13 @@ export function App() {
     running: boolean;
     result: AddToProjectResponse | null;
     error: string | null;
+  } | null>(null);
+  const [updateModal, setUpdateModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    result: UpdateFromTemplateResponse | null;
+    error: string | null;
+    fileChanged: boolean;
   } | null>(null);
 
   const isRunningRef = useRef(false);
@@ -2354,6 +2371,14 @@ export function App() {
           return getUiText("refit.rolledBackFalse", lang, { step: stepName });
         }
       }
+      if (bErr.code === "file_changed") {
+        const baseMsg = translateBridgeOrEngineError(bErr, lang);
+        const changedPath =
+          typeof details.path === "string" && details.path.trim().length > 0
+            ? details.path
+            : null;
+        return changedPath ? `${baseMsg} (${changedPath})` : baseMsg;
+      }
       if (bErr.code === "diff_not_possible" || bErr.code === "refit_blocked") {
         const reason =
           typeof details.reason === "string" ? details.reason : null;
@@ -2433,16 +2458,27 @@ export function App() {
     });
   }, []);
 
-  const handleFetchAdditionPreview = useCallback(
+  const handleOpenUpdateFromTemplate = useCallback((project: ProjectEntry) => {
+    if (project.manifest_state !== "ok") return;
+    setDiffModal(null);
+    setUpdateModal({
+      project,
+      running: false,
+      result: null,
+      error: null,
+      fileChanged: false,
+    });
+  }, []);
+
+  const handleFetchUpdatePreview = useCallback(
     async (
       project: ProjectEntry,
-      opts: RefitOption[],
-      withoutGit: boolean
-    ): Promise<ProjectAdditionPreviewResponse> => {
+      files?: string[]
+    ): Promise<ProjectUpdatePreviewResponse> => {
       try {
         return liveTauri
-          ? await requestProjectAdditionPreview(project.path, opts, withoutGit)
-          : await getMockProjectAdditionPreview(project, opts, withoutGit);
+          ? await requestProjectUpdatePreview(project.path, files)
+          : await getMockProjectUpdatePreview(project, files);
       } catch (err) {
         throw new Error(formatRefitError(err as BridgeError));
       }
@@ -2473,6 +2509,113 @@ export function App() {
       ]);
     }
   }, []);
+
+  const handleRunUpdateFromTemplate = useCallback(
+    async (project: ProjectEntry, files: string[]) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setRefitSteps([]);
+      setRefitConsoleLines([]);
+      setConsoleExpanded(true);
+      setUpdateModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, error: null, fileChanged: false }
+          : prev
+      );
+      try {
+        const res = liveTauri
+          ? await requestUpdateFromTemplate(
+              project.path,
+              files,
+              true,
+              applyRefitRunEvent
+            )
+          : await runMockUpdateFromTemplate(project, files, applyRefitRunEvent);
+        setUpdateModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null, fileChanged: false }
+            : prev
+        );
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        void loadProjects(false, true);
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const msg = formatRefitError(bErr);
+        setRefitConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `update-err-${prev.length}`,
+            step: "rib",
+            stream: "error",
+            text: msg,
+          },
+        ]);
+        setUpdateModal((prev) =>
+          prev && prev.project.path === project.path
+            ? {
+                ...prev,
+                running: false,
+                error: msg,
+                fileChanged: bErr.code === "file_changed",
+              }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [
+      isRunning,
+      refitRunning,
+      liveTauri,
+      formatRefitError,
+      applyRefitRunEvent,
+      loadProjects,
+    ]
+  );
+
+  const handleRemoveProject = useCallback(
+    async (project: ProjectEntry) => {
+      setProjectsError(null);
+      setProjectsInfoNotice(null);
+      try {
+        if (liveTauri) {
+          await requestRemoveProject(project.path);
+        } else {
+          removeMockProject(projects, project.path);
+        }
+        await loadProjects(false, true);
+      } catch (err) {
+        const bErr = err as BridgeError;
+        if (bErr.code === "project_not_found") {
+          await loadProjects(false, true);
+          return;
+        }
+        setProjectsError(translateBridgeOrEngineError(bErr, lang));
+      }
+    },
+    [liveTauri, projects, loadProjects, lang]
+  );
+
+  const handleFetchAdditionPreview = useCallback(
+    async (
+      project: ProjectEntry,
+      opts: RefitOption[],
+      withoutGit: boolean
+    ): Promise<ProjectAdditionPreviewResponse> => {
+      try {
+        return liveTauri
+          ? await requestProjectAdditionPreview(project.path, opts, withoutGit)
+          : await getMockProjectAdditionPreview(project, opts, withoutGit);
+      } catch (err) {
+        throw new Error(formatRefitError(err as BridgeError));
+      }
+    },
+    [liveTauri, formatRefitError]
+  );
 
   const handleRunAddToProject = useCallback(
     async (
@@ -3174,7 +3317,9 @@ export function App() {
               ? diffModal.project.path
               : addOptionsModal?.running
                 ? addOptionsModal.project.path
-                : null
+                : updateModal?.running
+                  ? updateModal.project.path
+                  : null
           }
           statusReloadSignal={statusReloadSignal}
           cardErrorsByPath={cardErrorsByPath}
@@ -3205,6 +3350,9 @@ export function App() {
           onOpenAddOptions={handleOpenAddOptions}
           onAddProject={handleAddProject}
           onToggleHidden={handleToggleProjectHidden}
+          onRequestRemoveProject={(p) =>
+            setConfirmDialog({ type: "remove_project", project: p })
+          }
         />
       ) : (
       <main className="workspace-main">
@@ -4782,6 +4930,21 @@ export function App() {
         />
       )}
 
+      {confirmDialog?.type === "remove_project" && (
+        <ConfirmModal
+          title={getUiText("modal.removeProjectTitle", lang)}
+          message={getUiText("modal.removeProjectText", lang)}
+          confirmLabel={getUiText("modal.removeProjectConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const targetProject = confirmDialog.project;
+            setConfirmDialog(null);
+            void handleRemoveProject(targetProject);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
       {diffModal && (
         <TemplateDiffModal
           lang={lang}
@@ -4790,7 +4953,33 @@ export function App() {
           diff={diffModal.diff}
           errorMessage={diffModal.error}
           onOpenAddOptions={() => handleOpenAddOptions(diffModal.project)}
+          onOpenUpdateFromTemplate={() =>
+            handleOpenUpdateFromTemplate(diffModal.project)
+          }
           onClose={() => setDiffModal(null)}
+        />
+      )}
+
+      {updateModal && (
+        <UpdateFromTemplateModal
+          lang={lang}
+          project={updateModal.project}
+          running={updateModal.running}
+          result={updateModal.result}
+          runError={updateModal.error}
+          fileChangedError={updateModal.fileChanged}
+          onFetchPreview={handleFetchUpdatePreview}
+          onConfirm={handleRunUpdateFromTemplate}
+          onReloadDiff={() => {
+            const target = updateModal.project;
+            setUpdateModal(null);
+            void handleCompareTemplate(target);
+          }}
+          onClose={() => {
+            if (!updateModal.running) {
+              setUpdateModal(null);
+            }
+          }}
         />
       )}
 

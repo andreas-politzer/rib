@@ -323,6 +323,7 @@ export interface ProjectEntry {
   manifest_state: ProjectManifestState;
   source: ProjectSource;
   hidden: boolean;
+  removable?: boolean;
 }
 
 export interface ListProjectsResponse {
@@ -417,6 +418,7 @@ export type RefitBlockedReason =
   | "detached"
   | "git_unknown"
   | "nothing_to_add"
+  | "nothing_to_update"
   | "branch_taken"
   | "already_enabled";
 
@@ -461,4 +463,60 @@ export interface AddToProjectResponse {
   added: string[];
   skipped: RefitSkippedItem[];
   checks: AddToProjectCheck[];
+}
+
+// --- Refit stage 2a & 5.10 (Contract 5.9 & 5.10) ---
+
+export type TemplateUpdateAction = "replace" | "create";
+
+export interface TemplateUpdateItem {
+  path: string;
+  action: TemplateUpdateAction;
+}
+
+export type TemplateUpdateSkipReason =
+  | "changed_by_you"
+  | "both_changed"
+  | "deleted_by_you"
+  | "removed_in_template"
+  | "exists"
+  | "link"
+  | "not_a_folder";
+
+export interface TemplateUpdateSkipItem {
+  path: string;
+  state?: TemplateDiffState;
+  reason: TemplateUpdateSkipReason;
+}
+
+export interface ProjectUpdatePreviewResponse {
+  update: TemplateUpdateItem[];
+  skip: TemplateUpdateSkipItem[];
+  by_hand: string[];
+  git: ProjectAdditionGitInfo;
+  blocked: RefitBlockedReason | null;
+  branch: string | null;
+  checks: string[];
+  needs_install: boolean;
+}
+
+export interface UpdateFromTemplateCheck {
+  name: string;
+  ok?: boolean;
+  skipped?: string;
+}
+
+export interface UpdateFromTemplateResponse {
+  branch: string | null;
+  previous_branch: string | null;
+  replaced: string[];
+  created: string[];
+  skipped: TemplateUpdateSkipItem[];
+  checks: UpdateFromTemplateCheck[];
+  needs_install: boolean;
+  revision_updated: boolean;
+}
+
+export interface RemoveProjectResponse {
+  removed: boolean;
 }

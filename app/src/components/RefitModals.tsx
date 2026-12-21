@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  buildSelectedUpdateFiles,
   canConfirmAddition,
+  canConfirmTemplateUpdate,
   getAddModalDisplayMode,
   getRefitReasonKey,
   getSkipReasonKey,
+  getUpdateSkipReasonKey,
   groupDiffFiles,
+  hasTakeableDiffFiles,
   isDiffClean,
+  selectionNeedsInstall,
+  shouldShowNeedsInstallHint,
 } from "../engine/refitLogic";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
@@ -14,7 +20,9 @@ import type {
   ProjectAdditionPreviewResponse,
   ProjectEntry,
   ProjectTemplateDiffResponse,
+  ProjectUpdatePreviewResponse,
   RefitOption,
+  UpdateFromTemplateResponse,
 } from "../types/contract";
 
 interface TemplateDiffModalProps {
@@ -24,6 +32,7 @@ interface TemplateDiffModalProps {
   diff: ProjectTemplateDiffResponse | null;
   errorMessage: string | null;
   onOpenAddOptions: () => void;
+  onOpenUpdateFromTemplate: () => void;
   onClose: () => void;
 }
 
@@ -34,6 +43,7 @@ export function TemplateDiffModal({
   diff,
   errorMessage,
   onOpenAddOptions,
+  onOpenUpdateFromTemplate,
   onClose,
 }: TemplateDiffModalProps) {
   useEffect(() => {
@@ -49,6 +59,7 @@ export function TemplateDiffModal({
   const groups = diff ? groupDiffFiles(diff.files) : [];
   const clean = diff ? isDiffClean(diff) : false;
   const diffCount = diff ? diff.files.length : 0;
+  const canTakeOver = diff ? hasTakeableDiffFiles(diff) : false;
 
   return (
     <div
@@ -131,6 +142,12 @@ export function TemplateDiffModal({
                 {getUiText("diff.ownFilesNote", lang)}
               </p>
 
+              {project.manifest_state === "ok" && !canTakeOver && (
+                <p className="refit-muted-note">
+                  {getUiText("update.noTakeableFilesHint", lang)}
+                </p>
+              )}
+
               {diff.not_compared.length > 0 && (
                 <div className="refit-not-compared-box">
                   <h3 className="refit-group-heading">
@@ -156,13 +173,28 @@ export function TemplateDiffModal({
 
         <div className="modal-footer">
           {project.manifest_state === "ok" && !loading && !errorMessage && (
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={onOpenAddOptions}
-            >
-              {getUiText("diff.openAddOptions", lang)}
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={!canTakeOver}
+                title={
+                  !canTakeOver
+                    ? getUiText("update.noTakeableFilesHint", lang)
+                    : undefined
+                }
+                onClick={onOpenUpdateFromTemplate}
+              >
+                {getUiText("update.openBtn", lang)}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onOpenAddOptions}
+              >
+                {getUiText("diff.openAddOptions", lang)}
+              </button>
+            </>
           )}
           <button type="button" className="btn-primary" onClick={onClose}>
             {getUiText("diff.close", lang)}
@@ -591,6 +623,452 @@ export function AddToProjectModal({
               >
                 {getUiText(
                   running ? "refit.runningBtn" : "refit.confirmBtn",
+                  lang
+                )}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface UpdateFromTemplateModalProps {
+  lang: Language;
+  project: ProjectEntry;
+  running: boolean;
+  result: UpdateFromTemplateResponse | null;
+  runError: string | null;
+  fileChangedError: boolean;
+  onFetchPreview: (
+    project: ProjectEntry
+  ) => Promise<ProjectUpdatePreviewResponse>;
+  onConfirm: (project: ProjectEntry, files: string[]) => Promise<void>;
+  onReloadDiff: () => void;
+  onClose: () => void;
+}
+
+export function UpdateFromTemplateModal({
+  lang,
+  project,
+  running,
+  result,
+  runError,
+  fileChangedError,
+  onFetchPreview,
+  onConfirm,
+  onReloadDiff,
+  onClose,
+}: UpdateFromTemplateModalProps) {
+  const [preview, setPreview] = useState<ProjectUpdatePreviewResponse | null>(
+    null
+  );
+  const [previewLoading, setPreviewLoading] = useState<boolean>(true);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [checkedPaths, setCheckedPaths] = useState<string[]>([]);
+  const previewReqRef = useRef<number>(0);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !running) {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, running]);
+
+  useEffect(() => {
+    const reqId = previewReqRef.current + 1;
+    previewReqRef.current = reqId;
+    setPreviewLoading(true);
+    setPreviewError(null);
+    onFetchPreview(project)
+      .then((res) => {
+        if (previewReqRef.current !== reqId) return;
+        setPreview(res);
+        setCheckedPaths(res.update.map((item) => item.path));
+        setPreviewLoading(false);
+      })
+      .catch((err) => {
+        if (previewReqRef.current !== reqId) return;
+        setPreviewError(err instanceof Error ? err.message : String(err));
+        setPreviewLoading(false);
+      });
+  }, [project, onFetchPreview]);
+
+  function toggleFile(filePath: string) {
+    setCheckedPaths((prev) =>
+      prev.includes(filePath)
+        ? prev.filter((p) => p !== filePath)
+        : [...prev, filePath]
+    );
+  }
+
+  const selectedFiles = buildSelectedUpdateFiles(preview, checkedPaths);
+  const canConfirm = canConfirmTemplateUpdate({
+    preview,
+    selectedPaths: selectedFiles,
+    running: running || previewLoading,
+  });
+
+  const blockedReasonKey = preview?.blocked
+    ? getRefitReasonKey(preview.blocked)
+    : null;
+  const anyCheckFailed =
+    result?.checks.some((c) => !c.ok && !c.skipped) ?? false;
+  const showPreviewNeedsInstall = selectionNeedsInstall(preview, checkedPaths);
+  const showResultNeedsInstall = shouldShowNeedsInstallHint(result);
+  const displayMode = getAddModalDisplayMode({
+    running,
+    hasResult: result !== null,
+  });
+
+  return (
+    <div
+      className={`modal-backdrop ${displayMode === "hidden" ? "is-hidden-while-running" : ""}`}
+      role="dialog"
+      aria-modal={displayMode === "hidden" ? undefined : "true"}
+      aria-hidden={displayMode === "hidden" ? "true" : undefined}
+      aria-labelledby="update-modal-title"
+    >
+      <div className="modal-card refit-modal-card">
+        <div className="modal-header">
+          <h2 id="update-modal-title" className="modal-title">
+            {getUiText("update.title", lang, { name: project.name })}
+          </h2>
+          <button
+            type="button"
+            className="link-btn refit-modal-close"
+            aria-label={getUiText("refit.closeBtn", lang)}
+            disabled={running}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body refit-modal-body">
+          {result ? (
+            <div className="refit-result-block">
+              <div className="refit-clean-banner" role="status">
+                {getUiText("update.resultTitle", lang)}
+              </div>
+
+              <div className="refit-meta-strip">
+                {result.branch && (
+                  <span>
+                    {getUiText("refit.resultBranch", lang, {
+                      branch: result.branch,
+                      prev: result.previous_branch ?? "–",
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {showResultNeedsInstall && (
+                <div className="update-needs-install-banner" role="note">
+                  {getUiText("update.needsInstallResult", lang)}
+                </div>
+              )}
+
+              {!result.revision_updated && (
+                <p className="refit-muted-note">
+                  {getUiText("update.revisionNotUpdated", lang)}
+                </p>
+              )}
+
+              {result.replaced.length > 0 && (
+                <div className="refit-diff-group">
+                  <h3 className="refit-group-heading">
+                    {getUiText("update.resultReplaced", lang, {
+                      count: result.replaced.length,
+                    })}
+                  </h3>
+                  <ul className="refit-file-list">
+                    {result.replaced.map((path) => (
+                      <li key={path} className="refit-file-item mono-inline">
+                        {path}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.created.length > 0 && (
+                <div className="refit-diff-group">
+                  <h3 className="refit-group-heading">
+                    {getUiText("update.resultCreated", lang, {
+                      count: result.created.length,
+                    })}
+                  </h3>
+                  <ul className="refit-file-list">
+                    {result.created.map((path) => (
+                      <li key={path} className="refit-file-item mono-inline">
+                        {path}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.skipped.length > 0 && (
+                <details className="update-skip-details">
+                  <summary className="refit-group-heading">
+                    {getUiText("update.skipTitle", lang, {
+                      count: result.skipped.length,
+                    })}
+                  </summary>
+                  <ul className="refit-file-list">
+                    {result.skipped.map((item) => {
+                      const reasonKey = getUpdateSkipReasonKey(item.reason);
+                      const reasonText = reasonKey
+                        ? getUiText(reasonKey as UiKey, lang)
+                        : item.reason;
+                      return (
+                        <li key={item.path} className="refit-file-item">
+                          <span className="mono-inline">{item.path}</span> —{" "}
+                          {reasonText}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              )}
+
+              {result.checks.length > 0 && (
+                <div className="refit-diff-group">
+                  <h3 className="refit-group-heading">
+                    {getUiText("refit.resultChecks", lang)}
+                  </h3>
+                  <ul className="refit-checks-list">
+                    {result.checks.map((check) => {
+                      const isSkipped = Boolean(check.skipped);
+                      const statusClass = isSkipped
+                        ? "is-skipped"
+                        : check.ok
+                          ? "is-ok"
+                          : "is-failed-red";
+                      return (
+                        <li
+                          key={check.name}
+                          className={`refit-check-item ${statusClass}`}
+                        >
+                          <span>{check.name}</span>
+                          <span>
+                            {isSkipped
+                              ? check.skipped === "needs_install"
+                                ? getUiText(
+                                    "update.checkSkippedNeedsInstall",
+                                    lang
+                                  )
+                                : check.skipped
+                              : check.ok
+                                ? getUiText("refit.checkOk", lang)
+                                : getUiText("refit.checkFailed", lang)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {anyCheckFailed && (
+                    <p className="refit-warning-note" role="alert">
+                      {getUiText("update.checkFailedStays", lang)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <p className="refit-muted-note">
+                {getUiText("refit.commitReminder", lang)}
+              </p>
+            </div>
+          ) : (
+            <>
+              <p className="refit-safety-note">
+                {getUiText("refit.safetyNote", lang)}
+              </p>
+
+              {runError && (
+                <div className="blocking-banner" role="alert">
+                  <div>{runError}</div>
+                  {fileChangedError && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ marginTop: "8px" }}
+                      onClick={onReloadDiff}
+                    >
+                      {getUiText("update.reloadDiffBtn", lang)}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {previewError && (
+                <div className="blocking-banner" role="alert">
+                  {previewError}
+                </div>
+              )}
+
+              {previewLoading && !preview ? (
+                <p className="refit-muted-note">
+                  {getUiText("update.loading", lang)}
+                </p>
+              ) : preview ? (
+                <>
+                  {preview.blocked && (
+                    <div className="blocking-banner" role="alert">
+                      {blockedReasonKey
+                        ? getUiText(blockedReasonKey as UiKey, lang)
+                        : preview.blocked}
+                    </div>
+                  )}
+
+                  {showPreviewNeedsInstall && (
+                    <div className="update-needs-install-banner" role="note">
+                      {getUiText("update.needsInstallPreview", lang)}
+                    </div>
+                  )}
+
+                  <div className="refit-meta-strip">
+                    <span>
+                      {preview.branch
+                        ? getUiText("refit.branchPreview", lang, {
+                            branch: preview.branch,
+                          })
+                        : getUiText("refit.branchNone", lang)}
+                    </span>
+                    {preview.checks.length > 0 && (
+                      <span>
+                        {getUiText("refit.checksPreview", lang, {
+                          checks: preview.checks.join(", "),
+                        })}
+                      </span>
+                    )}
+                  </div>
+
+                  {preview.update.length > 0 && (
+                    <div className="refit-diff-group">
+                      <h3 className="refit-group-heading">
+                        {getUiText("update.filesTitle", lang, {
+                          count: preview.update.length,
+                        })}
+                      </h3>
+                      <div className="update-file-list">
+                        {preview.update.map((item) => {
+                          const checked = checkedPaths.includes(item.path);
+                          const actionKey =
+                            item.action === "create"
+                              ? "update.action.create"
+                              : "update.action.replace";
+                          return (
+                            <label
+                              key={item.path}
+                              className="update-file-row"
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={running}
+                                checked={checked}
+                                onChange={() => toggleFile(item.path)}
+                              />
+                              <span className="mono-inline">{item.path}</span>
+                              <span className="update-action-tag">
+                                {getUiText(actionKey, lang)}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {preview.skip.length > 0 && (
+                    <details className="update-skip-details">
+                      <summary className="refit-group-heading">
+                        {getUiText("update.skipTitle", lang, {
+                          count: preview.skip.length,
+                        })}
+                      </summary>
+                      <ul className="refit-file-list">
+                        {preview.skip.map((item) => {
+                          const reasonKey = getUpdateSkipReasonKey(item.reason);
+                          const reasonText = reasonKey
+                            ? getUiText(reasonKey as UiKey, lang)
+                            : item.reason;
+                          return (
+                            <li key={item.path} className="refit-file-item">
+                              <span className="mono-inline">{item.path}</span> —{" "}
+                              {reasonText}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
+                  )}
+
+                  {preview.by_hand.length > 0 && (
+                    <div className="refit-not-compared-box">
+                      <h3 className="refit-group-heading">
+                        {getUiText("update.byHandTitle", lang, {
+                          count: preview.by_hand.length,
+                        })}
+                      </h3>
+                      <p className="refit-muted-note">
+                        {getUiText("update.byHandNote", lang)}
+                      </p>
+                      <ul className="refit-file-list">
+                        {preview.by_hand.map((path) => (
+                          <li
+                            key={path}
+                            className="refit-file-item mono-inline"
+                          >
+                            {path}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <div className="modal-footer">
+          {result ? (
+            <>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onReloadDiff}
+              >
+                {getUiText("update.backToDiffBtn", lang)}
+              </button>
+              <button type="button" className="btn-primary" onClick={onClose}>
+                {getUiText("refit.closeBtn", lang)}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={running}
+                onClick={onClose}
+              >
+                {getUiText("refit.cancelBtn", lang)}
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={!canConfirm}
+                onClick={() => void onConfirm(project, selectedFiles)}
+              >
+                {getUiText(
+                  running ? "update.runningBtn" : "update.confirmBtn",
                   lang
                 )}
               </button>

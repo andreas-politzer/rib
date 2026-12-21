@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   buildOneTimeStartApps,
   canConfirmOneTimeStart,
+  canRemoveProjectFromList,
   classifyStartOutcome,
   findDuplicateProjectNames,
   getCardFolderSuffix,
@@ -69,6 +70,7 @@ interface MyProjectsViewProps {
   onOpenAddOptions: (project: ProjectEntry) => void;
   onAddProject: () => Promise<void>;
   onToggleHidden: (path: string, hidden: boolean) => Promise<void>;
+  onRequestRemoveProject: (project: ProjectEntry) => void;
 }
 
 export function MyProjectsView({
@@ -100,6 +102,7 @@ export function MyProjectsView({
   onOpenAddOptions,
   onAddProject,
   onToggleHidden,
+  onRequestRemoveProject,
 }: MyProjectsViewProps) {
   const [showHidden, setShowHidden] = useState(false);
   const [statusMap, setStatusMap] = useState<
@@ -596,17 +599,31 @@ export function MyProjectsView({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            disabled={actionsDisabled}
-            onClick={() => void handleHideClick(project.path, !project.hidden)}
-          >
-            {getUiText(
-              project.hidden ? "projects.btnShowAgain" : "projects.btnHide",
-              lang
+          <div className="project-card-head-actions">
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={actionsDisabled}
+              onClick={() =>
+                void handleHideClick(project.path, !project.hidden)
+              }
+            >
+              {getUiText(
+                project.hidden ? "projects.btnShowAgain" : "projects.btnHide",
+                lang
+              )}
+            </button>
+            {canRemoveProjectFromList(project) && (
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                disabled={actionsDisabled}
+                onClick={() => onRequestRemoveProject(project)}
+              >
+                {getUiText("projects.btnRemove", lang)}
+              </button>
             )}
-          </button>
+          </div>
         </div>
 
         {chips.length > 0 && (

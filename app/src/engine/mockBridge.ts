@@ -31,11 +31,14 @@ import type {
   ProjectEntry,
   ProjectGitStatus,
   ProjectTemplateDiffResponse,
+  ProjectUpdatePreviewResponse,
   RefitOption,
+  RemoveProjectResponse,
   ResumeDockerOverrides,
   ReviewResponse,
   RunEvent,
   RunResult,
+  UpdateFromTemplateResponse,
 } from "../types/contract";
 
 const appMocks = mockResponses.app;
@@ -1639,4 +1642,112 @@ export async function runMockAddToProject(
     branch: withoutGit ? null : base.branch,
     previous_branch: withoutGit ? null : base.previous_branch,
   };
+}
+
+// --- Refit stage 2a & remove_project (Contract 5.9 & 5.10) mock functions ---
+
+export async function getMockProjectUpdatePreview(
+  project: ProjectEntry,
+  files?: string[]
+): Promise<ProjectUpdatePreviewResponse> {
+  await delay(150);
+  if (project.path.endsWith("/shop")) {
+    const base = structuredClone(
+      appMocks.project_update_preview_blocked as unknown as ProjectUpdatePreviewResponse
+    );
+    return base;
+  }
+  if (project.path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.project_update_preview_needs_install as unknown as ProjectUpdatePreviewResponse
+    );
+  }
+  const base = structuredClone(
+    appMocks.project_update_preview as unknown as ProjectUpdatePreviewResponse
+  );
+  if (files && files.length > 0) {
+    const wanted = new Set(files);
+    return {
+      ...base,
+      update: base.update.filter((item) => wanted.has(item.path)),
+    };
+  }
+  return base;
+}
+
+export async function runMockUpdateFromTemplate(
+  project: ProjectEntry,
+  files: string[],
+  onEvent: (event: RunEvent) => void
+): Promise<UpdateFromTemplateResponse> {
+  const refitSteps: Array<{ step: string; status: "pending" }> = [
+    { step: "check_state", status: "pending" },
+    { step: "create_branch", status: "pending" },
+    { step: "write_files", status: "pending" },
+    { step: "write_manifest", status: "pending" },
+    { step: "run_checks", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "update-1", type: "progress", steps: refitSteps });
+  await delay(120);
+  for (const s of refitSteps) {
+    onEvent({
+      v: 1,
+      id: "update-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "write_files") {
+      onEvent({
+        v: 1,
+        id: "update-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `Updating files: ${files.join(", ")}`,
+      });
+    }
+    await delay(150);
+    onEvent({
+      v: 1,
+      id: "update-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  if (project.path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.update_from_template_result_needs_install as unknown as UpdateFromTemplateResponse
+    );
+  }
+  return structuredClone(
+    appMocks.update_from_template_result as unknown as UpdateFromTemplateResponse
+  );
+}
+
+export function removeMockProject(
+  existing: ProjectEntry[],
+  path: string
+): RemoveProjectResponse {
+  const found = existing.find((p) => p.path === path);
+  if (!found) {
+    throw {
+      code: "project_not_found",
+      message:
+        "This project is not in the list (or its folder has been moved or deleted).",
+      details: {},
+    };
+  }
+  if (!found.removable) {
+    throw {
+      code: "not_removable",
+      message:
+        "Rib finds this folder itself, so it would come back at once. Hide it instead.",
+      details: { path: found.path },
+    };
+  }
+  return structuredClone(
+    appMocks.remove_project as unknown as RemoveProjectResponse
+  );
 }
