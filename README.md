@@ -142,7 +142,8 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: TanStack Query as a frontend add-on for all three frameworks (client, example query, tests that run without a network), in the same test run.
 - Done: Playwright as a frontend add-on (config, example test, `npm run test:e2e`; the browser is a one-time download by the user, not part of the CI). The weekly test run starts Chromium on Linux; Windows and macOS only list the tests.
 - Done: "My projects" view: lists the projects Rib made (or you add), shows Git branch and state and a GitHub link, opens a project in your apps, starts a new project with the same setup, and hides projects from the list without deleting anything.
-- Next: updating existing projects to the current template ("refit"), npm package selection, a Tauri desktop project, further backend languages besides Python.
+- Done: "Refit", stage 1. "Differences from the template" compares a project with today's template and only reads. "Add options" adds GitHub Actions CI, a Dockerfile (with `nginx.conf` for a frontend) or `AGENTS.md` to an existing project. It only runs on a clean Git tree, works on its own branch `rib-refit`, shows a preview first, never overwrites or deletes a file, runs the checks afterwards and undoes everything if they fail. Rib commits and pushes nothing; you do that in your terminal.
+- Next: refit stage 2 (take over files from the template, with a preview; commit and push from Rib, only after your confirmation) and stage 3 (add newer template parts), deleting a project from the list and from disk (type the name to confirm), npm package selection, a Tauri desktop project, further backend languages besides Python.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 
