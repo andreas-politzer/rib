@@ -4,7 +4,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { isSafeGithubUrl } from "./projectsLogic";
-import type { Draft, RunEvent } from "../types/contract";
+import type {
+  AddToProjectResponse,
+  Draft,
+  ProjectAdditionPreviewResponse,
+  ProjectTemplateDiffResponse,
+  RefitOption,
+  RunEvent,
+} from "../types/contract";
 
 export interface BridgeError {
   code: string;
@@ -156,6 +163,49 @@ export async function sendEngineRequest<T>(
 
 export async function restartTauriEngine(): Promise<void> {
   await invoke("engine_restart");
+}
+
+export async function requestProjectTemplateDiff(
+  path: string
+): Promise<ProjectTemplateDiffResponse> {
+  return sendEngineRequest<ProjectTemplateDiffResponse>(
+    "project_template_diff",
+    { path }
+  );
+}
+
+export async function requestProjectAdditionPreview(
+  path: string,
+  options?: RefitOption[],
+  withoutGit = false
+): Promise<ProjectAdditionPreviewResponse> {
+  const payload: Record<string, unknown> = { path, without_git: withoutGit };
+  if (options && options.length > 0) {
+    payload.options = options;
+  }
+  return sendEngineRequest<ProjectAdditionPreviewResponse>(
+    "project_addition_preview",
+    payload
+  );
+}
+
+export async function requestAddToProject(
+  path: string,
+  options: RefitOption[],
+  withoutGit: boolean,
+  runChecks: boolean,
+  onEvent: (ev: RunEvent) => void
+): Promise<AddToProjectResponse> {
+  return sendEngineRequest<AddToProjectResponse>(
+    "add_to_project",
+    {
+      path,
+      options,
+      without_git: withoutGit,
+      run_checks: runChecks,
+    },
+    onEvent
+  );
 }
 
 /** Opens a link in the system browser. Inside the desktop app the plugin does it

@@ -4,18 +4,33 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   applyProjectEquipmentToDraft,
+  beginProjectsLoad,
+  completeProjectsLoad,
+  createProjectsLoadTracker,
   findDuplicateProjectNames,
   formatDroppedItem,
   formatDroppedValue,
   getCardFolderSuffix,
   getFolderNameFromPath,
   hasUnsavedFormChanges,
+  invalidateProjectsLoad,
   isLatestRequest,
   isSafeGithubUrl,
   partitionProjects,
   shouldAutoLoadProjects,
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
+import {
+  canConfirmAddition,
+  canOpenRefitForProject,
+  DIFF_STATE_ORDER,
+  getAddModalDisplayMode,
+  getRefitReasonKey,
+  getSkipReasonKey,
+  groupDiffFiles,
+  isDiffClean,
+  selectConsoleSource,
+} from "../src/engine/refitLogic.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(__dirname, "..");
@@ -2242,6 +2257,275 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// 20. Refit stage 1 (contracts 5.7 & 5.8): real refitLogic.ts + ProjectsLoadTracker bug fix + EN/DE keys
+{
+  // Error codes in messages.json & mock error_examples
+  for (const code of ["diff_not_possible", "refit_blocked"]) {
+    assert.ok(
+      messages.en[`error.${code}`] && messages.de[`error.${code}`],
+      `messages.json must define EN and DE for error.${code}`
+    );
+    assert.ok(
+      mocks.app.error_examples.some((e) => e.code === code),
+      `mock_responses.json app.error_examples must include ${code}`
+    );
+  }
+
+  // Real groupDiffFiles & isDiffClean
+  const diffResp = mocks.app.project_template_diff;
+  const groups = groupDiffFiles(diffResp.files);
+  assert.deepEqual(
+    groups.map((g) => g.state),
+    DIFF_STATE_ORDER,
+    "groupDiffFiles must order groups by DIFF_STATE_ORDER"
+  );
+  // Verify files inside a group preserve input order and empty groups are omitted
+  const multiOrderGroups = groupDiffFiles([
+    { path: "z.py", state: "yours" },
+    { path: "b.yml", state: "template_newer" },
+    { path: "a.py", state: "yours" },
+    { path: "a.yml", state: "template_newer" },
+  ]);
+  assert.deepEqual(
+    multiOrderGroups.map((g) => g.state),
+    ["template_newer", "yours"],
+    "groupDiffFiles must keep DIFF_STATE_ORDER and omit empty groups"
+  );
+  assert.deepEqual(
+    multiOrderGroups[0].files.map((f) => f.path),
+    ["b.yml", "a.yml"],
+    "groupDiffFiles must preserve file order inside a group"
+  );
+  assert.deepEqual(
+    multiOrderGroups[1].files.map((f) => f.path),
+    ["z.py", "a.py"],
+    "groupDiffFiles must preserve file order inside a group"
+  );
+  assert.equal(isDiffClean(diffResp), false);
+  assert.equal(isDiffClean(mocks.app.project_template_diff_clean), true);
+  assert.equal(
+    isDiffClean({
+      ...mocks.app.project_template_diff_clean,
+      template_revision: { project: null, current: "abc" },
+    }),
+    false,
+    "null project revision must not count as clean"
+  );
+  assert.equal(
+    isDiffClean({
+      ...mocks.app.project_template_diff_clean,
+      template_revision: { project: "old", current: "new" },
+    }),
+    false,
+    "different revisions with empty files must not count as clean"
+  );
+
+  // Real getRefitReasonKey & getSkipReasonKey — every mapped key exists in EN and DE
+  const allReasons = [
+    "not_a_repo",
+    "dirty",
+    "detached",
+    "git_unknown",
+    "nothing_to_add",
+    "branch_taken",
+    "already_enabled",
+    "options_not_supported",
+    "render_failed",
+    "template_missing",
+  ];
+  for (const reason of allReasons) {
+    const key = getRefitReasonKey(reason);
+    assert.ok(key, `getRefitReasonKey must map '${reason}'`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.equal(getRefitReasonKey("nonexistent"), null);
+
+  for (const skipReason of ["exists", "link", "not_a_folder"]) {
+    const key = getSkipReasonKey(skipReason);
+    assert.ok(key, `getSkipReasonKey must map '${skipReason}'`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.equal(getSkipReasonKey("other"), null);
+
+  // Real canConfirmAddition (all blocked values, null preview, running, empty selection, empty would_add, not_a_repo)
+  const previewOk = mocks.app.project_addition_preview;
+  const previewNoRepo = { ...previewOk, blocked: "not_a_repo", branch: null };
+
+  assert.equal(
+    canConfirmAddition({
+      preview: previewOk,
+      selectedOptions: ["dockerfile"],
+      withoutGitConfirmed: false,
+      running: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmAddition({
+      preview: null,
+      selectedOptions: ["dockerfile"],
+      withoutGitConfirmed: false,
+      running: false,
+    }),
+    false,
+    "preview null must block confirm"
+  );
+  assert.equal(
+    canConfirmAddition({
+      preview: previewOk,
+      selectedOptions: [],
+      withoutGitConfirmed: false,
+      running: false,
+    }),
+    false
+  );
+  assert.equal(
+    canConfirmAddition({
+      preview: previewOk,
+      selectedOptions: ["dockerfile"],
+      withoutGitConfirmed: false,
+      running: true,
+    }),
+    false
+  );
+  assert.equal(
+    canConfirmAddition({
+      preview: { ...previewOk, would_add: [] },
+      selectedOptions: ["agents_md"],
+      withoutGitConfirmed: false,
+      running: false,
+    }),
+    false
+  );
+  for (const blockedReason of [
+    "dirty",
+    "detached",
+    "git_unknown",
+    "nothing_to_add",
+    "branch_taken",
+  ]) {
+    assert.equal(
+      canConfirmAddition({
+        preview: { ...previewOk, blocked: blockedReason },
+        selectedOptions: ["ci"],
+        withoutGitConfirmed: true,
+        running: false,
+      }),
+      false,
+      `blocked=${blockedReason} must stay blocked even if withoutGitConfirmed is true`
+    );
+  }
+  assert.equal(
+    canConfirmAddition({
+      preview: previewNoRepo,
+      selectedOptions: ["ci"],
+      withoutGitConfirmed: false,
+      running: false,
+    }),
+    false,
+    "not_a_repo must be blocked by default"
+  );
+  assert.equal(
+    canConfirmAddition({
+      preview: previewNoRepo,
+      selectedOptions: ["ci"],
+      withoutGitConfirmed: true,
+      running: false,
+    }),
+    true,
+    "not_a_repo must allow confirm only after explicit withoutGitConfirmed"
+  );
+
+  // Real getAddModalDisplayMode & selectConsoleSource (Fixes 1 & 2)
+  assert.equal(getAddModalDisplayMode({ running: true, hasResult: false }), "hidden");
+  assert.equal(getAddModalDisplayMode({ running: true, hasResult: true }), "hidden");
+  assert.equal(getAddModalDisplayMode({ running: false, hasResult: false }), "form");
+  assert.equal(getAddModalDisplayMode({ running: false, hasResult: true }), "result");
+
+  assert.equal(selectConsoleSource("projects", false), "refit");
+  assert.equal(selectConsoleSource("projects", true), "refit");
+  assert.equal(selectConsoleSource("new", true), "refit");
+  assert.equal(selectConsoleSource("new", false), "generate");
+
+  assert.equal(canOpenRefitForProject({ manifest_state: "ok" }, false), true);
+  assert.equal(canOpenRefitForProject({ manifest_state: "ok" }, true), false);
+  assert.equal(canOpenRefitForProject({ manifest_state: "unreadable" }, false), false);
+  assert.equal(canOpenRefitForProject({ manifest_state: "newer_schema" }, false), false);
+
+  // Reproduce and verify fix for latent ProjectsLoadTracker stuck-"loading" bug (Part C #9)
+  let tracker = createProjectsLoadTracker();
+  const load1 = beginProjectsLoad(tracker);
+  tracker = load1.tracker;
+  assert.equal(tracker.state, "loading");
+  assert.equal(tracker.inFlightCount, 1);
+
+  // Simulate add_project/hide_project invalidating the in-flight list_projects
+  tracker = invalidateProjectsLoad(tracker, "loaded");
+  assert.equal(tracker.state, "loaded");
+  // When the invalidated list_projects finally finishes, it is dropped AND state never gets stuck in "loading"
+  const done1 = completeProjectsLoad(tracker, load1.requestId, true);
+  tracker = done1.tracker;
+  assert.equal(done1.applied, false);
+  assert.equal(tracker.inFlightCount, 0);
+  assert.equal(tracker.state, "loaded");
+
+  // Even if state were "loading" when a superseded request finishes as the last in-flight request, it must exit "loading"
+  const forcedStuck = { latestRequestId: 5, inFlightCount: 1, state: "loading" };
+  const unstuck = completeProjectsLoad(forcedStuck, 4, false);
+  assert.equal(unstuck.applied, false);
+  assert.equal(unstuck.tracker.inFlightCount, 0);
+  assert.equal(unstuck.tracker.state, "loaded");
+
+  // New step & diff/refit UI strings exist in both EN and DE and never say "Update"/"aktualisieren"
+  const refitUiKeys = [
+    "projects.btnCompareTemplate",
+    "projects.btnAddOptions",
+    "step.check_state",
+    "step.create_branch",
+    "step.write_files",
+    "step.write_manifest",
+    "step.run_checks",
+    "diff.title",
+    "diff.cleanMessage",
+    "diff.ownFilesNote",
+    "diff.notComparedNote",
+    "diff.state.template_newer",
+    "diff.state.yours",
+    "diff.state.both_changed",
+    "diff.state.new_in_template",
+    "diff.state.removed_in_template",
+    "diff.state.deleted_by_you",
+    "refit.title",
+    "refit.safetyNote",
+    "refit.withoutGitConfirm",
+    "refit.commitReminder",
+    "refit.checkFailedNote",
+    "refit.rolledBackTrue",
+    "refit.rolledBackFalse",
+  ];
+  for (const key of refitUiKeys) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  const refitLines = uiStringsSrc
+    .split("\n")
+    .filter((l) => /"(diff|refit)\./.test(l))
+    .join(" ");
+  assert.equal(
+    /\bupdate\b|aktualisier/i.test(refitLines),
+    false,
+    "Refit/diff UI texts must never contain 'Update' or 'aktualisieren' in 0.11.0"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, and my-projects (5.6) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), and refit stage 1 (5.7/5.8) verified.`
 );

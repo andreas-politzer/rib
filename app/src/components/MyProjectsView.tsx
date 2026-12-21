@@ -5,6 +5,7 @@ import {
   isSafeGithubUrl,
   partitionProjects,
 } from "../engine/projectsLogic";
+import { canOpenRefitForProject } from "../engine/refitLogic";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { resolveLocalized } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
@@ -31,12 +32,18 @@ interface MyProjectsViewProps {
   canPickFolder: boolean;
   isMockMode: boolean;
   refreshNonce: number;
+  externalBusyPath?: string | null;
+  statusReloadSignal?: { path: string; nonce: number } | null;
+  cardErrorsByPath?: Record<string, string>;
   onRefresh: () => void;
   onDismissError: () => void;
+  onDismissCardError?: (path: string) => void;
   onOpenLinkError: (message: string) => void;
   onFetchStatus: (path: string) => Promise<ProjectGitStatus | null>;
   onOpenProject: (path: string) => Promise<OpenProjectResponse>;
   onRestartLikeProject: (project: ProjectEntry) => Promise<void>;
+  onCompareTemplate: (project: ProjectEntry) => void;
+  onOpenAddOptions: (project: ProjectEntry) => void;
   onAddProject: () => Promise<void>;
   onToggleHidden: (path: string, hidden: boolean) => Promise<void>;
 }
@@ -51,12 +58,18 @@ export function MyProjectsView({
   canPickFolder,
   isMockMode,
   refreshNonce,
+  externalBusyPath = null,
+  statusReloadSignal = null,
+  cardErrorsByPath = {},
   onRefresh,
   onDismissError,
+  onDismissCardError,
   onOpenLinkError,
   onFetchStatus,
   onOpenProject,
   onRestartLikeProject,
+  onCompareTemplate,
+  onOpenAddOptions,
   onAddProject,
   onToggleHidden,
 }: MyProjectsViewProps) {
@@ -153,6 +166,12 @@ export function MyProjectsView({
     },
     [enqueuePath]
   );
+
+  useEffect(() => {
+    if (statusReloadSignal?.path) {
+      handleRetryStatus(statusReloadSignal.path);
+    }
+  }, [statusReloadSignal, handleRetryStatus]);
 
   useEffect(() => {
     const currentGen = ++generationRef.current;
@@ -270,8 +289,10 @@ export function MyProjectsView({
     });
   }
 
+  const effectiveBusyPath = busyPath ?? externalBusyPath;
+
   async function handleStartClick(path: string) {
-    if (busyPath || loading || effectiveDefaultApps.length === 0) return;
+    if (effectiveBusyPath || loading || effectiveDefaultApps.length === 0) return;
     clearOpenedNotice(path);
     setBusyPath(path);
     try {
@@ -299,7 +320,7 @@ export function MyProjectsView({
   }
 
   async function handleRestartClick(project: ProjectEntry) {
-    if (busyPath || loading || project.manifest_state !== "ok") return;
+    if (effectiveBusyPath || loading || project.manifest_state !== "ok") return;
     clearOpenedNotice(project.path);
     setBusyPath(project.path);
     try {
@@ -312,7 +333,7 @@ export function MyProjectsView({
   }
 
   async function handleHideClick(path: string, nextHidden: boolean) {
-    if (busyPath || loading) return;
+    if (effectiveBusyPath || loading) return;
     clearOpenedNotice(path);
     setBusyPath(path);
     try {
@@ -341,10 +362,12 @@ export function MyProjectsView({
     const gitState = statusMap[project.path];
     const failures = openFailuresByPath[project.path] ?? [];
     const openedApps = openedAppsByPath[project.path] ?? [];
-    const isBusy = busyPath === project.path;
-    const anyBusy = busyPath !== null;
+    const cardError = cardErrorsByPath[project.path] ?? null;
+    const isBusy = effectiveBusyPath === project.path;
+    const anyBusy = effectiveBusyPath !== null;
     const actionsDisabled = anyBusy || loading;
-    const canRestart = project.manifest_state === "ok" && !actionsDisabled;
+    const canRefit = canOpenRefitForProject(project, actionsDisabled);
+    const canRestart = canRefit;
     const canStart = effectiveDefaultApps.length > 0 && !actionsDisabled;
     const cardDomId = `project-card-${project.hidden ? "hidden" : "visible"}-${cardIndex}`;
     const startDescId = `${cardDomId}-start-desc`;
@@ -498,39 +521,60 @@ export function MyProjectsView({
           )}
         </div>
 
-        <div className="project-card-actions">
-          <button
-            type="button"
-            className="btn-primary btn-sm"
-            disabled={!canStart}
-            aria-describedby={startDescId}
-            title={
-              effectiveDefaultApps.length > 0
-                ? getUiText("projects.btnStartTooltip", lang, {
-                    apps: defaultAppsLabelText,
-                  })
-                : getUiText("projects.noDefaultAppsHint", lang)
-            }
-            onClick={() => void handleStartClick(project.path)}
-          >
-            {getUiText("projects.btnStart", lang)}
-          </button>
-          {effectiveDefaultApps.length > 0 && (
-            <span id={startDescId} className="sr-only">
-              {getUiText("projects.btnStartTooltip", lang, {
-                apps: defaultAppsLabelText,
-              })}
-            </span>
-          )}
+        <div className="project-card-actions-wrap">
+          <div className="project-card-actions">
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              disabled={!canStart}
+              aria-describedby={startDescId}
+              title={
+                effectiveDefaultApps.length > 0
+                  ? getUiText("projects.btnStartTooltip", lang, {
+                      apps: defaultAppsLabelText,
+                    })
+                  : getUiText("projects.noDefaultAppsHint", lang)
+              }
+              onClick={() => void handleStartClick(project.path)}
+            >
+              {getUiText("projects.btnStart", lang)}
+            </button>
+            {effectiveDefaultApps.length > 0 && (
+              <span id={startDescId} className="sr-only">
+                {getUiText("projects.btnStartTooltip", lang, {
+                  apps: defaultAppsLabelText,
+                })}
+              </span>
+            )}
 
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            disabled={!canRestart}
-            onClick={() => void handleRestartClick(project)}
-          >
-            {getUiText("projects.btnRestart", lang)}
-          </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={!canRefit}
+              onClick={() => onCompareTemplate(project)}
+            >
+              {getUiText("projects.btnCompareTemplate", lang)}
+            </button>
+          </div>
+
+          <div className="project-card-secondary-actions">
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={!canRefit}
+              onClick={() => onOpenAddOptions(project)}
+            >
+              {getUiText("projects.btnAddOptions", lang)}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={!canRestart}
+              onClick={() => void handleRestartClick(project)}
+            >
+              {getUiText("projects.btnRestart", lang)}
+            </button>
+          </div>
 
           {effectiveDefaultApps.length === 0 && (
             <span id={startDescId} className="project-no-apps-hint">
@@ -538,6 +582,22 @@ export function MyProjectsView({
             </span>
           )}
         </div>
+
+        {cardError && (
+          <div className="project-card-error" role="alert">
+            <span>{cardError}</span>
+            {onDismissCardError && (
+              <button
+                type="button"
+                className="link-btn projects-error-close"
+                aria-label={getUiText("projects.dismissError", lang)}
+                onClick={() => onDismissCardError(project.path)}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        )}
 
         {openedApps.length > 0 && (
           <div className="project-open-success" role="status">
@@ -598,7 +658,7 @@ export function MyProjectsView({
             <button
               type="button"
               className="btn-secondary btn-sm"
-              disabled={loading || adding || busyPath !== null}
+              disabled={loading || adding || effectiveBusyPath !== null}
               onClick={onRefresh}
             >
               {getUiText("projects.refresh", lang)}

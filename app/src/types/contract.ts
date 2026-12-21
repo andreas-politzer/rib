@@ -372,3 +372,92 @@ export interface ProjectAsDraftResponse {
   draft: ProjectAsDraftEquipment;
   dropped: ProjectAsDraftDroppedItem[];
 }
+
+// --- Refit stage 1 (Contract 5.7 & 5.8) ---
+
+export type TemplateDiffState =
+  | "template_newer"
+  | "yours"
+  | "both_changed"
+  | "new_in_template"
+  | "removed_in_template"
+  | "deleted_by_you";
+
+export interface TemplateDiffFile {
+  path: string;
+  state: TemplateDiffState;
+}
+
+export interface TemplateDiffCounts {
+  same: number;
+  template_newer: number;
+  yours: number;
+  both_changed: number;
+  new_in_template: number;
+  removed_in_template: number;
+  deleted_by_you: number;
+}
+
+export interface ProjectTemplateDiffResponse {
+  template_revision: {
+    project: string | null;
+    current: string;
+  };
+  files: TemplateDiffFile[];
+  counts: TemplateDiffCounts;
+  not_compared: string[];
+}
+
+export type RefitOption = "ci" | "dockerfile" | "agents_md";
+
+export type RefitBlockedReason =
+  | "not_a_repo"
+  | "dirty"
+  | "detached"
+  | "git_unknown"
+  | "nothing_to_add"
+  | "branch_taken"
+  | "already_enabled";
+
+export type DiffNotPossibleReason =
+  | "options_not_supported"
+  | "render_failed"
+  | "template_missing";
+
+export type RefitSkipReason = "exists" | "link" | "not_a_folder";
+
+export interface RefitSkippedItem {
+  path: string;
+  reason: RefitSkipReason;
+}
+
+export interface ProjectAdditionGitInfo {
+  is_repo: boolean;
+  branch: string | null;
+  detached: boolean | null;
+  dirty: boolean | null;
+}
+
+export interface ProjectAdditionPreviewResponse {
+  available: RefitOption[];
+  options: RefitOption[];
+  would_add: string[];
+  would_skip: RefitSkippedItem[];
+  git: ProjectAdditionGitInfo;
+  blocked: RefitBlockedReason | null;
+  branch: string | null;
+  checks: string[];
+}
+
+export interface AddToProjectCheck {
+  name: string;
+  ok: boolean;
+}
+
+export interface AddToProjectResponse {
+  branch: string | null;
+  previous_branch: string | null;
+  added: string[];
+  skipped: RefitSkippedItem[];
+  checks: AddToProjectCheck[];
+}

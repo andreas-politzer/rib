@@ -1,0 +1,131 @@
+import type {
+  ProjectAdditionPreviewResponse,
+  ProjectEntry,
+  ProjectTemplateDiffResponse,
+  RefitOption,
+  TemplateDiffFile,
+  TemplateDiffState,
+} from "../types/contract";
+
+export const DIFF_STATE_ORDER: readonly TemplateDiffState[] = [
+  "template_newer",
+  "new_in_template",
+  "both_changed",
+  "yours",
+  "removed_in_template",
+  "deleted_by_you",
+];
+
+export interface DiffGroup {
+  state: TemplateDiffState;
+  files: TemplateDiffFile[];
+}
+
+export function groupDiffFiles(files: TemplateDiffFile[]): DiffGroup[] {
+  const byState = new Map<TemplateDiffState, TemplateDiffFile[]>();
+  for (const file of files) {
+    const bucket = byState.get(file.state);
+    if (bucket) {
+      bucket.push(file);
+    } else {
+      byState.set(file.state, [file]);
+    }
+  }
+  const groups: DiffGroup[] = [];
+  for (const state of DIFF_STATE_ORDER) {
+    const items = byState.get(state);
+    if (items && items.length > 0) {
+      groups.push({ state, files: items });
+    }
+  }
+  return groups;
+}
+
+export function isDiffClean(diff: ProjectTemplateDiffResponse): boolean {
+  return (
+    diff.files.length === 0 &&
+    diff.template_revision.project !== null &&
+    diff.template_revision.project === diff.template_revision.current
+  );
+}
+
+const REFIT_REASON_KEY_MAP: Record<string, string> = {
+  not_a_repo: "refit.reason.not_a_repo",
+  dirty: "refit.reason.dirty",
+  detached: "refit.reason.detached",
+  git_unknown: "refit.reason.git_unknown",
+  nothing_to_add: "refit.reason.nothing_to_add",
+  branch_taken: "refit.reason.branch_taken",
+  already_enabled: "refit.reason.already_enabled",
+  options_not_supported: "refit.reason.options_not_supported",
+  render_failed: "refit.reason.render_failed",
+  template_missing: "refit.reason.template_missing",
+};
+
+export function getRefitReasonKey(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  return REFIT_REASON_KEY_MAP[reason] ?? null;
+}
+
+const SKIP_REASON_KEY_MAP: Record<string, string> = {
+  exists: "refit.skipReason.exists",
+  link: "refit.skipReason.link",
+  not_a_folder: "refit.skipReason.not_a_folder",
+};
+
+export function getSkipReasonKey(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  return SKIP_REASON_KEY_MAP[reason] ?? null;
+}
+
+export function canOpenRefitForProject(
+  project: Pick<ProjectEntry, "manifest_state">,
+  actionsDisabled: boolean
+): boolean {
+  return project.manifest_state === "ok" && !actionsDisabled;
+}
+
+export interface ConfirmAdditionRuleInput {
+  preview: ProjectAdditionPreviewResponse | null;
+  selectedOptions: RefitOption[];
+  withoutGitConfirmed: boolean;
+  running: boolean;
+}
+
+export function canConfirmAddition({
+  preview,
+  selectedOptions,
+  withoutGitConfirmed,
+  running,
+}: ConfirmAdditionRuleInput): boolean {
+  if (running) return false;
+  if (selectedOptions.length === 0) return false;
+  if (!preview) return false;
+  if (preview.would_add.length === 0) return false;
+  if (preview.blocked === null) return true;
+  if (preview.blocked === "not_a_repo") {
+    return withoutGitConfirmed;
+  }
+  return false;
+}
+
+export type AddModalDisplayMode = "hidden" | "form" | "result";
+
+export function getAddModalDisplayMode(input: {
+  running: boolean;
+  hasResult: boolean;
+}): AddModalDisplayMode {
+  if (input.running) return "hidden";
+  if (input.hasResult) return "result";
+  return "form";
+}
+
+export type ConsoleSource = "generate" | "refit";
+
+export function selectConsoleSource(
+  activeView: "new" | "projects",
+  refitRunning: boolean
+): ConsoleSource {
+  if (refitRunning || activeView === "projects") return "refit";
+  return "generate";
+}

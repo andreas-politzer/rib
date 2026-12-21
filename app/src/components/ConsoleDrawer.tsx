@@ -56,6 +56,7 @@ export function getQuietHintKey(stepName: string | null | undefined): UiKey {
       return "run.quietHint.install_frontend";
     case "verify_project":
     case "verify_frontend":
+    case "run_checks":
       return "run.quietHint.verify";
     case "build_docker_image":
     case "push_docker_image":

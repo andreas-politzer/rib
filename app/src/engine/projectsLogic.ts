@@ -141,6 +141,77 @@ export function applyProjectEquipmentToDraft(
 
 export type ProjectsLoadState = "idle" | "loading" | "loaded" | "error";
 
+export interface ProjectsLoadTracker {
+  latestRequestId: number;
+  inFlightCount: number;
+  state: ProjectsLoadState;
+}
+
+export function createProjectsLoadTracker(): ProjectsLoadTracker {
+  return {
+    latestRequestId: 0,
+    inFlightCount: 0,
+    state: "idle",
+  };
+}
+
+export function beginProjectsLoad(tracker: ProjectsLoadTracker): {
+  tracker: ProjectsLoadTracker;
+  requestId: number;
+} {
+  const requestId = tracker.latestRequestId + 1;
+  return {
+    requestId,
+    tracker: {
+      latestRequestId: requestId,
+      inFlightCount: tracker.inFlightCount + 1,
+      state: "loading",
+    },
+  };
+}
+
+export function completeProjectsLoad(
+  tracker: ProjectsLoadTracker,
+  requestId: number,
+  ok: boolean
+): { tracker: ProjectsLoadTracker; applied: boolean } {
+  const nextInFlight = Math.max(0, tracker.inFlightCount - 1);
+  if (requestId === tracker.latestRequestId) {
+    return {
+      applied: true,
+      tracker: {
+        latestRequestId: tracker.latestRequestId,
+        inFlightCount: nextInFlight,
+        state: ok ? "loaded" : "error",
+      },
+    };
+  }
+  // Superseded response: never apply its payload, and never leave state stuck in "loading"
+  const nextState: ProjectsLoadState =
+    nextInFlight === 0 && tracker.state === "loading"
+      ? "loaded"
+      : tracker.state;
+  return {
+    applied: false,
+    tracker: {
+      latestRequestId: tracker.latestRequestId,
+      inFlightCount: nextInFlight,
+      state: nextState,
+    },
+  };
+}
+
+export function invalidateProjectsLoad(
+  tracker: ProjectsLoadTracker,
+  nextState: "idle" | "loaded"
+): ProjectsLoadTracker {
+  return {
+    latestRequestId: tracker.latestRequestId + 1,
+    inFlightCount: tracker.inFlightCount,
+    state: nextState,
+  };
+}
+
 export function shouldAutoLoadProjects(
   activeView: "new" | "projects",
   loadState: ProjectsLoadState

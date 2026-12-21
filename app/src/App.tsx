@@ -7,6 +7,10 @@ import {
 } from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { MyProjectsView } from "./components/MyProjectsView";
+import {
+  AddToProjectModal,
+  TemplateDiffModal,
+} from "./components/RefitModals";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
   canSendDraftToEngine,
@@ -53,14 +57,22 @@ import {
 } from "./engine/presetReset";
 import {
   applyProjectEquipmentToDraft,
+  beginProjectsLoad,
+  completeProjectsLoad,
+  createProjectsLoadTracker,
   formatDroppedItem,
   getFolderNameFromPath,
   hasUnsavedFormChanges,
-  isLatestRequest,
+  invalidateProjectsLoad,
   shouldAutoLoadProjects,
   upsertProjectInList,
   type ProjectsLoadState,
+  type ProjectsLoadTracker,
 } from "./engine/projectsLogic";
+import {
+  getRefitReasonKey,
+  selectConsoleSource,
+} from "./engine/refitLogic";
 import {
   ConfirmModal,
   RecipesModal,
@@ -82,14 +94,17 @@ import {
   getMockInbox,
   getMockInitialRecipes,
   getMockOptions,
+  getMockProjectAdditionPreview,
   getMockProjectAsDraft,
   getMockProjects,
   getMockProjectStatus,
+  getMockProjectTemplateDiff,
   getMockSettings,
   hideMockProject,
   normalizeDraftDockerFields,
   openMockProject,
   reopenMockDraft,
+  runMockAddToProject,
   runMockGenerate,
   runMockResume,
   saveMockRecipe,
@@ -103,6 +118,9 @@ import {
   isLiveTauriMode,
   isTauriRuntime,
   pickFolderNative,
+  requestAddToProject,
+  requestProjectAdditionPreview,
+  requestProjectTemplateDiff,
   restartTauriEngine,
   sendEngineRequest,
   type BridgeError,
@@ -115,6 +133,7 @@ import {
 } from "./i18n/translate";
 import { getUiText, type UiKey } from "./i18n/uiStrings";
 import type {
+  AddToProjectResponse,
   AppChoice,
   AppSettings,
   CatalogPackage,
@@ -135,10 +154,13 @@ import type {
   OpenProjectResponse,
   OptionsResponse,
   Preset,
+  ProjectAdditionPreviewResponse,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftResponse,
   ProjectEntry,
   ProjectGitStatus,
+  ProjectTemplateDiffResponse,
+  RefitOption,
   ReviewResponse,
   RunEvent,
   RunResult,
@@ -300,12 +322,16 @@ export function App() {
     null
   );
 
-  // Run & bottom console drawer state
+  // Run & bottom console drawer state (New project)
   const [consoleExpanded, setConsoleExpanded] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [steps, setSteps] = useState<StepItem[]>([]);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
   const [runResult, setRunResult] = useState<RunResult | null>(null);
+  // Separate console/run state for Refit (5.8) so it never clobbers New project state
+  const [refitRunning, setRefitRunning] = useState(false);
+  const [refitSteps, setRefitSteps] = useState<StepItem[]>([]);
+  const [refitConsoleLines, setRefitConsoleLines] = useState<ConsoleLine[]>([]);
   const [resumeHubUser, setResumeHubUser] = useState("");
   const [resumeHubError, setResumeHubError] = useState<string | null>(null);
   const [reopenedAfterFolderCreated, setReopenedAfterFolderCreated] =
@@ -326,10 +352,31 @@ export function App() {
   >(null);
   const projectNameInputRef = useRef<HTMLInputElement | null>(null);
   const shouldFocusProjectNameRef = useRef(false);
-  const projectsListRequestIdRef = useRef(0);
+  const projectsLoadTrackerRef = useRef<ProjectsLoadTracker>(
+    createProjectsLoadTracker()
+  );
+  const [statusReloadSignal, setStatusReloadSignal] = useState<{
+    path: string;
+    nonce: number;
+  } | null>(null);
+  const [cardErrorsByPath, setCardErrorsByPath] = useState<
+    Record<string, string>
+  >({});
+  const [diffModal, setDiffModal] = useState<{
+    project: ProjectEntry;
+    loading: boolean;
+    diff: ProjectTemplateDiffResponse | null;
+    error: string | null;
+  } | null>(null);
+  const [addOptionsModal, setAddOptionsModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    result: AddToProjectResponse | null;
+    error: string | null;
+  } | null>(null);
 
   const isRunningRef = useRef(false);
-  isRunningRef.current = isRunning;
+  isRunningRef.current = isRunning || refitRunning;
   const checkDraftInFlightRef = useRef(false);
   const langRef = useRef<Language>(lang);
   langRef.current = lang;
@@ -1917,34 +1964,51 @@ export function App() {
       setParentDir(nextDefaultParent);
       setParentDirEdited(false);
     }
-    projectsListRequestIdRef.current += 1;
-    setProjectsLoadState("idle");
+    projectsLoadTrackerRef.current = invalidateProjectsLoad(
+      projectsLoadTrackerRef.current,
+      "idle"
+    );
+    setProjectsLoadState(projectsLoadTrackerRef.current.state);
   }
 
   const loadProjects = useCallback(
     async (bumpNonce = false) => {
-      const requestId = ++projectsListRequestIdRef.current;
-      setProjectsLoadState("loading");
+      const started = beginProjectsLoad(projectsLoadTrackerRef.current);
+      projectsLoadTrackerRef.current = started.tracker;
+      const requestId = started.requestId;
+      setProjectsLoadState(started.tracker.state);
       setProjectsError(null);
       try {
         const list = liveTauri
           ? (await sendEngineRequest<ListProjectsResponse>("list_projects"))
               ?.projects ?? []
           : getMockProjects();
-        if (!isLatestRequest(requestId, projectsListRequestIdRef.current)) {
+        const done = completeProjectsLoad(
+          projectsLoadTrackerRef.current,
+          requestId,
+          true
+        );
+        projectsLoadTrackerRef.current = done.tracker;
+        setProjectsLoadState(done.tracker.state);
+        if (!done.applied) {
           return;
         }
         setProjects(Array.isArray(list) ? list : []);
-        setProjectsLoadState("loaded");
         if (bumpNonce) {
           setProjectsRefreshNonce((n) => n + 1);
         }
       } catch (err) {
-        if (!isLatestRequest(requestId, projectsListRequestIdRef.current)) {
+        const done = completeProjectsLoad(
+          projectsLoadTrackerRef.current,
+          requestId,
+          false
+        );
+        projectsLoadTrackerRef.current = done.tracker;
+        setProjectsLoadState(done.tracker.state);
+        if (!done.applied) {
           return;
         }
         setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
-        setProjectsLoadState("error");
       }
     },
     [liveTauri, lang]
@@ -2110,7 +2174,11 @@ export function App() {
         const entry = await sendEngineRequest<ProjectEntry>("add_project", {
           path: picked,
         });
-        projectsListRequestIdRef.current += 1;
+        projectsLoadTrackerRef.current = invalidateProjectsLoad(
+          projectsLoadTrackerRef.current,
+          "loaded"
+        );
+        setProjectsLoadState(projectsLoadTrackerRef.current.state);
         setProjects((prev) => upsertProjectInList(prev, entry));
       } catch (err) {
         const bErr = err as BridgeError;
@@ -2144,7 +2212,11 @@ export function App() {
       }
       return;
     }
-    projectsListRequestIdRef.current += 1;
+    projectsLoadTrackerRef.current = invalidateProjectsLoad(
+      projectsLoadTrackerRef.current,
+      "loaded"
+    );
+    setProjectsLoadState(projectsLoadTrackerRef.current.state);
     setProjects((prev) => upsertProjectInList(prev, res.project));
   }, [liveTauri, settings.project_root, projects, lang]);
 
@@ -2158,13 +2230,224 @@ export function App() {
               hidden,
             })
           : hideMockProject(projects, path, hidden);
-        projectsListRequestIdRef.current += 1;
+        projectsLoadTrackerRef.current = invalidateProjectsLoad(
+          projectsLoadTrackerRef.current,
+          "loaded"
+        );
+        setProjectsLoadState(projectsLoadTrackerRef.current.state);
         setProjects((prev) => upsertProjectInList(prev, entry));
       } catch (err) {
         setProjectsError(translateBridgeOrEngineError(err as BridgeError, lang));
       }
     },
     [liveTauri, projects, lang]
+  );
+
+  const formatRefitError = useCallback(
+    (bErr: BridgeError): string => {
+      const details =
+        bErr.details &&
+        typeof bErr.details === "object" &&
+        !Array.isArray(bErr.details)
+          ? (bErr.details as Record<string, unknown>)
+          : {};
+      if (bErr.code === "step_failed") {
+        const stepName =
+          typeof details.step === "string" && details.step.trim().length > 0
+            ? details.step
+            : "refit";
+        if (details.rolled_back === true) {
+          return getUiText("refit.rolledBackTrue", lang, { step: stepName });
+        }
+        if (details.rolled_back === false) {
+          return getUiText("refit.rolledBackFalse", lang, { step: stepName });
+        }
+      }
+      if (bErr.code === "diff_not_possible" || bErr.code === "refit_blocked") {
+        const reason =
+          typeof details.reason === "string" ? details.reason : null;
+        const reasonKey = getRefitReasonKey(reason);
+        const reasonText = reasonKey
+          ? getUiText(reasonKey as UiKey, lang)
+          : translateBridgeOrEngineError(bErr, lang);
+        if (
+          reason === "options_not_supported" &&
+          Array.isArray(details.dropped) &&
+          details.dropped.length > 0
+        ) {
+          const droppedText = (details.dropped as ProjectAsDraftDroppedItem[])
+            .map(formatDroppedItem)
+            .join("; ");
+          return `${reasonText} (${droppedText})`;
+        }
+        if (
+          reason === "already_enabled" &&
+          Array.isArray(details.options) &&
+          details.options.length > 0
+        ) {
+          return `${reasonText} (${(details.options as string[]).join(", ")})`;
+        }
+        return reasonText;
+      }
+      return translateBridgeOrEngineError(bErr, lang);
+    },
+    [lang]
+  );
+
+  const handleCompareTemplate = useCallback(
+    async (project: ProjectEntry) => {
+      if (project.manifest_state !== "ok") return;
+      setCardErrorsByPath((prev) => {
+        if (!(project.path in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[project.path];
+        return copy;
+      });
+      setDiffModal({ project, loading: true, diff: null, error: null });
+      try {
+        const diff = liveTauri
+          ? await requestProjectTemplateDiff(project.path)
+          : await getMockProjectTemplateDiff(project);
+        setDiffModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, loading: false, diff, error: null }
+            : prev
+        );
+      } catch (err) {
+        const msg = formatRefitError(err as BridgeError);
+        setDiffModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, loading: false, diff: null, error: msg }
+            : prev
+        );
+      }
+    },
+    [liveTauri, formatRefitError]
+  );
+
+  const handleOpenAddOptions = useCallback((project: ProjectEntry) => {
+    if (project.manifest_state !== "ok") return;
+    setDiffModal(null);
+    setCardErrorsByPath((prev) => {
+      if (!(project.path in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[project.path];
+      return copy;
+    });
+    setAddOptionsModal({
+      project,
+      running: false,
+      result: null,
+      error: null,
+    });
+  }, []);
+
+  const handleFetchAdditionPreview = useCallback(
+    async (
+      project: ProjectEntry,
+      opts: RefitOption[],
+      withoutGit: boolean
+    ): Promise<ProjectAdditionPreviewResponse> => {
+      try {
+        return liveTauri
+          ? await requestProjectAdditionPreview(project.path, opts, withoutGit)
+          : await getMockProjectAdditionPreview(project, opts, withoutGit);
+      } catch (err) {
+        throw new Error(formatRefitError(err as BridgeError));
+      }
+    },
+    [liveTauri, formatRefitError]
+  );
+
+  const applyRefitRunEvent = useCallback((ev: RunEvent) => {
+    if (ev.type === "progress") {
+      if (ev.steps) {
+        setRefitSteps(ev.steps);
+      } else if (ev.step && ev.status) {
+        setRefitSteps((prev) =>
+          prev.map((s) =>
+            s.step === ev.step ? { ...s, status: ev.status! } : s
+          )
+        );
+      }
+    } else if (ev.type === "output") {
+      setRefitConsoleLines((prev) => [
+        ...prev,
+        {
+          id: `refit-${ev.id}-${prev.length}`,
+          step: ev.step,
+          stream: ev.stream,
+          text: ev.text,
+        },
+      ]);
+    }
+  }, []);
+
+  const handleRunAddToProject = useCallback(
+    async (
+      project: ProjectEntry,
+      opts: RefitOption[],
+      withoutGit: boolean
+    ) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setRefitSteps([]);
+      setRefitConsoleLines([]);
+      setConsoleExpanded(true);
+      setAddOptionsModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, error: null }
+          : prev
+      );
+      try {
+        const res = liveTauri
+          ? await requestAddToProject(
+              project.path,
+              opts,
+              withoutGit,
+              true,
+              applyRefitRunEvent
+            )
+          : await runMockAddToProject(
+              project,
+              opts,
+              withoutGit,
+              applyRefitRunEvent
+            );
+        setAddOptionsModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null }
+            : prev
+        );
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const msg = formatRefitError(bErr);
+        setRefitConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `refit-err-${prev.length}`,
+            step: "rib",
+            stream: "error",
+            text: msg,
+          },
+        ]);
+        setAddOptionsModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, error: msg }
+            : prev
+        );
+        if (bErr.code === "refit_blocked") {
+          setCardErrorsByPath((prev) => ({ ...prev, [project.path]: msg }));
+        }
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [isRunning, refitRunning, liveTauri, formatRefitError, applyRefitRunEvent]
   );
 
   async function handleSaveNewRecipe(
@@ -2755,6 +3038,7 @@ export function App() {
             type="button"
             aria-current={activeView === "new" ? "page" : undefined}
             className={`view-switch-btn ${activeView === "new" ? "is-active" : ""}`}
+            disabled={refitRunning}
             onClick={() => handleSwitchView("new")}
           >
             {getUiText("view.newProject", lang)}
@@ -2784,12 +3068,30 @@ export function App() {
           canPickFolder={tauriRuntime}
           isMockMode={!liveTauri}
           refreshNonce={projectsRefreshNonce}
+          externalBusyPath={
+            diffModal?.loading
+              ? diffModal.project.path
+              : addOptionsModal?.running
+                ? addOptionsModal.project.path
+                : null
+          }
+          statusReloadSignal={statusReloadSignal}
+          cardErrorsByPath={cardErrorsByPath}
           onRefresh={() => void loadProjects(true)}
           onDismissError={() => setProjectsError(null)}
+          onDismissCardError={(p) =>
+            setCardErrorsByPath((prev) => {
+              const copy = { ...prev };
+              delete copy[p];
+              return copy;
+            })
+          }
           onOpenLinkError={(msg) => setProjectsError(msg)}
           onFetchStatus={handleFetchProjectStatus}
           onOpenProject={handleOpenProject}
           onRestartLikeProject={handleRestartLikeProject}
+          onCompareTemplate={(p) => void handleCompareTemplate(p)}
+          onOpenAddOptions={handleOpenAddOptions}
           onAddProject={handleAddProject}
           onToggleHidden={handleToggleProjectHidden}
         />
@@ -4194,31 +4496,39 @@ export function App() {
       </main>
       )}
 
-      <ConsoleDrawer
-        lang={lang}
-        expanded={consoleExpanded}
-        onToggleExpand={() => setConsoleExpanded((v) => !v)}
-        isRunning={isRunning}
-        steps={steps}
-        consoleLines={consoleLines}
-        result={runResult}
-        savedPresetName={savedPresetName}
-        startError={startError}
-        showDockerHubResumeField={showDockerHubResumeField}
-        dockerHubResumeValue={resumeHubUser}
-        dockerHubResumeError={resumeHubError}
-        onChangeDockerHubResume={(val) => {
-          setResumeHubUser(val);
-          setResumeHubError(null);
-        }}
-        onDismissStartError={() => setStartError(null)}
-        onResume={() => void handleResume()}
-        onResumeWithDockerHub={() => void handleResume(resumeHubUser)}
-        onReopenDraft={() => void handleReopenDraft()}
-        onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
-        onReset={handleStartFresh}
-        onBackToReview={handleBackToReview}
-      />
+      {(() => {
+        const consoleSource = selectConsoleSource(activeView, refitRunning);
+        const showRefitConsole = consoleSource === "refit";
+        return (
+          <ConsoleDrawer
+            lang={lang}
+            expanded={consoleExpanded}
+            onToggleExpand={() => setConsoleExpanded((v) => !v)}
+            isRunning={showRefitConsole ? refitRunning : isRunning}
+            steps={showRefitConsole ? refitSteps : steps}
+            consoleLines={showRefitConsole ? refitConsoleLines : consoleLines}
+            result={showRefitConsole ? null : runResult}
+            savedPresetName={showRefitConsole ? null : savedPresetName}
+            startError={showRefitConsole ? null : startError}
+            showDockerHubResumeField={
+              showRefitConsole ? false : showDockerHubResumeField
+            }
+            dockerHubResumeValue={resumeHubUser}
+            dockerHubResumeError={resumeHubError}
+            onChangeDockerHubResume={(val) => {
+              setResumeHubUser(val);
+              setResumeHubError(null);
+            }}
+            onDismissStartError={() => setStartError(null)}
+            onResume={() => void handleResume()}
+            onResumeWithDockerHub={() => void handleResume(resumeHubUser)}
+            onReopenDraft={() => void handleReopenDraft()}
+            onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
+            onReset={handleStartFresh}
+            onBackToReview={handleBackToReview}
+          />
+        );
+      })()}
 
       {settingsModalOpen && (
         <SettingsModal
@@ -4353,6 +4663,35 @@ export function App() {
             void executeRestartLikeProject(targetProject);
           }}
           onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {diffModal && (
+        <TemplateDiffModal
+          lang={lang}
+          project={diffModal.project}
+          loading={diffModal.loading}
+          diff={diffModal.diff}
+          errorMessage={diffModal.error}
+          onOpenAddOptions={() => handleOpenAddOptions(diffModal.project)}
+          onClose={() => setDiffModal(null)}
+        />
+      )}
+
+      {addOptionsModal && (
+        <AddToProjectModal
+          lang={lang}
+          project={addOptionsModal.project}
+          running={addOptionsModal.running}
+          result={addOptionsModal.result}
+          runError={addOptionsModal.error}
+          onFetchPreview={handleFetchAdditionPreview}
+          onConfirm={handleRunAddToProject}
+          onClose={() => {
+            if (!addOptionsModal.running) {
+              setAddOptionsModal(null);
+            }
+          }}
         />
       )}
     </div>

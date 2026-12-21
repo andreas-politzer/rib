@@ -8,6 +8,7 @@ import {
 } from "./ecosystems";
 import { REOPENABLE_STEPS } from "./reopenSteps";
 import type {
+  AddToProjectResponse,
   AppChoice,
   AppSettings,
   ChatClientInfo,
@@ -24,9 +25,12 @@ import type {
   OpenProjectResponse,
   OptionsResponse,
   Preset,
+  ProjectAdditionPreviewResponse,
   ProjectAsDraftResponse,
   ProjectEntry,
   ProjectGitStatus,
+  ProjectTemplateDiffResponse,
+  RefitOption,
   ResumeDockerOverrides,
   ReviewResponse,
   RunEvent,
@@ -1434,4 +1438,197 @@ export function hideMockProject(
     };
   }
   return { ...structuredClone(found), hidden };
+}
+
+// --- Refit stage 1 (Contract 5.7 & 5.8) mock functions ---
+
+export async function getMockProjectTemplateDiff(
+  project: ProjectEntry
+): Promise<ProjectTemplateDiffResponse> {
+  await delay(180);
+  if (project.manifest_state !== "ok") {
+    throw {
+      code: "not_a_rib_project",
+      message:
+        "This folder is not a Rib project that can be used here (the manifest .rib/manifest.json is missing or cannot be read).",
+      details: {
+        reason:
+          project.manifest_state === "newer_schema"
+            ? "manifest_newer_schema"
+            : "manifest_unreadable",
+      },
+    };
+  }
+  if (project.path.endsWith("/probelauf")) {
+    const errEx = (
+      appMocks.error_examples as unknown as Array<{
+        code: string;
+        message: string;
+        details?: unknown;
+      }>
+    ).find((e) => e.code === "diff_not_possible");
+    throw {
+      code: "diff_not_possible",
+      message:
+        errEx?.message ??
+        "This project cannot be compared with the template.",
+      details: errEx?.details ?? { reason: "options_not_supported", dropped: [] },
+    };
+  }
+  if (project.path.endsWith("/daten-notizbuch")) {
+    return structuredClone(
+      appMocks.project_template_diff_clean as unknown as ProjectTemplateDiffResponse
+    );
+  }
+  return structuredClone(
+    appMocks.project_template_diff as unknown as ProjectTemplateDiffResponse
+  );
+}
+
+export async function getMockProjectAdditionPreview(
+  project: ProjectEntry,
+  options?: RefitOption[],
+  withoutGit = false
+): Promise<ProjectAdditionPreviewResponse> {
+  await delay(140);
+  if (project.manifest_state !== "ok") {
+    throw {
+      code: "not_a_rib_project",
+      message:
+        "This folder is not a Rib project that can be used here (the manifest .rib/manifest.json is missing or cannot be read).",
+      details: { reason: "manifest_unreadable" },
+    };
+  }
+  const chosen = options ?? [];
+  if (project.path.endsWith("/shop")) {
+    const base = structuredClone(
+      appMocks.project_addition_preview_blocked as unknown as ProjectAdditionPreviewResponse
+    );
+    return {
+      ...base,
+      options: chosen,
+      would_add: chosen.length > 0 ? base.would_add : [],
+    };
+  }
+  if (project.path.endsWith("/probelauf")) {
+    const base = structuredClone(
+      appMocks.project_addition_preview as unknown as ProjectAdditionPreviewResponse
+    );
+    return {
+      ...base,
+      options: chosen,
+      would_add: chosen.length > 0 ? base.would_add : [],
+      would_skip: chosen.length > 0 ? base.would_skip : [],
+      git: { is_repo: false, branch: null, detached: null, dirty: null },
+      blocked: withoutGit ? null : "not_a_repo",
+      branch: null,
+    };
+  }
+  const base = structuredClone(
+    appMocks.project_addition_preview as unknown as ProjectAdditionPreviewResponse
+  );
+  return {
+    ...base,
+    options: chosen,
+    would_add:
+      chosen.length === 0
+        ? []
+        : chosen.flatMap((opt) =>
+            opt === "ci"
+              ? [".github/workflows/ci.yml"]
+              : opt === "dockerfile"
+                ? [".dockerignore", "Dockerfile"]
+                : []
+          ),
+    would_skip: chosen.includes("agents_md")
+      ? [{ path: "AGENTS.md", reason: "exists" }]
+      : [],
+    blocked:
+      chosen.length > 0 &&
+      chosen.length === 1 &&
+      chosen[0] === "agents_md"
+        ? "nothing_to_add"
+        : null,
+  };
+}
+
+export async function runMockAddToProject(
+  project: ProjectEntry,
+  options: RefitOption[],
+  withoutGit: boolean,
+  onEvent: (event: RunEvent) => void
+): Promise<AddToProjectResponse> {
+  if (project.path.endsWith("/shop")) {
+    const errEx = (
+      appMocks.error_examples as unknown as Array<{
+        code: string;
+        message: string;
+        details?: unknown;
+      }>
+    ).find((e) => e.code === "refit_blocked");
+    throw {
+      code: "refit_blocked",
+      message:
+        errEx?.message ?? "These options cannot be added to the project right now.",
+      details: errEx?.details ?? { reason: "dirty" },
+    };
+  }
+  const refitSteps: Array<{
+    step: string;
+    status: "pending" | "skipped";
+  }> = [
+    { step: "check_state", status: "pending" },
+    { step: "create_branch", status: withoutGit ? "skipped" : "pending" },
+    { step: "write_files", status: "pending" },
+    { step: "write_manifest", status: "pending" },
+    { step: "run_checks", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "refit-1", type: "progress", steps: refitSteps });
+  await delay(140);
+  for (const s of refitSteps) {
+    if (s.status === "skipped") continue;
+    onEvent({
+      v: 1,
+      id: "refit-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "write_files") {
+      onEvent({
+        v: 1,
+        id: "refit-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `Adding options: ${options.join(", ")}`,
+      });
+    }
+    if (s.step === "run_checks") {
+      onEvent({
+        v: 1,
+        id: "refit-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: "pytest: ok | ruff: 1 finding | ty: ok",
+      });
+    }
+    await delay(180);
+    onEvent({
+      v: 1,
+      id: "refit-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  const base = structuredClone(
+    appMocks.add_to_project_result as unknown as AddToProjectResponse
+  );
+  return {
+    ...base,
+    branch: withoutGit ? null : base.branch,
+    previous_branch: withoutGit ? null : base.previous_branch,
+  };
 }
