@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
+  buildCreateGithubRepoPayload,
   buildOneTimeStartApps,
   buildSelectedCommitFiles,
   canConfirmCommit,
+  canConfirmCreateGithubRepo,
   canConfirmOneTimeStart,
   canConfirmPush,
   canRemoveProjectFromList,
@@ -24,6 +26,7 @@ import {
   getDefaultCommitSelection,
   getFolderNameFromPath,
   getFreshDraftAppsToOpen,
+  getGithubBlockedReasonKey,
   getInitialOneTimeStartApps,
   getProjectGitPills,
   getPublishBlockedReasonKey,
@@ -32,12 +35,14 @@ import {
   isActiveProjectCard,
   isLatestRequest,
   isSafeGithubUrl,
+  isValidGithubRepoName,
   normalizeProjectPath,
   partitionProjects,
   resolveAlreadyListedProject,
   retainCommitSelection,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
+  showCreateGithubButton,
   showTemplateBadge,
   START_APP_ORDER,
   upsertProjectInList,
@@ -3491,10 +3496,26 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "Commit button must be disabled when preview.blocked is set"
   );
 
-  // Real canConfirmPush
+  // Real canConfirmPush (blocked with ahead > 0, ahead 0, running, null preview)
   assert.equal(
     canConfirmPush({ preview: pushPreview, running: false }),
     true
+  );
+  assert.equal(
+    canConfirmPush({
+      preview: { ...pushPreview, blocked: "detached", ahead: 2 },
+      running: false,
+    }),
+    false,
+    "canConfirmPush must return false when blocked is set even if ahead > 0"
+  );
+  assert.equal(
+    canConfirmPush({
+      preview: { ...pushPreview, blocked: null, ahead: 0 },
+      running: false,
+    }),
+    false,
+    "canConfirmPush must return false when ahead is 0"
   );
   assert.equal(
     canConfirmPush({ preview: pushBlocked, running: false }),
@@ -3502,7 +3523,13 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.equal(
     canConfirmPush({ preview: pushPreview, running: true }),
-    false
+    false,
+    "canConfirmPush must return false while running"
+  );
+  assert.equal(
+    canConfirmPush({ preview: null, running: false }),
+    false,
+    "canConfirmPush must return false when preview is null"
   );
 
   // Real formatPushRepoLabel: GitHub owner/repo or literal "origin", never raw non-GitHub URL
@@ -3584,16 +3611,327 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
   }
 
-  // PublishModal must never auto-call onConfirmPush inside an effect; push requires explicit button click
+  // Structural safety checks: push and commit only ever run from their explicit button onClick
   const publishModalSrc = readFileSync(
     resolve(appRoot, "src/components/PublishModal.tsx"),
     "utf8"
   );
+  const publishModalBody = publishModalSrc.slice(
+    publishModalSrc.indexOf("export function PublishModal")
+  );
+  const confirmPushCalls = publishModalBody.match(/\bonConfirmPush\s*\(/g) || [];
+  assert.equal(
+    confirmPushCalls.length,
+    1,
+    `onConfirmPush( must appear exactly once in PublishModal body, found ${confirmPushCalls.length}`
+  );
   assert.ok(
-    publishModalSrc.includes("onClick={() => void onConfirmPush(project)}") &&
-      publishModalSrc.includes("setStep(\"push\")") &&
-      publishModalSrc.includes("loadPushPreview()"),
-    "PublishModal must transition to push preview after commit and only push on explicit button click"
+    /onClick=\{\(\)\s*=>\s*void onConfirmPush\(project\)\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.pushingBtn"\s*:\s*"publish\.pushNowBtn"/.test(
+      publishModalBody
+    ),
+    "The single onConfirmPush( call in PublishModal must be inside the onClick of the 'Jetzt pushen' button"
+  );
+  const confirmCommitCalls =
+    publishModalBody.match(/\bonConfirmCommit\s*\(/g) || [];
+  assert.equal(
+    confirmCommitCalls.length,
+    1,
+    `onConfirmCommit( must appear exactly once in PublishModal body, found ${confirmCommitCalls.length}`
+  );
+  assert.ok(
+    /onClick=\{\(\)\s*=>\s*void onConfirmCommit\(project,\s*selectedFiles,\s*message\.trim\(\)\)\s*\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.committingBtn"\s*:\s*"publish\.commitBtn"/.test(
+      publishModalBody
+    ),
+    "The single onConfirmCommit( call in PublishModal must be inside the onClick of the Commit button"
+  );
+  assert.ok(
+    publishModalBody.includes("<textarea") &&
+      publishModalBody.includes("maxLength={5000}"),
+    "PublishModal commit message must be a multi-line textarea with maxLength 5000"
+  );
+  assert.ok(
+    publishModalBody.includes('commitError?.code === "publish_blocked"'),
+    "PublishModal must reload commit preview on publish_blocked"
+  );
+
+  const appSrcForPublish = readFileSync(
+    resolve(appRoot, "src/App.tsx"),
+    "utf8"
+  );
+  const reqPushCalls = appSrcForPublish.match(/\brequestPushProject\s*\(/g) || [];
+  assert.equal(
+    reqPushCalls.length,
+    1,
+    `requestPushProject( must be called only once in App.tsx (inside handleRunPushProject), found ${reqPushCalls.length}`
+  );
+  const handlePushStart = appSrcForPublish.indexOf("const handleRunPushProject");
+  const handlePushEnd = appSrcForPublish.indexOf(
+    "const handleOpenCreateGithub",
+    handlePushStart
+  );
+  const handlePushBody = appSrcForPublish.slice(handlePushStart, handlePushEnd);
+  assert.ok(
+    handlePushBody.includes("requestPushProject("),
+    "requestPushProject( must live inside handleRunPushProject in App.tsx"
+  );
+  const handlePushRefs =
+    appSrcForPublish.match(/\bhandleRunPushProject\b/g) || [];
+  assert.equal(
+    handlePushRefs.length,
+    2,
+    `handleRunPushProject must only appear at its declaration and as onConfirmPush prop, found ${handlePushRefs.length}`
+  );
+  assert.ok(
+    appSrcForPublish.includes("onConfirmPush={handleRunPushProject}"),
+    "handleRunPushProject must only be passed as onConfirmPush"
+  );
+}
+
+// 23. Create GitHub repository afterwards (Contract 5.13, Block 8b)
+{
+  // Error key repo_name_taken in messages.json (EN & DE) and error_examples
+  assert.ok(messages.en["error.repo_name_taken"]);
+  assert.ok(messages.de["error.repo_name_taken"]);
+  const errCodes = (mocks.app.error_examples || []).map((e) => e.code);
+  assert.ok(errCodes.includes("repo_name_taken"));
+
+  // Mock shapes
+  const ghPreview = mocks.app.project_github_preview;
+  const ghBlocked = mocks.app.project_github_preview_blocked;
+  const ghResult = mocks.app.create_github_repo_result;
+  assert.equal(ghPreview.visibility, "private");
+  assert.equal(ghPreview.blocked, null);
+  assert.equal(ghBlocked.blocked, "gh_not_logged_in");
+  assert.equal(ghResult.has_commits, true);
+
+  // Entry logic: showCreateGithubButton ONLY when is_repo === true && has_remote === false
+  assert.equal(
+    showCreateGithubButton({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      github_url: null,
+      has_remote: false,
+      ahead: null,
+    }),
+    true
+  );
+  assert.equal(
+    showCreateGithubButton({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      github_url: null,
+      has_remote: null,
+      ahead: null,
+    }),
+    false,
+    "showCreateGithubButton must return false when has_remote is null"
+  );
+  assert.equal(
+    showCreateGithubButton({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      github_url: "https://github.com/Some-Owner/shop",
+      has_remote: true,
+      ahead: 0,
+    }),
+    false
+  );
+  assert.equal(
+    showCreateGithubButton({
+      is_repo: false,
+      branch: null,
+      detached: null,
+      dirty: null,
+      github_url: null,
+      has_remote: false,
+      ahead: null,
+    }),
+    false
+  );
+  assert.equal(showCreateGithubButton(null), false);
+
+  // Name validation rule
+  assert.equal(isValidGithubRepoName("shop"), true);
+  assert.equal(isValidGithubRepoName("my_repo-1.0"), true);
+  assert.equal(isValidGithubRepoName(""), false);
+  assert.equal(isValidGithubRepoName("."), false, "'.' must be rejected as repo name");
+  assert.equal(isValidGithubRepoName(".."), false, "'..' must be rejected as repo name");
+  assert.equal(isValidGithubRepoName("a".repeat(100)), true);
+  assert.equal(isValidGithubRepoName("a".repeat(101)), false);
+  assert.equal(isValidGithubRepoName("my repo"), false);
+  assert.equal(isValidGithubRepoName("owner/repo"), false);
+
+  // canConfirmCreateGithubRepo & buildCreateGithubRepoPayload
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "shop",
+      visibility: "private",
+      confirmPublic: false,
+      description: "A small web shop",
+      running: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "shop",
+      visibility: "public",
+      confirmPublic: false,
+      description: "",
+      running: false,
+    }),
+    false,
+    "Public visibility must require confirmPublic checkbox"
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "shop",
+      visibility: "public",
+      confirmPublic: true,
+      description: "",
+      running: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "..",
+      visibility: "private",
+      confirmPublic: false,
+      description: "",
+      running: false,
+    }),
+    false
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghBlocked,
+      repoName: "shop",
+      visibility: "private",
+      confirmPublic: false,
+      description: "",
+      running: false,
+    }),
+    false
+  );
+  assert.equal(
+    canConfirmCreateGithubRepo({
+      preview: ghPreview,
+      repoName: "shop",
+      visibility: "private",
+      confirmPublic: false,
+      description: "x".repeat(351),
+      running: false,
+    }),
+    false
+  );
+
+  const privatePayload = buildCreateGithubRepoPayload({
+    path: "/tmp/shop",
+    repoName: "shop",
+    visibility: "private",
+    confirmPublic: true,
+    description: "Demo",
+  });
+  assert.equal(
+    "confirm_public" in privatePayload,
+    false,
+    "Private payload must NEVER include confirm_public"
+  );
+  const publicPayload = buildCreateGithubRepoPayload({
+    path: "/tmp/shop",
+    repoName: "shop",
+    visibility: "public",
+    confirmPublic: true,
+    description: "",
+  });
+  assert.equal(publicPayload.confirm_public, true);
+
+  // Blocked reasons & UI strings in EN & DE
+  for (const reason of [
+    "not_a_repo",
+    "has_remote",
+    "gh_missing",
+    "gh_not_logged_in",
+  ]) {
+    const mapped = getGithubBlockedReasonKey(reason);
+    assert.ok(mapped, `Missing github blocked reason mapping for ${reason}`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${mapped.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${mapped} in EN and DE`);
+  }
+  assert.ok(
+    uiStringsSrc.includes("https://cli.github.com"),
+    "gh_missing text must mention https://cli.github.com"
+  );
+  for (const key of [
+    "step.create_repo",
+    "projects.btnCreateGithub",
+    "projects.btnCreateGithubTooltip",
+    "githubRepo.title",
+    "githubRepo.nameRule",
+    "githubRepo.visibilityPrivate",
+    "githubRepo.visibilityPublic",
+    "githubRepo.publicWarning",
+    "githubRepo.publicConfirm",
+    "githubRepo.createBtn",
+    "githubRepo.resultTitle",
+    "githubRepo.resultOpenPush",
+    "githubRepo.resultNeedFirstCommit",
+    "githubRepo.nameTakenNote",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+
+  // Structural safety check: createGithubRepo only started from the button onClick
+  const ghModalSrc = readFileSync(
+    resolve(appRoot, "src/components/GitHubRepoModal.tsx"),
+    "utf8"
+  );
+  const ghModalBody = ghModalSrc.slice(
+    ghModalSrc.indexOf("export function GitHubRepoModal")
+  );
+  const confirmCreateCalls = ghModalBody.match(/\bonConfirmCreate\s*\(/g) || [];
+  assert.equal(
+    confirmCreateCalls.length,
+    1,
+    `onConfirmCreate( must appear exactly once in GitHubRepoModal body, found ${confirmCreateCalls.length}`
+  );
+  assert.ok(
+    /onClick=\{\(\)\s*=>\s*void onConfirmCreate\(/.test(ghModalBody),
+    "The single onConfirmCreate( call in GitHubRepoModal must be inside the create button onClick"
+  );
+  const appSrcForGh = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const reqGhCalls = appSrcForGh.match(/\brequestCreateGithubRepo\s*\(/g) || [];
+  assert.equal(
+    reqGhCalls.length,
+    1,
+    `requestCreateGithubRepo( must be called only once in App.tsx, found ${reqGhCalls.length}`
+  );
+  const handleGhRefs =
+    appSrcForGh.match(/\bhandleRunCreateGithubRepo\b/g) || [];
+  assert.equal(
+    handleGhRefs.length,
+    2,
+    `handleRunCreateGithubRepo must only appear at its declaration and as onConfirmCreate prop, found ${handleGhRefs.length}`
+  );
+  assert.ok(
+    appSrcForGh.includes("onConfirmCreate={handleRunCreateGithubRepo}"),
+    "handleRunCreateGithubRepo must only be passed as onConfirmCreate"
   );
 }
 

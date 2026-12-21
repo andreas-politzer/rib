@@ -2850,6 +2850,18 @@ body,
   color: #ffffff;
 }
 
+.project-git-action.is-create-github {
+  background: rgba(130, 180, 240, 0.14);
+  border: 1px solid rgba(130, 180, 240, 0.5);
+  color: var(--text-primary);
+}
+
+.project-git-action.is-create-github:hover:not(:disabled) {
+  background: rgba(130, 180, 240, 0.28);
+  border-color: rgba(176, 222, 255, 0.85);
+  color: #ffffff;
+}
+
 .project-git-action-sign {
   font-size: 10px;
   opacity: 0.9;
@@ -3285,6 +3297,36 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.publish-textarea {
+  resize: vertical;
+  min-height: 58px;
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+.github-visibility-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.github-visibility-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.github-public-confirm-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
 .publish-push-summary {

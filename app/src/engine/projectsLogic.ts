@@ -2,13 +2,16 @@ import type {
   AppChoice,
   CommitChangeItem,
   CommitChangeState,
+  CreateGithubRepoPayload,
   Draft,
+  GithubRepoVisibility,
   OpenProjectResponse,
   OptionsResponse,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftEquipment,
   ProjectCommitPreviewResponse,
   ProjectEntry,
+  ProjectGithubPreviewResponse,
   ProjectGitStatus,
   ProjectPushPreviewResponse,
 } from "../types/contract";
@@ -224,6 +227,9 @@ const PUBLISH_BLOCKED_REASON_KEY_MAP: Record<string, string> = {
   nothing_to_commit: "publish.reason.nothing_to_commit",
   no_remote: "publish.reason.no_remote",
   nothing_to_push: "publish.reason.nothing_to_push",
+  has_remote: "githubRepo.reason.has_remote",
+  gh_missing: "githubRepo.reason.gh_missing",
+  gh_not_logged_in: "githubRepo.reason.gh_not_logged_in",
 };
 
 export function getPublishBlockedReasonKey(
@@ -242,6 +248,74 @@ const COMMIT_STATE_LABEL_KEY_MAP: Record<CommitChangeState, string> = {
 
 export function getCommitStateLabelKey(state: CommitChangeState): string {
   return COMMIT_STATE_LABEL_KEY_MAP[state];
+}
+
+// --- Create GitHub repo afterwards (Contract 5.13) ---
+
+const GITHUB_REPO_NAME_RE = /^[A-Za-z0-9._-]+$/;
+
+export function showCreateGithubButton(
+  git: ProjectGitStatus | null | undefined
+): boolean {
+  return git?.is_repo === true && git.has_remote === false;
+}
+
+export function isValidGithubRepoName(name: string): boolean {
+  if (name.length < 1 || name.length > 100) return false;
+  if (name === "." || name === "..") return false;
+  return GITHUB_REPO_NAME_RE.test(name);
+}
+
+export function canConfirmCreateGithubRepo(input: {
+  preview: ProjectGithubPreviewResponse | null | undefined;
+  repoName: string;
+  visibility: GithubRepoVisibility;
+  confirmPublic: boolean;
+  description: string;
+  running: boolean;
+}): boolean {
+  if (input.running) return false;
+  if (!input.preview) return false;
+  if (input.preview.blocked !== null) return false;
+  if (!isValidGithubRepoName(input.repoName)) return false;
+  if (input.description.length > 350) return false;
+  if (input.visibility === "public" && !input.confirmPublic) return false;
+  return true;
+}
+
+export function buildCreateGithubRepoPayload(input: {
+  path: string;
+  repoName: string;
+  visibility: GithubRepoVisibility;
+  confirmPublic: boolean;
+  description: string;
+}): CreateGithubRepoPayload {
+  const payload: CreateGithubRepoPayload = {
+    path: input.path,
+    repo_name: input.repoName,
+    visibility: input.visibility,
+  };
+  if (input.visibility === "public" && input.confirmPublic) {
+    payload.confirm_public = true;
+  }
+  if (input.description.trim().length > 0) {
+    payload.description = input.description.trim();
+  }
+  return payload;
+}
+
+const GITHUB_BLOCKED_REASON_KEY_MAP: Record<string, string> = {
+  not_a_repo: "githubRepo.reason.not_a_repo",
+  has_remote: "githubRepo.reason.has_remote",
+  gh_missing: "githubRepo.reason.gh_missing",
+  gh_not_logged_in: "githubRepo.reason.gh_not_logged_in",
+};
+
+export function getGithubBlockedReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return GITHUB_BLOCKED_REASON_KEY_MAP[reason] ?? null;
 }
 
 export function findDuplicateProjectNames(

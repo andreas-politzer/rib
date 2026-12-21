@@ -597,7 +597,8 @@ export type PublishErrorCode =
   | "push_rejected"
   | "push_auth"
   | "push_hook_failed"
-  | "push_failed";
+  | "push_failed"
+  | "repo_name_taken";
 
 export interface PublishErrorDetails {
   reason?: string;
@@ -608,4 +609,41 @@ export interface PublishErrorDetails {
   path?: string;
 }
 
-export type PublishStepName = "check_state" | "stage_files" | "commit" | "push";
+export type PublishStepName =
+  | "check_state"
+  | "stage_files"
+  | "commit"
+  | "push"
+  | "create_repo";
+
+// --- Publish stage 2b part B (Contract 5.13: Create GitHub repo afterwards) ---
+
+export type GithubRepoVisibility = "private" | "public";
+
+export type GithubRepoBlockedReason =
+  | "not_a_repo"
+  | "has_remote"
+  | "gh_missing"
+  | "gh_not_logged_in";
+
+export interface ProjectGithubPreviewResponse {
+  repo_name: string;
+  visibility: GithubRepoVisibility;
+  description: string;
+  has_commits: boolean;
+  blocked: GithubRepoBlockedReason | null;
+}
+
+export interface CreateGithubRepoPayload {
+  path: string;
+  repo_name: string;
+  visibility: GithubRepoVisibility;
+  confirm_public?: true;
+  description?: string;
+}
+
+export interface CreateGithubRepoResponse {
+  repo_url: string | null;
+  visibility: GithubRepoVisibility;
+  has_commits: boolean;
+}

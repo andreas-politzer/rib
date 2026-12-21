@@ -7,9 +7,12 @@ import { isSafeGithubUrl } from "./projectsLogic";
 import type {
   AddToProjectResponse,
   CommitProjectResponse,
+  CreateGithubRepoPayload,
+  CreateGithubRepoResponse,
   Draft,
   ProjectAdditionPreviewResponse,
   ProjectCommitPreviewResponse,
+  ProjectGithubPreviewResponse,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
@@ -290,6 +293,26 @@ export async function requestPushProject(
   return sendEngineRequest<PushProjectResponse>(
     "push_project",
     { path },
+    onEvent
+  );
+}
+
+export async function requestProjectGithubPreview(
+  path: string
+): Promise<ProjectGithubPreviewResponse> {
+  return sendEngineRequest<ProjectGithubPreviewResponse>(
+    "project_github_preview",
+    { path }
+  );
+}
+
+export async function requestCreateGithubRepo(
+  payload: CreateGithubRepoPayload,
+  onEvent: (ev: RunEvent) => void
+): Promise<CreateGithubRepoResponse> {
+  return sendEngineRequest<CreateGithubRepoResponse>(
+    "create_github_repo",
+    payload as unknown as Record<string, unknown>,
     onEvent
   );
 }

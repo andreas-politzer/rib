@@ -13,6 +13,7 @@ import {
   isSafeGithubUrl,
   partitionProjects,
   selectActiveProjectPath,
+  showCreateGithubButton,
   showTemplateBadge,
   START_APP_ORDER,
 } from "../engine/projectsLogic";
@@ -75,6 +76,7 @@ interface MyProjectsViewProps {
   onRequestRemoveProject: (project: ProjectEntry) => void;
   onOpenCommit: (project: ProjectEntry) => void;
   onOpenPush: (project: ProjectEntry) => void;
+  onOpenCreateGithub: (project: ProjectEntry) => void;
 }
 
 export function MyProjectsView({
@@ -109,6 +111,7 @@ export function MyProjectsView({
   onRequestRemoveProject,
   onOpenCommit,
   onOpenPush,
+  onOpenCreateGithub,
 }: MyProjectsViewProps) {
   const [showHidden, setShowHidden] = useState(false);
   const [statusMap, setStatusMap] = useState<
@@ -729,7 +732,7 @@ export function MyProjectsView({
                   </>
                 );
               })()}
-              {isSafeGithubUrl(gitState.github_url) && (
+              {isSafeGithubUrl(gitState.github_url) ? (
                 <a
                   href={gitState.github_url}
                   target="_blank"
@@ -748,7 +751,20 @@ export function MyProjectsView({
                 >
                   {getUiText("projects.githubLink", lang)}
                 </a>
-              )}
+              ) : showCreateGithubButton(gitState) ? (
+                <button
+                  type="button"
+                  className="project-git-action is-create-github"
+                  disabled={actionsDisabled}
+                  title={getUiText("projects.btnCreateGithubTooltip", lang)}
+                  onClick={() => onOpenCreateGithub(project)}
+                >
+                  <span>{getUiText("projects.btnCreateGithub", lang)}</span>
+                  <span aria-hidden="true" className="project-git-action-sign">
+                    +
+                  </span>
+                </button>
+              ) : null}
             </>
           )}
         </div>

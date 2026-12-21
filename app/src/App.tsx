@@ -13,6 +13,7 @@ import {
   UpdateFromTemplateModal,
 } from "./components/RefitModals";
 import { PublishModal, type PublishRunError } from "./components/PublishModal";
+import { GitHubRepoModal } from "./components/GitHubRepoModal";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
   canSendDraftToEngine,
@@ -102,6 +103,7 @@ import {
   getMockProjectAdditionPreview,
   getMockProjectAsDraft,
   getMockProjectCommitPreview,
+  getMockProjectGithubPreview,
   getMockProjectPushPreview,
   getMockProjects,
   getMockProjectStatus,
@@ -115,6 +117,7 @@ import {
   reopenMockDraft,
   runMockAddToProject,
   runMockCommitProject,
+  runMockCreateGithubRepo,
   runMockGenerate,
   runMockPushProject,
   runMockResume,
@@ -132,8 +135,10 @@ import {
   pickFolderNative,
   requestAddToProject,
   requestCommitProject,
+  requestCreateGithubRepo,
   requestProjectAdditionPreview,
   requestProjectCommitPreview,
+  requestProjectGithubPreview,
   requestProjectPushPreview,
   requestProjectTemplateDiff,
   requestProjectUpdatePreview,
@@ -159,6 +164,8 @@ import type {
   CheckTargetResponse,
   ClientActionResponse,
   CommitProjectResponse,
+  CreateGithubRepoPayload,
+  CreateGithubRepoResponse,
   DockerPushTarget,
   Draft,
   Ecosystem,
@@ -179,6 +186,7 @@ import type {
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
   ProjectEntry,
+  ProjectGithubPreviewResponse,
   ProjectGitStatus,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
@@ -426,6 +434,12 @@ export function App() {
     commitError: PublishRunError | null;
     pushResult: PushProjectResponse | null;
     pushError: PublishRunError | null;
+  } | null>(null);
+  const [githubRepoModal, setGithubRepoModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    result: CreateGithubRepoResponse | null;
+    error: PublishRunError | null;
   } | null>(null);
 
   const isRunningRef = useRef(false);
@@ -2808,6 +2822,83 @@ export function App() {
     ]
   );
 
+  const handleOpenCreateGithub = useCallback((project: ProjectEntry) => {
+    setGithubRepoModal({
+      project,
+      running: false,
+      result: null,
+      error: null,
+    });
+  }, []);
+
+  const handleFetchGithubPreview = useCallback(
+    async (project: ProjectEntry): Promise<ProjectGithubPreviewResponse> => {
+      try {
+        return liveTauri
+          ? await requestProjectGithubPreview(project.path)
+          : await getMockProjectGithubPreview(project);
+      } catch (err) {
+        throw new Error(formatPublishError(err as BridgeError).message);
+      }
+    },
+    [liveTauri, formatPublishError]
+  );
+
+  const handleRunCreateGithubRepo = useCallback(
+    async (project: ProjectEntry, payload: CreateGithubRepoPayload) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setRefitRunKind(null);
+      setRefitSteps([]);
+      setRefitConsoleLines([]);
+      setConsoleExpanded(true);
+      setGithubRepoModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, error: null }
+          : prev
+      );
+      try {
+        const res = liveTauri
+          ? await requestCreateGithubRepo(payload, applyRefitRunEvent)
+          : await runMockCreateGithubRepo(project, payload, applyRefitRunEvent);
+        setGithubRepoModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null }
+            : prev
+        );
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } catch (err) {
+        const parsed = formatPublishError(err as BridgeError);
+        setRefitConsoleLines((prev) => [
+          ...prev,
+          {
+            id: `gh-err-${prev.length}`,
+            step: "create_repo",
+            stream: "error",
+            text: parsed.message,
+          },
+        ]);
+        setGithubRepoModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, error: parsed }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [
+      isRunning,
+      refitRunning,
+      liveTauri,
+      applyRefitRunEvent,
+      formatPublishError,
+    ]
+  );
+
   const handleRemoveProject = useCallback(
     async (project: ProjectEntry) => {
       setProjectsError(null);
@@ -3553,7 +3644,9 @@ export function App() {
                   ? updateModal.project.path
                   : publishModal?.running
                     ? publishModal.project.path
-                    : null
+                    : githubRepoModal?.running
+                      ? githubRepoModal.project.path
+                      : null
           }
           statusReloadSignal={statusReloadSignal}
           cardErrorsByPath={cardErrorsByPath}
@@ -3589,6 +3682,7 @@ export function App() {
           }
           onOpenCommit={handleOpenCommit}
           onOpenPush={handleOpenPush}
+          onOpenCreateGithub={handleOpenCreateGithub}
         />
       ) : (
       <main className="workspace-main">
@@ -5243,6 +5337,28 @@ export function App() {
           onClose={() => {
             if (!publishModal.running) {
               setPublishModal(null);
+            }
+          }}
+        />
+      )}
+
+      {githubRepoModal && (
+        <GitHubRepoModal
+          lang={lang}
+          project={githubRepoModal.project}
+          running={githubRepoModal.running}
+          result={githubRepoModal.result}
+          runError={githubRepoModal.error}
+          onFetchPreview={handleFetchGithubPreview}
+          onConfirmCreate={handleRunCreateGithubRepo}
+          onOpenPush={(p) => {
+            setGithubRepoModal(null);
+            handleOpenPush(p);
+          }}
+          onOpenLinkError={(msg) => setProjectsError(msg)}
+          onClose={() => {
+            if (!githubRepoModal.running) {
+              setGithubRepoModal(null);
             }
           }}
         />

@@ -16,6 +16,8 @@ import type {
   CheckTargetResponse,
   ClientActionResponse,
   CommitProjectResponse,
+  CreateGithubRepoPayload,
+  CreateGithubRepoResponse,
   DerivedNames,
   DockerPushTarget,
   Draft,
@@ -31,6 +33,7 @@ import type {
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
   ProjectEntry,
+  ProjectGithubPreviewResponse,
   ProjectGitStatus,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
@@ -1886,4 +1889,69 @@ export async function runMockPushProject(
   return structuredClone(
     appMocks.push_project_result as unknown as PushProjectResponse
   );
+}
+
+// --- Create GitHub repo afterwards (Contract 5.13) mock functions ---
+
+export async function getMockProjectGithubPreview(
+  project: ProjectEntry
+): Promise<ProjectGithubPreviewResponse> {
+  await delay(120);
+  if (project.path.endsWith("/alte-sachen")) {
+    return structuredClone(
+      appMocks.project_github_preview_blocked as unknown as ProjectGithubPreviewResponse
+    );
+  }
+  const base = structuredClone(
+    appMocks.project_github_preview as unknown as ProjectGithubPreviewResponse
+  );
+  return { ...base, repo_name: project.name || base.repo_name };
+}
+
+export async function runMockCreateGithubRepo(
+  _project: ProjectEntry,
+  payload: CreateGithubRepoPayload,
+  onEvent: (event: RunEvent) => void
+): Promise<CreateGithubRepoResponse> {
+  const stepsList: Array<{ step: string; status: "pending" }> = [
+    { step: "check_state", status: "pending" },
+    { step: "create_repo", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "gh-1", type: "progress", steps: stepsList });
+  await delay(100);
+  for (const s of stepsList) {
+    onEvent({
+      v: 1,
+      id: "gh-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "create_repo") {
+      onEvent({
+        v: 1,
+        id: "gh-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `Creating ${payload.visibility} GitHub repository ${payload.repo_name}...`,
+      });
+    }
+    await delay(160);
+    onEvent({
+      v: 1,
+      id: "gh-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  const res = structuredClone(
+    appMocks.create_github_repo_result as unknown as CreateGithubRepoResponse
+  );
+  return {
+    ...res,
+    visibility: payload.visibility,
+    repo_url: `https://github.com/Some-Owner/${payload.repo_name}`,
+  };
 }

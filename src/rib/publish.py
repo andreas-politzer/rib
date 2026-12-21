@@ -586,7 +586,11 @@ def github_preview(
     if manifest is not None:
         options = manifest.get("options")
         value = options.get("description") if isinstance(options, dict) else None
-        if isinstance(value, str) and len(value) <= MAX_DESCRIPTION_CHARS:
+        if (
+            isinstance(value, str)
+            and len(value) <= MAX_DESCRIPTION_CHARS
+            and not any(char in value for char in "\r\n")
+        ):
             description = value
     result: dict[str, Any] = {
         "repo_name": _suggested_repo_name(folder),
@@ -638,10 +642,10 @@ def create_github_repo(
     if (
         not isinstance(description, str)
         or len(description) > MAX_DESCRIPTION_CHARS
-        or "\0" in description
+        or any(char in description for char in "\0\r\n")
     ):
         raise _invalid(
-            f"description must be a text of at most {MAX_DESCRIPTION_CHARS} characters",
+            f"description must be one line of at most {MAX_DESCRIPTION_CHARS} characters",
             "description",
         )
 

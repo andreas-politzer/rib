@@ -643,6 +643,8 @@ def test_the_preview_of_a_new_repository(tools, tmp_path):
         "blocked": None,
     }
     assert github_preview(tools, folder, None)["description"] == ""
+    two_lines = {"options": {"description": "one\ntwo"}}
+    assert github_preview(tools, folder, two_lines)["description"] == ""
 
 
 def test_the_preview_names_what_blocks(tools, tmp_path):
@@ -720,6 +722,8 @@ def test_a_bad_name_visibility_or_description_is_refused(tools, tmp_path):
         {"visibility": "internal"},
         {"visibility": None},
         {"description": "x" * 351},
+        {"description": "two\nlines"},
+        {"description": "carriage\rreturn"},
         {"description": 5},
     ):
         assert refused(create, tools, folder, **fields).code == "invalid_request", (

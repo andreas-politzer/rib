@@ -178,9 +178,9 @@ export function PublishModal({
     }
   }, [commitResult, step, loadPushPreview]);
 
-  // On file_changed error, reload the commit preview while keeping message & selection
+  // On file_changed or publish_blocked error, reload the commit preview while keeping message & selection
   useEffect(() => {
-    if (commitError?.fileChanged) {
+    if (commitError?.fileChanged || commitError?.code === "publish_blocked") {
       loadCommitPreview(true);
     }
   }, [commitError, loadCommitPreview]);
@@ -471,10 +471,11 @@ export function PublishModal({
                         >
                           {getUiText("publish.messageLabel", lang)}
                         </label>
-                        <input
+                        <textarea
                           id="publish-commit-message"
-                          type="text"
-                          className="text-input"
+                          className="text-input publish-textarea"
+                          rows={3}
+                          maxLength={5000}
                           disabled={running}
                           value={message}
                           placeholder={getUiText(
