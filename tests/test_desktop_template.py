@@ -168,6 +168,8 @@ def test_the_readme_tells_about_the_first_start(tmp_path):
     readme = (render(tmp_path) / "README.md").read_text()
     assert "npm run tauri dev" in readme
     assert "CI does not check the Rust part" in readme
+    assert "port 1420" in readme
+    assert "devUrl" in readme
     with_api = render(
         tmp_path / "api", parts=("python", "frontend", "desktop"), addons=["api"]
     )

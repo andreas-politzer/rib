@@ -27,7 +27,7 @@ Desktop app (Tauri): install Rust (https://rustup.rs) and the system tools from 
 npm run tauri dev
 ```
 
-The first start compiles the Rust part and takes a while. The result lives in `src-tauri/target/` and can take gigabytes; `cargo clean` in `src-tauri/` deletes it. Rib checks the Rust part in a temporary folder, so this first start compiles it again. The CI does not check the Rust part.{% if python %} The window shows only the frontend; the API from `uv run {{ slug }}-api` is not started for it.{% endif %}
+The first start compiles the Rust part and takes a while. The result lives in `src-tauri/target/` and can take gigabytes; `cargo clean` in `src-tauri/` deletes it. Rib checks the Rust part in a temporary folder, so this first start compiles it again. The CI does not check the Rust part. In development the window loads the page from port 1420; to change it, edit `port` in `vite.config.ts` and `devUrl` in `src-tauri/tauri.conf.json` to the same number.{% if python %} The window shows only the frontend; the API from `uv run {{ slug }}-api` is not started for it.{% endif %}
 {% endif %}{% if api_proxy %}
 While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `uv run {{ slug }}-api` in the project root.
 {% endif %}{% endset %}
