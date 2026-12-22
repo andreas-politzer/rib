@@ -14,8 +14,7 @@ from pathlib import Path
 from typing import Self
 
 import pytest
-
-from tests.test_probe_real import _run
+from test_probe_real import _run
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("RIB_PROBE_DESKTOP") != "1",

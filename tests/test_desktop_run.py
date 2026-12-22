@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 from helpers import open_draft, result_of, run
 from test_check import FakeEnv, items_by_id
+from test_system import make
 
 from rib.check import check_draft
 from rib.draft import validate_draft
 from rib.runner import STEPS, planned_steps
 from rib.store import REOPENABLE_STEPS
 from rib.system import LINUX_DESKTOP_MODULES
-from tests.test_system import make
 
 DESKTOP = {"project_name": "Mein Tool", "ecosystems": ["frontend", "desktop"]}
 
