@@ -150,7 +150,7 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: "Refit", stage 2b. Commit, push and "create the GitHub repository" from Rib, each only after your confirmation: you pick the files and write the message, files that look like secrets are flagged, a new repository is private unless you tick a box, and Rib never forces a push or stores a password (it uses your Git and `gh` login).
 - Done: the desktop part (Tauri 2) for generated projects, with the Rust check on the review page, its own verification step and its own test run on Linux, macOS and Windows. Rib's own app is unchanged. A Python sidecar for the window and a release workflow for the desktop part are not included.
 - Done: a help window (button "Help" in the header, German and English) that describes everything the app does, a short description on each project card in "My projects", and uploading the Docker images of an existing project to Docker Hub afterwards.
-- Next: deleting a project first (type the name to confirm, moved to the trash only), then further backend languages besides Python, refit stage 3 (add newer template parts and add-ons to existing projects), npm package selection.
+- Next: deleting a project first (type the name to confirm, moved to the trash only), one "Setups" button in the header instead of two entries (the saved-setups window already starts a setup), then further backend languages besides Python, refit stage 3 (add newer template parts and add-ons to existing projects), npm package selection.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 
