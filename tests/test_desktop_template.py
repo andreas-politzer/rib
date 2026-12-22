@@ -82,7 +82,7 @@ def test_the_frontend_files_are_adapted_for_tauri(tmp_path, framework):
     assert package["devDependencies"]["@tauri-apps/cli"].startswith("^2")
     vite = (root / "vite.config.ts").read_text()
     assert "strictPort: true" in vite
-    assert "port: 5173" in vite
+    assert "port: 1420" in vite
     assert '"**/src-tauri/**"' in vite
     assert "clearScreen: false" in vite
     assert (

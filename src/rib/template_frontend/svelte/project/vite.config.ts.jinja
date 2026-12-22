@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [svelte(), svelteTesting(){% if 'tailwind' in frontend_addons %}, tailwindcss(){% endif %}],
 {% if desktop %}  clearScreen: false,
 {% endif %}{% if api_proxy or desktop %}  server: {
-{% if desktop %}    port: 5173,
+{% if desktop %}    port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
 {% endif %}{% if api_proxy %}    proxy: {
