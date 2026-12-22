@@ -22,8 +22,14 @@ from typing import Any, Protocol
 
 from .draft import mask_secrets
 
-EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
-USER_PATH = (".local/bin", ".cargo/bin", ".volta/bin", ".asdf/shims")
+# Docker Desktop keeps `docker` and its credential helpers in the app bundle, and links
+# them into `~/.docker/bin` when it is set up without administrator rights.
+EXTRA_PATH = (
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/Applications/Docker.app/Contents/Resources/bin",
+)
+USER_PATH = (".local/bin", ".cargo/bin", ".volta/bin", ".asdf/shims", ".docker/bin")
 # Node version managers keep one folder per installed version. (folder, bin folder
 # below each version)
 VERSIONED_NODE = (

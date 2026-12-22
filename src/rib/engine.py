@@ -17,6 +17,7 @@ from typing import Any, TextIO
 from . import catalog, osenv, suggest
 from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
+from .docker_publish import docker_preview, push_docker_project
 from .errors import RibError
 from .messages import text
 from .names import derive_names
@@ -158,6 +159,7 @@ class Engine:
             "project_commit_preview": self._project_commit_preview,
             "project_push_preview": self._project_push_preview,
             "project_github_preview": self._project_github_preview,
+            "project_docker_preview": self._project_docker_preview,
             "unlink_remote": self._unlink_remote,
         }
         # These send progress lines too, but do not need a runner.
@@ -168,6 +170,7 @@ class Engine:
             "update_from_template": self._update_from_template,
             "commit_project": self._commit_project,
             "push_project": self._push_project,
+            "push_docker_project": self._push_docker_project,
             "create_github_repo": self._create_github_repo,
         }
         # These send progress lines while they work.
@@ -480,6 +483,24 @@ class Engine:
 
     def _unlink_remote(self, message: dict[str, Any]) -> dict[str, Any]:
         return unlink_remote(self.tools, self._listed_folder(message))
+
+    def _project_docker_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return docker_preview(folder, manifest, self.env_factory(self._settings()))
+
+    def _push_docker_project(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return push_docker_project(
+            self.tools,
+            folder,
+            manifest,
+            self.env_factory(self._settings()),
+            message.get("docker_hub_user"),
+            emit=emit,
+            request_id=request_id,
+        )
 
     def _project_github_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         folder = self._listed_folder(message)

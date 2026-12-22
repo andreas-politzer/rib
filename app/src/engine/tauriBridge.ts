@@ -12,10 +12,12 @@ import type {
   Draft,
   ProjectAdditionPreviewResponse,
   ProjectCommitPreviewResponse,
+  ProjectDockerPreviewResponse,
   ProjectGithubPreviewResponse,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
+  PushDockerProjectResponse,
   PushProjectResponse,
   RefitOption,
   RemoveProjectResponse,
@@ -322,6 +324,27 @@ export async function requestUnlinkRemote(
   path: string
 ): Promise<UnlinkRemoteResponse> {
   return sendEngineRequest<UnlinkRemoteResponse>("unlink_remote", { path });
+}
+
+export async function requestProjectDockerPreview(
+  path: string
+): Promise<ProjectDockerPreviewResponse> {
+  return sendEngineRequest<ProjectDockerPreviewResponse>(
+    "project_docker_preview",
+    { path }
+  );
+}
+
+export async function requestPushDockerProject(
+  path: string,
+  dockerHubUser: string,
+  onEvent: (ev: RunEvent) => void
+): Promise<PushDockerProjectResponse> {
+  return sendEngineRequest<PushDockerProjectResponse>(
+    "push_docker_project",
+    { path, docker_hub_user: dockerHubUser },
+    onEvent
+  );
 }
 
 /** Opens a link in the system browser. Inside the desktop app the plugin does it

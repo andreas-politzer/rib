@@ -25,6 +25,17 @@ def test_search_path_finds_the_newest_nvm_node(tmp_path, monkeypatch):
     assert sum(".nvm" in item for item in extras) == 1
 
 
+def test_search_path_contains_the_folders_of_docker_desktop(tmp_path, monkeypatch):
+    from rib.tools import search_path_extras
+
+    monkeypatch.setattr("rib.tools.Path.home", lambda: tmp_path)
+
+    extras = search_path_extras()
+
+    assert str(tmp_path / ".docker/bin") in extras
+    assert "/Applications/Docker.app/Contents/Resources/bin" in extras
+
+
 def test_search_path_finds_fnm_and_volta_and_asdf(tmp_path, monkeypatch):
     from rib.tools import search_path_extras
 

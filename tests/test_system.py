@@ -247,8 +247,27 @@ def test_logins_come_from_server_names_and_helper_user_names_only():
         assert helper == "desktop"
         return {"https://index.docker.io/v1/": "hubname"}
 
-    assert registry_logins(store, listed) == {"ghcr.io": None, "hub": "hubname"}
+    # An empty `auths` entry is only a marker that the credentials are in the store.
+    # Without a matching entry in the store's own list it is not a login.
+    assert registry_logins(store, listed) == {"hub": "hubname"}
     assert registry_logins(store, lambda helper: None) is None
+
+
+def test_an_empty_auths_entry_is_no_login_even_without_a_store():
+    """Docker Desktop leaves empty entries behind after a sign-out (found by hand)."""
+    left_behind = {
+        "credsStore": "desktop",
+        "auths": {"ghcr.io": {}, "https://index.docker.io/v1/": {}},
+    }
+    assert registry_logins(left_behind, lambda helper: {"https://ghcr.io": ""}) == {
+        "ghcr.io": None
+    }
+    assert registry_logins({"auths": {"ghcr.io": {}}}, lambda helper: None) == {}
+    assert (
+        registry_logins({"auths": {"ghcr.io": {"auth": ""}}}, lambda helper: None) == {}
+    )
+    token = {"auths": {"ghcr.io": {"identitytoken": "SECRET"}}}
+    assert registry_logins(token, lambda helper: None) == {"ghcr.io": None}
 
 
 def test_docker_config_is_read_from_the_config_folder(tmp_path, monkeypatch):

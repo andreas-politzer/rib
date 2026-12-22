@@ -39,6 +39,24 @@ export function normalizeProjectPath(path: string): string {
   return unified;
 }
 
+/**
+ * Finds the list entry of a project that was just created. The run result shows the
+ * folder with `~` for the home folder, the list holds the full path.
+ */
+export function findProjectByResultPath(
+  projects: ProjectEntry[],
+  resultPath: string
+): ProjectEntry | null {
+  const wanted = normalizeProjectPath(resultPath);
+  const fromHome = wanted.startsWith("~/") ? wanted.slice(1) : null;
+  for (const project of projects) {
+    const have = normalizeProjectPath(project.path);
+    if (have === wanted) return project;
+    if (fromHome !== null && have.endsWith(fromHome)) return project;
+  }
+  return null;
+}
+
 export type AlreadyListedOutcome =
   | { kind: "visible"; project: ProjectEntry }
   | { kind: "hidden"; project: ProjectEntry }
@@ -888,4 +906,12 @@ export function upsertProjectInList(
     if (byName !== 0) return byName;
     return comparePlainText(a.path, b.path);
   });
+}
+
+export function formatProjectDescription(
+  description: string | null | undefined
+): string | null {
+  if (typeof description !== "string") return null;
+  const trimmed = description.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }

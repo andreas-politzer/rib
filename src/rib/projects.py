@@ -138,6 +138,7 @@ def _string_list(value: Any) -> list[str] | None:
 
 
 MAX_NAME_CHARS = 100
+MAX_DESCRIPTION_CHARS = 350
 
 
 def _display_name(name: str) -> str:
@@ -149,6 +150,24 @@ def _display_name(name: str) -> str:
         if unicodedata.category(char) not in {"Cc", "Cf", "Zl", "Zp"}
     )
     return kept.strip()[:MAX_NAME_CHARS]
+
+
+def _display_text(value: Any, limit: int) -> str:
+    """A free text of the manifest as the list shows it: only text, one line (line
+    and paragraph breaks and tabs become spaces), no other control or format characters, cut at
+    `limit`. Anything that is not a text gives an empty text."""
+    if not isinstance(value, str):
+        return ""
+    spaced = "".join(
+        " " if char in "\r\n\t" or unicodedata.category(char) in {"Zl", "Zp"} else char
+        for char in value
+    )
+    kept = "".join(
+        char
+        for char in spaced
+        if unicodedata.category(char) not in {"Cc", "Cf", "Zl", "Zp"}
+    )
+    return " ".join(kept.split())[:limit]
 
 
 # The options `add_to_project` can switch on later (docs/contract.md, section 5.8).
@@ -191,6 +210,7 @@ def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
         "frontend_addons": frontend_addons,
         "extras": extras,
         "rib_version": rib_version,
+        "description": _display_text(options.get("description"), MAX_DESCRIPTION_CHARS),
     }
 
 
@@ -256,6 +276,7 @@ def _entry(
         "frontend_addons": info["frontend_addons"] if info else [],
         "extras": info["extras"] if info else [],
         "rib_version": info["rib_version"] if info else None,
+        "description": info["description"] if info else "",
         "manifest_state": state,
         "source": source,
         "hidden": hidden,

@@ -98,6 +98,7 @@ class FakeTools:
         self.started_with_console = []
         self.start_ok = True
         self.fail = {}
+        self.output = {}
         self.captures = {
             ("uv", "--version"): "uv 0.13.9 (abc 2026-01-01)\n",
             ("git", "config", "user.name"): "Max Muster\n",
@@ -112,6 +113,11 @@ class FakeTools:
                 for line in lines:
                     on_line("stderr", line)
                 return CommandResult(code, tail=list(lines))
+        for prefix, lines in self.output.items():
+            if tuple(argv[: len(prefix)]) == prefix:
+                for line in lines:
+                    on_line("stdout", line)
+                return CommandResult(0, tail=list(lines))
         on_line("stdout", "fine")
         return CommandResult(0, tail=["fine"])
 

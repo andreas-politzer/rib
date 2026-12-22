@@ -25,6 +25,9 @@ interface ReviewPanelProps {
   onGenerate: () => void;
   onBackToReview: () => void;
   onNewProject?: () => void;
+  onViewProject?: () => void;
+  onOpenSaveRecipe?: () => void;
+  savedPresetName?: string | null;
 }
 
 export function ReviewPanel({
@@ -42,6 +45,9 @@ export function ReviewPanel({
   onGenerate,
   onBackToReview,
   onNewProject,
+  onViewProject,
+  onOpenSaveRecipe,
+  savedPresetName = null,
 }: ReviewPanelProps) {
   const [treeExpanded, setTreeExpanded] = useState(false);
 
@@ -270,21 +276,63 @@ export function ReviewPanel({
         )}
         {isLocked ? (
           isCompleted && onNewProject ? (
-            <div className="review-footer-actions">
-              <button
-                type="button"
-                className="btn-primary generate-btn"
-                onClick={onNewProject}
-              >
-                {getUiText("run.newProjectBtn", lang)}
-              </button>
-              <button
-                type="button"
-                className="btn-secondary generate-btn"
-                onClick={onBackToReview}
-              >
-                {getUiText("run.editAsNewProject", lang)}
-              </button>
+            <div className="review-footer-actions review-done-actions">
+              {onViewProject && (
+                <button
+                  type="button"
+                  className="btn-primary generate-btn"
+                  onClick={onViewProject}
+                >
+                  {getUiText("run.viewProjectBtn", lang)}
+                </button>
+              )}
+              {onOpenSaveRecipe && (
+                <div className="review-done-setup">
+                  <button
+                    type="button"
+                    className={
+                      savedPresetName
+                        ? "btn-saved-muted generate-btn"
+                        : "btn-secondary generate-btn"
+                    }
+                    disabled={Boolean(savedPresetName)}
+                    onClick={onOpenSaveRecipe}
+                  >
+                    {savedPresetName
+                      ? getUiText("run.savedPresetBtn", lang, {
+                          name: savedPresetName,
+                        })
+                      : getUiText("run.saveRecipeBtn", lang)}
+                  </button>
+                  <span
+                    className="review-done-info"
+                    tabIndex={0}
+                    role="note"
+                    aria-label={getUiText("run.saveRecipeHint", lang)}
+                  >
+                    i
+                    <span className="review-done-info-text" role="tooltip">
+                      {getUiText("run.saveRecipeHint", lang)}
+                    </span>
+                  </span>
+                </div>
+              )}
+              <div className="review-done-more">
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={onNewProject}
+                >
+                  {getUiText("run.newProjectBtn", lang)}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={onBackToReview}
+                >
+                  {getUiText("run.editAsNewProject", lang)}
+                </button>
+              </div>
             </div>
           ) : (
             <button

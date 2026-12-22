@@ -82,6 +82,16 @@ def registry_name(server: str) -> str:
     return "hub" if host in _HUB_HOSTS else host
 
 
+def _holds_credential(entry: object) -> bool:
+    """True if an `auths` entry carries a credential itself (the value is not looked at)."""
+    if not isinstance(entry, Mapping):
+        return False
+    return any(
+        isinstance(entry.get(key), str) and bool(entry.get(key))
+        for key in ("auth", "identitytoken")
+    )
+
+
 def registry_logins(
     config: Mapping[str, Any],
     helper_list: Callable[[str], dict[str, str] | None],
@@ -95,8 +105,12 @@ def registry_logins(
     found: dict[str, str | None] = {}
     auths = config.get("auths")
     if isinstance(auths, dict):
-        for server in auths:
-            found.setdefault(registry_name(str(server)), None)
+        for server, entry in auths.items():
+            # An empty entry is only a marker ("the credentials are in the store"), and
+            # Docker Desktop leaves one behind after a sign-out. Only a stored credential
+            # counts here; whether one exists is checked, never read.
+            if _holds_credential(entry):
+                found.setdefault(registry_name(str(server)), None)
     helpers: set[str] = set()
     store = config.get("credsStore")
     if isinstance(store, str) and store:

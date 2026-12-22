@@ -4164,6 +4164,7 @@
           "frontend_addons": [],
           "extras": [],
           "rib_version": null,
+          "description": "",
           "manifest_state": "unreadable",
           "source": "scan",
           "hidden": false,
@@ -4182,6 +4183,7 @@
           "frontend_addons": [],
           "extras": [],
           "rib_version": "0.9.0",
+          "description": "Notizbuch für Messdaten",
           "manifest_state": "ok",
           "source": "remembered",
           "hidden": false,
@@ -4200,6 +4202,7 @@
           "frontend_addons": [],
           "extras": [],
           "rib_version": "0.9.0",
+          "description": "",
           "manifest_state": "ok",
           "source": "added",
           "hidden": true,
@@ -4227,6 +4230,7 @@
             "dockerfile"
           ],
           "rib_version": "0.9.0",
+          "description": "Kleiner Shop mit Warenkorb",
           "manifest_state": "ok",
           "source": "scan",
           "hidden": false,
@@ -4417,6 +4421,7 @@
       "frontend_addons": [],
       "extras": [],
       "rib_version": "0.9.0",
+      "description": "",
       "manifest_state": "ok",
       "source": "added",
       "hidden": false,
@@ -4446,6 +4451,7 @@
         "dockerfile"
       ],
       "rib_version": "0.9.0",
+      "description": "Kleiner Shop mit Warenkorb",
       "manifest_state": "ok",
       "source": "scan",
       "hidden": true,
@@ -4967,6 +4973,58 @@
       "pushed": 2,
       "upstream_set": true,
       "github_url": "https://github.com/Some-Owner/shop"
+    },
+    "project_docker_preview": {
+      "_mock": true,
+      "ok": true,
+      "images": [
+        {
+          "image": "shop",
+          "folder": ".",
+          "dockerfile": "Dockerfile",
+          "dockerfile_found": true
+        },
+        {
+          "image": "shop-frontend",
+          "folder": "frontend",
+          "dockerfile": "frontend/Dockerfile",
+          "dockerfile_found": true
+        }
+      ],
+      "missing": [],
+      "docker_running": true,
+      "hub_signed_in": true,
+      "hub_user": "mockuser",
+      "blocked": null
+    },
+    "project_docker_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "images": [
+        {
+          "image": "shop",
+          "folder": ".",
+          "dockerfile": "Dockerfile",
+          "dockerfile_found": false
+        }
+      ],
+      "missing": [
+        "Dockerfile"
+      ],
+      "docker_running": true,
+      "hub_signed_in": null,
+      "hub_user": null,
+      "blocked": "no_dockerfile"
+    },
+    "push_docker_project_result": {
+      "_mock": true,
+      "ok": true,
+      "image_refs": [
+        "mockuser/shop:latest",
+        "mockuser/shop-frontend:latest"
+      ],
+      "hub_user": "mockuser",
+      "unchanged": false
     },
     "project_github_preview": {
       "_mock": true,

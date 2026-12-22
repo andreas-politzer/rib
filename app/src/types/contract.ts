@@ -329,6 +329,7 @@ export interface ProjectEntry {
   frontend_addons: string[];
   extras?: RefitOption[];
   rib_version: string | null;
+  description: string;
   manifest_state: ProjectManifestState;
   source: ProjectSource;
   hidden: boolean;
@@ -662,4 +663,38 @@ export interface CreateGithubRepoResponse {
 
 export interface UnlinkRemoteResponse {
   unlinked: boolean;
+}
+
+// --- Upload Docker images to Docker Hub afterwards (Contract 5.15) ---
+
+export interface ProjectDockerImageInfo {
+  image: string;
+  folder: string;
+  dockerfile: string;
+  dockerfile_found: boolean;
+}
+
+export type ProjectDockerBlockedReason =
+  | "no_dockerfile"
+  | "invalid_name"
+  | "docker_not_running";
+
+export interface ProjectDockerPreviewResponse {
+  images: ProjectDockerImageInfo[];
+  missing: string[];
+  docker_running: boolean | null;
+  hub_signed_in: boolean | null;
+  hub_user: string | null;
+  blocked: ProjectDockerBlockedReason | null;
+}
+
+export interface PushDockerProjectPayload {
+  path: string;
+  docker_hub_user: string;
+}
+
+export interface PushDockerProjectResponse {
+  image_refs: string[];
+  hub_user: string;
+  unchanged: boolean;
 }

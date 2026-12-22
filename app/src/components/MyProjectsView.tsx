@@ -6,6 +6,7 @@ import {
   canRemoveProjectFromList,
   classifyStartOutcome,
   findDuplicateProjectNames,
+  formatProjectDescription,
   getCardFolderSuffix,
   getInitialOneTimeStartApps,
   getProjectCardCapabilities,
@@ -22,6 +23,7 @@ import {
   canOpenRefitForProject,
   type ProjectChipLabels,
 } from "../engine/refitLogic";
+import { shouldShowDockerUpload } from "../engine/dockerPushLogic";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { resolveLocalized } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
@@ -77,6 +79,7 @@ interface MyProjectsViewProps {
   onOpenCommit: (project: ProjectEntry) => void;
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
+  onOpenDockerUpload: (project: ProjectEntry) => void;
 }
 
 export function MyProjectsView({
@@ -112,6 +115,7 @@ export function MyProjectsView({
   onOpenCommit,
   onOpenPush,
   onOpenCreateGithub,
+  onOpenDockerUpload,
 }: MyProjectsViewProps) {
   const [showHidden, setShowHidden] = useState(false);
   const [statusMap, setStatusMap] = useState<
@@ -552,6 +556,7 @@ export function MyProjectsView({
       : undefined;
 
     const folderSuffix = getCardFolderSuffix(project, duplicateNames);
+    const shortDescription = formatProjectDescription(project.description);
 
     return (
       <article
@@ -616,6 +621,14 @@ export function MyProjectsView({
                 </button>
               )}
             </div>
+            {shortDescription && (
+              <p
+                className="project-card-description"
+                title={shortDescription}
+              >
+                {shortDescription}
+              </p>
+            )}
             <div className="project-card-path mono-inline">
               {project.display_path}
             </div>
@@ -626,6 +639,9 @@ export function MyProjectsView({
               type="button"
               className="btn-ghost btn-sm"
               disabled={actionsDisabled}
+              title={
+                project.hidden ? undefined : getUiText("projects.btnHideTip", lang)
+              }
               onClick={() =>
                 void handleHideClick(project.path, !project.hidden)
               }
@@ -851,6 +867,16 @@ export function MyProjectsView({
               >
                 {getUiText("projects.btnRestart", lang)}
               </button>
+              {shouldShowDockerUpload(project) && (
+                <button
+                  type="button"
+                  className="btn-card-secondary"
+                  disabled={!canRefit}
+                  onClick={() => onOpenDockerUpload(project)}
+                >
+                  {getUiText("projects.btnDockerUpload", lang)}
+                </button>
+              )}
             </div>
           )}
         </div>

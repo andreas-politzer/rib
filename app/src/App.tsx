@@ -69,6 +69,7 @@ import {
   classifyAlreadyListedAfterReload,
   completeProjectsLoad,
   createProjectsLoadTracker,
+  findProjectByResultPath,
   formatAddProjectError,
   formatDroppedItem,
   getFolderNameFromPath,
@@ -91,6 +92,13 @@ import {
   SaveRecipeModal,
   SettingsModal,
 } from "./components/Modals";
+import { HelpModal } from "./components/HelpModal";
+import {
+  DockerUploadModal,
+  type DockerUploadOutputLine,
+  type DockerUploadRunError,
+  type DockerUploadStepState,
+} from "./components/DockerUploadModal";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RibTitleBlock } from "./components/RibBrand";
 import {
@@ -109,6 +117,7 @@ import {
   getMockProjectAdditionPreview,
   getMockProjectAsDraft,
   getMockProjectCommitPreview,
+  getMockProjectDockerPreview,
   getMockProjectGithubPreview,
   getMockProjectPushPreview,
   getMockProjects,
@@ -125,6 +134,7 @@ import {
   runMockCommitProject,
   runMockCreateGithubRepo,
   runMockGenerate,
+  runMockPushDockerProject,
   runMockPushProject,
   runMockResume,
   runMockUpdateFromTemplate,
@@ -145,10 +155,12 @@ import {
   requestCreateGithubRepo,
   requestProjectAdditionPreview,
   requestProjectCommitPreview,
+  requestProjectDockerPreview,
   requestProjectGithubPreview,
   requestProjectPushPreview,
   requestProjectTemplateDiff,
   requestProjectUpdatePreview,
+  requestPushDockerProject,
   requestPushProject,
   requestRemoveProject,
   requestUnlinkRemote,
@@ -193,12 +205,14 @@ import type {
   ProjectAsDraftDroppedItem,
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
+  ProjectDockerPreviewResponse,
   ProjectEntry,
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
+  PushDockerProjectResponse,
   PushProjectResponse,
   RefitOption,
   ReviewResponse,
@@ -326,6 +340,7 @@ export function App() {
     liveTauri ? [] : getMockInitialRecipes()
   );
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [recipesModalOpen, setRecipesModalOpen] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
@@ -339,6 +354,7 @@ export function App() {
     | null
   >(null);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
+  const [pendingViewPath, setPendingViewPath] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const [conflictNotice, setConflictNotice] = useState<{
@@ -449,6 +465,14 @@ export function App() {
     running: boolean;
     result: CreateGithubRepoResponse | null;
     error: PublishRunError | null;
+  } | null>(null);
+  const [dockerUploadModal, setDockerUploadModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    steps: DockerUploadStepState[];
+    outputLines: DockerUploadOutputLine[];
+    result: PushDockerProjectResponse | null;
+    error: DockerUploadRunError | null;
   } | null>(null);
 
   const isRunningRef = useRef(false);
@@ -923,6 +947,7 @@ export function App() {
   // Stops as soon as it no longer blocks, draft changes, or user leaves the review view.
   const anyModalOpen =
     settingsModalOpen ||
+    helpModalOpen ||
     recipesModalOpen ||
     connectModalOpen ||
     saveRecipeModalOpen ||
@@ -1255,6 +1280,28 @@ export function App() {
       handleStartFresh();
     }
   }
+
+  function handleViewCreatedProject() {
+    const created = runResult?.ok ? runResult.project_path : null;
+    if (created) {
+      setPendingViewPath(created);
+    }
+    handleSwitchView("projects");
+    // The list may have been loaded before this project existed.
+    void loadProjects(false, true);
+  }
+
+  // The jump to a new project's card waits until the loaded list contains it.
+  useEffect(() => {
+    if (!pendingViewPath || activeView !== "projects") return;
+    const entry = findProjectByResultPath(projects, pendingViewPath);
+    if (!entry) return;
+    setPendingViewPath(null);
+    setFocusCardSignal((prev) => ({
+      path: entry.path,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+  }, [pendingViewPath, activeView, projects]);
 
   function handleStartFresh() {
     setActiveTab("project");
@@ -2113,6 +2160,8 @@ export function App() {
     }
     if (nextView !== "new") {
       setRestartedFromProjectName(null);
+    } else {
+      setPendingViewPath(null);
     }
     setActiveView(nextView);
   }
@@ -2837,6 +2886,139 @@ export function App() {
     });
   }, []);
 
+  const handleOpenDockerUpload = useCallback((project: ProjectEntry) => {
+    setDockerUploadModal({
+      project,
+      running: false,
+      steps: [],
+      outputLines: [],
+      result: null,
+      error: null,
+    });
+  }, []);
+
+  const handleFetchDockerPreview = useCallback(
+    async (project: ProjectEntry): Promise<ProjectDockerPreviewResponse> => {
+      if (liveTauri) {
+        return requestProjectDockerPreview(project.path);
+      }
+      return getMockProjectDockerPreview(project.path);
+    },
+    [liveTauri]
+  );
+
+  const handleRunDockerUpload = useCallback(
+    async (project: ProjectEntry, dockerHubUser: string) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setDockerUploadModal((prev) =>
+        prev && prev.project.path === project.path
+          ? {
+              ...prev,
+              running: true,
+              steps: [
+                { step: "check_state", status: "pending" },
+                { step: "build_docker_image", status: "pending" },
+                { step: "push_docker_image", status: "pending" },
+              ],
+              outputLines: [],
+              result: null,
+              error: null,
+            }
+          : prev
+      );
+      const onDockerEvent = (ev: RunEvent) => {
+        setDockerUploadModal((prev) => {
+          if (!prev || prev.project.path !== project.path) return prev;
+          if (ev.type === "progress") {
+            if (Array.isArray(ev.steps)) {
+              return {
+                ...prev,
+                steps: ev.steps.map((s) => ({
+                  step: s.step,
+                  status: s.status,
+                })),
+              };
+            }
+            if (ev.step && ev.status) {
+              const found = prev.steps.some((s) => s.step === ev.step);
+              const nextSteps = found
+                ? prev.steps.map((s) =>
+                    s.step === ev.step ? { ...s, status: ev.status! } : s
+                  )
+                : [...prev.steps, { step: ev.step, status: ev.status }];
+              return { ...prev, steps: nextSteps };
+            }
+          }
+          if (ev.type === "output" && typeof ev.text === "string") {
+            const nextLines = [
+              ...prev.outputLines,
+              {
+                id: `dk-${prev.outputLines.length}`,
+                text: ev.text,
+                stream: ev.stream ?? "stdout",
+              },
+            ].slice(-300);
+            return { ...prev, outputLines: nextLines };
+          }
+          return prev;
+        });
+      };
+      try {
+        const res = liveTauri
+          ? await requestPushDockerProject(
+              project.path,
+              dockerHubUser,
+              onDockerEvent
+            )
+          : await runMockPushDockerProject(
+              project,
+              dockerHubUser,
+              onDockerEvent
+            );
+        setDockerUploadModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null }
+            : prev
+        );
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const details =
+          bErr.details && typeof bErr.details === "object"
+            ? (bErr.details as Record<string, unknown>)
+            : null;
+        const rawOutput = details?.output;
+        const outputArr = Array.isArray(rawOutput)
+          ? rawOutput.map((line) => String(line))
+          : typeof rawOutput === "string" && rawOutput.trim()
+            ? rawOutput.split("\n")
+            : undefined;
+        const missingArr = Array.isArray(details?.missing)
+          ? details.missing.map((m) => String(m))
+          : undefined;
+        const parsedError: DockerUploadRunError = {
+          code: bErr.code,
+          message:
+            tError(bErr.code, lang, bErr.message) || bErr.message || "Error",
+          reason:
+            typeof details?.reason === "string" ? details.reason : undefined,
+          missing: missingArr,
+          step: typeof details?.step === "string" ? details.step : undefined,
+          field: typeof details?.field === "string" ? details.field : undefined,
+          output: outputArr,
+        };
+        setDockerUploadModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, error: parsedError }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [isRunning, refitRunning, liveTauri, lang]
+  );
+
   const handleUnlinkAndCreateRepo = useCallback(
     async (project: ProjectEntry) => {
       if (isRunning || refitRunning) return;
@@ -3370,6 +3552,49 @@ export function App() {
               </span>
             )}
 
+            <select
+              className="header-select"
+              aria-label={getUiText("header.recipeLoad", lang)}
+              disabled={isDraftLocked || visibleRecipes.length === 0}
+              value=""
+              onChange={(e) => {
+                const found = visibleRecipes.find(
+                  (r) => r.id === e.target.value
+                );
+                if (found) handleLoadRecipe(found);
+              }}
+            >
+              <option value="" disabled>
+                {getUiText("header.recipeLoad", lang)}
+              </option>
+              {visibleRecipes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {draft.based_on_preset === r.id ? "✓ " : ""}
+                  {resolveLocalized(r.name, lang)}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              className="btn-header"
+              onClick={() => setRecipesModalOpen(true)}
+            >
+              {getUiText("header.recipes", lang)}
+            </button>
+
+            <button
+              type="button"
+              className="btn-header"
+              disabled={isRunning || isDraftLocked}
+              title={getUiText("header.resetOptionsTooltip", lang)}
+              onClick={() => setConfirmDialog({ type: "reset_options" })}
+            >
+              {getUiText("header.resetOptions", lang)}
+            </button>
+
+            <span className="header-divider" aria-hidden="true" />
+
             <div className="inbox-wrapper" ref={inboxWrapperRef}>
               <button
                 type="button"
@@ -3464,37 +3689,6 @@ export function App() {
               )}
             </div>
 
-            <select
-              className="header-select"
-              aria-label={getUiText("header.recipeLoad", lang)}
-              disabled={isDraftLocked || visibleRecipes.length === 0}
-              value=""
-              onChange={(e) => {
-                const found = visibleRecipes.find(
-                  (r) => r.id === e.target.value
-                );
-                if (found) handleLoadRecipe(found);
-              }}
-            >
-              <option value="" disabled>
-                {getUiText("header.recipeLoad", lang)}
-              </option>
-              {visibleRecipes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {draft.based_on_preset === r.id ? "✓ " : ""}
-                  {resolveLocalized(r.name, lang)}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              className="btn-header"
-              onClick={() => setRecipesModalOpen(true)}
-            >
-              {getUiText("header.recipes", lang)}
-            </button>
-
             <button
               type="button"
               className="btn-header"
@@ -3509,6 +3703,19 @@ export function App() {
               onClick={() => setSettingsModalOpen(true)}
             >
               {getUiText("header.settings", lang)}
+            </button>
+
+            <span className="header-divider" aria-hidden="true" />
+
+            <button
+              type="button"
+              className="btn-header btn-header-help"
+              onClick={() => setHelpModalOpen(true)}
+            >
+              <span className="header-help-icon" aria-hidden="true">
+                ?
+              </span>
+              {getUiText("header.help", lang)}
             </button>
 
             <div className="lang-switch" role="group" aria-label="Language">
@@ -3527,16 +3734,6 @@ export function App() {
                 DE
               </button>
             </div>
-
-            <button
-              type="button"
-              className="btn-header"
-              disabled={isRunning || isDraftLocked}
-              title={getUiText("header.resetOptionsTooltip", lang)}
-              onClick={() => setConfirmDialog({ type: "reset_options" })}
-            >
-              {getUiText("header.resetOptions", lang)}
-            </button>
           </div>
 
           {!liveTauri && (
@@ -3697,7 +3894,9 @@ export function App() {
                     ? publishModal.project.path
                     : githubRepoModal?.running
                       ? githubRepoModal.project.path
-                      : null
+                      : dockerUploadModal?.running
+                        ? dockerUploadModal.project.path
+                        : null
           }
           statusReloadSignal={statusReloadSignal}
           cardErrorsByPath={cardErrorsByPath}
@@ -3734,6 +3933,7 @@ export function App() {
           onOpenCommit={handleOpenCommit}
           onOpenPush={handleOpenPush}
           onOpenCreateGithub={handleOpenCreateGithub}
+          onOpenDockerUpload={handleOpenDockerUpload}
         />
       ) : (
       <main className="workspace-main">
@@ -5221,6 +5421,9 @@ export function App() {
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
           onNewProject={handleStartFresh}
+          onViewProject={handleViewCreatedProject}
+          onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
+          savedPresetName={savedPresetName}
         />
       </main>
       )}
@@ -5237,7 +5440,6 @@ export function App() {
             steps={showRefitConsole ? refitSteps : steps}
             consoleLines={showRefitConsole ? refitConsoleLines : consoleLines}
             result={showRefitConsole ? null : runResult}
-            savedPresetName={showRefitConsole ? null : savedPresetName}
             startError={showRefitConsole ? null : startError}
             refitRunKind={showRefitConsole ? refitRunKind : null}
             desktopStartHint={
@@ -5263,7 +5465,6 @@ export function App() {
             onResume={() => void handleResume()}
             onResumeWithDockerHub={() => void handleResume(resumeHubUser)}
             onReopenDraft={() => void handleReopenDraft()}
-            onOpenSaveRecipe={() => setSaveRecipeModalOpen(true)}
             onReset={handleStartFresh}
             onBackToReview={handleBackToReview}
           />
@@ -5507,6 +5708,38 @@ export function App() {
           onClose={() => {
             if (!githubRepoModal.running) {
               setGithubRepoModal(null);
+            }
+          }}
+        />
+      )}
+
+      {helpModalOpen && (
+        <HelpModal
+          lang={lang}
+          onLanguageChange={handleLanguageSwitch}
+          onClose={() => setHelpModalOpen(false)}
+        />
+      )}
+
+      {dockerUploadModal && (
+        <DockerUploadModal
+          lang={lang}
+          project={dockerUploadModal.project}
+          running={dockerUploadModal.running}
+          steps={dockerUploadModal.steps}
+          outputLines={dockerUploadModal.outputLines}
+          result={dockerUploadModal.result}
+          runError={dockerUploadModal.error}
+          onFetchPreview={handleFetchDockerPreview}
+          onConfirmUpload={handleRunDockerUpload}
+          onClearError={() =>
+            setDockerUploadModal((prev) =>
+              prev ? { ...prev, error: null } : prev
+            )
+          }
+          onClose={() => {
+            if (!dockerUploadModal.running) {
+              setDockerUploadModal(null);
             }
           }}
         />

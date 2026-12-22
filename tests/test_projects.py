@@ -111,12 +111,46 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "frontend_addons": ["tailwind"],
         "extras": [],
         "rib_version": "0.9.0",
+        "description": "",
         "manifest_state": "ok",
         "source": "scan",
         "hidden": False,
         "removable": False,
         "template_changed": True,
     }
+
+
+def _set_description(folder, value):
+    path = folder / ".rib" / "manifest.json"
+    manifest = json.loads(path.read_text("utf-8"))
+    manifest["options"]["description"] = value
+    path.write_text(json.dumps(manifest), "utf-8")
+
+
+def test_the_list_shows_the_short_description_of_the_manifest(engine, root):
+    make_project(root / "shop", "Shop")
+    _set_description(root / "shop", "A small shop")
+    assert listed(engine)[0]["description"] == "A small shop"
+
+
+def test_the_description_is_one_clean_line_of_limited_length(engine, root):
+    make_project(root / "shop", "Shop")
+    _set_description(
+        root / "shop", "Line one\n\tline\u2028x\u2029y\u202etwo\x00 " + "x" * 600
+    )
+    shown = listed(engine)[0]["description"]
+    assert "\n" not in shown and "\t" not in shown
+    assert "\u202e" not in shown and "\x00" not in shown
+    assert shown.startswith("Line one line x ytwo ")
+    assert len(shown) == 350
+
+
+@pytest.mark.parametrize("value", [None, 7, ["a"], {"a": 1}, True])
+def test_a_description_that_is_no_text_is_empty(engine, root, value):
+    make_project(root / "shop", "Shop")
+    _set_description(root / "shop", value)
+    (entry,) = listed(engine)
+    assert entry["manifest_state"] == "ok" and entry["description"] == ""
 
 
 def test_the_framework_is_only_given_with_a_frontend(engine, root):
@@ -160,6 +194,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "frontend_addons": [],
         "extras": [],
         "rib_version": None,
+        "description": "",
         "manifest_state": "unreadable",
         "source": "scan",
         "hidden": False,

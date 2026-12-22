@@ -2741,6 +2741,16 @@ body,
   color: var(--text-muted);
 }
 
+.project-card-description {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .project-card-path {
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -3451,6 +3461,386 @@ body,
   margin-top: 12px;
 }
 
+.btn-header-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.header-help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-modal-card {
+  max-width: 740px;
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.help-modal-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.help-modal-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.help-intro {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.help-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-block {
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  background: rgba(8, 26, 52, 0.45);
+  overflow: hidden;
+}
+
+.help-block.is-open {
+  border-color: var(--panel-border-strong);
+}
+
+.help-block-trigger {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-block-trigger:hover {
+  background: rgba(130, 200, 255, 0.06);
+}
+
+.help-block-trigger-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.help-block-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.help-block-summary {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.help-block-chevron {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.help-block-body {
+  padding: 2px 14px 14px;
+  border-top: 1px solid rgba(130, 200, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.help-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.help-section-heading {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.help-paragraph {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.help-steps {
+  margin: 2px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.help-steps li + li {
+  margin-top: 3px;
+}
+
+.help-related-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(130, 200, 255, 0.12);
+  font-size: 12.5px;
+}
+
+.help-related-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.help-related-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.help-related-link {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.help-related-link:hover {
+  color: var(--text-strong);
+}
+
+.help-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.help-version-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.docker-upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docker-upload-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.docker-upload-two-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.docker-upload-images-list,
+.docker-upload-refs-list,
+.docker-upload-refs-result,
+.docker-upload-missing-list,
+.docker-upload-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.docker-upload-missing-list {
+  margin-top: 6px;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.docker-upload-image-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(8, 26, 52, 0.5);
+  border: 1px solid var(--panel-border);
+  font-size: 12.5px;
+}
+
+.docker-upload-image-folder {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.docker-upload-refs-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(8, 26, 52, 0.45);
+  border: 1px solid var(--panel-border);
+  font-size: 12.5px;
+}
+
+.docker-upload-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docker-upload-warning {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 200, 80, 0.45);
+  background: rgba(255, 200, 80, 0.09);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.docker-upload-blocked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.docker-upload-error-hint {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+
+.docker-upload-error-tail {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: rgba(4, 14, 30, 0.75);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.docker-upload-running {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.docker-upload-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.docker-upload-step.is-started {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.docker-upload-step.is-done {
+  color: var(--status-ok);
+}
+
+.docker-upload-step.is-failed {
+  color: var(--status-error);
+}
+
+.docker-upload-step-dot {
+  width: 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.docker-upload-output-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.docker-upload-output-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.docker-upload-output {
+  margin: 0;
+  padding: 10px 12px;
+  min-height: 140px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: rgba(4, 14, 30, 0.8);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.docker-upload-ref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: rgba(8, 26, 52, 0.5);
+  font-size: 12.5px;
+}
+
 /* Below 1280px (tablet / mobile): single column and scrollable */
 @media (max-width: 1279px) {
   .app-frame {
@@ -3490,4 +3880,152 @@ body,
     border-left: none;
     border-top: 1px solid rgba(57, 255, 106, 0.22);
   }
+}
+
+.help-modal-card .modal-header .lang-switch {
+  margin-left: auto;
+  margin-right: 12px;
+}
+
+.docker-upload-elapsed {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.docker-upload-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+
+.docker-upload-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.docker-upload-notes p {
+  margin: 0;
+}
+
+.docker-upload-loading {
+  min-height: 24px;
+}
+
+.review-done-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.review-done-setup {
+  position: relative;
+  display: flex;
+}
+
+.review-done-setup > button {
+  flex: 1;
+}
+
+.review-done-info {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--panel-border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  font-style: italic;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+}
+
+.review-done-info:hover,
+.review-done-info:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+.review-done-info-text {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 260px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: rgba(4, 14, 30, 0.97);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  z-index: 5;
+}
+
+.review-done-info:hover .review-done-info-text,
+.review-done-info:focus-visible .review-done-info-text {
+  display: block;
+}
+
+.review-done-more {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.docker-upload-info {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--panel-border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  font-style: italic;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  flex-shrink: 0;
+}
+
+.docker-upload-info:hover,
+.docker-upload-info:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+.docker-upload-info-text {
+  position: fixed;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: rgba(4, 14, 30, 0.97);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.docker-upload-ref-row > code {
+  margin-right: auto;
 }

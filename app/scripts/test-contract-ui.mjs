@@ -41,6 +41,7 @@ import {
   formatAddProjectError,
   formatDroppedItem,
   formatDroppedValue,
+  formatProjectDescription,
   formatPushRepoLabel,
   getCardFolderSuffix,
   getCommitStateLabelKey,
@@ -56,6 +57,7 @@ import {
   getPushActionMode,
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
+  findProjectByResultPath,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isActiveProjectCard,
@@ -75,6 +77,22 @@ import {
   START_APP_ORDER,
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
+import {
+  createInitialOpenHelpBlocks,
+  openHelpBlock,
+  resolveRelatedHelpBlocks,
+  selectHelpLanguage,
+  toggleHelpBlock,
+  validateHelpContent,
+} from "../src/engine/helpLogic.ts";
+import {
+  buildReferences,
+  canConfirm,
+  normalizeHubName,
+  shouldShowDockerUpload,
+  validateHubName,
+  warningsFor,
+} from "../src/engine/dockerPushLogic.ts";
 import {
   buildProjectCardChips,
   buildSelectedUpdateFiles,
@@ -1635,10 +1653,54 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     reviewPanelSrc.includes('getUiText("run.newProjectBtn", lang)'),
     "ReviewPanel must render New project button when run is completed"
   );
+  // Finish screen (0.15.0): the actions of a finished run live in the review footer
+  // only, in the order view project, save as setup, then new project. The console
+  // keeps output and the actions for a failed run.
+  for (const key of [
+    "run.viewProjectBtn",
+    "run.saveRecipeBtn",
+    "run.saveRecipeHint",
+    "run.editAsNewProject",
+  ]) {
+    assert.ok(
+      reviewPanelSrc.includes(`getUiText("${key}", lang)`),
+      `ReviewPanel finish footer must use ${key}`
+    );
+  }
   assert.ok(
-    consoleDrawerSrc.includes("console-bar-btn-primary"),
-    "ConsoleDrawer bar must render New project button when run is completed"
+    reviewPanelSrc.indexOf("run.viewProjectBtn") <
+      reviewPanelSrc.indexOf("run.saveRecipeBtn") &&
+      reviewPanelSrc.indexOf("run.saveRecipeBtn") <
+        reviewPanelSrc.indexOf("run.newProjectBtn"),
+    "finish footer order: view project, save as setup, new project"
   );
+  assert.ok(
+    !consoleDrawerSrc.includes("run.saveRecipeBtn") &&
+      !consoleDrawerSrc.includes("run.editAsNewProject") &&
+      !consoleDrawerSrc.includes("console-bar-btn-primary"),
+    "ConsoleDrawer must not offer finish-screen actions for a successful run"
+  );
+  {
+    const listed = [
+      { path: "/Users/someone/Developer/rib-tests/docker-test" },
+      { path: "/Users/someone/Developer/other" },
+    ];
+    assert.equal(
+      findProjectByResultPath(listed, "~/Developer/rib-tests/docker-test"),
+      listed[0],
+      "~ path of the run result must find the card"
+    );
+    assert.equal(
+      findProjectByResultPath(listed, "/Users/someone/Developer/other"),
+      listed[1]
+    );
+    assert.equal(findProjectByResultPath(listed, "~/Developer/none"), null);
+    assert.equal(
+      findProjectByResultPath(listed, "~/Developer/rib-tests/docker"),
+      null,
+      "a path that only shares a prefix must not match"
+    );
+  }
 
   // Verify shared REOPENABLE_STEPS in reopenSteps.ts and imported by ConsoleDrawer, mockBridge, and App
   const extractSetSteps = (src, varName) => {
@@ -5019,6 +5081,299 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// =========================================================================
+// Block 11: Help window (help_content.json + helpLogic) & card description
+// =========================================================================
+{
+  const helpContent = JSON.parse(
+    readFileSync(resolve(appRoot, "src/data/help_content.json"), "utf8")
+  );
+  const helpErrors = validateHelpContent(helpContent);
+  assert.deepEqual(
+    helpErrors,
+    [],
+    `help_content.json failed validation:\n${helpErrors.join("\n")}`
+  );
+
+  // helpLogic unit tests
+  const deContent = selectHelpLanguage(helpContent, "de");
+  const enContent = selectHelpLanguage(helpContent, "en");
+  const fallbackContent = selectHelpLanguage(helpContent, "fr");
+  assert.strictEqual(deContent, helpContent.de);
+  assert.strictEqual(enContent, helpContent.en);
+  assert.strictEqual(
+    fallbackContent,
+    helpContent.en,
+    "Unknown language must fall back to en"
+  );
+
+  const initialOpen = createInitialOpenHelpBlocks(deContent.blocks);
+  assert.equal(initialOpen.size, 1, "Only the first help block starts open");
+  assert.ok(
+    initialOpen.has(deContent.blocks[0].id),
+    "First help block must be open by default"
+  );
+  assert.equal(createInitialOpenHelpBlocks([]).size, 0);
+
+  const secondId = deContent.blocks[1].id;
+  const afterOpenSecond = toggleHelpBlock(initialOpen, secondId);
+  assert.ok(
+    afterOpenSecond.has(deContent.blocks[0].id) && afterOpenSecond.has(secondId),
+    "Toggling a second block must allow several blocks to be open"
+  );
+  const afterCloseFirst = toggleHelpBlock(
+    afterOpenSecond,
+    deContent.blocks[0].id
+  );
+  assert.ok(
+    !afterCloseFirst.has(deContent.blocks[0].id) && afterCloseFirst.has(secondId),
+    "Toggling an open block must close only that block"
+  );
+
+  const thirdId = deContent.blocks[2].id;
+  const afterRelated = openHelpBlock(afterCloseFirst, thirdId);
+  assert.ok(
+    afterRelated.has(secondId) && afterRelated.has(thirdId),
+    "Opening a related block must open the target and close nothing else"
+  );
+
+  const relatedForFirst = resolveRelatedHelpBlocks(
+    deContent.blocks[0],
+    deContent.blocks
+  );
+  assert.equal(relatedForFirst.length, deContent.blocks[0].related.length);
+  assert.equal(relatedForFirst[0].id, deContent.blocks[0].related[0]);
+
+  // Card short description data path tests
+  assert.equal(
+    formatProjectDescription("Kleiner Shop mit Warenkorb"),
+    "Kleiner Shop mit Warenkorb"
+  );
+  assert.equal(formatProjectDescription(""), null);
+  assert.equal(formatProjectDescription("   "), null);
+  assert.equal(formatProjectDescription(null), null);
+  assert.equal(formatProjectDescription(undefined), null);
+  const longDesc = "A".repeat(350);
+  assert.equal(formatProjectDescription(longDesc), longDesc);
+  assert.equal(formatProjectDescription(longDesc).length, 350);
+
+  // Mock list_projects carries description on entries (2 non-empty, others empty)
+  const mockProjects = mocks.app.list_projects.projects;
+  assert.ok(
+    mockProjects.every((p) => typeof p.description === "string"),
+    "Every mock list_projects entry must carry a string description"
+  );
+  assert.ok(
+    mockProjects.filter((p) => p.description.length > 0).length >= 2,
+    "At least two mock projects must have a non-empty description"
+  );
+  assert.ok(
+    mockProjects.some((p) => p.description === ""),
+    "At least one mock project must have an empty description"
+  );
+
+  // Wiring checks for HelpModal, App.tsx and MyProjectsView.tsx
+  const helpModalSrc = readFileSync(
+    resolve(appRoot, "src/components/HelpModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    helpModalSrc.includes('from "../data/help_content.json"'),
+    "HelpModal must import app/src/data/help_content.json"
+  );
+  assert.ok(
+    helpModalSrc.includes('from "../../package.json"'),
+    "HelpModal must read app version from package.json"
+  );
+  assert.ok(
+    helpModalSrc.includes('aria-modal="true"'),
+    "HelpModal must set aria-modal='true'"
+  );
+  assert.ok(
+    helpModalSrc.includes("aria-expanded={isOpen}"),
+    "HelpModal accordion trigger must set aria-expanded"
+  );
+  assert.ok(
+    helpModalSrc.includes('"Escape"'),
+    "HelpModal must close on Escape"
+  );
+  assert.ok(
+    !helpModalSrc.includes("dangerouslySetInnerHTML"),
+    "HelpModal must never render raw HTML"
+  );
+
+  const appSrc11 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrc11.includes('"header.help"') && appSrc11.includes("<HelpModal"),
+    "App.tsx must wire the header Help button and HelpModal"
+  );
+
+  const myProjectsSrc11 = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjectsSrc11.includes("formatProjectDescription(project.description)") &&
+      myProjectsSrc11.includes('className="project-card-description"') &&
+      myProjectsSrc11.includes("title={shortDescription}"),
+    "MyProjectsView must render shortDescription with title tooltip"
+  );
+  assert.ok(
+    !myProjectsSrc11.includes("dangerouslySetInnerHTML"),
+    "MyProjectsView must never render description as raw HTML"
+  );
+}
+
+// =========================================================================
+// Block 12: upload the Docker images of a listed project (5.15)
+// =========================================================================
+{
+  const mock12 = JSON.parse(
+    readFileSync(resolve(appRoot, "src/data/mock_responses.json"), "utf8")
+  ).app;
+  const ready = mock12.project_docker_preview;
+  const blockedMock = mock12.project_docker_preview_blocked;
+
+  // Button visibility
+  assert.strictEqual(
+    shouldShowDockerUpload({ manifest_state: "ok", extras: ["ci", "dockerfile"] }),
+    true
+  );
+  assert.strictEqual(
+    shouldShowDockerUpload({ manifest_state: "ok", extras: ["ci"] }),
+    false,
+    "no dockerfile extra: no button"
+  );
+  for (const state of ["none", "unreadable", "newer_schema"]) {
+    assert.strictEqual(
+      shouldShowDockerUpload({ manifest_state: state, extras: ["dockerfile"] }),
+      false,
+      `manifest_state ${state}: no button`
+    );
+  }
+
+  // Name validation
+  assert.strictEqual(validateHubName(""), "empty");
+  assert.strictEqual(validateHubName("   "), "empty");
+  assert.strictEqual(validateHubName("abc"), "invalid", "3 characters");
+  assert.strictEqual(validateHubName("abcd"), null, "4 characters");
+  assert.strictEqual(validateHubName("a".repeat(30)), null);
+  assert.strictEqual(validateHubName("a".repeat(31)), "invalid", "31 characters");
+  assert.strictEqual(validateHubName("  TestUser "), null, "normalised");
+  assert.strictEqual(normalizeHubName("  TestUser "), "testuser");
+  assert.strictEqual(validateHubName("test/user"), "invalid");
+  assert.strictEqual(validateHubName("test user"), "invalid");
+  assert.strictEqual(validateHubName("test-user"), "invalid");
+
+  // References
+  assert.deepEqual(buildReferences([{ image: "shop" }], " TestUser "), [
+    "testuser/shop:latest",
+  ]);
+  assert.deepEqual(
+    buildReferences([{ image: "shop" }, { image: "shop-frontend" }], "testuser"),
+    ["testuser/shop:latest", "testuser/shop-frontend:latest"]
+  );
+  assert.deepEqual(buildReferences([{ image: "shop" }], "ab"), []);
+
+  // Warnings
+  const signedOut = { ...ready, hub_signed_in: false, hub_user: null };
+  assert.deepEqual(warningsFor(signedOut, "testuser"), [{ kind: "not_signed_in" }]);
+  assert.deepEqual(
+    warningsFor({ ...ready, hub_signed_in: null, hub_user: null }, "testuser"),
+    [],
+    "unknown sign-in: no warning"
+  );
+  assert.deepEqual(warningsFor(ready, "MockUser"), [], "same name, any case");
+  assert.deepEqual(warningsFor(ready, ""), [], "nothing typed: no mismatch");
+  assert.deepEqual(warningsFor(ready, "otheruser"), [
+    { kind: "user_mismatch", signedInUser: "mockuser", typedUser: "otheruser" },
+  ]);
+  assert.deepEqual(
+    warningsFor({ ...ready, hub_user: null }, "otheruser"),
+    [],
+    "no known sign-in name: no mismatch"
+  );
+  assert.deepEqual(warningsFor(null, "x"), []);
+
+  // canConfirm
+  assert.strictEqual(canConfirm(ready, "mockuser"), true);
+  assert.strictEqual(canConfirm(ready, "mockuser", true), false, "running");
+  assert.strictEqual(canConfirm(null, "mockuser"), false, "no preview yet");
+  assert.strictEqual(canConfirm(ready, "abc"), false, "bad name");
+  assert.strictEqual(canConfirm({ ...ready, images: [] }, "mockuser"), false);
+  assert.strictEqual(canConfirm(blockedMock, "mockuser"), false, "mock: blocked");
+  for (const reason of ["no_dockerfile", "invalid_name", "docker_not_running"]) {
+    assert.strictEqual(
+      canConfirm({ ...ready, blocked: reason }, "mockuser"),
+      false,
+      `blocked ${reason} must disable the button`
+    );
+  }
+
+  // Wiring and the name is never stored
+  const modalSrc12 = readFileSync(
+    resolve(appRoot, "src/components/DockerUploadModal.tsx"),
+    "utf8"
+  );
+  for (const forbidden of ["localStorage", "sessionStorage", "dangerouslySetInnerHTML"]) {
+    assert.ok(
+      !modalSrc12.includes(forbidden),
+      `DockerUploadModal must not use ${forbidden}`
+    );
+  }
+  // "Nothing new" and the pull command (0.15.0)
+  assert.ok(
+    modalSrc12.includes("result.unchanged") &&
+      modalSrc12.includes("dockerUpload.unchangedHeading") &&
+      modalSrc12.includes("`docker pull ${ref}`"),
+    "the result must tell about an unchanged push and copy a docker pull command"
+  );
+  const contractSrc12 = readFileSync(
+    resolve(appRoot, "src/types/contract.ts"),
+    "utf8"
+  );
+  assert.ok(
+    /interface PushDockerProjectResponse \{[^}]*unchanged: boolean/.test(
+      contractSrc12
+    ),
+    "PushDockerProjectResponse must carry unchanged"
+  );
+  const appSrc12 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrc12.includes("<DockerUploadModal") &&
+      appSrc12.includes("requestProjectDockerPreview(") &&
+      appSrc12.includes("requestPushDockerProject("),
+    "App.tsx must wire the Docker upload dialog and both requests"
+  );
+  const bridgeSrc12 = readFileSync(
+    resolve(appRoot, "src/engine/tauriBridge.ts"),
+    "utf8"
+  );
+  assert.ok(
+    bridgeSrc12.includes('"project_docker_preview"') &&
+      bridgeSrc12.includes('"push_docker_project"'),
+    "tauriBridge must send both request types"
+  );
+  const helpSrc12 = readFileSync(
+    resolve(appRoot, "src/components/HelpModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    helpSrc12.includes('onLanguageChange("de")') &&
+      helpSrc12.includes('onLanguageChange("en")') &&
+      appSrc12.includes("onLanguageChange={handleLanguageSwitch}"),
+    "the help window must carry its own DE/EN switch (the header one is covered by the backdrop)"
+  );
+  const cardsSrc12 = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    cardsSrc12.includes("shouldShowDockerUpload(project)"),
+    "the card button must use shouldShowDockerUpload"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, and desktop/Tauri (1.8) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, desktop/Tauri (1.8), help modal/card description, and the Docker Hub upload (5.15) verified.`
 );

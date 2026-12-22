@@ -6,7 +6,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.14.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.15.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -38,15 +38,15 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.14.0_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.14.0_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.14.0_amd64.deb` |
-| Linux, other distributions | `Rib_0.14.0_amd64.AppImage` |
-| Windows 10 and 11 | `Rib_0.14.0_x64-setup.exe` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.15.0_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.15.0_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.15.0_amd64.deb` |
+| Linux, other distributions | `Rib_0.15.0_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.15.0_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.14.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.14.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.15.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.15.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
 - Beta. If your system is not listed, build from source (below).
 
@@ -113,6 +113,8 @@ The third tab offers four steps, each including the one before: **Off**, **Docke
 
 Pushing includes building. Before you generate, the review page checks what it can: if Docker is not running it says so, and the same if your GitHub sign-in may not upload packages (ghcr.io) or the repository name is already taken in your GitHub account. These block until fixed, and the page checks again by itself when you come back to the window. If Docker looks signed out, or signed in to Docker Hub under another name than the field says, you get a yellow warning only, because Rib can read Docker's sign-in only in part. It reads server and user names, never passwords or tokens. If a registry refuses the upload, the project stays complete locally and you can resume from the Docker push step after signing in.
 
+**Uploading later:** a project that already exists can be uploaded afterwards. In "My projects", the card of a Rib project with a Dockerfile has the button **Upload to Docker Hub**. The dialog shows the images first, asks for your Docker Hub username and, after one confirmation, builds and pushes them. Rib builds what is on disk now, and it builds all images before it pushes the first one.
+
 **Docker Hub visibility:** a repository that `docker push` creates for the first time follows the **Default privacy** setting of your Docker Hub account (Hub, Settings, Default privacy); otherwise it is public. The image contains your project files, so set Default privacy to Private first, or create the repository by hand beforehand. Rib shows a yellow warning for this and never handles your Docker credentials. The free Docker plan includes only one private repository.
 
 ## Good to know
@@ -147,7 +149,8 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: "Remove from list" for folders outside the search folder (the folder stays untouched), and "New project with this setup" reads the packages a project really has from its `pyproject.toml`.
 - Done: "Refit", stage 2b. Commit, push and "create the GitHub repository" from Rib, each only after your confirmation: you pick the files and write the message, files that look like secrets are flagged, a new repository is private unless you tick a box, and Rib never forces a push or stores a password (it uses your Git and `gh` login).
 - Done: the desktop part (Tauri 2) for generated projects, with the Rust check on the review page, its own verification step and its own test run on Linux, macOS and Windows. Rib's own app is unchanged. A Python sidecar for the window and a release workflow for the desktop part are not included.
-- Next: further backend languages besides Python, then refit stage 3 (add newer template parts and add-ons to existing projects), deleting a project (type the name to confirm, moved to the trash only), npm package selection.
+- Done: a help window (button "Help" in the header, German and English) that describes everything the app does, a short description on each project card in "My projects", and uploading the Docker images of an existing project to Docker Hub afterwards.
+- Next: deleting a project first (type the name to confirm, moved to the trash only), then further backend languages besides Python, refit stage 3 (add newer template parts and add-ons to existing projects), npm package selection.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 

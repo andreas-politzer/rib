@@ -1,0 +1,685 @@
+{
+  "schema_version": 1,
+  "de": {
+    "intro": "Hier steht, was Rib kann und wie du es benutzt. Klappe einen Abschnitt auf, um die Einzelheiten zu lesen.",
+    "blocks": [
+      {
+        "id": "what-is-rib",
+        "title": "Was Rib ist",
+        "summary": "Rib legt neue Projekte mit einem sauberen Grundgerüst an und hilft dir danach, sie in Ordnung zu halten.",
+        "sections": [
+          {
+            "heading": "Was Rib macht",
+            "paragraphs": [
+              "Du stellst ein Projekt aus Teilen zusammen (Python, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
+              "Danach zeigt „Meine Projekte“ deine Projekte mit ihrem Git-Stand, und du kannst Neuerungen der Vorlage übernehmen, Optionen nachrüsten, committen, pushen und ein GitHub-Repository anlegen."
+            ]
+          },
+          {
+            "heading": "Die Grundregeln",
+            "paragraphs": [
+              "Nichts passiert, bevor du es bestätigst: Projekt erzeugen, Commit, Push, GitHub-Repository und Neuerungen haben jeweils einen eigenen Klick.",
+              "Ein Zielordner, der schon existiert, wird nie überschrieben. Rib löscht keine deiner Dateien.",
+              "Rib speichert keine Passwörter oder Token. GitHub läuft über deine eigene gh-Anmeldung, Docker über dein eigenes docker login."
+            ]
+          },
+          {
+            "heading": "Begriffe",
+            "paragraphs": [
+              "Vorlage: Ribs Bauplan für neue Projekte. Er ändert sich mit neuen Rib-Versionen.",
+              "Manifest: Die Datei .rib/manifest.json im Projekt. Sie hält fest, womit das Projekt angelegt wurde. Daran erkennt Rib seine eigenen Projekte.",
+              "Bestätigungsseite: Die rechte Seite beim neuen Projekt. Sie zeigt, was entstehen würde und was noch fehlt."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "chat-and-inbox"
+        ]
+      },
+      {
+        "id": "new-project",
+        "title": "Neues Projekt anlegen",
+        "summary": "Drei Reiter, eine Bestätigungsseite und ein Klick auf „Projekt erzeugen“.",
+        "sections": [
+          {
+            "heading": "Reiter 1: Projekt",
+            "paragraphs": [
+              "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und die Python-Version. Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
+              "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional passt du den README-Text an (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
+              "Liegt der gewählte Ordner außerhalb deiner Projektwurzel, fragt Rib, ob er die neue Projektwurzel werden soll."
+            ]
+          },
+          {
+            "heading": "Reiter 2: Pakete & Optionen",
+            "paragraphs": [
+              "Hier stehen Python-Pakete aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (PyPI-Name, höchstens 20) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Python-Teil heißt der Reiter „2. Optionen“.",
+              "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
+            ]
+          },
+          {
+            "heading": "Reiter 3: GitHub, Docker & Öffnen",
+            "paragraphs": [
+              "GitHub: Repository anlegen (privat ist Standard; bei öffentlich wählst du eine Lizenz oder ausdrücklich keine) und auf Wunsch den ersten Commit gleich pushen.",
+              "Docker: vier Stufen von „Aus“ bis „Bauen & pushen“ (mehr dazu im Block Docker).",
+              "Danach öffnen: Welche Programme (Terminal, Editor, Dateimanager) nach dem Erzeugen aufgehen."
+            ]
+          },
+          {
+            "heading": "Die Bestätigungsseite",
+            "paragraphs": [
+              "Sie zeigt den Dateibaum und eine Liste von Prüfungen. Grün ist in Ordnung, Gelb ist eine Warnung, die nichts blockiert. Bei „Gesperrt“ ist „Projekt erzeugen“ nicht möglich, bis du es behoben hast.",
+              "Fehlt ein Programm (zum Beispiel Docker, Node oder Rust), installierst du es und kommst zum Fenster zurück: Rib prüft dann von selbst neu."
+            ]
+          },
+          {
+            "heading": "Erzeugen und danach",
+            "paragraphs": [
+              "Rib zeigt die Schritte und die Live-Ausgabe der Engine in der Konsole. Am Ende siehst du Ordner, GitHub-Adresse und gegebenenfalls Docker-Images.",
+              "Scheitert ein Schritt nach dem Anlegen (zum Beispiel ein Push), bleibt das lokale Projekt stehen und du setzt mit „Ab … fortsetzen“ fort, oder du gehst zurück zu den Eingaben.",
+              "Nach dem Erzeugen führt „Projekt ansehen“ zur Karte des Projekts in „Meine Projekte“. „Neues Projekt mit diesen Einstellungen“ behält die Einstellungen und leert Name, Beschreibung und Repository-Name. „Neues Projekt, leer“ beginnt ganz neu. „Als Setup speichern“ legt die Einstellungen für später ab."
+            ]
+          }
+        ],
+        "related": [
+          "project-parts",
+          "docker",
+          "setups-and-drafts"
+        ]
+      },
+      {
+        "id": "project-parts",
+        "title": "Projektteile: Python, Frontend, Desktop-App",
+        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Bausteine, Pakete und Pre-commit gehören zum Python-Teil.",
+        "sections": [
+          {
+            "heading": "Python",
+            "paragraphs": [
+              "Code, Tests und Prüfungen mit uv, pytest und Ruff. Bausteine wie MCP-Server oder API-Dienst sind möglich, Pakete kommen aus dem Katalog. Die CI führt pytest, Ruff und ty aus."
+            ]
+          },
+          {
+            "heading": "Frontend",
+            "paragraphs": [
+              "Eine Oberfläche für den Browser mit React, Vue oder Svelte (TypeScript), gebaut mit Vite, getestet mit Vitest, geprüft mit Biome. Braucht Node.js ab Version 22.22.2 und npm; die Bestätigungsseite prüft das vorher.",
+              "Mit beiden Teilen bleibt Python im Projektordner und das Frontend liegt in frontend/. Frontend-Bausteine wählst du getrennt von den Python-Bausteinen."
+            ]
+          },
+          {
+            "heading": "Desktop-App (Tauri)",
+            "paragraphs": [
+              "Braucht den Teil Frontend. Rib legt den Ordner src-tauri/ an (bei Python plus Frontend in frontend/) mit einem kleinen Rust-Programm, das das Frontend in einem eigenen Fenster zeigt, dazu neutrale Platzhalter-Symbole. Gestartet wird mit npm run tauri dev; Rib zeigt dir den fertigen Befehl für das Terminal.",
+              "Braucht Rust ab Version 1.90 und die Systemwerkzeuge von Tauri; die Bestätigungsseite prüft beides. Die App-Kennung (zum Beispiel com.example.meintool) leitet Rib aus dem Namen ab, du kannst sie ändern.",
+              "Gut zu wissen: Das Fenster zeigt nur das Frontend, eine Python-API startet darin nicht von selbst. Die erste Prüfung und der erste Start bauen Rust und dauern länger; der erste Start belegt rund 2 GB in src-tauri/target/. Die erzeugte CI prüft den Rust-Teil nicht, und die App ist nicht signiert."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "docker"
+        ]
+      },
+      {
+        "id": "setups-and-drafts",
+        "title": "Gespeicherte Setups und Entwürfe",
+        "summary": "Setups halten dein übliches Grundgerüst fest, Entwürfe kommen aus dem Chat.",
+        "sections": [
+          {
+            "heading": "Gespeicherte Setups",
+            "paragraphs": [
+              "Ein Setup speichert Projektteile, Optionen, Pakete und Ordner: Python-Version, Pakete, CI, Dockerfile, AGENTS.md und Pre-commit-Hooks. Nicht gespeichert werden Projektname, Pfade, GitHub-Einstellungen, Beschreibungen, Docker-Build/-Push und der Docker-Hub-Benutzername.",
+              "„Gespeicherte Setups“ in der Kopfzeile zeigt eingebaute und eigene Setups. Du lädst, benennst um oder löschst eigene Setups. Ein neues entsteht nach einem fertigen Projekt über „Als Setup speichern“.",
+              "In „Meine Projekte“ übernimmt „Neues Projekt mit diesem Setup“ die Ausstattung eines vorhandenen Projekts, ohne Namen und Beschreibung."
+            ]
+          },
+          {
+            "heading": "Formular zurücksetzen",
+            "paragraphs": [
+              "„Optionen zurücksetzen“ setzt Pakete, Optionen, GitHub, Docker und Programme zurück; Projektname und Einleitungstext bleiben. „Formular leeren“ leert alles."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "chat-and-inbox"
+        ]
+      },
+      {
+        "id": "docker",
+        "title": "Docker",
+        "summary": "Beim Anlegen stehen vier Stufen zur Wahl, später lädst du Images nachträglich hoch. Docker muss laufen, sobald ein Image gebaut wird.",
+        "sections": [
+          {
+            "heading": "Die vier Stufen",
+            "paragraphs": [
+              "Aus: keine Docker-Dateien. Nur Dockerfile: du bekommst die Bauanleitung (und .dockerignore, bei Frontend nginx.conf), aber kein Image. Lokal bauen: Rib baut das Image auf diesem Rechner, nichts wird hochgeladen. Bauen & pushen: Rib baut und lädt das Image hoch.",
+              "Mit Python und Frontend entstehen zwei Images: eines für Python, eines mit dem Zusatz -frontend."
+            ]
+          },
+          {
+            "heading": "Push-Ziele und Anmeldung",
+            "paragraphs": [
+              "ghcr.io (Ablage von GitHub) braucht das GitHub-Repository aus Reiter 3 und eine gh-Anmeldung, die Pakete hochladen darf. Docker Hub braucht deinen Docker-Hub-Benutzernamen (den Anmeldenamen, nur Kleinbuchstaben und Ziffern) und kein GitHub-Repository.",
+              "Rib nutzt deine vorhandene Anmeldung (Docker Desktop oder docker login). Es liest nur Server- und Benutzernamen, nie Passwörter oder Token, und speichert nichts davon."
+            ]
+          },
+          {
+            "heading": "Öffentlich oder privat",
+            "paragraphs": [
+              "Das Image enthält deine Projektdateien. Ein Docker-Hub-Repository, das der Push neu anlegt, folgt der Standard-Sichtbarkeit deines Docker-Hub-Kontos und kann öffentlich sein. Stelle sie vorher auf privat oder lege das Repository selbst an. Das kostenlose Konto erlaubt nur ein privates Repository."
+            ]
+          },
+          {
+            "heading": "Nachträglich hochladen",
+            "paragraphs": [
+              "Bei einem vorhandenen Projekt mit Dockerfile gibt es auf der Karte „Zu Docker Hub hochladen“ (nur bei Rib-Projekten, die ein Dockerfile haben). Es lädt zu Docker Hub, nicht zu ghcr.io.",
+              "Der Dialog zeigt die Images, die entstehen (bei Python plus Frontend zwei), und schlägt den Benutzernamen vor, mit dem Docker bei Docker Hub angemeldet ist. Du kannst ihn ändern; Rib speichert ihn nicht. Darunter stehen die vollständigen Namen, die hochgeladen würden.",
+              "Rib baut den aktuellen Stand des Ordners, auch nicht committete Dateien, soweit sie nicht in .dockerignore stehen, nicht den letzten Commit. Erst wenn alle Images gebaut sind, beginnt das Hochladen. Fehlt das Dockerfile im Ordner oder läuft Docker nicht, ist der Knopf gesperrt und sagt warum.",
+              "Ist Docker Hub schon aktuell (gleiche Ebenen, gleiche Einstellungen, gleiche Plattform), baut Rib kurz mit Cache, lädt aber nichts hoch und meldet „Nichts Neues“. Nach dem Hochladen kopiert der Knopf neben dem Image den Befehl docker pull, mit dem du es auf einem anderen Rechner holst."
+            ]
+          },
+          {
+            "heading": "Wenn etwas scheitert",
+            "paragraphs": [
+              "Lehnt die Ablage den Upload ab, bleibt das Projekt lokal vollständig. Nach der Anmeldung setzt du beim Docker-Push-Schritt fort."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "git-and-github"
+        ]
+      },
+      {
+        "id": "my-projects",
+        "title": "Meine Projekte",
+        "summary": "Alle deine Projekte auf einen Blick, mit Git-Stand und den wichtigsten Aktionen.",
+        "sections": [
+          {
+            "heading": "Was in der Liste steht",
+            "paragraphs": [
+              "Rib sucht Projekte mit Manifest direkt in deiner Projektwurzel und eine Ebene darunter. Mit „Projekt hinzufügen“ nimmst du außerdem jeden anderen Git-Ordner auf; solche Projekte ohne Rib-Manifest haben nur „Starten“ und die Git-Funktionen. Die Ordnerauswahl gibt es nur in der Desktop-App.",
+              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
+              "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht gepusht (n)“; ein Klick darauf öffnet Commit oder Push. „Neuerungen möglich“ heißt, dass sich die Vorlage seit dem Anlegen geändert hat."
+            ]
+          },
+          {
+            "heading": "Aktionen auf der Karte",
+            "paragraphs": [
+              "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Weitere Knöpfe: Neues Projekt mit diesem Setup, Unterschiede zur Vorlage, Optionen nachrüsten, Auf GitHub anlegen und bei Projekten mit Dockerfile „Zu Docker Hub hochladen“.",
+              "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach."
+            ]
+          }
+        ],
+        "related": [
+          "template-and-news",
+          "git-and-github",
+          "docker"
+        ]
+      },
+      {
+        "id": "template-and-news",
+        "title": "Vorlage, Neuerungen und Nachrüsten",
+        "summary": "Rib kann ein vorhandenes Projekt mit der heutigen Vorlage vergleichen, ohne deine Arbeit anzufassen.",
+        "sections": [
+          {
+            "heading": "Unterschiede zur Vorlage",
+            "paragraphs": [
+              "Zeigt, welche Dateien noch dem Bauplan entsprechen, welche du geändert hast und wo die Vorlage inzwischen neuer ist. Deine eigenen Dateien (Code, Daten, Lock-Dateien) erscheinen nicht. Dateien, deren Inhalt von Angaben abhängt, die das Manifest nicht speichert, werden nicht verglichen."
+            ]
+          },
+          {
+            "heading": "Neuerungen übernehmen",
+            "paragraphs": [
+              "Rib ersetzt nur Dateien, die du nie verändert hast, und legt neue an. Es löscht nichts, committet nichts und pusht nichts. Alles geschieht auf einem eigenen Git-Branch (rib-refit), die Vorschau zeigt vorher jede Datei. Einige Dateien übernimmt Rib nie automatisch; sie stehen unter „Immer von Hand“.",
+              "Ersetzt Rib die package.json, führt es kein npm install aus; das machst du danach selbst, bis dahin werden die npm-Prüfungen übersprungen. Die übrigen Projekt-Prüfungen laufen. Eine fehlgeschlagene Prüfung macht die Änderungen nicht rückgängig, sie bleiben auf dem Branch."
+            ]
+          },
+          {
+            "heading": "Optionen nachrüsten",
+            "paragraphs": [
+              "Legt GitHub Actions CI, Dockerfile (mit .dockerignore) oder AGENTS.md in einem bestehenden Projekt an. Rib legt nur neue Dateien an und überschreibt nie vorhandene. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf angelegt hat.",
+              "Voraussetzung ist ein sauberer Git-Stand (alles committet). Ohne Git-Repository kannst du ausdrücklich ohne eigenen Branch fortfahren. Committen, Pushen und Zusammenführen bleiben deine Aufgabe."
+            ]
+          }
+        ],
+        "related": [
+          "my-projects",
+          "git-and-github"
+        ]
+      },
+      {
+        "id": "git-and-github",
+        "title": "Git und GitHub",
+        "summary": "Commit, Push und neues GitHub-Repository, jeweils mit Vorschau und eigenem Klick.",
+        "sections": [
+          {
+            "heading": "Committen",
+            "paragraphs": [
+              "Du siehst die offenen Änderungen, wählst die Dateien und schreibst die Nachricht. Dateien, deren Name nach Schlüsseln oder Zugangsdaten aussieht, sind vorab abgewählt; Rib prüft nur Dateinamen, nie Inhalte. Ordner mit eigenem Repository werden nicht mitcommittet.",
+              "Hooks deines Projekts laufen wie im Terminal, ihre Ausgabe siehst du. Rib richtet weder Git-Namen noch E-Mail ein, schiebt nichts in die Vormerkung (Staging), was du nicht gewählt hast, und committet nie alles blind. Bei mehr als 500 Änderungen oder nach 10 Minuten bricht es ab."
+            ]
+          },
+          {
+            "heading": "Pushen",
+            "paragraphs": [
+              "Gepusht werden nur Commits, nicht offene Änderungen. Rib holt nie selbst neue Commits (kein Pull) und erzwingt nie einen Push. Gibt es auf dem Remote Neueres, sagt Rib es dir und du holst es im Terminal.",
+              "Ein eigener Arbeitszweig wird auf dem Remote neu angelegt; das Zusammenführen in main bleibt deine Aufgabe."
+            ]
+          },
+          {
+            "heading": "GitHub-Repository anlegen",
+            "paragraphs": [
+              "Legt ein Repository an und verknüpft es als origin. Es ist danach leer: Anlegen und Hochladen sind zwei Schritte, gepusht wird erst mit „Jetzt pushen“ und braucht mindestens einen Commit. Dafür braucht Rib das GitHub-Programm gh und deine Anmeldung dort.",
+              "Öffentlich sichtbar wird ein Repository nur, wenn du es ausdrücklich wählst und bestätigst. Existiert das Repository hinter einer alten Verknüpfung nicht mehr, kannst du die Verknüpfung entfernen und neu anlegen; Dateien und Commits bleiben unverändert."
+            ]
+          }
+        ],
+        "related": [
+          "my-projects",
+          "docker"
+        ]
+      },
+      {
+        "id": "chat-and-inbox",
+        "title": "Chat verbinden und Eingang",
+        "summary": "Ein Chat kann Rib einen Entwurf schicken. Erzeugt wird nichts ohne dich.",
+        "sections": [
+          {
+            "heading": "So funktioniert es",
+            "paragraphs": [
+              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Der hat genau zwei Werkzeuge: eines, das die erlaubten Optionen liest, und eines, das einen Entwurf an die App übergibt. Es gibt kein Werkzeug, das ein Projekt erzeugt, und ein Chat kann keine Pakete außerhalb des Katalogs aktivieren, nur vorschlagen.",
+              "Du sagst dem Chat zum Beispiel, was für ein Projekt du willst. Der Entwurf landet im „Eingang“ der Kopfzeile. Dort lädst du ihn oder verwirfst ihn, prüfst ihn auf der Bestätigungsseite und erzeugst das Projekt selbst. Vom Chat geänderte Felder sind markiert."
+            ]
+          },
+          {
+            "heading": "Chat verbinden",
+            "paragraphs": [
+              "„Chat verbinden“ erkennt installierte Programme (Claude Desktop, Claude Code, Gemini CLI). Nach „Verbinden“ und „Bestätigen“ trägt Rib einen einzigen Eintrag namens rib in deren Einstellungen ein, lässt alles andere unverändert und legt eine Sicherung neben der Datei an. „Trennen“ entfernt ihn wieder. Es werden keine Passwörter oder Schlüssel geschrieben.",
+              "Danach beendest du das Chat-Programm vollständig und öffnest es neu (bei Claude Code: neue Sitzung). Für andere Programme gibt es unter „Andere Programme“ einen Ausschnitt zum Kopieren. Programme, die nur im Browser laufen, können Rib nicht nutzen."
+            ]
+          },
+          {
+            "heading": "Ohne App",
+            "paragraphs": [
+              "Im Terminal zeigt „rib new“ dieselbe Bestätigung und fragt nach, „rib inbox“ listet Entwürfe, die Chats hinterlassen haben."
+            ]
+          }
+        ],
+        "related": [
+          "setups-and-drafts",
+          "settings-and-faq"
+        ]
+      },
+      {
+        "id": "settings-and-faq",
+        "title": "Einstellungen und häufige Fragen",
+        "summary": "Wenige Einstellungen, und die Antworten auf die Stolpersteine.",
+        "sections": [
+          {
+            "heading": "Einstellungen",
+            "paragraphs": [
+              "Standard-Projektwurzel (wo Rib nach deinen Projekten sucht), Standard-Editor und Standard-Terminal (automatisch nimmt das erste installierte) und was „Starten“ auf der Projektkarte öffnet. Beim Anlegen eines neuen Projekts wählst du die Programme für dieses Projekt einzeln. Die Sprache stellst du mit dem Umschalter DE/EN um."
+            ]
+          },
+          {
+            "heading": "Häufige Fragen",
+            "paragraphs": [
+              "Auf GitHub ist nichts zu sehen: Das Repository ist angelegt, aber noch leer. Pushen ist ein eigener Schritt und braucht einen Commit.",
+              "„Docker läuft nicht“: Docker Desktop starten. Die Bestätigungsseite prüft von selbst neu, wenn du zum Fenster zurückkommst.",
+              "Der Zielordner existiert schon: Rib überschreibt nie. Wähle einen anderen Namen oder Ordner. Nach einem Lauf ohne Fehler leert „Neues Projekt mit diesen Einstellungen“ den Namen für dich.",
+              "Ein Projekt fehlt in der Liste: Es muss in deiner Projektwurzel (oder eine Ebene darunter) liegen und ein Manifest haben. Sonst nimmst du es mit „Projekt hinzufügen“ auf.",
+              "Die Desktop-App startet nicht: Rust und Tauri-Werkzeuge prüfen (Bestätigungsseite), dann den Befehl aus der Konsole im Terminal ausführen. Der Entwicklungs-Port ist 1420; belegt ein anderes Programm ihn, schließe es.",
+              "Ein Hook stoppt den Push: Behebe die Ursache außerhalb von Rib und versuche es erneut."
+            ]
+          }
+        ],
+        "related": [
+          "docker",
+          "git-and-github"
+        ]
+      }
+    ]
+  },
+  "en": {
+    "intro": "This is what Rib can do and how to use it. Open a section to read the details.",
+    "blocks": [
+      {
+        "id": "what-is-rib",
+        "title": "What Rib is",
+        "summary": "Rib creates new projects with a clean starting point and then helps you keep them in order.",
+        "sections": [
+          {
+            "heading": "What Rib does",
+            "paragraphs": [
+              "You put a project together from parts (Python, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
+              "Afterwards My projects lists your projects with their Git state, and you can take over news from the template, add options later, commit, push and create a GitHub repository."
+            ]
+          },
+          {
+            "heading": "The basic rules",
+            "paragraphs": [
+              "Nothing happens until you confirm: creating a project, a commit, a push, a GitHub repository and template news each have their own click.",
+              "A target folder that already exists is never overwritten. Rib deletes none of your files.",
+              "Rib stores no passwords or tokens. GitHub goes through your own gh login, Docker through your own docker login."
+            ]
+          },
+          {
+            "heading": "Terms",
+            "paragraphs": [
+              "Template: Rib's blueprint for new projects. It changes with new Rib versions.",
+              "Manifest: the file .rib/manifest.json in the project. It records how the project was created. That is how Rib recognises its own projects.",
+              "Review page: the right-hand side of a new project. It shows what would be created and what is still missing."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "chat-and-inbox"
+        ]
+      },
+      {
+        "id": "new-project",
+        "title": "Create a new project",
+        "summary": "Three tabs, one review page and a click on Create project.",
+        "sections": [
+          {
+            "heading": "Tab 1: Project",
+            "paragraphs": [
+              "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder and the Python version. Rib derives the folder and package name from the name and shows both.",
+              "The short description becomes the GitHub description and the default for the README. Optionally you adjust the README text (up to 2000 characters) and add empty extra folders with .gitkeep.",
+              "If the chosen folder lies outside your project root, Rib asks whether it should become the new project root."
+            ]
+          },
+          {
+            "heading": "Tab 2: Packages & Options",
+            "paragraphs": [
+              "Here you find Python packages from the catalogue (with a filter), your own packages via Add package (PyPI name, at most 20) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a Python part the tab is called 2. Options.",
+              "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."
+            ]
+          },
+          {
+            "heading": "Tab 3: GitHub, Docker & Open",
+            "paragraphs": [
+              "GitHub: create a repository (private is the default; for public you choose a licence or expressly none) and, if you like, push the first commit right away.",
+              "Docker: four steps from Off to Build & push (more in the Docker block).",
+              "Open afterwards: which programs (terminal, editor, file manager) open after creation."
+            ]
+          },
+          {
+            "heading": "The review page",
+            "paragraphs": [
+              "It shows the file tree and a list of checks. Green is fine, yellow is a warning that blocks nothing. With Blocked, Create project is not possible until you fix it.",
+              "If a program is missing (for example Docker, Node or Rust), install it and return to the window: Rib then checks again by itself."
+            ]
+          },
+          {
+            "heading": "Creating and afterwards",
+            "paragraphs": [
+              "Rib shows the steps and the live output of the engine in the console. At the end you see the folder, the GitHub address and any Docker images.",
+              "If a step fails after the project was created (for example a push), the local project stays and you continue with Continue from …, or go back to the inputs.",
+              "After generating, View project takes you to the project's card in My projects. New project with these settings keeps the settings and clears name, description and repository name. New project, empty starts from scratch. Save as setup stores the settings for later."
+            ]
+          }
+        ],
+        "related": [
+          "project-parts",
+          "docker",
+          "setups-and-drafts"
+        ]
+      },
+      {
+        "id": "project-parts",
+        "title": "Project parts: Python, frontend, desktop app",
+        "summary": "A project consists of one or more parts. Add-ons, packages and pre-commit belong to the Python part.",
+        "sections": [
+          {
+            "heading": "Python",
+            "paragraphs": [
+              "Code, tests and checks with uv, pytest and Ruff. Add-ons such as an MCP server or an API service are possible, packages come from the catalogue. The CI runs pytest, Ruff and ty."
+            ]
+          },
+          {
+            "heading": "Frontend",
+            "paragraphs": [
+              "A browser interface with React, Vue or Svelte (TypeScript), built with Vite, tested with Vitest, checked with Biome. Needs Node.js 22.22.2 or newer and npm; the review page checks this first.",
+              "With both parts, Python stays in the project folder and the frontend lives in frontend/. You choose frontend add-ons separately from Python add-ons."
+            ]
+          },
+          {
+            "heading": "Desktop app (Tauri)",
+            "paragraphs": [
+              "Needs the frontend part. Rib creates the folder src-tauri/ (in frontend/ when Python is there too) with a small Rust program that shows the frontend in its own window, plus neutral placeholder icons. You start it with npm run tauri dev; Rib shows you the ready-made command for the terminal.",
+              "Needs Rust 1.90 or newer and the Tauri system tools; the review page checks both. Rib derives the app identifier (for example com.example.mytool) from the name, and you can change it.",
+              "Good to know: the window shows only the frontend, a Python API does not start in it by itself. The first check and the first start build Rust and take longer; the first start uses about 2 GB in src-tauri/target/. The generated CI does not check the Rust part, and the app is not signed."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "docker"
+        ]
+      },
+      {
+        "id": "setups-and-drafts",
+        "title": "Saved setups and drafts",
+        "summary": "Setups keep your usual starting point, drafts come from a chat.",
+        "sections": [
+          {
+            "heading": "Saved setups",
+            "paragraphs": [
+              "A setup stores project parts, options, packages and folders: Python version, packages, CI, Dockerfile, AGENTS.md and pre-commit hooks. Not stored are project name, paths, GitHub settings, descriptions, Docker build/push and the Docker Hub username.",
+              "Saved setups in the header lists built-in and your own setups. You can load, rename or delete your own. A new one is made after a finished project with Save as setup.",
+              "In My projects, New project with this setup takes over the make-up of an existing project, without name and description."
+            ]
+          },
+          {
+            "heading": "Resetting the form",
+            "paragraphs": [
+              "Reset options resets packages, options, GitHub, Docker and programs; project name and intro text stay. Clear form clears everything."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "chat-and-inbox"
+        ]
+      },
+      {
+        "id": "docker",
+        "title": "Docker",
+        "summary": "When creating a project there are four steps to choose from, and later you can upload images afterwards. Docker must be running as soon as an image is built.",
+        "sections": [
+          {
+            "heading": "The four steps",
+            "paragraphs": [
+              "Off: no Docker files. Dockerfile only: you get the recipe (and .dockerignore, for a frontend nginx.conf) but no image. Build locally: Rib builds the image on this computer, nothing is uploaded. Build & push: Rib builds and uploads the image.",
+              "With Python and frontend two images are made: one for Python and one with the suffix -frontend."
+            ]
+          },
+          {
+            "heading": "Push targets and sign-in",
+            "paragraphs": [
+              "ghcr.io (GitHub's registry) needs the GitHub repository from tab 3 and a gh sign-in that may upload packages. Docker Hub needs your Docker Hub username (your sign-in name, lowercase letters and digits only) and no GitHub repository.",
+              "Rib uses your existing sign-in (Docker Desktop or docker login). It reads only server and user names, never passwords or tokens, and stores none of it."
+            ]
+          },
+          {
+            "heading": "Public or private",
+            "paragraphs": [
+              "The image contains your project files. A Docker Hub repository that the push creates follows your Docker Hub account's default visibility and can be public. Set it to private first or create the repository yourself. The free plan allows only one private repository."
+            ]
+          },
+          {
+            "heading": "Uploading later",
+            "paragraphs": [
+              "For an existing project with a Dockerfile, the card has Upload to Docker Hub (only Rib projects that have a Dockerfile). It uploads to Docker Hub, not to ghcr.io.",
+              "The dialog shows the images that would be made (two for Python plus frontend) and suggests the user name Docker is signed in with at Docker Hub. You can change it; Rib does not store it. Below it are the full names that would be uploaded.",
+              "Rib builds the current state of the folder, including uncommitted files unless they are in .dockerignore, not the last commit. Uploading starts only after all images are built. If the Dockerfile is missing in the folder or Docker is not running, the button is locked and says why.",
+              "If Docker Hub is already up to date (same layers, same settings, same platform), Rib builds briefly with cache, uploads nothing and says Nothing new. After the upload, the button next to the image copies the docker pull command that fetches it on another computer."
+            ]
+          },
+          {
+            "heading": "If something fails",
+            "paragraphs": [
+              "If the registry refuses the upload, the project stays complete locally. After signing in, you continue at the Docker push step."
+            ]
+          }
+        ],
+        "related": [
+          "new-project",
+          "git-and-github"
+        ]
+      },
+      {
+        "id": "my-projects",
+        "title": "My projects",
+        "summary": "All your projects at a glance, with Git state and the main actions.",
+        "sections": [
+          {
+            "heading": "What the list contains",
+            "paragraphs": [
+              "Rib looks for projects with a manifest directly in your project root and one level below. With Add project you can also include any other Git folder; such projects without a Rib manifest only have Start and the Git functions. The folder picker exists only in the desktop app.",
+              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
+              "The Git state reads Clean, Not committed or Not pushed (n); a click on it opens commit or push. News possible means the template has changed since the project was created."
+            ]
+          },
+          {
+            "heading": "Actions on the card",
+            "paragraphs": [
+              "Start opens the programs you set in the settings; Start differently… opens other ones once. More buttons: New project with this setup, Differences from the template, Add options, Create on GitHub and, for projects with a Dockerfile, Upload to Docker Hub.",
+              "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears."
+            ]
+          }
+        ],
+        "related": [
+          "template-and-news",
+          "git-and-github",
+          "docker"
+        ]
+      },
+      {
+        "id": "template-and-news",
+        "title": "Template, news and adding options",
+        "summary": "Rib can compare an existing project with today's template without touching your work.",
+        "sections": [
+          {
+            "heading": "Differences from the template",
+            "paragraphs": [
+              "Shows which files still match the blueprint, which ones you changed and where the template has become newer. Your own files (code, data, lock files) do not appear. Files whose content depends on details the manifest does not store are not compared."
+            ]
+          },
+          {
+            "heading": "Take over news",
+            "paragraphs": [
+              "Rib replaces only files you never changed and creates new ones. It deletes nothing, commits nothing and pushes nothing. Everything happens on its own Git branch (rib-refit), and the preview shows every file first. Some files Rib never takes over automatically; they are listed under Always by hand.",
+              "If Rib replaces package.json it does not run npm install; you do that yourself afterwards, and the npm checks are skipped until then. The other project checks run. A failed check does not undo the changes, they stay on the branch."
+            ]
+          },
+          {
+            "heading": "Add options",
+            "paragraphs": [
+              "Adds GitHub Actions CI, a Dockerfile (with .dockerignore) or AGENTS.md to an existing project. Rib only creates new files and never overwrites existing ones. If a step fails, Rib takes back what it created in that run.",
+              "A clean Git state (everything committed) is required. Without a Git repository you can expressly continue without its own branch. Committing, pushing and merging stay your job."
+            ]
+          }
+        ],
+        "related": [
+          "my-projects",
+          "git-and-github"
+        ]
+      },
+      {
+        "id": "git-and-github",
+        "title": "Git and GitHub",
+        "summary": "Commit, push and a new GitHub repository, each with a preview and its own click.",
+        "sections": [
+          {
+            "heading": "Committing",
+            "paragraphs": [
+              "You see the open changes, pick the files and write the message. Files whose name looks like keys or credentials are unticked in advance; Rib checks only file names, never contents. Folders with their own repository are not committed along.",
+              "Your project's hooks run as in the terminal and you see their output. Rib never sets up your Git name or email, never stages anything you did not pick and never commits everything blindly. With more than 500 changes or after 10 minutes it stops."
+            ]
+          },
+          {
+            "heading": "Pushing",
+            "paragraphs": [
+              "Only commits are pushed, not open changes. Rib never pulls by itself and never forces a push. If the remote has newer commits, Rib tells you and you fetch them in the terminal.",
+              "A separate working branch is created on the remote; merging into main stays your job."
+            ]
+          },
+          {
+            "heading": "Creating a GitHub repository",
+            "paragraphs": [
+              "Creates a repository and links it as origin. Afterwards it is empty: creating and uploading are two steps, you push only with Push now, and that needs at least one commit. Rib needs the GitHub program gh and your sign-in there.",
+              "A repository becomes public only if you expressly choose it and confirm. If the repository behind an old link no longer exists, you can remove the link and create a new one; files and commits stay unchanged."
+            ]
+          }
+        ],
+        "related": [
+          "my-projects",
+          "docker"
+        ]
+      },
+      {
+        "id": "chat-and-inbox",
+        "title": "Connect a chat and the Inbox",
+        "summary": "A chat can send Rib a draft. Nothing is created without you.",
+        "sections": [
+          {
+            "heading": "How it works",
+            "paragraphs": [
+              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It has exactly two tools: one that reads the allowed options and one that hands a draft to the app. There is no tool that creates a project, and a chat cannot activate packages outside the catalogue, only suggest them.",
+              "You tell the chat, for example, what kind of project you want. The draft lands in the Inbox in the header. There you load or discard it, check it on the review page and create the project yourself. Fields the chat changed are marked."
+            ]
+          },
+          {
+            "heading": "Connect chat",
+            "paragraphs": [
+              "Connect chat detects installed programs (Claude Desktop, Claude Code, Gemini CLI). After Connect and Confirm, Rib adds a single entry named rib to their settings, leaves everything else unchanged and keeps a backup next to the file. Disconnect removes it again. No passwords or keys are written.",
+              "Afterwards you quit the chat program completely and reopen it (Claude Code: start a new session). For other programs there is a snippet to copy under Other programs. Programs that only run in a browser cannot use Rib."
+            ]
+          },
+          {
+            "heading": "Without the app",
+            "paragraphs": [
+              "In the terminal, rib new shows the same confirmation and asks, and rib inbox lists drafts that chats have left."
+            ]
+          }
+        ],
+        "related": [
+          "setups-and-drafts",
+          "settings-and-faq"
+        ]
+      },
+      {
+        "id": "settings-and-faq",
+        "title": "Settings and common questions",
+        "summary": "A few settings, and answers to the usual stumbling blocks.",
+        "sections": [
+          {
+            "heading": "Settings",
+            "paragraphs": [
+              "Default project root (where Rib looks for your projects), default editor and default terminal (automatic takes the first installed) and what Start on a project card opens. When creating a project you pick the programs for that project separately. You switch the language with the DE/EN toggle."
+            ]
+          },
+          {
+            "heading": "Common questions",
+            "paragraphs": [
+              "Nothing shows on GitHub: the repository is created but still empty. Pushing is a separate step and needs a commit.",
+              "Docker is not running: start Docker Desktop. The review page checks again by itself when you come back to the window.",
+              "The target folder already exists: Rib never overwrites. Choose another name or folder. After a run without errors, New project with these settings clears the name for you.",
+              "A project is missing from the list: it must sit in your project root (or one level below) and have a manifest. Otherwise add it with Add project.",
+              "The desktop app does not start: check Rust and the Tauri tools (review page), then run the command from the console in the terminal. The development port is 1420; if another program uses it, close that program.",
+              "A hook stops the push: fix the cause outside Rib and try again."
+            ]
+          }
+        ],
+        "related": [
+          "docker",
+          "git-and-github"
+        ]
+      }
+    ]
+  }
+}

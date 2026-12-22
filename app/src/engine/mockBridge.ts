@@ -33,12 +33,14 @@ import type {
   ProjectAdditionPreviewResponse,
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
+  ProjectDockerPreviewResponse,
   ProjectEntry,
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
+  PushDockerProjectResponse,
   PushProjectResponse,
   RefitOption,
   RemoveProjectResponse,
@@ -1396,7 +1398,19 @@ export function disconnectMockClient(clientId: string): MockClientActionResult {
 
 export function getMockProjects(empty = false): ProjectEntry[] {
   const src = empty ? appMocks.list_projects_empty : appMocks.list_projects;
-  return structuredClone(src.projects as unknown as ProjectEntry[]);
+  const list = structuredClone(src.projects as unknown as ProjectEntry[]);
+  // Ensure one mock project besides "shop" carries the Dockerfile chip so the
+  // blocked (no_dockerfile) preview path can be tested directly in mock mode.
+  for (const item of list) {
+    if (
+      item.path.endsWith("/daten-notizbuch") &&
+      Array.isArray(item.extras) &&
+      !item.extras.includes("dockerfile")
+    ) {
+      item.extras = [...item.extras, "dockerfile"];
+    }
+  }
+  return list;
 }
 
 export async function getMockProjectStatus(
@@ -1535,6 +1549,7 @@ export function addMockProject(
             frontend_addons: [],
             extras: [],
             rib_version: null,
+            description: "",
             manifest_state: "none",
             source: "added",
             hidden: false,
@@ -1573,6 +1588,7 @@ export function addMockProject(
           frontend_addons: [],
           extras: [],
           rib_version: null,
+          description: "",
           manifest_state: "none",
           source: "added",
           hidden: false,
@@ -2110,4 +2126,81 @@ export async function unlinkMockRemote(
   return structuredClone(
     appMocks.unlink_remote_result as unknown as UnlinkRemoteResponse
   );
+}
+
+export async function getMockProjectDockerPreview(
+  path: string
+): Promise<ProjectDockerPreviewResponse> {
+  await delay(120);
+  if (path.endsWith("/shop")) {
+    return structuredClone(
+      appMocks.project_docker_preview as unknown as ProjectDockerPreviewResponse
+    );
+  }
+  return structuredClone(
+    appMocks.project_docker_preview_blocked as unknown as ProjectDockerPreviewResponse
+  );
+}
+
+export async function runMockPushDockerProject(
+  project: ProjectEntry,
+  dockerHubUser: string,
+  onEvent: (ev: RunEvent) => void
+): Promise<PushDockerProjectResponse> {
+  const normalizedUser = dockerHubUser.trim().toLowerCase();
+  const stepsList: Array<{ step: string; status: "pending" }> = [
+    { step: "check_state", status: "pending" },
+    { step: "build_docker_image", status: "pending" },
+    { step: "push_docker_image", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "docker-1", type: "progress", steps: stepsList });
+  await delay(100);
+  for (const s of stepsList) {
+    onEvent({
+      v: 1,
+      id: "docker-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "build_docker_image") {
+      onEvent({
+        v: 1,
+        id: "docker-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `Building Docker image for ${project.name}...`,
+      });
+    } else if (s.step === "push_docker_image") {
+      onEvent({
+        v: 1,
+        id: "docker-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `Uploading image to docker.io/${normalizedUser}/${project.name.toLowerCase()}:latest...`,
+      });
+    }
+    await delay(180);
+    onEvent({
+      v: 1,
+      id: "docker-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  const base = structuredClone(
+    appMocks.push_docker_project_result as unknown as PushDockerProjectResponse
+  );
+  const refs = base.image_refs.map((ref) => {
+    const slash = ref.indexOf("/");
+    return slash >= 0 ? `${normalizedUser}${ref.slice(slash)}` : ref;
+  });
+  return {
+    image_refs: refs,
+    hub_user: normalizedUser,
+    unchanged: base.unchanged,
+  };
 }

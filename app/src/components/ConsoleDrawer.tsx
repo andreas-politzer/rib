@@ -23,7 +23,6 @@ interface ConsoleDrawerProps {
   steps: StepItem[];
   consoleLines: ConsoleLine[];
   result: RunResult | null;
-  savedPresetName: string | null;
   startError: string | null;
   idleText?: string;
   refitRunKind?: RefitRunKind;
@@ -36,7 +35,6 @@ interface ConsoleDrawerProps {
   onResume: () => void;
   onResumeWithDockerHub?: () => void;
   onReopenDraft?: () => void;
-  onOpenSaveRecipe: () => void;
   onReset: () => void;
   onBackToReview: () => void;
 }
@@ -85,7 +83,6 @@ export function ConsoleDrawer({
   steps,
   consoleLines,
   result,
-  savedPresetName,
   startError,
   idleText,
   refitRunKind = null,
@@ -98,7 +95,6 @@ export function ConsoleDrawer({
   onResume,
   onResumeWithDockerHub,
   onReopenDraft,
-  onOpenSaveRecipe,
   onReset,
   onBackToReview,
 }: ConsoleDrawerProps) {
@@ -245,25 +241,13 @@ export function ConsoleDrawer({
         </div>
 
         <div className="console-drawer-right">
-          {!isRunning && result && result.ok && (
-            <button
-              type="button"
-              className="console-bar-btn console-bar-btn-primary"
-              onClick={onReset}
-            >
-              {getUiText("run.newProjectBtn", lang)}
-            </button>
-          )}
-          {!isRunning && result && (
+          {!isRunning && result && !result.ok && (
             <button
               type="button"
               className="console-bar-btn"
               onClick={onBackToReview}
             >
-              {getUiText(
-                result.ok ? "run.editAsNewProject" : "run.backToReview",
-                lang
-              )}
+              {getUiText("run.backToReview", lang)}
             </button>
           )}
           <button
@@ -524,33 +508,7 @@ export function ConsoleDrawer({
                   )}
 
                 <div className="console-result-actions">
-                  {result.ok ? (
-                    <>
-                      <button
-                        type="button"
-                        className={
-                          savedPresetName
-                            ? "btn-saved-muted btn-sm"
-                            : "btn-primary btn-sm"
-                        }
-                        disabled={Boolean(savedPresetName)}
-                        onClick={onOpenSaveRecipe}
-                      >
-                        {savedPresetName
-                          ? getUiText("run.savedPresetBtn", lang, {
-                              name: savedPresetName,
-                            })
-                          : getUiText("run.saveRecipeBtn", lang)}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        onClick={onReset}
-                      >
-                        {getUiText("run.newProjectBtn", lang)}
-                      </button>
-                    </>
-                  ) : (
+                  {result.ok ? null : (
                     <>
                       {result.can_resume &&
                         result.failed_step &&
