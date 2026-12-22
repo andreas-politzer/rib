@@ -456,6 +456,23 @@ export function getMockCheckDraft(
           okResp.items.push(feAddonItem);
         }
       }
+      if (desktopOn && !okResp.items.some((i) => i.id === "desktop")) {
+        const desktopReview =
+          appMocks.check_draft_desktop as unknown as ReviewResponse;
+        const desktopItem = desktopReview.items.find((i) => i.id === "desktop");
+        if (desktopItem) {
+          const anchorIdx = okResp.items.findIndex(
+            (i) => i.id === "frontend_addons"
+          );
+          const feIdx = okResp.items.findIndex((i) => i.id === "frontend");
+          const insertAfter = anchorIdx >= 0 ? anchorIdx : feIdx;
+          if (insertAfter >= 0) {
+            okResp.items.splice(insertAfter + 1, 0, structuredClone(desktopItem));
+          } else {
+            okResp.items.push(structuredClone(desktopItem));
+          }
+        }
+      }
     }
   }
   return okResp;

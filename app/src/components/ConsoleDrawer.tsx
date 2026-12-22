@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { buildDesktopStartCommand } from "../engine/ecosystems";
 import { copyTextToClipboard, isSafeGithubUrl } from "../engine/projectsLogic";
 import { getRefitStepLabelKey, type RefitRunKind } from "../engine/refitLogic";
 import { REOPENABLE_STEPS } from "../engine/reopenSteps";
@@ -336,6 +337,53 @@ export function ConsoleDrawer({
                 )}
 
                 <div className="console-result-meta">
+                {result.ok && desktopStartHint && result.project_path && (() => {
+                  const desktopCmd = buildDesktopStartCommand(
+                    result.project_path,
+                    desktopStartHint.inFrontendSubdir
+                  );
+                  return (
+                    <div className="console-desktop-start-box">
+                      <span className="muted-tag">
+                        {getUiText("run.desktopStartTitle", lang)}:
+                      </span>
+                      <div className="publish-cmd-row">
+                        <code className="mono-inline">{desktopCmd}</code>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() => {
+                            void copyTextToClipboard(desktopCmd).then((ok) => {
+                              if (ok) {
+                                setDesktopCmdCopyFailed(false);
+                                setDesktopCmdCopied(true);
+                                window.setTimeout(
+                                  () => setDesktopCmdCopied(false),
+                                  1800
+                                );
+                              } else {
+                                setDesktopCmdCopied(false);
+                                setDesktopCmdCopyFailed(true);
+                              }
+                            });
+                          }}
+                        >
+                          {getUiText(
+                            desktopCmdCopied
+                              ? "publish.copiedBtn"
+                              : "publish.copyBtn",
+                            lang
+                          )}
+                        </button>
+                      </div>
+                      {desktopCmdCopyFailed && (
+                        <p className="refit-warning-note" role="alert">
+                          {getUiText("publish.copyFailedNote", lang)}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div>
                   <span className="muted-tag">
                     {getUiText("run.projectPath", lang)}:
@@ -439,59 +487,6 @@ export function ConsoleDrawer({
                     </div>
                   );
                 })()}
-                {result.ok && desktopStartHint && (
-                  <div className="console-desktop-start-box">
-                    <span className="muted-tag">
-                      {getUiText("run.desktopStartTitle", lang)}:
-                    </span>
-                    <div className="console-desktop-start-body">
-                      <span className="muted-text">
-                        {getUiText(
-                          desktopStartHint.inFrontendSubdir
-                            ? "run.desktopStartInFrontend"
-                            : "run.desktopStartInRoot",
-                          lang
-                        )}
-                      </span>
-                      <div className="publish-cmd-row">
-                        <code className="mono-inline">npm run tauri dev</code>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          onClick={() => {
-                            void copyTextToClipboard("npm run tauri dev").then(
-                              (ok) => {
-                                if (ok) {
-                                  setDesktopCmdCopyFailed(false);
-                                  setDesktopCmdCopied(true);
-                                  window.setTimeout(
-                                    () => setDesktopCmdCopied(false),
-                                    1800
-                                  );
-                                } else {
-                                  setDesktopCmdCopied(false);
-                                  setDesktopCmdCopyFailed(true);
-                                }
-                              }
-                            );
-                          }}
-                        >
-                          {getUiText(
-                            desktopCmdCopied
-                              ? "publish.copiedBtn"
-                              : "publish.copyBtn",
-                            lang
-                          )}
-                        </button>
-                      </div>
-                      {desktopCmdCopyFailed && (
-                        <p className="refit-warning-note" role="alert">
-                          {getUiText("publish.copyFailedNote", lang)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
                 </div>
               </div>
 

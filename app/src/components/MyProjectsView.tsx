@@ -373,6 +373,7 @@ export function MyProjectsView({
     return {
       python: getUiText("sec1.partPython", lang),
       frontend: getUiText("sec1.partFrontend", lang),
+      desktop: getUiText("projects.chipDesktop", lang),
       frameworks,
       addons,
       frontendAddons,

@@ -452,3 +452,47 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
   const afterPython = pyOn ? base : clearPythonOnlyFields(base);
   return ecosystems.length === 0 ? clearDockerFields(afterPython) : afterPython;
 }
+
+const SAFE_SHELL_PATH_RE = /^[A-Za-z0-9_./~-]+$/;
+
+export function quoteShellPath(rawPath: string): string {
+  if (SAFE_SHELL_PATH_RE.test(rawPath)) {
+    return rawPath;
+  }
+  if (rawPath.startsWith("~/")) {
+    const rest = rawPath.slice(2);
+    return `~/'${rest.replace(/'/g, "'\\''")}'`;
+  }
+  return `'${rawPath.replace(/'/g, "'\\''")}'`;
+}
+
+export function buildDesktopStartCommand(
+  projectPath: string,
+  hasPython: boolean
+): string {
+  const clean = projectPath.replace(/\/+$/, "");
+  const folder = hasPython ? `${clean}/frontend` : clean;
+  return `cd ${quoteShellPath(folder)} && npm run tauri dev`;
+}
+
+/**
+ * After a completed run, keeps all equipment/options/settings while clearing
+ * per-project fields (name, readme_intro, desktop_identifier, repo_name, github.description)
+ * so "New project with these settings" starts clean without triggering target.exists.
+ */
+export function resetDraftForNextProject(draft: Draft): Draft {
+  return {
+    ...structuredClone(draft),
+    project_name: "",
+    readme_intro: "",
+    template_options: {
+      ...structuredClone(draft.template_options),
+      desktop_identifier: null,
+    },
+    github: {
+      ...draft.github,
+      repo_name: "",
+      description: "",
+    },
+  };
+}

@@ -131,6 +131,7 @@ export const REFIT_EXTRA_ORDER: readonly RefitOption[] = [
 export interface ProjectChipLabels {
   python: string;
   frontend: string;
+  desktop?: string;
   frameworks: Record<string, string>;
   addons: Record<string, string>;
   frontendAddons: Record<string, string>;
@@ -159,6 +160,9 @@ export function buildProjectCardChips(
       project.frontend_framework &&
       labels.frameworks[project.frontend_framework];
     chips.push(fwLabel || labels.frontend);
+  }
+  if (project.ecosystems.includes("desktop")) {
+    chips.push(labels.desktop || "Desktop");
   }
   for (const id of project.addons) {
     chips.push(labels.addons[id] || id);

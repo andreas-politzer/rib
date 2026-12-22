@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  buildDesktopStartCommand,
   canSelectDesktopEcosystem,
   canSendDraftToEngine,
   deriveDesktopIdentifier,
@@ -10,6 +11,8 @@ import {
   isValidDesktopIdentifier,
   normalizeDesktopIdentifierForEngine,
   normalizeEcosystems,
+  quoteShellPath,
+  resetDraftForNextProject,
   sanitizeDraftForEngine,
   toggleEcosystemInDraft,
 } from "../src/engine/ecosystems.ts";
@@ -4830,13 +4833,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "project_as_draft must leave desktop_identifier null so it is derived from the new name"
   );
 
-  // New Block 9 UI strings exist in EN and DE
+  // New Block 9 & Block 10 UI strings exist in EN and DE; removed strings are gone
   for (const key of [
     "step.verify_desktop",
     "run.quietHint.desktop",
     "run.desktopStartTitle",
-    "run.desktopStartInFrontend",
-    "run.desktopStartInRoot",
+    "projects.chipDesktop",
     "sec1.partDesktop",
     "sec1.partDesktopNeedsFrontend",
     "sec1.partDesktopRustMin",
@@ -4850,6 +4852,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     );
     assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
   }
+  assert.equal(
+    uiStringsSrc.includes('"run.desktopStartInFrontend"') ||
+      uiStringsSrc.includes('"run.desktopStartInRoot"'),
+    false,
+    "Unused keys run.desktopStartInFrontend and run.desktopStartInRoot must be removed"
+  );
 
   // Verify mockBridge.ts includes verify_desktop (13 steps)
   const mockBridgeSrc9 = readFileSync(
@@ -4859,6 +4867,155 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     mockBridgeSrc9.includes('step: "verify_desktop"'),
     "mockBridge.ts must include verify_desktop in its 13-step runs"
+  );
+
+  // Block 10: Desktop chip, full terminal command + quoting, resetDraftForNextProject
+  const chipLabels10 = {
+    python: "Python",
+    frontend: "Frontend",
+    desktop: "Desktop",
+    frameworks: { react: "React", vue: "Vue", svelte: "Svelte" },
+    addons: { mcp_server: "MCP-Server" },
+    frontendAddons: { tailwind: "Tailwind" },
+    extras: { ci: "CI", dockerfile: "Docker", agents_md: "AGENTS.md" },
+  };
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "ok",
+        ecosystems: ["frontend", "desktop"],
+        frontend_framework: "react",
+        addons: [],
+        frontend_addons: [],
+        extras: [],
+      },
+      chipLabels10
+    ),
+    ["React", "Desktop"],
+    "['frontend', 'desktop'] must show both Frontend/framework and Desktop chips"
+  );
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "ok",
+        ecosystems: ["frontend"],
+        frontend_framework: "react",
+        addons: [],
+        frontend_addons: [],
+        extras: [],
+      },
+      chipLabels10
+    ),
+    ["React"],
+    "['frontend'] without desktop must NOT show a Desktop chip"
+  );
+
+  // quoteShellPath & buildDesktopStartCommand
+  assert.equal(
+    buildDesktopStartCommand("~/Developer/rib-tests/desktop-test2", false),
+    "cd ~/Developer/rib-tests/desktop-test2 && npm run tauri dev",
+    "Simple ~ path without spaces must stay unquoted and without /frontend when Python is off"
+  );
+  assert.equal(
+    buildDesktopStartCommand("~/Developer/rib-tests/desktop-test2", true),
+    "cd ~/Developer/rib-tests/desktop-test2/frontend && npm run tauri dev",
+    "/frontend must be appended when Python is also selected"
+  );
+  assert.equal(
+    buildDesktopStartCommand("/tmp/my projects/app", false),
+    "cd '/tmp/my projects/app' && npm run tauri dev",
+    "Path with space must be single-quoted"
+  );
+  assert.equal(
+    buildDesktopStartCommand("~/Developer/my projects/app", false),
+    "cd ~/'Developer/my projects/app' && npm run tauri dev",
+    "~ path with space must keep ~ unquoted and single-quote the rest"
+  );
+  assert.equal(
+    quoteShellPath("/tmp/o'reilly/app"),
+    "'/tmp/o'\\''reilly/app'",
+    "Single quote inside path must be escaped as '\\''"
+  );
+
+  // ConsoleDrawer shows desktop command box BEFORE project path (above the fold at 1280x800)
+  const consoleSrc10 = readFileSync(
+    resolve(appRoot, "src/components/ConsoleDrawer.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    consoleSrc10.indexOf("console-desktop-start-box") > 0 &&
+      consoleSrc10.indexOf("console-desktop-start-box") <
+        consoleSrc10.indexOf('getUiText("run.projectPath"'),
+    "ConsoleDrawer must render the desktop command box before projectPath so it is visible without scrolling"
+  );
+
+  // resetDraftForNextProject (Task 6)
+  const completedDraft = {
+    ecosystems: ["python", "frontend", "desktop"],
+    based_on_preset: "custom-1",
+    project_name: "desktop-test2",
+    readme_intro: "Old description",
+    template_options: {
+      python_version: "3.12",
+      addons: ["mcp_server"],
+      ci: true,
+      dockerfile: true,
+      agents_md: true,
+      precommit: true,
+      frontend_framework: "svelte",
+      frontend_addons: ["tailwind"],
+      desktop_identifier: "com.example.desktop-test2",
+    },
+    catalog_packages: ["pydantic"],
+    extra_packages: ["rich"],
+    suggested_extra_packages: [],
+    folders: ["data"],
+    github: {
+      create: true,
+      repo_name: "desktop-test2",
+      visibility: "private",
+      license: "MIT",
+      description: "Old repo desc",
+      push: true,
+    },
+    docker_build: true,
+    docker_push: ["ghcr"],
+    docker_hub_user: "myuser",
+    apps_to_open: ["warp", "editor"],
+  };
+  const nextDraft = resetDraftForNextProject(completedDraft);
+  assert.equal(
+    nextDraft.project_name,
+    "",
+    "After completed run, project_name must be cleared to empty string"
+  );
+  assert.equal(nextDraft.readme_intro, "");
+  assert.equal(
+    nextDraft.template_options.desktop_identifier,
+    null,
+    "After completed run, desktop_identifier must be reset to null"
+  );
+  assert.equal(nextDraft.github.repo_name, "");
+  assert.equal(nextDraft.github.description, "");
+  assert.deepEqual(nextDraft.ecosystems, ["python", "frontend", "desktop"]);
+  assert.equal(nextDraft.template_options.frontend_framework, "svelte");
+  assert.deepEqual(nextDraft.template_options.addons, ["mcp_server"]);
+  assert.deepEqual(nextDraft.template_options.frontend_addons, ["tailwind"]);
+  assert.deepEqual(nextDraft.catalog_packages, ["pydantic"]);
+  assert.deepEqual(nextDraft.extra_packages, ["rich"]);
+  assert.deepEqual(nextDraft.folders, ["data"]);
+  assert.equal(nextDraft.github.create, true);
+  assert.equal(nextDraft.github.license, "MIT");
+  assert.equal(nextDraft.docker_build, true);
+  assert.deepEqual(nextDraft.apps_to_open, ["warp", "editor"]);
+
+  const appSrc10 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const backStart = appSrc10.indexOf("function handleBackToReview()");
+  const backEnd = appSrc10.indexOf("async function handleSaveDraft", backStart);
+  const backBody = appSrc10.slice(backStart, backEnd);
+  assert.ok(
+    backBody.includes("resetDraftForNextProject("),
+    "handleBackToReview must call resetDraftForNextProject after a completed run"
   );
 }
 

@@ -36,6 +36,7 @@ import {
   isValidDesktopIdentifier,
   normalizeEcosystems,
   presetFitsEcosystems,
+  resetDraftForNextProject,
   sanitizeDraftForEngine,
   toggleEcosystemInDraft,
 } from "./engine/ecosystems";
@@ -1287,11 +1288,14 @@ export function App() {
 
   function handleBackToReview() {
     if (isRunning) return;
-    // Contract D3: after a completed run, clear activeDraftId so next Generate creates a fresh draft
+    // Contract D3: after a completed run, clear activeDraftId and per-project fields
+    // so "New project with these settings" keeps equipment without triggering target.exists
     if (runResult?.ok) {
       setActiveDraftId(null);
       setActiveRevision(0);
       setChangedFields([]);
+      setDraft((prev) => resetDraftForNextProject(prev));
+      setReopenedAfterFolderCreated(false);
     }
     setRunResult(null);
     setResumeHubUser("");
