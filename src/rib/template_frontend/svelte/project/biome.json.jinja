@@ -6,10 +6,11 @@
       "!node_modules",
       "!.rib",
       "!playwright-report",
-      "!test-results"
+      "!test-results"{% if desktop %},
+      "!src-tauri"{% endif %}
     ]
   },{% else %}  "files": {
-    "includes": ["**", "!dist", "!node_modules", "!.rib"]
+    "includes": ["**", "!dist", "!node_modules", "!.rib"{% if desktop %}, "!src-tauri"{% endif %}]
   },{% endif %}
   "formatter": {
     "indentStyle": "space"

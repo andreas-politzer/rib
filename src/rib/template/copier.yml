@@ -61,6 +61,15 @@ node_min:
 api_proxy:
   type: bool
   default: false
+desktop:
+  type: bool
+  default: false
+desktop_identifier:
+  type: str
+  default: ""
+crate_name:
+  type: str
+  default: ""
 license:
   type: str
   default: "none"

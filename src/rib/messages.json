@@ -109,11 +109,21 @@
     "error.client_command_failed": "The program's own command failed.",
     "draft.option_needs_python": "This option belongs to the Python part. Switch Python on or clear the option.",
     "draft.option_needs_frontend": "This option belongs to the frontend part. Switch the frontend on or clear the option.",
+    "draft.desktop_needs_frontend": "The desktop app wraps the frontend. Switch the frontend on or the desktop part off.",
+    "draft.option_needs_desktop": "This option belongs to the desktop part. Switch the desktop app on or clear the option.",
+    "draft.desktop_identifier_invalid": "The app identifier must look like com.example.my-app: lower case letters, digits and hyphens, every part starts with a letter.",
     "label.frontend": "Frontend",
     "frontend.ok": "Node {node} and npm {npm} are installed.",
     "frontend.node_missing": "Node.js is not installed. The frontend needs version {required} or newer. Install it from nodejs.org; this page checks again by itself.",
     "frontend.node_too_old": "Node.js {found} is too old. The frontend needs version {required} or newer. Update it from nodejs.org; this page checks again by itself.",
-    "frontend.npm_missing": "npm is not installed. It comes with Node.js. Reinstall Node.js from nodejs.org; this page checks again by itself."
+    "frontend.npm_missing": "npm is not installed. It comes with Node.js. Reinstall Node.js from nodejs.org; this page checks again by itself.",
+    "label.desktop": "Desktop app",
+    "desktop.ok": "Rust {rust} and the system tools for the desktop app are installed.",
+    "desktop.rust_missing": "Rust is not installed. The desktop app needs Rust {required} or newer (cargo and rustc). Install it with rustup from rustup.rs; this page checks again by itself.",
+    "desktop.rust_too_old": "Rust {found} is too old. The desktop app needs {required} or newer. Run \"rustup update\" in a terminal; this page checks again by itself.",
+    "desktop.xcode_missing": "The command line tools of Xcode are missing. Run \"xcode-select --install\" in a terminal; this page checks again by itself.",
+    "desktop.system_missing": "System libraries for the desktop app are missing: {missing}. Install them as described on v2.tauri.app/start/prerequisites; this page checks again by itself.",
+    "desktop.system_unchecked": "Rib cannot check the system tools for the desktop app on this system. On Windows they are the Microsoft C++ Build Tools (\"Desktop development with C++\", see v2.tauri.app/start/prerequisites). If something is missing, the check of the Rust part says so."
   },
   "de": {
     "label.target": "Zielordner",
@@ -225,10 +235,20 @@
     "error.client_command_failed": "Der eigene Befehl des Programms ist fehlgeschlagen.",
     "draft.option_needs_python": "Diese Option gehört zum Python-Teil. Schalte Python ein oder setze die Option zurück.",
     "draft.option_needs_frontend": "Diese Option gehört zum Frontend-Teil. Schalte das Frontend ein oder setze die Option zurück.",
+    "draft.desktop_needs_frontend": "Die Desktop-App umhüllt das Frontend. Schalte das Frontend ein oder die Desktop-App aus.",
+    "draft.option_needs_desktop": "Diese Option gehört zum Desktop-Teil. Schalte die Desktop-App ein oder setze die Option zurück.",
+    "draft.desktop_identifier_invalid": "Die Kennung der App muss so aussehen wie com.example.meine-app: Kleinbuchstaben, Ziffern und Bindestriche, jeder Teil beginnt mit einem Buchstaben.",
     "label.frontend": "Frontend",
     "frontend.ok": "Node {node} und npm {npm} sind installiert.",
     "frontend.node_missing": "Node.js ist nicht installiert. Das Frontend braucht Version {required} oder neuer. Installiere es von nodejs.org; diese Seite prüft von selbst erneut.",
     "frontend.node_too_old": "Node.js {found} ist zu alt. Das Frontend braucht Version {required} oder neuer. Aktualisiere es von nodejs.org; diese Seite prüft von selbst erneut.",
-    "frontend.npm_missing": "npm ist nicht installiert. Es kommt mit Node.js. Installiere Node.js von nodejs.org neu; diese Seite prüft von selbst erneut."
+    "frontend.npm_missing": "npm ist nicht installiert. Es kommt mit Node.js. Installiere Node.js von nodejs.org neu; diese Seite prüft von selbst erneut.",
+    "label.desktop": "Desktop-App",
+    "desktop.ok": "Rust {rust} und die Systemwerkzeuge für die Desktop-App sind installiert.",
+    "desktop.rust_missing": "Rust ist nicht installiert. Die Desktop-App braucht Rust {required} oder neuer (cargo und rustc). Installiere es mit rustup von rustup.rs; diese Seite prüft von selbst erneut.",
+    "desktop.rust_too_old": "Rust {found} ist zu alt. Die Desktop-App braucht {required} oder neuer. Führe \"rustup update\" in einem Terminal aus; diese Seite prüft von selbst erneut.",
+    "desktop.xcode_missing": "Die Kommandozeilenwerkzeuge von Xcode fehlen. Führe \"xcode-select --install\" in einem Terminal aus; diese Seite prüft von selbst erneut.",
+    "desktop.system_missing": "Systembibliotheken für die Desktop-App fehlen: {missing}. Installiere sie wie auf v2.tauri.app/start/prerequisites beschrieben; diese Seite prüft von selbst erneut.",
+    "desktop.system_unchecked": "Rib kann die Systemwerkzeuge für die Desktop-App auf diesem System nicht prüfen. Unter Windows sind das die Microsoft C++ Build Tools (\"Desktop development with C++\", siehe v2.tauri.app/start/prerequisites). Fehlt etwas, sagt es die Prüfung des Rust-Teils."
   }
 }

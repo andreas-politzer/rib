@@ -31,3 +31,12 @@ api_proxy:
 api_port:
   type: str
   default: "8000"
+desktop:
+  type: bool
+  default: false
+desktop_identifier:
+  type: str
+  default: ""
+crate_name:
+  type: str
+  default: ""

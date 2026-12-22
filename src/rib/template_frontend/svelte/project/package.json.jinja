@@ -13,14 +13,16 @@
     "test": "vitest run",
 {% if 'playwright' in frontend_addons %}    "test:e2e": "playwright test",
 {% endif %}    "lint": "biome check .",
-    "format": "biome check --write ."
+    "format": "biome check --write ."{% if desktop %},
+    "tauri": "tauri"{% endif %}
   },
   "dependencies": {
     "svelte": "^5.62.0"{% if 'tanstack_query' in frontend_addons %},
     "@tanstack/svelte-query": "^6.4.12"{% endif %}
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",{% if 'playwright' in frontend_addons %}
+    "@biomejs/biome": "2.6.11",{% if desktop %}
+    "@tauri-apps/cli": "^2",{% endif %}{% if 'playwright' in frontend_addons %}
     "@playwright/test": "^1.66.1",{% endif %}
     "@sveltejs/vite-plugin-svelte": "^7.3.3",{% if 'tailwind' in frontend_addons %}
     "@tailwindcss/vite": "^4.3.5",{% endif %}

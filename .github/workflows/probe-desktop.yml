@@ -1,0 +1,63 @@
+name: Probe desktop
+
+# Creates real projects with the desktop part (Tauri 2, Rust) on all three systems. Rib's
+# own step `verify_desktop` (`cargo check`) has to pass in each of them, so a changed
+# Tauri release or a broken template shows up here. The probe also writes how long the run
+# took and how big the temporary build folder got into the summary of the run.
+# It does not run on every push: compiling Tauri takes minutes on each system.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/rib/template_frontend/_desktop/**"
+      - "tests/test_probe_desktop.py"
+      - ".github/workflows/probe-desktop.yml"
+  schedule:
+    - cron: "43 5 * * 1"
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      # The libraries of https://v2.tauri.app/start/prerequisites/ (Debian and Ubuntu).
+      # Rib's own check of the system tools has to find them all.
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Rust
+        run: |
+          rustup update stable
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      - name: Git identity for the first commit
+        run: |
+          git config --global user.name "Rib probe"
+          git config --global user.email "probe@example.invalid"
+
+      - name: Install
+        run: uv sync
+
+      - name: Create projects with the desktop part and check the Rust part
+        env:
+          RIB_PROBE: "1"
+          RIB_PROBE_DESKTOP: "1"
+        run: uv run pytest tests/test_probe_desktop.py -v -s

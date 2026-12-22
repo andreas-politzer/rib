@@ -104,6 +104,7 @@ def options_for_app(
         "addons": data["addons"],
         "frontend_addons": data["frontend_addons"],
         "frontend_frameworks": data["frontend_frameworks"],
+        "desktop": data["desktop"],
         "languages": list(LANGUAGES),
         "default_language": DEFAULT_LANGUAGE,
         "catalog": data["catalog"],
@@ -133,6 +134,7 @@ def options_for_model(
         "addons": data["addons"],
         "frontend_addons": data["frontend_addons"],
         "frontend_frameworks": data["frontend_frameworks"],
+        "desktop": data["desktop"],
         "catalog": data["catalog"],
         "presets": data["presets"],
         "always_included": data["always_included"],
@@ -158,6 +160,11 @@ def node_min(framework: str, frontend_addons: Sequence[str] = ()) -> str:
         if at_least(candidate, highest):
             highest = candidate
     return highest
+
+
+def rust_min() -> str:
+    """The oldest Rust that the desktop part (Tauri) builds with."""
+    return str(_data()["desktop"]["rust_min"])
 
 
 def addon_labels(addon_ids: Sequence[str]) -> list[str]:

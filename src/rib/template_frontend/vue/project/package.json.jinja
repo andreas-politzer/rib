@@ -13,7 +13,8 @@
     "test": "vitest run",
 {% if 'playwright' in frontend_addons %}    "test:e2e": "playwright test",
 {% endif %}    "lint": "biome check .",
-    "format": "biome check --write ."
+    "format": "biome check --write ."{% if desktop %},
+    "tauri": "tauri"{% endif %}
   },
   "dependencies": {
     "vue": "^3.5.47"{% if 'vue_router' in frontend_addons %},
@@ -21,7 +22,8 @@
     "@tanstack/vue-query": "^5.108.9"{% endif %}
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",{% if 'playwright' in frontend_addons %}
+    "@biomejs/biome": "2.6.11",{% if desktop %}
+    "@tauri-apps/cli": "^2",{% endif %}{% if 'playwright' in frontend_addons %}
     "@playwright/test": "^1.66.1",{% endif %}{% if 'tailwind' in frontend_addons %}
     "@tailwindcss/vite": "^4.3.5",{% endif %}
     "@testing-library/vue": "^8.1.0",

@@ -625,5 +625,20 @@
         "de": "Fügt @playwright/test, eine Konfiguration, die die Seite baut und auf Port 4173 ausliefert, einen Beispieltest in e2e/ und das Skript npm run test:e2e hinzu. Rib lädt keinen Browser herunter: Führe einmal npx playwright install chromium aus. Die Tests gehören nicht zur erzeugten CI."
       }
     }
-  ]
+  ],
+  "desktop": {
+    "label": {
+      "en": "Desktop app (Tauri)",
+      "de": "Desktop-App (Tauri)"
+    },
+    "detail": {
+      "en": "The frontend in its own window",
+      "de": "Das Frontend in einem eigenen Fenster"
+    },
+    "rust_min": "1.90.0",
+    "adds": {
+      "en": "Adds the folder src-tauri with a small Rust program (Tauri 2) that shows the frontend in its own window, a neutral placeholder icon and the command npm run tauri dev. Needs Rust. The first start compiles for a while and the build folder can take gigabytes.",
+      "de": "Fügt den Ordner src-tauri mit einem kleinen Rust-Programm (Tauri 2) hinzu, das das Frontend in einem eigenen Fenster zeigt, dazu ein neutrales Platzhalter-Symbol und den Befehl npm run tauri dev. Braucht Rust. Der erste Start kompiliert eine Weile, der Build-Ordner kann Gigabytes belegen."
+    }
+  }
 }

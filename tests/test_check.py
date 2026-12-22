@@ -71,6 +71,19 @@ class FakeEnv:
     def npm_version(self):
         return self.npm
 
+    cargo = "cargo 1.92.0 (abc 2026-01-01)"
+    rustc = "rustc 1.92.0 (abc 2026-01-01)"
+    desktop_missing = ()
+
+    def cargo_version(self):
+        return self.cargo
+
+    def rustc_version(self):
+        return self.rustc
+
+    def desktop_system_missing(self):
+        return None if self.desktop_missing is None else list(self.desktop_missing)
+
     terminal_id = "warp"
     editor_id = "codium"
 

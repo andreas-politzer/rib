@@ -22,7 +22,8 @@ Frontend, in `{{ frontend_dir }}/`:
 {% if 'playwright' in frontend_addons %}- End-to-end tests (Playwright, in `e2e/`): install the browser once with `npx playwright install chromium`, then `npm run test:e2e`. It builds first and serves the site on port 4173. The CI does not run them.
 {% endif %}- Lint and format: `npm run lint` and `npm run format` (Biome; do not add ESLint or Prettier)
 - Build: `npm run build`
-- Add a package: `npm install <name>` (development only: `npm install -D <name>`)
+{% if desktop %}- Desktop app (Tauri, in `src-tauri/`): `npm run tauri dev` opens the window; the first start compiles the Rust part. `cargo check` in `src-tauri/` checks it. The CI does not check the Rust part.
+{% endif %}- Add a package: `npm install <name>` (development only: `npm install -D <name>`)
 {% endif %}
 ## Rules
 

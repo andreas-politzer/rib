@@ -33,6 +33,7 @@ def test_minimal_draft_gets_all_defaults():
             "agents_md": False,
             "precommit": False,
             "frontend_framework": None,
+            "desktop_identifier": None,
         },
         "catalog_packages": [],
         "suggested_extra_packages": [],

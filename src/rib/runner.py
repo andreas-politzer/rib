@@ -10,6 +10,8 @@ a second commit.
 from __future__ import annotations
 
 import re
+import shutil
+import tempfile
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,6 +46,7 @@ STEPS = (
     "install_frontend",
     "verify_project",
     "verify_frontend",
+    "verify_desktop",
     "init_git",
     "create_github_repo",
     "push_initial_commit",
@@ -58,6 +61,7 @@ STEP_STATES = {
     "install_frontend": "PACKAGES_INSTALLED",
     "verify_project": "VERIFIED",
     "verify_frontend": "VERIFIED",
+    "verify_desktop": "VERIFIED",
     "init_git": "GIT_COMMITTED",
     "create_github_repo": "GITHUB_CREATED",
     "push_initial_commit": "GIT_PUSHED",
@@ -81,7 +85,12 @@ _BLOCKING_CODES = {
     "frontend.node_missing": "node_unavailable",
     "frontend.node_too_old": "node_unavailable",
     "frontend.npm_missing": "node_unavailable",
+    "desktop.rust_missing": "desktop_unavailable",
+    "desktop.rust_too_old": "desktop_unavailable",
+    "desktop.xcode_missing": "desktop_unavailable",
+    "desktop.system_missing": "desktop_unavailable",
 }
+CARGO_TIMEOUT = 2400
 _REPO_URL = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 _UV_VERSION = re.compile(r"uv (\d+)\.(\d+)\.(\d+)")
 
@@ -107,6 +116,7 @@ def planned_steps(draft: Mapping[str, Any], default_apps: list[str]) -> list[str
         "verify_project": "python" in ecosystems,
         "install_frontend": "frontend" in ecosystems,
         "verify_frontend": "frontend" in ecosystems,
+        "verify_desktop": "desktop" in ecosystems,
         "create_github_repo": bool(github["create"]),
         "push_initial_commit": bool(github["create"] and github["push"]),
         "build_docker_image": bool(draft.get("docker_build") or draft["docker_push"]),
@@ -478,6 +488,24 @@ class Runner:
             [npm, "run", "build"],
         ):
             self._must("verify_frontend", argv, folder, timeout=900)
+
+    def _step_verify_desktop(
+        self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
+    ) -> None:
+        """`cargo check` of the Tauri part. It writes `Cargo.lock` into the project and
+        its build files into a temporary folder that Rib removes again, so the project
+        stays small (the first `npm run tauri dev` then compiles once more)."""
+        folder = self._frontend_folder(draft, target) / "src-tauri"
+        scratch = Path(tempfile.mkdtemp(prefix="rib-cargo-"))
+        try:
+            self._must(
+                "verify_desktop",
+                [program("cargo"), "check", "--target-dir", str(scratch)],
+                folder,
+                timeout=CARGO_TIMEOUT,
+            )
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
 
     def _step_init_git(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]

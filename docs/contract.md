@@ -19,7 +19,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 
 | Feld | Typ | Pflicht | Standard | Regeln |
 |---|---|---|---|---|
-| `ecosystems` | Liste von Texten | ja | `["python"]` | Werte `python` und `frontend`, mindestens einer, keine Doppelten. Die Engine liefert sie in der Reihenfolge `python`, `frontend`. `frontend` ist die Oberfläche (React und TypeScript); bei beiden Teilen liegt Python im Hauptordner und das Frontend in `frontend/`, sonst liegt der jeweils einzige Teil im Hauptordner (`frontend_dir`, abgeleitet) |
+| `ecosystems` | Liste von Texten | ja | `["python"]` | Werte `python`, `frontend` und `desktop`, mindestens einer, keine Doppelten. Die Engine liefert sie in der Reihenfolge `python`, `frontend`, `desktop`. `frontend` ist die Oberfläche (React, Vue oder Svelte mit TypeScript); bei Python und Frontend liegt Python im Hauptordner und das Frontend in `frontend/`, sonst liegt der jeweils einzige Teil im Hauptordner (`frontend_dir`, abgeleitet). `desktop` (seit 0.14.0, Abschnitt 1.8) ist die Desktop-Hülle (Tauri) um das Frontend und verlangt `frontend` |
 | `based_on_preset` | Text oder null | nein | null | ID eines Rezepts; Felder im Entwurf überschreiben das Rezept |
 | `project_name` | Text | ja | | 2 bis 50 Zeichen, Ableitung der Namen siehe Abschnitt 4 |
 | `readme_intro` | Text | nein | `""` | bis 2000 Zeichen, reiner Text |
@@ -48,6 +48,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `precommit` | Wahrheitswert | `false` |
 | `frontend_framework` | Text oder null | `null` (mit `frontend`: `"react"`) |
 | `frontend_addons` | Liste von Texten, IDs aus `frontend_addons` (Abschnitt 1.5) | `[]` |
+| `desktop_identifier` | Text oder null | `null` (mit `desktop`: aus dem Namen abgeleitet, Abschnitt 1.8) |
 
 `github`:
 
@@ -86,6 +87,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
   | `docker_push` | `[]` |
   | `docker_hub_user` | `""` (leer; das Feld ist ein Text, kein `null`) |
   | `template_options.frontend_framework` | `"react"` (weggelassen oder `null` setzt die Engine selbst auf `"react"`) |
+  | `template_options.desktop_identifier` | `null` (ohne `desktop` ist jeder andere Wert ungültig, `draft.option_needs_desktop`) |
 
   Beim Zurückschalten auf `python` setzt die App `python_version` wieder auf `defaults.python_version`. `null` bedeutet bei vorhandenem `python`: Standard der Vorlage.
 - `template_options.frontend_framework` gibt es nur mit `frontend` (sonst `invalid_draft`, `details.reason_key` ist `draft.option_needs_frontend`). Zulässig sind `react`, `vue` und `svelte` (seit 0.8.0), die Liste kommt aus `get_options.frontend_frameworks` (`{ id, label, node_min }`). Jedes Rahmenwerk bringt sein eigenes Prüfwerkzeug und seine Mindestversion von Node mit.
@@ -107,7 +109,7 @@ Die frühere Art `data_ml` gibt es nicht mehr; das Rezept `data-analysis` bleibt
 - `get_options` und `get_template_options` liefern `addons`: Liste von `{ id, ecosystem, label, detail, adds, auto_packages }` (`label`, `detail` und `adds` sind in `get_options` ein `LocalizedText`, im Chat nur Englisch; `detail` ist die Zeile zur Auswahl, `adds` sagt in ein bis zwei Sätzen, was der Baustein dem Projekt hinzufügt, und die App zeigt es, sobald er angehakt ist). `ecosystem` ist heute immer `"python"`; spätere Bausteine mit eigener Werkzeugkette (zum Beispiel React) tragen einen anderen Wert, damit das Schema nicht umgebaut werden muss. `get_options.defaults.addons` ist `[]`. Die Oberfläche pflegt keine eigene Liste der Bausteine.
 - `auto_packages` sind Katalog-IDs, die der Baustein immer braucht (`mcp_server`: `["mcp"]`, `api`: `["fastapi", "uvicorn", "httpx2"]`). Die Engine setzt die Pakete aller gewählten Bausteine bei der Prüfung an den **Anfang** von `catalog_packages` und lässt sie dort nie doppelt stehen. Die Engine kennzeichnet nicht, ob ein Paket vom Baustein oder von der Person stammt. Die App rechnet es aus: eigene Pakete der Person = `catalog_packages` ohne die `auto_packages` der aktiven Bausteine. Schaltet die Person einen Baustein ab, bleibt jedes Paket, das ein anderer aktiver Baustein braucht.
 - **Startbefehle:** Jeder gewählte Baustein bekommt einen eigenen Befehl (`<slug>-mcp`, `<slug>-api`). Der einfache Befehl `<slug>` (und `python -m <paket>`) startet bei keinem Baustein die Grundlage, bei genau einem diesen Baustein, bei zwei oder mehr zeigt er die Liste der Befehle und endet mit Exit-Code 2, damit nie zwei Programme in einem Prozess laufen (bei MCP gehört die Standardausgabe dem Protokoll). Das Docker-Image startet mit `api` immer `<slug>-api` und öffnet Port 8000; ein MCP-Server läuft lokal über stdio und wird im Image nicht gestartet.
-- **Reopen:** `reopen_draft` geht nach einem Fehler in `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend` oder `init_git` (alles lokal). Ein schon angelegter Projektordner bleibt stehen und sperrt dasselbe Ziel (`target.exists`). **Ausnahme `install_packages` und `install_frontend`:** Dort darf derselbe Ordner weiterverwendet werden, solange sich nichts ändert, was Dateien erzeugt (Name, Beschreibung, Lizenz, Python-Version, Bausteine, CI, Docker-Datei, AGENTS.md, Ordner). Pakete, GitHub, Docker und die zu öffnenden Programme dürfen sich ändern. Die App schickt dazu `draft_id` bei `check_draft`; `generate` mit demselben Ziel überspringt dann `create_project`. Bei GitHub- und Docker-Schritten bleibt es bei `resume_not_possible`.
+- **Reopen:** `reopen_draft` geht nach einem Fehler in `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend`, `verify_desktop` oder `init_git` (alles lokal). Ein schon angelegter Projektordner bleibt stehen und sperrt dasselbe Ziel (`target.exists`). **Ausnahme `install_packages` und `install_frontend`:** Dort darf derselbe Ordner weiterverwendet werden, solange sich nichts ändert, was Dateien erzeugt (Name, Beschreibung, Lizenz, Python-Version, Bausteine, CI, Docker-Datei, AGENTS.md, Ordner). Pakete, GitHub, Docker und die zu öffnenden Programme dürfen sich ändern. Die App schickt dazu `draft_id` bei `check_draft`; `generate` mit demselben Ziel überspringt dann `create_project`. Bei GitHub- und Docker-Schritten bleibt es bei `resume_not_possible`.
 - **Elternordner:** `get_options.defaults.target_parent` ist der Ordner über dem zuletzt erfolgreich erzeugten Projekt, wenn er noch existiert und im Projektstamm (`project_root`) liegt, sonst der Projektstamm. Die Engine merkt ihn sich nach jedem erfolgreichen `generate` in `state.yaml` neben `local.yaml` (kein Teil der Einstellungen, `save_settings` berührt ihn nicht). Die Oberfläche speichert den Ordner nicht selbst.
 - **Altes `kind`:** Entwürfe und gespeicherte Rezepte aus 0.4.0 tragen `template_options.kind`. Die Engine übersetzt es, ohne Fehler: `mcp_server` wird zu `["mcp_server"]`, `api` zu `["api"]`, `app` und `data_ml` zu `[]` (die Beispieldateien von `data_ml` entfallen). Gespeicherte Rezepte kommen in `get_options` bereits übersetzt an, die Antworten enthalten nie mehr `kind`. Ein unbekannter Wert von `kind` ergibt `invalid_draft` (`details.field = "template_options.kind"`).
 - Ein unbekannter Baustein ergibt `invalid_draft` (`details.field = "template_options.addons"`).
@@ -161,6 +163,20 @@ Regeln:
 - Das Frontend-Biome ignoriert `.rib` (`"!.rib"` in `biome.json`), weil die Datei von Rib geschrieben wird.
 - Das Manifest ändert den Vertrag der Anfragen nicht. Eine Projektübersicht und ein Update, die es auswerten, kommen in späteren Versionen.
 
+### 1.8 Desktop-App mit Tauri (`ecosystems: ["desktop"]`, seit 0.14.0)
+
+Der dritte Teil neben `python` und `frontend`: Ribs erzeugte Projekte bekommen eine Desktop-Hülle (Tauri 2, Rust), die das Frontend in einem eigenen Fenster zeigt. Ribs eigene App ist davon nicht berührt. Nicht Teil von 0.14.0: eine Python-Engine als Sidecar (die API läuft im Fenster nicht von allein), ein Release-Workflow für die Hülle, Signierung.
+
+- **Regeln:** `desktop` verlangt `frontend` (sonst `invalid_draft`, `details.field = "ecosystems"`, `details.reason_key = "draft.desktop_needs_frontend"`). `template_options.desktop_identifier` gibt es nur mit `desktop` (sonst `draft.option_needs_desktop`). Ohne den Teil ist das Feld `null`.
+- **Kennung** (`desktop_identifier`): Domain-Schreibweise, mindestens zwei Teile mit Punkt, jeder Teil aus Kleinbuchstaben, Ziffern und Bindestrichen, beginnt mit einem Buchstaben und endet nicht mit einem Bindestrich; höchstens 100 Zeichen; die Standardkennung `com.tauri.dev` ist verboten (`tauri build` lehnt sie ab). Sonst `invalid_draft` mit `details.reason_key = "draft.desktop_identifier_invalid"`. Fehlt sie oder ist leer, leitet die Engine `com.example.<slug>` ab; die geprüfte Kennung steht in der Antwort von `check_draft` und im Entwurf. Bei „Neues Projekt mit diesem Setup“ (`project_as_draft`) kopiert die Engine die Kennung des alten Projekts **nicht**: Die Antwort enthält kein `desktop_identifier`, die neue Kennung wird aus dem neuen Namen abgeleitet.
+- **Ordner:** Die Dateien des Teils liegen im Ordner des Frontends: `src-tauri/` im Projektordner (nur Frontend plus Desktop) oder `frontend/src-tauri/` (mit Python). `npm run tauri dev` läuft immer im Ordner des Frontends. Ein eigener Ordner `src-tauri` ist ohne Python in `folders` verboten (`invalid_draft`).
+- **Dateien** (Vorlage `template_frontend/_desktop`, für alle Rahmenwerke gleich): `Cargo.toml`, `build.rs`, `tauri.conf.json`, `capabilities/default.json`, `src/main.rs`, `src/lib.rs`, die Symbole `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, `icon.icns`, `icon.ico` (neutrale Platzhalter; `npm run tauri icon` ersetzt sie). Der Rust-Name (`crate_name`) ist der Slug mit Unterstrichen, bei Rust-Schlüsselwörtern und Namen, die Cargo oder die Standardbibliothek belegen (`type`, `test`, `core`, `build` …), mit dem Präfix `app_`.
+- **Änderungen an Dateien des Frontends** (nur mit `desktop`): `package.json` bekommt das Skript `tauri` und `@tauri-apps/cli` (`^2`); `vite.config.ts` den festen Port 5173 mit `strictPort`, `clearScreen: false` und `watch.ignored` für `src-tauri` (der Port steht auch als `devUrl` in `tauri.conf.json`); `biome.json` schließt `src-tauri` aus; `.dockerignore` (mit `dockerfile`) und `.gitignore` (`**/src-tauri/target/`, `**/src-tauri/gen/`) ebenso. README und `AGENTS.md` nennen den Befehl, die lange erste Kompilierung und dass die CI den Rust-Teil nicht prüft.
+- **Prüfung** (Abschnitt 5.3, Eintrag `desktop`): `cargo` und `rustc` müssen da sein und mindestens `get_options.desktop.rust_min` haben. Die Zahl steht in `catalog.json` und folgt der Regel von Tauri 2.12 („stabile Version minus 3“, steigt mit Minor-Versionen von Tauri); die Prüfung ist eine Vorabwarnung, den letzten Beweis liefert `verify_desktop`. Dazu die Systemwerkzeuge: macOS `xcode-select -p`; Linux `pkg-config` mit `webkit2gtk-4.1`, `gtk+-3.0`, `librsvg-2.0`, `openssl`, `ayatana-appindicator3-0.1`; Windows nicht prüfbar (Warnung). Rib installiert nie etwas.
+- **Schritt `verify_desktop`** (Abschnitt 2.3): `cargo check --target-dir <temporärer Ordner>` im Ordner `src-tauri`, nach `verify_frontend` (die gebaute Seite `dist` wird gebraucht). Dabei entsteht `Cargo.lock` im Projekt (wird mit eingecheckt, steht nicht im Manifest). Die Bauordner entstehen in einem temporären Ordner, den Rib danach wieder löscht, damit das Projekt klein bleibt; das erste `npm run tauri dev` kompiliert deshalb noch einmal. Zeitgrenze 40 Minuten. Dauer und Größe stehen **nicht** im Vertrag: Sie werden im Probelauf gemessen (Workflow „Probe desktop“).
+- **Manifest und Vergleich:** `Cargo.lock` und `target/` stehen nicht in der Liste `files`. `Cargo.toml` und `tauri.conf.json` verhalten sich wie jede Datei: Hat der Nutzer sie geändert, sind sie `yours` und werden nie überschrieben. Der Vergleich mit der Vorlage (5.7) und „Aus der Vorlage übernehmen“ (5.9) benutzen die im Manifest gespeicherte Kennung.
+- `get_options.desktop` und `get_template_options.desktop`: `{ label, detail, adds, rust_min }` (in der App `LocalizedText`, im Chat Englisch).
+
 ## 2. Statusobjekte
 
 ### 2.1 Zustand eines Entwurfs (`draft.status`)
@@ -188,6 +204,7 @@ Regeln:
 | `install_frontend` | `npm install` im Frontend-Ordner (erzeugt `package-lock.json`, wird mit eingecheckt) | `PACKAGES_INSTALLED` | ja (`frontend`) |
 | `verify_project` | pytest, Ruff, `ty` | `VERIFIED` | ja (`python`) |
 | `verify_frontend` | `npm run lint` (Biome), `npm test` (Vitest), `npm run build` | `VERIFIED` | ja (`frontend`) |
+| `verify_desktop` | `cargo check` im Ordner `src-tauri` (Abschnitt 1.8) | `VERIFIED` | ja (`desktop`) |
 | `init_git` | `git init`, erster Commit; mit `precommit` danach `uv run pre-commit install` für Commit und Push (Fehler dabei sind nur eine Warnung) | `GIT_COMMITTED` | nein |
 | `create_github_repo` | `gh repo create` | `GITHUB_CREATED` | ja (`github.create`) |
 | `push_initial_commit` | Push des ersten Commits | `GIT_PUSHED` | ja (`github.push`) |
@@ -213,6 +230,7 @@ Antwort:
 | `addons` | Bausteine: `id`, `ecosystem`, `label`, `detail`, `adds`, `auto_packages` (Abschnitt 1.4) |
 | `frontend_addons` | Bausteine des Frontends: `id`, `label`, `detail`, `adds`, `frameworks`, `node_min` (Abschnitt 1.5) |
 | `frontend_frameworks` | Rahmenwerke des Frontends: `id`, `label`, `node_min` (Mindestversion von Node, aus den Versionen der Vorlage) |
+| `desktop` | Text des Teils `desktop`: `label`, `detail`, `adds`, `rust_min` (Mindestversion von Rust, Abschnitt 1.8) |
 | `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
 | `presets` | Rezepte: `id`, `name`, `description`, `settings` |
 | `always_included` | Liste der immer enthaltenen Bausteine mit je einem Satz Klartext. Jeder Eintrag trägt `parts`: die Projektteile (`python`, `frontend`), zu denen er gehört. Die App zeigt nur die Einträge, deren `parts` einen gewählten Teil enthalten |
@@ -261,12 +279,12 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 
 | `type` | Zweck | Wichtige Felder |
 |---|---|---|
-| `get_options` | Schema, `addons`, `frontend_frameworks`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
+| `get_options` | Schema, `addons`, `frontend_frameworks`, `desktop`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
-| `reopen_draft` | Entwurf nach einem lokalen Fehler wieder zum Bearbeiten öffnen. Nur wenn `failed_step` = `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend` oder `init_git`; GitHub und Docker wurden nicht berührt, ein neuer Lauf ist danach mit `generate` möglich (ein schon angelegter Ordner muss ein anderes Ziel bekommen). Antwort wie `get_draft`. Sonst `resume_not_possible` | `draft_id` |
+| `reopen_draft` | Entwurf nach einem lokalen Fehler wieder zum Bearbeiten öffnen. Nur wenn `failed_step` = `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend`, `verify_desktop` oder `init_git`; GitHub und Docker wurden nicht berührt, ein neuer Lauf ist danach mit `generate` möglich (ein schon angelegter Ordner muss ein anderes Ziel bekommen). Antwort wie `get_draft`. Sonst `resume_not_possible` | `draft_id` |
 | `update_draft` | Entwurf nach einer Änderung in der App speichern. Ohne `draft_id` (und ohne `base_revision`) legt die Engine einen neuen Entwurf an (`source = "app"`, Revision 1) und antwortet mit `draft_id`, `revision`, `status` | `draft_id`, `base_revision`, `draft` |
 | `discard_draft` | Entwurf verwerfen | `draft_id` |
 | `derive_names` | Namen aus Abschnitt 4 | `project_name` |
@@ -323,7 +341,7 @@ Jeder Eintrag hat `id`, `status`, `key`, `params`, dazu `label` und `detail` als
 
 `public` ohne Lizenz ist ein roter Eintrag `github` mit `key = github.license_required`, kein Fehler der Anfrage, weil die App erst `public` und dann die Lizenz wählt.
 
-Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, `frontend`, `folders`, `git`, `github`, `docker_image`, `apps`. `addons`, `packages` und `docker_image` erscheinen nur mit `python`, `frontend` nur mit `frontend`.
+Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, `frontend`, `desktop`, `folders`, `git`, `github`, `docker_image`, `apps`. `addons`, `packages` und `docker_image` erscheinen nur mit `python`, `frontend` nur mit `frontend`, `desktop` nur mit `desktop`.
 
 | `id` | Inhalt |
 |---|---|
@@ -331,6 +349,7 @@ Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, 
 | `template` | Commit-Hash der Vorlage; Hinweis, falls ein Rezept von einer älteren Revision stammt |
 | `addons` | nur wenn mindestens ein Baustein gewählt ist. `params.addons` ist die **Liste der IDs** (zum Beispiel `["mcp_server", "api"]`); die App setzt daraus die Namen in ihrer Sprache aus `get_options.addons[].label` zusammen (durch Komma getrennt) und trägt sie in den Platzhalter `{addons}` ein. Das englische `detail` nennt die englischen Namen. Schlüssel: `addons.list`; mit `dockerfile` und `api` zusätzlich `addons.list_docker_api` (Image startet die API) und, wenn auch `mcp_server` gewählt ist, `addons.list_docker_api_mcp` (der MCP-Server läuft nicht im Image). Status immer `ok` |
 | `frontend` | nur mit `frontend`: Werkzeugprüfung für Node und npm. Status `ok` (Schlüssel `frontend.ok`, Parameter `node`, `npm`), oder `error` mit `frontend.node_missing` (Parameter `required`), `frontend.node_too_old` (Parameter `found`, `required`) oder `frontend.npm_missing`. Die Mindestversion ist die höchste aus `get_options.frontend_frameworks[].node_min` und den `node_min` der gewählten Frontend-Bausteine (Abschnitt 1.5), nicht eine Zahl der App. Eine nicht lesbare Version blockiert nie. Die Texte sagen, dass die Seite von selbst erneut prüft: die App prüft bei diesen drei Schlüsseln wie bei `docker_image.not_running` alle 3 Sekunden und beim Fokus erneut. Die Pakete des Frontends stehen in `package.json` im Dateibaum, eine eigene Paketliste gibt es in Stufe 1 nicht |
+| `desktop` | nur mit `desktop` (Abschnitt 1.8), direkt nach `frontend`. Status `ok` (`desktop.ok`, Parameter `rust`); `error` mit `desktop.rust_missing` (Parameter `required`), `desktop.rust_too_old` (Parameter `found`, `required`), `desktop.xcode_missing` (macOS) oder `desktop.system_missing` (Linux, Parameter `missing`: die fehlenden `pkg-config`-Namen, kommagetrennt); `warning` mit `desktop.system_unchecked` (die Systemwerkzeuge sind auf diesem System nicht prüfbar, Windows), die nie blockiert. Eine nicht lesbare Rust-Version blockiert nie. Die Texte sagen, dass die Seite von selbst erneut prüft: die App prüft bei den vier Fehlerschlüsseln wie bei `frontend.node_missing` alle 3 Sekunden und beim Fokus erneut |
 | `frontend_addons` | nur wenn mindestens ein Frontend-Baustein gewählt ist (Abschnitt 1.5). Wie `addons`: `params.addons` ist die **Liste der IDs**, die App setzt die Namen aus `get_options.frontend_addons[].label` zusammen und trägt sie in `{addons}` ein; das englische `detail` nennt die englischen Namen. Schlüssel: `frontend_addons.list` (Text: „Zusätzlich zum reinen Rahmenwerk: {addons}"). Label `label.frontend_addons` (EN „Frontend add-ons", DE „Frontend-Bausteine"). Status immer `ok`. Steht direkt nach `frontend` |
 | `filetree` | Dateibaum, aufklappbar. Das Frontend fragt mit Verzögerung beim Tippen, die Engine rechnet im Temp-Ordner |
 | `packages` | exakte Liste der Pakete, getrennt `runtime` und `dev`, dazu `extra` (Pakete außerhalb des Katalogs, nur wenn vorhanden). Status `warning` mit Schlüssel `packages.count_extra` (Parameter `count`, `outside`), sobald `extra_packages` nicht leer ist, sonst `ok`. Ist `extra_packages` nicht leer, lässt die Engine `uv pip compile --no-build` die Laufzeitpakete des Katalogs und die Zusatzpakete in einem Wegwerf-Ordner auflösen (nichts wird installiert oder gebaut, höchstens 30 Sekunden). Meldet `uv` ein klares Nein (Paket unbekannt oder die Version gibt es nicht), ist der Status `error` mit Schlüssel `packages.unresolvable` (Parameter `reason` mit dem englischen Satz von `uv`, `count`) und `can_generate` ist `false`. Ist das Paket unbekannt und steht ein ähnlicher Name in der Offline-Liste, lautet der Schlüssel `packages.unresolvable_suggest` (zusätzlich Parameter `suggestions`, kommagetrennt). Der Eintrag trägt dann außerdem `did_you_mean` (Liste, höchstens 3) und `unknown_package` (der Name, der nicht gefunden wurde). Kein Netz oder eine andere Antwort von `uv` meldet nichts und blockiert nichts |
@@ -582,7 +601,7 @@ Bei einem Push-Fehler mit `details.reason` = `repository_not_found` ist `message
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
 
-Die Liste `steps` enthält immer alle zwölf Schritte in fester Reihenfolge, jeder mit `status`: `pending` (läuft noch), `skipped` (in diesem Lauf nicht vorgesehen) oder `done` (bei `resume`: schon erledigt). Danach folgen je Schritt `progress`-Ereignisse mit `started`, `done` oder `failed` und dazwischen `output`-Zeilen. Der Lauf endet mit genau einem `result`.
+Die Liste `steps` enthält immer alle dreizehn Schritte in fester Reihenfolge, jeder mit `status`: `pending` (läuft noch), `skipped` (in diesem Lauf nicht vorgesehen) oder `done` (bei `resume`: schon erledigt). Danach folgen je Schritt `progress`-Ereignisse mit `started`, `done` oder `failed` und dazwischen `output`-Zeilen. Der Lauf endet mit genau einem `result`.
 
 Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `output` mit `stream: "stderr"` ist nicht automatisch ein Fehler: `uv` schreibt seine normale Fortschrittsausgabe dorthin. Das Frontend färbt `stderr` deshalb nicht rot. Ein Fehler zeigt sich an `progress` mit `failed` und am `result`.
 
@@ -617,6 +636,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `gh_not_authenticated` | `gh` nicht angemeldet |
 | `docker_push_denied` | die Registry hat den Upload abgelehnt (Ausgabe enthält `denied`, `unauthorized`, `insufficient_scope` oder `authentication required`): Anmeldung (Docker Desktop oder `docker login`) oder Hub-Benutzername prüfen. Der Lauf bleibt fortsetzbar (`image_push_pending`), `details` wie bei `step_failed` |
 | `node_unavailable` | `frontend` gewünscht, aber Node oder npm fehlt oder Node ist zu alt (`details.item` ist `frontend`; der Text nennt Version und Mindestversion) |
+| `desktop_unavailable` | `desktop` gewünscht, aber Rust fehlt oder ist zu alt, oder Systemwerkzeuge fehlen (`details.item` ist `desktop`; der Text nennt, was fehlt) |
 | `docker_not_running` | ein Docker-Image gewünscht (`docker_build` oder `docker_push`), aber Docker läuft nicht oder fehlt |
 | `remote_unlink_failed` | `git remote remove origin` ist gescheitert, der Ordner bleibt unverändert (Abschnitt 5.14) |
 | `repo_name_taken` | GitHub-Name schon vergeben (auch bei `create_github_repo`, Abschnitt 5.13) |

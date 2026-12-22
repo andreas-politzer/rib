@@ -137,7 +137,9 @@ def test_the_mock_equipment_is_a_valid_draft_with_a_name_added():
             "folders",
         }
         assert all(set(item) == {"field", "value"} for item in reply["dropped"])
-        assert set(reply["draft"]["template_options"]) == TEMPLATE_FIELDS
+        assert set(reply["draft"]["template_options"]) == TEMPLATE_FIELDS - {
+            "desktop_identifier"
+        }
         validate_draft(
             {**reply["draft"], "project_name": "Neu"}, catalog_ids=catalog_kinds()
         )
@@ -321,3 +323,39 @@ def test_the_mock_errors_of_0_12_carry_the_engine_text():
     for code in ("file_changed", "not_removable"):
         (found,) = [e for e in MOCK["app"]["error_examples"] if e["code"] == code]
         assert found["message"] == en[f"error.{code}"]
+
+
+def test_the_desktop_pages_use_known_keys_and_params():
+    en = catalog()["en"]
+    names = [name for name in MOCK["app"] if name.startswith("check_draft_desktop")]
+    assert len(names) >= 6
+    for name in names:
+        page = MOCK["app"][name]
+        red = [item["id"] for item in page["items"] if item["status"] == "error"]
+        assert page["blocking_item"] == (red[0] if red else None)
+        assert page["can_generate"] is (not red)
+        ids = [item["id"] for item in page["items"]]
+        assert ids.index("desktop") == ids.index("frontend") + 1
+        for item in page["items"]:
+            assert item["key"] in en, item["key"]
+            assert set(item["params"]) == set(PLACEHOLDER.findall(en[item["key"]])), (
+                item["key"]
+            )
+            assert item["label"] == en[f"label.{item['id']}"]
+            if item["id"] == "desktop":
+                assert item["detail"] == en[item["key"]].format(**item["params"])
+
+
+def test_the_mock_desktop_texts_are_the_real_ones():
+    from rib import catalog as real
+
+    desktop = real._data()["desktop"]
+    assert MOCK["app"]["get_options"]["desktop"] == desktop
+    chat = MOCK["mcp"]["get_template_options"]["desktop"]
+    assert chat["label"] == desktop["label"]["en"]
+    assert chat["rust_min"] == desktop["rust_min"]
+    for schema in (
+        MOCK["app"]["get_options"]["schema"],
+        MOCK["mcp"]["get_template_options"]["schema"],
+    ):
+        assert "desktop" in schema["properties"]["ecosystems"]["items"]["enum"]

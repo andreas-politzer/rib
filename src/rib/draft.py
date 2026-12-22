@@ -11,7 +11,7 @@ from collections.abc import Collection
 from typing import Any, NoReturn
 
 from .errors import RibError
-from .names import derive_names
+from .names import default_desktop_identifier, derive_names
 
 MAX_TEXT = 2000
 MAX_DESCRIPTION = 200
@@ -22,7 +22,7 @@ MAX_ACTIVE_EXTRA = 20
 MAX_FOLDERS = 20
 MAX_FOLDER_DEPTH = 3
 
-ECOSYSTEMS = ("python", "frontend")
+ECOSYSTEMS = ("python", "frontend", "desktop")
 FRONTEND_FRAMEWORKS = ("react", "vue", "svelte")
 DEFAULT_FRONTEND_FRAMEWORK = "react"
 # Add-ons of the frontend part (docs/contract.md, section 1.5): id -> the frameworks
@@ -66,6 +66,7 @@ TEMPLATE_FIELDS = frozenset(
         "precommit",
         "frontend_framework",
         "frontend_addons",
+        "desktop_identifier",
     }
 )
 # Drafts and recipes from Rib 0.4.0 still carry `kind`. It is translated, never rejected.
@@ -110,6 +111,10 @@ def mask_secrets(text: str) -> str:
 
 _FOLDER_SEGMENT = re.compile(r"^[a-z0-9_-]+$")
 _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
+# One part of the app identifier: starts with a letter, no hyphen at either end.
+_IDENTIFIER_PART = re.compile(r"^[a-z]([a-z0-9-]*[a-z0-9])?$")
+TAURI_DEFAULT_IDENTIFIER = "com.tauri.dev"
+MAX_IDENTIFIER = 100
 _EXTRA_PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$")
 _REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 _HUB_NAME = re.compile(r"^[a-z0-9]{4,30}$")
@@ -263,8 +268,42 @@ def _frontend_addons(
     return [addon for addon in FRONTEND_ADDONS if addon in items]
 
 
+def _desktop_identifier(
+    obj: dict[str, Any], ecosystems: list[str] | None, slug: str
+) -> str | None:
+    """The app identifier of the desktop part (contract 1.7): given, or derived from
+    the slug. Without the desktop part there is none."""
+    raw = obj.get("desktop_identifier")
+    if "desktop" not in (ecosystems or []):
+        if raw:
+            _fail(
+                "invalid_draft",
+                "template_options.desktop_identifier",
+                "only applies to the desktop part",
+                "draft.option_needs_desktop",
+            )
+        return None
+    if raw is None or raw == "":
+        return default_desktop_identifier(slug)
+    value = _text(raw, "template_options.desktop_identifier", MAX_IDENTIFIER)
+    parts = value.split(".")
+    if (
+        len(parts) < 2
+        or not all(_IDENTIFIER_PART.match(part) for part in parts)
+        or value == TAURI_DEFAULT_IDENTIFIER
+    ):
+        _fail(
+            "invalid_draft",
+            "template_options.desktop_identifier",
+            "must look like com.example.my-app (lower case letters, digits, "
+            "hyphens; every part starts with a letter)",
+            "draft.desktop_identifier_invalid",
+        )
+    return value
+
+
 def _template_options(
-    value: Any, ecosystems: list[str] | None = None
+    value: Any, ecosystems: list[str] | None = None, slug: str = "app"
 ) -> dict[str, Any]:
     obj = _object(value, "template_options", TEMPLATE_FIELDS | LEGACY_TEMPLATE_FIELDS)
     version = obj.get("python_version")
@@ -303,6 +342,7 @@ def _template_options(
         "agents_md": _bool(obj, "agents_md", False, "template_options"),
         "precommit": _bool(obj, "precommit", False, "template_options"),
         "frontend_framework": framework,
+        "desktop_identifier": _desktop_identifier(obj, ecosystems, slug),
     }
 
 
@@ -323,6 +363,13 @@ def _ecosystems(draft: dict[str, Any]) -> list[str]:
     for item in items:
         if item not in ECOSYSTEMS:
             _fail("invalid_draft", "ecosystems", f"'{item}' is not supported")
+    if "desktop" in items and "frontend" not in items:
+        _fail(
+            "invalid_draft",
+            "ecosystems",
+            "desktop needs the frontend part",
+            "draft.desktop_needs_frontend",
+        )
     return [name for name in ECOSYSTEMS if name in items]
 
 
@@ -526,7 +573,9 @@ def validate_draft(
     names = derive_names(project_name)
 
     github = _github(draft.get("github"), names.repo)
-    template_options = _template_options(draft.get("template_options"), ecosystems)
+    template_options = _template_options(
+        draft.get("template_options"), ecosystems, names.slug
+    )
     docker_push = _docker_push(draft.get("docker_push", False))
     docker_build = draft.get("docker_build", False)
     if not isinstance(docker_build, bool):
@@ -555,6 +604,12 @@ def validate_draft(
         item.split("/")[0] == FRONTEND_DIR for item in folders
     ):
         _fail("invalid_draft", "folders", f"'{FRONTEND_DIR}' is reserved")
+    if (
+        "desktop" in ecosystems
+        and "python" not in ecosystems
+        and any(item.split("/")[0] == "src-tauri" for item in folders)
+    ):
+        _fail("invalid_draft", "folders", "'src-tauri' is reserved")
     if docker_build and not template_options["dockerfile"]:
         _fail(
             "invalid_draft",

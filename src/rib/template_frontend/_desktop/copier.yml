@@ -1,0 +1,16 @@
+# The desktop part (Tauri 2, Rust), rendered next to the frontend files (project root
+# or `frontend/`) when the project has the desktop part. Only Rust, config and icons;
+# the changes in the frontend files (package.json, vite.config.ts, biome.json) sit in
+# the framework templates. Every command (cargo, npm) runs from the Rib engine.
+_min_copier_version: "9.17.2"
+_subdirectory: project
+_templates_suffix: .jinja
+_exclude:
+  - ".DS_Store"
+
+project_name:
+  type: str
+crate_name:
+  type: str
+desktop_identifier:
+  type: str

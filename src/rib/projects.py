@@ -787,6 +787,8 @@ def project_draft(
                     drop(field, item)
         elif key == "frontend_addons":
             continue  # after the framework is known
+        elif key == "desktop_identifier":
+            continue  # belongs to the old project: a new one is derived from the name
         elif _plain_option(key, value):
             template[key] = value
         else:

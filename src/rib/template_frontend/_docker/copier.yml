@@ -13,3 +13,6 @@ dockerfile:
 node_min:
   type: str
   default: "22.22.2"
+desktop:
+  type: bool
+  default: false

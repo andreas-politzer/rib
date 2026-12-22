@@ -37,7 +37,8 @@ def draft_schema(
             "ecosystems": {
                 "description": (
                     "The parts of the project: 'python', 'frontend' (React and "
-                    "TypeScript), or both. At least one."
+                    "TypeScript), 'desktop' (a Tauri desktop app around the "
+                    "frontend, needs 'frontend'). At least one."
                 ),
                 "type": "array",
                 "items": {"enum": list(rules.ECOSYSTEMS)},
@@ -108,6 +109,15 @@ def draft_schema(
                             "Only with the frontend part. Omit to use the default."
                         ),
                         "enum": [*rules.FRONTEND_FRAMEWORKS, None],
+                        "default": None,
+                    },
+                    "desktop_identifier": {
+                        "description": (
+                            "Only with the desktop part. The app identifier "
+                            "(reverse domain, for example com.example.my-app). "
+                            "Omit to derive it from the project name."
+                        ),
+                        "type": ["string", "null"],
                         "default": None,
                     },
                     "ci": {**boolean, "description": "GitHub Actions workflow."},

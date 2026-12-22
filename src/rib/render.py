@@ -20,7 +20,7 @@ from copier import run_copy
 from rib.catalog import DEFAULT_PYTHON, node_min
 from rib.draft import addons_of
 from rib.errors import RibError
-from rib.names import Names, derive_names
+from rib.names import Names, crate_name, default_desktop_identifier, derive_names
 
 # The template lives next to the source tree. Packaging (Tauri sidecar) will
 # need another lookup; until then `Engine` takes the directory as a parameter.
@@ -44,6 +44,11 @@ def frontend_template_dir(template_dir: Path, framework: str = "react") -> Path:
 def frontend_docker_template_dir(template_dir: Path) -> Path:
     """The Docker files shared by all frontend frameworks (`template_frontend/_docker`)."""
     return frontend_templates_root(template_dir) / "_docker"
+
+
+def frontend_desktop_template_dir(template_dir: Path) -> Path:
+    """The Tauri files shared by all frontend frameworks (`template_frontend/_desktop`)."""
+    return frontend_templates_root(template_dir) / "_desktop"
 
 
 def frontend_dir_of(ecosystems: list[str]) -> str:
@@ -95,6 +100,10 @@ def copier_answers(
         and "frontend" in ecosystems
         and "api" in addons_of(options),
         "api_port": API_PORT,
+        "desktop": "desktop" in ecosystems,
+        "desktop_identifier": options.get("desktop_identifier")
+        or default_desktop_identifier(names.slug),
+        "crate_name": crate_name(names.slug),
         "license": github.get("license") or "none",
         "copyright_holder": copyright_holder,
     }
@@ -151,6 +160,10 @@ def render_project(template_dir: Path, root: Path, answers: Mapping[str, Any]) -
         )
         if answers.get("dockerfile"):
             render_template(frontend_docker_template_dir(template_dir), folder, answers)
+        if answers.get("desktop"):
+            render_template(
+                frontend_desktop_template_dir(template_dir), folder, answers
+            )
     _use_unix_line_endings(root)
 
 

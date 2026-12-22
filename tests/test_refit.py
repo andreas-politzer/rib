@@ -440,3 +440,56 @@ def test_only_clean_relative_paths_are_taken_from_the_manifest():
         None,
     ):
         assert _relative(bad) is None, bad
+
+
+# --- the desktop part -----------------------------------------------------------------
+
+
+def test_a_fresh_desktop_project_has_no_differences(tmp_path):
+    project = make_project(tmp_path / "p", ecosystems=("frontend", "desktop"))
+    result = diff(project)
+    assert result["files"] == []
+    assert "src-tauri/tauri.conf.json" in manifest_of(project)["files"]
+
+
+def test_a_desktop_project_with_its_own_identifier_has_no_differences(tmp_path):
+    project = make_project(
+        tmp_path / "p",
+        ecosystems=("python", "frontend", "desktop"),
+        options={"desktop_identifier": "org.meine-firma.probe"},
+    )
+    result = diff(project)
+    assert result["files"] == []
+    config = (project / "frontend/src-tauri/tauri.conf.json").read_text("utf-8")
+    assert "org.meine-firma.probe" in config
+
+
+def test_cargo_lock_and_the_build_folder_are_never_part_of_the_comparison(tmp_path):
+    project = make_project(tmp_path / "p", ecosystems=("frontend", "desktop"))
+    (project / "src-tauri/Cargo.lock").write_text("# made later\n")
+    (project / "src-tauri/target").mkdir()
+    (project / "src-tauri/target/junk.bin").write_bytes(b"x")
+    result = diff(project)
+    assert result["files"] == []
+    assert "src-tauri/Cargo.lock" not in manifest_of(project)["files"]
+
+
+def test_cargo_toml_with_your_own_crates_is_yours(tmp_path):
+    project = make_project(tmp_path / "p", ecosystems=("frontend", "desktop"))
+    cargo = project / "src-tauri/Cargo.toml"
+    cargo.write_text(cargo.read_text("utf-8") + 'serde = "1"\n', "utf-8")
+    assert states(diff(project))["src-tauri/Cargo.toml"] == "yours"
+
+
+def test_a_new_project_from_a_desktop_project_derives_its_own_identifier(tmp_path):
+    from rib.projects import project_draft
+
+    project = make_project(
+        tmp_path / "p",
+        ecosystems=("frontend", "desktop"),
+        options={"desktop_identifier": "org.meine-firma.probe"},
+    )
+    result = project_draft(manifest_of(project))
+    assert result["dropped"] == []
+    assert "desktop_identifier" not in result["draft"]["template_options"]
+    assert result["draft"]["ecosystems"] == ["frontend", "desktop"]

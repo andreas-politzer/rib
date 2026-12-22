@@ -16,7 +16,7 @@ from typing import Any, Literal, Protocol
 from . import catalog
 from .draft import validate_draft
 from .errors import RibError
-from .frontend import at_least
+from .frontend import at_least, parse_version
 from .messages import text
 from .names import Names, derive_names, hub_reference
 from .osenv import MACOS, app_labels
@@ -55,6 +55,15 @@ class Environment(Protocol):
     def node_version(self) -> str | None: ...  # None: Node is not installed
 
     def npm_version(self) -> str | None: ...
+
+    def cargo_version(self) -> str | None: ...  # None: Rust is not installed
+
+    def rustc_version(self) -> str | None: ...
+
+    # What the desktop part needs from the system and the machine lacks: "xcode-select"
+    # (macOS), "pkg-config" or library names (Linux). [] nothing; None cannot be told
+    # (Windows: Rib cannot see the C++ build tools).
+    def desktop_system_missing(self) -> list[str] | None: ...
 
     def gh_token_scopes(self) -> set[str] | None: ...  # None: cannot be told
 
@@ -314,6 +323,39 @@ def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     )
 
 
+def _desktop_item(env: Environment) -> dict[str, Any]:
+    """Rust and the system tools for the desktop part. An unreadable version never
+    blocks; what is missing is named so that the page can say what to install."""
+    required = catalog.rust_min()
+    cargo, rustc = env.cargo_version(), env.rustc_version()
+    if cargo is None or rustc is None:
+        return _item("desktop", "error", "desktop.rust_missing", required=required)
+    if at_least(rustc, required) is False:
+        return _item(
+            "desktop",
+            "error",
+            "desktop.rust_too_old",
+            found=_version_number(rustc),
+            required=required,
+        )
+    missing = env.desktop_system_missing()
+    if missing is None:
+        return _item("desktop", "warning", "desktop.system_unchecked")
+    if "xcode-select" in missing:
+        return _item("desktop", "error", "desktop.xcode_missing")
+    if missing:
+        return _item(
+            "desktop", "error", "desktop.system_missing", missing=", ".join(missing)
+        )
+    return _item("desktop", "ok", "desktop.ok", rust=_version_number(rustc))
+
+
+def _version_number(output: str) -> str:
+    """`rustc 1.90.0 (abc 2025-09-14)` becomes `1.90.0`."""
+    parsed = parse_version(output)
+    return ".".join(str(part) for part in parsed) if parsed else output.strip()
+
+
 def _git_item(env: Environment) -> dict[str, Any]:
     if env.git_identity_ok():
         return _item("git", "ok", "git.ok")
@@ -466,6 +508,7 @@ def check_draft(
             if draft["template_options"]["frontend_addons"]
             else []
         ),
+        *([_desktop_item(env)] if "desktop" in draft["ecosystems"] else []),
         _folders_item(draft),
         _git_item(env),
         _github_item(draft, env, license_missing),

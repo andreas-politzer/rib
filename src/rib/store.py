@@ -33,6 +33,7 @@ REOPENABLE_STEPS = (
     "install_frontend",
     "verify_project",
     "verify_frontend",
+    "verify_desktop",
     "init_git",
 )
 # A failed package install may use the same folder again (contract 1.4, Reopen).

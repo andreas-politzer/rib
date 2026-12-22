@@ -775,7 +775,7 @@ def test_a_real_project_always_brings_every_template_option(engine, root):
 
     run(engine, "generate", open_draft(engine), root)
     draft = restart_draft(engine, root / "mein-tool")["draft"]
-    assert set(draft["template_options"]) == TEMPLATE_FIELDS
+    assert set(draft["template_options"]) == TEMPLATE_FIELDS - {"desktop_identifier"}
 
 
 def test_the_equipment_fits_a_new_draft_with_a_new_name(engine, root):

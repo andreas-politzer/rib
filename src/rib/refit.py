@@ -117,12 +117,17 @@ def _answers(
     result = project_draft(dict(manifest))
     if result["dropped"]:
         raise _not_possible("options_not_supported", dropped=result["dropped"])
+    # The identifier of a desktop app belongs to this project: `project_draft` leaves
+    # it out (a new project derives its own), but the comparison needs the old one.
+    stored = options.get("template_options", {}).get("desktop_identifier")
+    identifier = {"desktop_identifier": stored} if isinstance(stored, str) else {}
     try:
         draft = validate_draft(
             {
                 **result["draft"],
                 "template_options": {
                     **result["draft"]["template_options"],
+                    **identifier,
                     **dict.fromkeys(enable, True),
                 },
                 "project_name": options.get("project_name"),

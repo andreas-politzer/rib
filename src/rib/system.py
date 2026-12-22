@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Collection, Mapping
@@ -44,6 +45,15 @@ _UNSATISFIABLE = (
     re.compile(r"(there is no version of [^\s,]+ and you require [^\s,]+)"),
 )
 EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
+# The libraries of the desktop part on Linux, as `pkg-config` names them (the list of
+# https://v2.tauri.app/start/prerequisites/ for Debian and Ubuntu).
+LINUX_DESKTOP_MODULES = (
+    "webkit2gtk-4.1",
+    "gtk+-3.0",
+    "librsvg-2.0",
+    "openssl",
+    "ayatana-appindicator3-0.1",
+)
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -253,6 +263,35 @@ class SystemEnvironment:
 
     def npm_version(self) -> str | None:
         return self._tool_version(["npm", "--version"])
+
+    def cargo_version(self) -> str | None:
+        return self._tool_version(["cargo", "--version"])
+
+    def rustc_version(self) -> str | None:
+        return self._tool_version(["rustc", "--version"])
+
+    def desktop_system_missing(self) -> list[str] | None:
+        """What the desktop part needs and this machine lacks (see `check.Environment`).
+        The libraries are asked from `pkg-config`; nothing is installed or changed."""
+        return self._cached("desktop_system", self._desktop_system_missing)
+
+    def _desktop_system_missing(self) -> list[str] | None:
+        if sys.platform == "darwin":
+            result = self._command(["xcode-select", "-p"])
+            if result is None:
+                return None
+            return [] if result.returncode == 0 else ["xcode-select"]
+        if sys.platform.startswith("linux"):
+            probe = self._command(["pkg-config", "--version"])
+            if probe is None or probe.returncode != 0:
+                return ["pkg-config"]
+            missing = []
+            for module in LINUX_DESKTOP_MODULES:
+                found = self._command(["pkg-config", "--exists", module])
+                if found is None or found.returncode != 0:
+                    missing.append(module)
+            return missing
+        return None
 
     def _tool_version(self, argv: list[str]) -> str | None:
         def fetch() -> str | None:

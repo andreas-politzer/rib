@@ -4,15 +4,19 @@ import { {% if 'playwright' in frontend_addons %}configDefaults, {% endif %}defi
 
 export default defineConfig({
   plugins: [vue(){% if 'tailwind' in frontend_addons %}, tailwindcss(){% endif %}],
-{% if api_proxy %}  server: {
-    proxy: {
+{% if desktop %}  clearScreen: false,
+{% endif %}{% if api_proxy or desktop %}  server: {
+{% if desktop %}    port: 5173,
+    strictPort: true,
+    watch: { ignored: ["**/src-tauri/**"] },
+{% endif %}{% if api_proxy %}    proxy: {
       // Requests to /api/... go to the API of this project (uv run <name>-api).
       "/api": {
         target: "http://127.0.0.1:{{ api_port }}",
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
     },
-  },
+{% endif %}  },
 {% endif %}{% if 'playwright' in frontend_addons %}  test: {
     environment: "jsdom",
     exclude: [...configDefaults.exclude, "e2e/**"],
