@@ -23,7 +23,14 @@ from typing import Any, Protocol
 from .draft import mask_secrets
 
 EXTRA_PATH = ("/opt/homebrew/bin", "/usr/local/bin")
-USER_PATH = (".local/bin", ".cargo/bin")
+USER_PATH = (".local/bin", ".cargo/bin", ".volta/bin", ".asdf/shims")
+# Node version managers keep one folder per installed version. (folder, bin folder
+# below each version)
+VERSIONED_NODE = (
+    (".nvm/versions/node", "bin"),
+    (".local/share/fnm/node-versions", "installation/bin"),
+    ("Library/Application Support/fnm/node-versions", "installation/bin"),
+)
 TAIL_LINES = 30
 NOT_FOUND = 127
 TIMED_OUT = 124
@@ -68,10 +75,38 @@ class Tools(Protocol):
         ...
 
 
+def _version_key(name: str) -> tuple[int, ...]:
+    """`v22.23.1` -> (22, 23, 1); anything that is not a version sorts first."""
+    parts = name.lstrip("v").split(".")
+    return tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else (-1,)
+
+
+def _newest_node_bin(home: Path) -> list[str]:
+    """The `bin` folder of the newest Node that nvm or fnm installed, if any. Which
+    version the user made the default is not read: the newest is the safer guess."""
+    found: list[str] = []
+    for folder, bin_folder in VERSIONED_NODE:
+        root = home / folder
+        try:
+            versions = sorted(
+                (d for d in root.iterdir() if (d / bin_folder).is_dir()),
+                key=lambda d: _version_key(d.name),
+            )
+        except OSError:
+            continue
+        if versions:
+            found.append(str(versions[-1] / bin_folder))
+    return found
+
+
 def search_path_extras() -> list[str]:
     """Folders that an app started from the desktop often misses in its PATH."""
     home = Path.home()
-    return [*EXTRA_PATH, *(str(home / folder) for folder in USER_PATH)]
+    return [
+        *EXTRA_PATH,
+        *(str(home / folder) for folder in USER_PATH),
+        *_newest_node_bin(home),
+    ]
 
 
 def which(name: str) -> str | None:
