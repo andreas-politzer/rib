@@ -7,7 +7,7 @@ import type {
   Preset,
 } from "../types/contract";
 
-const ECOSYSTEM_ORDER: Ecosystem[] = ["python", "frontend"];
+const ECOSYSTEM_ORDER: Ecosystem[] = ["python", "frontend", "desktop"];
 
 export function normalizeEcosystems(
   raw: unknown,
@@ -16,9 +16,12 @@ export function normalizeEcosystems(
   const found = new Set<Ecosystem>();
   if (Array.isArray(raw)) {
     for (const item of raw) {
-      if (item === "python" || item === "frontend") {
+      if (item === "python" || item === "frontend" || item === "desktop") {
         found.add(item);
       }
+    }
+    if (!found.has("frontend")) {
+      found.delete("desktop");
     }
     return ECOSYSTEM_ORDER.filter((e) => found.has(e));
   }
@@ -28,13 +31,82 @@ export function normalizeEcosystems(
   return [];
 }
 
+const DESKTOP_IDENTIFIER_PART_RE = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
+
+export function isValidDesktopIdentifier(
+  value: string | null | undefined
+): boolean {
+  if (value === null || value === undefined) return true;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return true;
+  if (trimmed.length > 100) return false;
+  if (trimmed === "com.tauri.dev") return false;
+  const parts = trimmed.split(".");
+  if (parts.length < 2) return false;
+  return parts.every((part) => DESKTOP_IDENTIFIER_PART_RE.test(part));
+}
+
+export function normalizeDesktopIdentifierForEngine(
+  value: string | null | undefined
+): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function deriveDesktopIdentifier(projectName: string): string {
+  const raw = projectName
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!raw) return "";
+  const slug = /^[a-z]/.test(raw) ? raw : `app-${raw}`;
+  const candidate = `com.example.${slug}`;
+  return isValidDesktopIdentifier(candidate) ? candidate : "";
+}
+
 export function canSendDraftToEngine(
+  draftOrEcosystems:
+    | Pick<Draft, "ecosystems" | "template_options">
+    | Pick<Draft, "ecosystems">
+    | Ecosystem[]
+): boolean {
+  const list = Array.isArray(draftOrEcosystems)
+    ? draftOrEcosystems
+    : draftOrEcosystems.ecosystems;
+  if (list.length === 0) return false;
+  if (
+    !Array.isArray(draftOrEcosystems) &&
+    "template_options" in draftOrEcosystems &&
+    list.includes("desktop")
+  ) {
+    if (
+      !isValidDesktopIdentifier(
+        draftOrEcosystems.template_options?.desktop_identifier
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function hasDesktopEcosystem(
   draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
 ): boolean {
   const list = Array.isArray(draftOrEcosystems)
     ? draftOrEcosystems
     : draftOrEcosystems.ecosystems;
-  return list.length > 0;
+  return list.includes("desktop");
+}
+
+export function canSelectDesktopEcosystem(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  return hasFrontendEcosystem(draftOrEcosystems);
 }
 
 export function hasPythonEcosystem(
@@ -227,14 +299,17 @@ export function toggleEcosystemInDraft(
   const isCurrentlyOn = current.includes(part);
 
   if (isCurrentlyOn) {
-    const nextEcosystems = current.filter((e) => e !== part);
+    const nextEcosystems =
+      part === "frontend"
+        ? current.filter((e) => e !== "frontend" && e !== "desktop")
+        : current.filter((e) => e !== part);
     let nextDraft: Draft;
     if (part === "python") {
       nextDraft = clearPythonOnlyFields({
         ...draft,
         ecosystems: nextEcosystems,
       });
-    } else {
+    } else if (part === "frontend") {
       nextDraft = {
         ...draft,
         ecosystems: nextEcosystems,
@@ -242,10 +317,25 @@ export function toggleEcosystemInDraft(
           ...draft.template_options,
           frontend_framework: null,
           frontend_addons: [],
+          desktop_identifier: null,
+        },
+      };
+    } else {
+      nextDraft = {
+        ...draft,
+        ecosystems: nextEcosystems,
+        template_options: {
+          ...draft.template_options,
+          desktop_identifier: null,
         },
       };
     }
     return nextEcosystems.length === 0 ? clearDockerFields(nextDraft) : nextDraft;
+  }
+
+  // Desktop requires Frontend to be selected first
+  if (part === "desktop" && !current.includes("frontend")) {
+    return draft;
   }
 
   const nextEcosystems = ECOSYSTEM_ORDER.filter(
@@ -261,6 +351,18 @@ export function toggleEcosystemInDraft(
           (typeof draft.template_options.python_version === "string" &&
             draft.template_options.python_version.trim()) ||
           defaultPythonVersion,
+      },
+    };
+  }
+  if (part === "desktop") {
+    return {
+      ...draft,
+      ecosystems: nextEcosystems,
+      template_options: {
+        ...draft.template_options,
+        desktop_identifier: normalizeDesktopIdentifierForEngine(
+          draft.template_options.desktop_identifier
+        ),
       },
     };
   }
@@ -323,6 +425,7 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
   const ecosystems = normalizeEcosystems(draft.ecosystems);
   const pyOn = ecosystems.includes("python");
   const feOn = ecosystems.includes("frontend");
+  const desktopOn = feOn && ecosystems.includes("desktop");
 
   const rawFrontendAddons = Array.isArray(draft.template_options.frontend_addons)
     ? Array.from(new Set(draft.template_options.frontend_addons))
@@ -338,6 +441,11 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
         ? draft.template_options.frontend_framework || "react"
         : null,
       frontend_addons: feOn ? rawFrontendAddons : [],
+      desktop_identifier: desktopOn
+        ? normalizeDesktopIdentifierForEngine(
+            draft.template_options.desktop_identifier
+          )
+        : null,
     },
   };
 

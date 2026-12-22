@@ -9,6 +9,7 @@ export const REOPENABLE_STEPS: ReadonlySet<string> = new Set([
   "install_frontend",
   "verify_project",
   "verify_frontend",
+  "verify_desktop",
   "init_git",
 ]);
 
@@ -20,5 +21,6 @@ export const FOLDER_CREATED_REOPENABLE_STEPS: ReadonlySet<string> = new Set([
   "install_frontend",
   "verify_project",
   "verify_frontend",
+  "verify_desktop",
   "init_git",
 ]);

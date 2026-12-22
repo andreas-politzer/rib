@@ -16,8 +16,10 @@ import { PublishModal, type PublishRunError } from "./components/PublishModal";
 import { GitHubRepoModal } from "./components/GitHubRepoModal";
 import { isBlockedByOutsideFix } from "./engine/dockerPoll";
 import {
+  canSelectDesktopEcosystem,
   canSendDraftToEngine,
   changeFrontendFrameworkInDraft,
+  deriveDesktopIdentifier,
   filterAlwaysIncludedForEcosystems,
   filterFrontendAddonsForFramework,
   filterPresetsForEcosystems,
@@ -27,9 +29,11 @@ import {
   getEffectiveNodeMin,
   getPresetEcosystems,
   hasAnyPythonOnlySelection,
+  hasDesktopEcosystem,
   hasFrontendEcosystem,
   hasPlaywrightAddon,
   hasPythonEcosystem,
+  isValidDesktopIdentifier,
   normalizeEcosystems,
   presetFitsEcosystems,
   sanitizeDraftForEngine,
@@ -1756,7 +1760,7 @@ export function App() {
       return;
     }
 
-    const res = await runMockGenerate(mockRunMode, applyRunEvent);
+    const res = await runMockGenerate(mockRunMode, applyRunEvent, draft);
     setRunResult(res);
     setResumeHubUser(draft.docker_hub_user);
     setResumeHubError(null);
@@ -3197,9 +3201,16 @@ export function App() {
     (item) => item.draft_id !== activeDraftId
   ).length;
 
-  const hasSelectedPart = canSendDraftToEngine(draft);
+  const hasSelectedPart = draft.ecosystems.length > 0;
   const pythonEnabled = hasPythonEcosystem(draft);
   const frontendEnabled = hasFrontendEcosystem(draft);
+  const desktopEnabled = hasDesktopEcosystem(draft);
+  const canSelectDesktop = canSelectDesktopEcosystem(draft);
+  const desktopIdentifierValue =
+    draft.template_options.desktop_identifier ?? "";
+  const desktopIdentifierValid =
+    !desktopEnabled || isValidDesktopIdentifier(desktopIdentifierValue);
+  const derivedDesktopId = deriveDesktopIdentifier(draft.project_name);
   const frontendFrameworks = options.frontend_frameworks ?? [];
   const defaultFrontendFramework = getDefaultFrontendFramework(options);
   const selectedFrameworkId =
@@ -3926,36 +3937,120 @@ export function App() {
                           "sec1.partFrontend",
                           "sec1.partFrontendDesc",
                         ],
+                        [
+                          "desktop",
+                          "sec1.partDesktop",
+                          "sec1.partDesktopNeedsFrontend",
+                        ],
                       ] as Array<[Ecosystem, UiKey, UiKey]>
                     ).map(([partId, titleKey, descKey]) => {
                       const isOn = draft.ecosystems.includes(partId);
+                      const isDesktopDisabled =
+                        partId === "desktop" && !canSelectDesktop;
+                      const desktopOpt = options.desktop;
+                      const cardTitle =
+                        partId === "desktop" && desktopOpt
+                          ? resolveLocalized(desktopOpt.label, lang)
+                          : getUiText(titleKey, lang);
+                      const cardDesc =
+                        partId === "frontend"
+                          ? getUiText(descKey, lang, {
+                              framework: frontendFrameworkSummary,
+                              node_min: frontendNodeMinDisplay,
+                            })
+                          : partId === "desktop"
+                            ? isDesktopDisabled
+                              ? getUiText("sec1.partDesktopNeedsFrontend", lang)
+                              : desktopOpt
+                                ? `${resolveLocalized(desktopOpt.detail, lang)} ${getUiText(
+                                    "sec1.partDesktopRustMin",
+                                    lang,
+                                    { rust_min: desktopOpt.rust_min }
+                                  )}`
+                                : getUiText("sec1.partDesktopNeedsFrontend", lang)
+                            : getUiText(descKey, lang);
                       return (
                         <div
                           key={partId}
                           className={`toggle-card ecosystem-part-card ${
                             isOn ? "is-active" : ""
+                          } ${isDesktopDisabled ? "is-disabled" : ""} ${
+                            partId === "desktop" ? "is-full-row" : ""
                           }`}
                         >
                           <label className="ecosystem-part-toggle-row">
                             <input
                               type="checkbox"
                               checked={isOn}
+                              disabled={isDesktopDisabled}
                               onChange={() => handleToggleEcosystem(partId)}
                             />
                             <div className="ecosystem-part-body">
-                              <div className="toggle-title">
-                                {getUiText(titleKey, lang)}
-                              </div>
-                              <div className="toggle-hint">
-                                {partId === "frontend"
-                                  ? getUiText(descKey, lang, {
-                                      framework: frontendFrameworkSummary,
-                                      node_min: frontendNodeMinDisplay,
-                                    })
-                                  : getUiText(descKey, lang)}
-                              </div>
+                              <div className="toggle-title">{cardTitle}</div>
+                              <div className="toggle-hint">{cardDesc}</div>
                             </div>
                           </label>
+                          {partId === "desktop" && isOn && (
+                            <div className="desktop-identifier-inline">
+                              {desktopOpt && (
+                                <div className="toggle-hint">
+                                  {resolveLocalized(desktopOpt.adds, lang)}
+                                </div>
+                              )}
+                              <label
+                                htmlFor="desktop-identifier-input"
+                                className="field-label"
+                              >
+                                {getUiText("sec1.desktopIdentifier", lang)}
+                              </label>
+                              <input
+                                id="desktop-identifier-input"
+                                type="text"
+                                className={`input mono-inline ${
+                                  !desktopIdentifierValid ? "is-input-error" : ""
+                                }`}
+                                maxLength={100}
+                                autoCapitalize="off"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                value={desktopIdentifierValue}
+                                placeholder={
+                                  derivedDesktopId || "com.example.my-app"
+                                }
+                                onChange={(e) => {
+                                  const rawVal = e.target.value;
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    template_options: {
+                                      ...prev.template_options,
+                                      desktop_identifier:
+                                        rawVal.length > 0 ? rawVal : null,
+                                    },
+                                  }));
+                                }}
+                              />
+                              <div className="toggle-hint">
+                                {getUiText("sec1.desktopIdentifierHint", lang, {
+                                  placeholder:
+                                    derivedDesktopId || "com.example.my-app",
+                                })}
+                              </div>
+                              {!desktopIdentifierValid && (
+                                <div className="field-inline-error" role="alert">
+                                  {tEngine(
+                                    "draft.desktop_identifier_invalid",
+                                    undefined,
+                                    lang
+                                  )}
+                                </div>
+                              )}
+                              {pythonEnabled && (
+                                <div className="toggle-hint">
+                                  {getUiText("sec1.desktopPythonNote", lang)}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           {partId === "python" && isOn && (
                             <AddonChipList
                               namespace="python"
@@ -4431,6 +4526,11 @@ export function App() {
                       {hasPlaywrightAddon(draft) && (
                         <div className="toggle-hint">
                           {getUiText("sec2.optCiHintNoE2e", lang)}
+                        </div>
+                      )}
+                      {desktopEnabled && (
+                        <div className="toggle-hint">
+                          {getUiText("sec2.optCiHintNoDesktop", lang)}
                         </div>
                       )}
                     </div>
@@ -5136,6 +5236,11 @@ export function App() {
             savedPresetName={showRefitConsole ? null : savedPresetName}
             startError={showRefitConsole ? null : startError}
             refitRunKind={showRefitConsole ? refitRunKind : null}
+            desktopStartHint={
+              showRefitConsole || !desktopEnabled
+                ? null
+                : { inFrontendSubdir: pythonEnabled }
+            }
             idleText={
               showRefitConsole
                 ? getUiText("console.idleProjects", lang)

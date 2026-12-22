@@ -636,6 +636,7 @@ export function applyProjectEquipmentToDraft(
       precommit: pyOn ? Boolean(eqTpl?.precommit) : false,
       frontend_framework: resolvedFw,
       frontend_addons: validFeAddons,
+      desktop_identifier: null,
     },
     catalog_packages:
       pyOn && Array.isArray(equipment.catalog_packages)

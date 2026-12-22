@@ -10,7 +10,14 @@ export type EditorChoice = "auto" | "codium" | "code" | "cursor";
 
 export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
-export type Ecosystem = "python" | "frontend";
+export type Ecosystem = "python" | "frontend" | "desktop";
+
+export interface DesktopOptionInfo {
+  label: LocalizedText;
+  detail: LocalizedText;
+  adds: LocalizedText;
+  rust_min: string;
+}
 
 export interface FrontendFramework {
   id: string;
@@ -36,6 +43,7 @@ export interface TemplateOptions {
   precommit?: boolean;
   frontend_framework: string | null;
   frontend_addons?: string[];
+  desktop_identifier?: string | null;
 }
 
 export interface GithubConfig {
@@ -126,6 +134,7 @@ export interface OptionsResponse {
   addons: AddOn[];
   frontend_frameworks?: FrontendFramework[];
   frontend_addons?: FrontendAddon[];
+  desktop?: DesktopOptionInfo;
 }
 
 export interface AppSettings {

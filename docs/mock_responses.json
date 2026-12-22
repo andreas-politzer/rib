@@ -2447,6 +2447,10 @@
               "status": "skipped"
             },
             {
+              "step": "verify_desktop",
+              "status": "skipped"
+            },
+            {
               "step": "init_git",
               "status": "pending"
             },

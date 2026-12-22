@@ -2,6 +2,7 @@ import mockResponses from "../data/mock_responses.json";
 import { collectAutoPackages } from "./addonPackages";
 import {
   getDefaultFrontendFramework,
+  hasDesktopEcosystem,
   hasFrontendEcosystem,
   hasPythonEcosystem,
   normalizeEcosystems,
@@ -326,6 +327,12 @@ export function getMockCheckDraft(
   if (draft) {
     const pyOn = hasPythonEcosystem(draft);
     const feOn = hasFrontendEcosystem(draft);
+    const desktopOn = hasDesktopEcosystem(draft);
+    if (desktopOn && !pyOn && scenario === "ok") {
+      return structuredClone(
+        appMocks.check_draft_desktop as unknown as ReviewResponse
+      );
+    }
     const opts = getMockOptions();
     const activeFeAddons = Array.isArray(draft.template_options.frontend_addons)
       ? draft.template_options.frontend_addons
@@ -591,6 +598,7 @@ export function createEmptyDraft(
       precommit: false,
       frontend_framework: feOn ? getDefaultFrontendFramework(options) : null,
       frontend_addons: feOn ? [...(options.defaults.frontend_addons ?? [])] : [],
+      desktop_identifier: null,
     },
     catalog_packages: [],
     extra_packages: [],
@@ -613,9 +621,69 @@ export function createEmptyDraft(
 
 export async function runMockGenerate(
   mode: MockRunMode,
-  onEvent: (event: RunEvent) => void
+  onEvent: (event: RunEvent) => void,
+  draft?: Draft
 ): Promise<RunResult> {
-  const events = appMocks.generate_events_success.lines as unknown as RunEvent[];
+  const desktopOn = draft ? hasDesktopEcosystem(draft) : false;
+  const rawEvents = appMocks.generate_events_success.lines as unknown as RunEvent[];
+  const events: RunEvent[] = [];
+  for (const ev of rawEvents) {
+    if (ev.type === "progress" && Array.isArray(ev.steps)) {
+      const hasVerifyDesktop = ev.steps.some((s) => s.step === "verify_desktop");
+      const nextSteps = hasVerifyDesktop
+        ? ev.steps.map((s) =>
+            s.step === "verify_desktop"
+              ? { ...s, status: (desktopOn ? "pending" : "skipped") as "pending" | "skipped" }
+              : s
+          )
+        : ev.steps.flatMap((s) =>
+            s.step === "verify_frontend"
+              ? [
+                  s,
+                  {
+                    step: "verify_desktop",
+                    status: (desktopOn ? "pending" : "skipped") as "pending" | "skipped",
+                  },
+                ]
+              : [s]
+          );
+      events.push({ ...ev, steps: nextSteps });
+      continue;
+    }
+    if (
+      desktopOn &&
+      ev.type === "progress" &&
+      ev.step === "init_git" &&
+      ev.status === "started"
+    ) {
+      events.push(
+        {
+          v: 1,
+          id: "g1",
+          type: "progress",
+          step: "verify_desktop",
+          status: "started",
+        },
+        {
+          v: 1,
+          id: "g1",
+          type: "output",
+          step: "verify_desktop",
+          stream: "stdout",
+          text: "cargo check --target-dir <temp>",
+        },
+        {
+          v: 1,
+          id: "g1",
+          type: "progress",
+          step: "verify_desktop",
+          state: "VERIFIED",
+          status: "done",
+        }
+      );
+    }
+    events.push(ev);
+  }
 
   for (const ev of events) {
     if (
@@ -809,6 +877,7 @@ export async function runMockGenerate(
           { step: "install_frontend", status: "skipped" },
           { step: "verify_project", status: "pending" },
           { step: "verify_frontend", status: "skipped" },
+          { step: "verify_desktop", status: "skipped" },
           { step: "init_git", status: "pending" },
           { step: "create_github_repo", status: "skipped" },
           { step: "push_initial_commit", status: "skipped" },
@@ -897,6 +966,7 @@ export async function runMockGenerate(
           { step: "install_frontend", status: "pending" },
           { step: "verify_project", status: "skipped" },
           { step: "verify_frontend", status: "pending" },
+          { step: "verify_desktop", status: "skipped" },
           { step: "init_git", status: "pending" },
           { step: "create_github_repo", status: "skipped" },
           { step: "push_initial_commit", status: "skipped" },
@@ -1065,6 +1135,7 @@ export async function runMockResume(
           { step: "install_frontend", status: "skipped" },
           { step: "verify_project", status: "done" },
           { step: "verify_frontend", status: "skipped" },
+          { step: "verify_desktop", status: "skipped" },
           { step: "init_git", status: "done" },
           { step: "create_github_repo", status: "done" },
           { step: "push_initial_commit", status: "done" },
@@ -1137,6 +1208,7 @@ export async function runMockResume(
         { step: "install_frontend", status: "skipped" },
         { step: "verify_project", status: "done" },
         { step: "verify_frontend", status: "skipped" },
+        { step: "verify_desktop", status: "skipped" },
         { step: "init_git", status: "done" },
         { step: "create_github_repo", status: "pending" },
         { step: "push_initial_commit", status: "pending" },

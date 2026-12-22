@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isSafeGithubUrl } from "../engine/projectsLogic";
+import { copyTextToClipboard, isSafeGithubUrl } from "../engine/projectsLogic";
 import { getRefitStepLabelKey, type RefitRunKind } from "../engine/refitLogic";
 import { REOPENABLE_STEPS } from "../engine/reopenSteps";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
@@ -26,6 +26,7 @@ interface ConsoleDrawerProps {
   startError: string | null;
   idleText?: string;
   refitRunKind?: RefitRunKind;
+  desktopStartHint?: { inFrontendSubdir: boolean } | null;
   showDockerHubResumeField?: boolean;
   dockerHubResumeValue?: string;
   dockerHubResumeError?: string | null;
@@ -65,6 +66,8 @@ export function getQuietHintKey(stepName: string | null | undefined): UiKey {
     case "verify_frontend":
     case "run_checks":
       return "run.quietHint.verify";
+    case "verify_desktop":
+      return "run.quietHint.desktop";
     case "build_docker_image":
     case "push_docker_image":
       return "run.quietHint.docker";
@@ -85,6 +88,7 @@ export function ConsoleDrawer({
   startError,
   idleText,
   refitRunKind = null,
+  desktopStartHint = null,
   showDockerHubResumeField = false,
   dockerHubResumeValue = "",
   dockerHubResumeError = null,
@@ -101,6 +105,8 @@ export function ConsoleDrawer({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showQuietHint, setShowQuietHint] = useState(false);
   const [repoLinkError, setRepoLinkError] = useState(false);
+  const [desktopCmdCopied, setDesktopCmdCopied] = useState(false);
+  const [desktopCmdCopyFailed, setDesktopCmdCopyFailed] = useState(false);
   const lastOutputAtRef = useRef<number>(Date.now());
   const prevLineCountRef = useRef<number>(consoleLines.length);
 
@@ -433,6 +439,59 @@ export function ConsoleDrawer({
                     </div>
                   );
                 })()}
+                {result.ok && desktopStartHint && (
+                  <div className="console-desktop-start-box">
+                    <span className="muted-tag">
+                      {getUiText("run.desktopStartTitle", lang)}:
+                    </span>
+                    <div className="console-desktop-start-body">
+                      <span className="muted-text">
+                        {getUiText(
+                          desktopStartHint.inFrontendSubdir
+                            ? "run.desktopStartInFrontend"
+                            : "run.desktopStartInRoot",
+                          lang
+                        )}
+                      </span>
+                      <div className="publish-cmd-row">
+                        <code className="mono-inline">npm run tauri dev</code>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() => {
+                            void copyTextToClipboard("npm run tauri dev").then(
+                              (ok) => {
+                                if (ok) {
+                                  setDesktopCmdCopyFailed(false);
+                                  setDesktopCmdCopied(true);
+                                  window.setTimeout(
+                                    () => setDesktopCmdCopied(false),
+                                    1800
+                                  );
+                                } else {
+                                  setDesktopCmdCopied(false);
+                                  setDesktopCmdCopyFailed(true);
+                                }
+                              }
+                            );
+                          }}
+                        >
+                          {getUiText(
+                            desktopCmdCopied
+                              ? "publish.copiedBtn"
+                              : "publish.copyBtn",
+                            lang
+                          )}
+                        </button>
+                      </div>
+                      {desktopCmdCopyFailed && (
+                        <p className="refit-warning-note" role="alert">
+                          {getUiText("publish.copyFailedNote", lang)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
                 </div>
               </div>
 

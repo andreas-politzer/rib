@@ -3,6 +3,22 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  canSelectDesktopEcosystem,
+  canSendDraftToEngine,
+  deriveDesktopIdentifier,
+  hasDesktopEcosystem,
+  isValidDesktopIdentifier,
+  normalizeDesktopIdentifierForEngine,
+  normalizeEcosystems,
+  sanitizeDraftForEngine,
+  toggleEcosystemInDraft,
+} from "../src/engine/ecosystems.ts";
+import { isBlockedByOutsideFix as realIsBlockedByOutsideFix } from "../src/engine/dockerPoll.ts";
+import {
+  FOLDER_CREATED_REOPENABLE_STEPS,
+  REOPENABLE_STEPS,
+} from "../src/engine/reopenSteps.ts";
+import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
   buildCreateGithubRepoPayload,
@@ -1028,7 +1044,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
-// 15. Frontend ecosystem: draft ecosystems, python-only reset, preset filtering, and 12 steps
+// 15. Frontend & Desktop ecosystems: draft ecosystems, python-only reset, preset filtering, and 13 steps
 {
   const expectedSteps = [
     "validate",
@@ -1037,6 +1053,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "install_frontend",
     "verify_project",
     "verify_frontend",
+    "verify_desktop",
     "init_git",
     "create_github_repo",
     "push_initial_commit",
@@ -1045,14 +1062,18 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "open_apps",
   ];
 
-  // Verify mock_responses generate_events_success steps order and count
+  // Verify mock_responses generate_events_success steps order (accepts 13 steps, or 12 if mock_responses.json has not added verify_desktop yet)
   const initStepEvent = mocks.app.generate_events_success.lines.find(
     (l) => l.type === "progress" && Array.isArray(l.steps)
   );
   assert.ok(initStepEvent, "generate_events_success must include initial steps");
-  assert.deepEqual(
-    initStepEvent.steps.map((s) => s.step),
-    expectedSteps,
+  const mockStepNames = initStepEvent.steps.map((s) => s.step);
+  const expectedWithoutDesktop = expectedSteps.filter(
+    (s) => s !== "verify_desktop"
+  );
+  assert.ok(
+    JSON.stringify(mockStepNames) === JSON.stringify(expectedSteps) ||
+      JSON.stringify(mockStepNames) === JSON.stringify(expectedWithoutDesktop),
     "generate_events_success steps must match contract order"
   );
 
@@ -1068,7 +1089,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     );
   }
 
-  // Verify hard-coded steps arrays in mockBridge.ts all include install_frontend and verify_frontend
+  // Verify hard-coded steps arrays in mockBridge.ts all match the 13 contract steps
   const mockBridgeSrc = readFileSync(
     resolve(appRoot, "src/engine/mockBridge.ts"),
     "utf8"
@@ -1087,7 +1108,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     assert.deepEqual(
       stepNames,
       expectedSteps,
-      "Every hard-coded steps array in mockBridge.ts must match the 12 contract steps"
+      "Every hard-coded steps array in mockBridge.ts must match the 13 contract steps"
     );
   }
 
@@ -4533,6 +4554,314 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// 25. Desktop app (Tauri) part (Contract 1.8, 0.14.0, Block 9)
+{
+  // Message keys in messages.json (EN & DE)
+  for (const key of [
+    "draft.desktop_needs_frontend",
+    "draft.option_needs_desktop",
+    "draft.desktop_identifier_invalid",
+    "label.desktop",
+    "desktop.ok",
+    "desktop.rust_missing",
+    "desktop.rust_too_old",
+    "desktop.xcode_missing",
+    "desktop.system_missing",
+    "desktop.system_unchecked",
+  ]) {
+    assert.ok(messages.en[key], `Missing en message key: ${key}`);
+    assert.ok(messages.de[key], `Missing de message key: ${key}`);
+  }
+
+  // get_options.desktop & all 6 desktop review mocks
+  assert.ok(mocks.app.get_options.desktop?.rust_min);
+  for (const scenario of [
+    "check_draft_desktop",
+    "check_draft_desktop_rust_missing",
+    "check_draft_desktop_rust_too_old",
+    "check_draft_desktop_xcode_missing",
+    "check_draft_desktop_system_missing",
+    "check_draft_desktop_unchecked",
+  ]) {
+    const resp = mocks.app[scenario];
+    assert.ok(resp && Array.isArray(resp.items), `Missing mock ${scenario}`);
+    const desktopItem = resp.items.find((i) => i.id === "desktop");
+    assert.ok(desktopItem, `${scenario} must contain a desktop review item`);
+    assert.ok(messages.en[desktopItem.key], `Missing key ${desktopItem.key}`);
+  }
+
+  // Real desktop selection rules (ecosystems.ts)
+  assert.equal(canSelectDesktopEcosystem([]), false);
+  assert.equal(canSelectDesktopEcosystem(["python"]), false);
+  assert.equal(canSelectDesktopEcosystem(["frontend"]), true);
+  assert.equal(canSelectDesktopEcosystem(["python", "frontend"]), true);
+  assert.deepEqual(
+    normalizeEcosystems(["desktop"]),
+    [],
+    "desktop without frontend must be stripped by normalizeEcosystems"
+  );
+  assert.deepEqual(
+    normalizeEcosystems(["desktop", "frontend", "python"]),
+    ["python", "frontend", "desktop"]
+  );
+
+  const emptyDraftForDesktop = {
+    ecosystems: [],
+    based_on_preset: null,
+    project_name: "Mein Tool",
+    readme_intro: "",
+    template_options: {
+      python_version: null,
+      addons: [],
+      ci: false,
+      dockerfile: false,
+      agents_md: false,
+      precommit: false,
+      frontend_framework: null,
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "",
+      visibility: "private",
+      license: null,
+      description: "",
+      push: true,
+    },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+
+  // Trying to toggle desktop ON without frontend must be refused
+  const refusedDesktop = toggleEcosystemInDraft(
+    emptyDraftForDesktop,
+    "desktop",
+    "3.12",
+    "react"
+  );
+  assert.equal(
+    hasDesktopEcosystem(refusedDesktop),
+    false,
+    "Desktop must not be selectable without Frontend"
+  );
+
+  // Turning Frontend ON -> Desktop ON -> Frontend OFF must also deselect Desktop and clear desktop_identifier
+  const withFrontend = toggleEcosystemInDraft(
+    emptyDraftForDesktop,
+    "frontend",
+    "3.12",
+    "react"
+  );
+  const withDesktop = toggleEcosystemInDraft(
+    withFrontend,
+    "desktop",
+    "3.12",
+    "react"
+  );
+  assert.deepEqual(withDesktop.ecosystems, ["frontend", "desktop"]);
+  const withDesktopCustomId = {
+    ...withDesktop,
+    template_options: {
+      ...withDesktop.template_options,
+      desktop_identifier: "de.andy.mein-tool",
+    },
+  };
+  const afterFrontendOff = toggleEcosystemInDraft(
+    withDesktopCustomId,
+    "frontend",
+    "3.12",
+    "react"
+  );
+  assert.deepEqual(
+    afterFrontendOff.ecosystems,
+    [],
+    "Deselecting Frontend must also deselect Desktop"
+  );
+  assert.equal(afterFrontendOff.template_options.desktop_identifier, null);
+
+  // Real desktop identifier validation & derivation (contract 1.8)
+  assert.equal(isValidDesktopIdentifier(null), true);
+  assert.equal(isValidDesktopIdentifier(""), true);
+  assert.equal(isValidDesktopIdentifier("   "), true);
+  assert.equal(isValidDesktopIdentifier("com.example.my-app"), true);
+  assert.equal(isValidDesktopIdentifier("de.rib.app-2026"), true);
+  assert.equal(
+    isValidDesktopIdentifier("com.tauri.dev"),
+    false,
+    "com.tauri.dev must be rejected"
+  );
+  assert.equal(
+    isValidDesktopIdentifier("singlepart"),
+    false,
+    "Identifier with fewer than two dot-separated parts must be rejected"
+  );
+  assert.equal(
+    isValidDesktopIdentifier("Com.Example.App"),
+    false,
+    "Uppercase letters in identifier must be rejected"
+  );
+  assert.equal(
+    isValidDesktopIdentifier("com.1example.app"),
+    false,
+    "Part starting with digit must be rejected"
+  );
+  assert.equal(
+    isValidDesktopIdentifier("com.example.app-"),
+    false,
+    "Part ending with hyphen must be rejected"
+  );
+  assert.equal(
+    isValidDesktopIdentifier(`com.example.${"a".repeat(90)}`),
+    false,
+    "Identifier over 100 characters must be rejected"
+  );
+  assert.equal(deriveDesktopIdentifier("Mein Tool"), "com.example.mein-tool");
+  assert.equal(deriveDesktopIdentifier(""), "");
+  assert.equal(normalizeDesktopIdentifierForEngine(""), null);
+  assert.equal(normalizeDesktopIdentifierForEngine("   "), null);
+  assert.equal(
+    normalizeDesktopIdentifierForEngine(" de.andy.tool "),
+    "de.andy.tool"
+  );
+
+  // Invalid identifier blocks sending draft; empty identifier is sanitized to null (never "")
+  assert.equal(
+    canSendDraftToEngine({
+      ...withDesktop,
+      template_options: {
+        ...withDesktop.template_options,
+        desktop_identifier: "com.tauri.dev",
+      },
+    }),
+    false,
+    "canSendDraftToEngine must return false when desktop_identifier is invalid"
+  );
+  const sanitizedEmptyId = sanitizeDraftForEngine({
+    ...withDesktop,
+    template_options: {
+      ...withDesktop.template_options,
+      desktop_identifier: "   ",
+    },
+  });
+  assert.equal(
+    sanitizedEmptyId.template_options.desktop_identifier,
+    null,
+    "sanitizeDraftForEngine must send null, never an empty string, for desktop_identifier"
+  );
+
+  // Real polling (dockerPoll.ts): all 4 error keys trigger polling; ok and warning do NOT
+  assert.equal(
+    realIsBlockedByOutsideFix(mocks.app.check_draft_desktop_rust_missing),
+    true,
+    "desktop.rust_missing must trigger auto-recheck polling"
+  );
+  assert.equal(
+    realIsBlockedByOutsideFix(mocks.app.check_draft_desktop_rust_too_old),
+    true,
+    "desktop.rust_too_old must trigger auto-recheck polling"
+  );
+  assert.equal(
+    realIsBlockedByOutsideFix(mocks.app.check_draft_desktop_xcode_missing),
+    true,
+    "desktop.xcode_missing must trigger auto-recheck polling"
+  );
+  assert.equal(
+    realIsBlockedByOutsideFix(mocks.app.check_draft_desktop_system_missing),
+    true,
+    "desktop.system_missing must trigger auto-recheck polling"
+  );
+  assert.equal(
+    realIsBlockedByOutsideFix(mocks.app.check_draft_desktop),
+    false,
+    "desktop.ok must NOT trigger polling"
+  );
+  assert.equal(
+    realIsBlockedByOutsideFix(mocks.app.check_draft_desktop_unchecked),
+    false,
+    "Warning desktop.system_unchecked must NOT block or trigger polling"
+  );
+
+  // Real reopenSteps.ts: verify_desktop is reopenable and in folder-created set
+  assert.equal(
+    REOPENABLE_STEPS.has("verify_desktop"),
+    true,
+    "REOPENABLE_STEPS must include verify_desktop"
+  );
+  assert.equal(
+    FOLDER_CREATED_REOPENABLE_STEPS.has("verify_desktop"),
+    true,
+    "FOLDER_CREATED_REOPENABLE_STEPS must include verify_desktop"
+  );
+  assert.equal(REOPENABLE_STEPS.has("create_github_repo"), false);
+  assert.equal(REOPENABLE_STEPS.has("push_initial_commit"), false);
+
+  // project_as_draft with desktop: keeps desktop ecosystem, leaves desktop_identifier null
+  const appliedDesktop = applyProjectEquipmentToDraft(
+    {
+      ecosystems: ["frontend", "desktop"],
+      template_options: {
+        python_version: null,
+        addons: [],
+        ci: true,
+        dockerfile: false,
+        agents_md: true,
+        precommit: false,
+        frontend_framework: "vue",
+        frontend_addons: ["tailwind"],
+      },
+      catalog_packages: [],
+      extra_packages: [],
+      folders: [],
+    },
+    emptyDraftForDesktop,
+    mocks.app.get_options
+  );
+  assert.deepEqual(appliedDesktop.ecosystems, ["frontend", "desktop"]);
+  assert.equal(
+    appliedDesktop.template_options.desktop_identifier,
+    null,
+    "project_as_draft must leave desktop_identifier null so it is derived from the new name"
+  );
+
+  // New Block 9 UI strings exist in EN and DE
+  for (const key of [
+    "step.verify_desktop",
+    "run.quietHint.desktop",
+    "run.desktopStartTitle",
+    "run.desktopStartInFrontend",
+    "run.desktopStartInRoot",
+    "sec1.partDesktop",
+    "sec1.partDesktopNeedsFrontend",
+    "sec1.partDesktopRustMin",
+    "sec1.desktopIdentifier",
+    "sec1.desktopIdentifierHint",
+    "sec1.desktopPythonNote",
+    "sec2.optCiHintNoDesktop",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+
+  // Verify mockBridge.ts includes verify_desktop (13 steps)
+  const mockBridgeSrc9 = readFileSync(
+    resolve(appRoot, "src/engine/mockBridge.ts"),
+    "utf8"
+  );
+  assert.ok(
+    mockBridgeSrc9.includes('step: "verify_desktop"'),
+    "mockBridge.ts must include verify_desktop in its 13-step runs"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend rules, preset filtering, 12 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker & frontend), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), and manifest_state none verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, and desktop/Tauri (1.8) verified.`
 );

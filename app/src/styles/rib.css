@@ -2222,6 +2222,40 @@ body,
   background: rgba(59, 158, 255, 0.2);
 }
 
+.ecosystem-part-card.is-disabled {
+  opacity: 0.55;
+}
+
+.ecosystem-part-card.is-disabled .ecosystem-part-toggle-row {
+  cursor: not-allowed;
+}
+
+.ecosystem-part-card.is-full-row {
+  grid-column: 1 / -1;
+}
+
+.desktop-identifier-inline {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(130, 180, 240, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.console-desktop-start-box {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.console-desktop-start-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .ecosystem-part-body {
   display: flex;
   flex-direction: column;

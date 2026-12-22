@@ -359,3 +359,10 @@ def test_the_mock_desktop_texts_are_the_real_ones():
         MOCK["mcp"]["get_template_options"]["schema"],
     ):
         assert "desktop" in schema["properties"]["ecosystems"]["items"]["enum"]
+
+
+def test_the_mock_run_lists_every_step_of_the_engine():
+    from rib.runner import STEPS
+
+    first = MOCK["app"]["generate_events_success"]["lines"][0]
+    assert [item["step"] for item in first["steps"]] == list(STEPS)

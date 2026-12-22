@@ -11,6 +11,13 @@ const OUTSIDE_FIX_FRONTEND_KEYS = new Set([
   "frontend.npm_missing",
 ]);
 
+const OUTSIDE_FIX_DESKTOP_KEYS = new Set([
+  "desktop.rust_missing",
+  "desktop.rust_too_old",
+  "desktop.xcode_missing",
+  "desktop.system_missing",
+]);
+
 export function isBlockedByOutsideFix(
   review: ReviewResponse | null
 ): boolean {
@@ -22,6 +29,9 @@ export function isBlockedByOutsideFix(
     }
     if (item.id === "frontend") {
       return OUTSIDE_FIX_FRONTEND_KEYS.has(item.key);
+    }
+    if (item.id === "desktop") {
+      return OUTSIDE_FIX_DESKTOP_KEYS.has(item.key);
     }
     return false;
   });
