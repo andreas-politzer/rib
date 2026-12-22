@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -179,3 +180,22 @@ def test_the_readme_tells_about_the_first_start(tmp_path):
 def test_the_agents_file_knows_the_desktop_commands(tmp_path):
     root = render(tmp_path, agents_md=True)
     assert "npm run tauri dev" in (root / "AGENTS.md").read_text()
+
+
+def test_git_never_rewrites_the_icons_of_the_template():
+    """`text eol=lf` for the template folders would turn the CR LF in a PNG header into LF
+    when the file is committed; the probe on GitHub found this ("Invalid PNG signature")."""
+    import subprocess
+
+    root = Path(__file__).parent.parent
+    icons = root / "src/rib/template_frontend/_desktop/project/src-tauri/icons"
+    for icon in sorted(icons.iterdir()):
+        relative = icon.relative_to(root).as_posix()
+        result = subprocess.run(
+            ["git", "check-attr", "text", "--", relative],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert result.stdout.strip().endswith("unset"), result.stdout
