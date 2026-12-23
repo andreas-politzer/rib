@@ -73,6 +73,10 @@ def test_every_error_code_has_a_text():
         "push_hook_failed",
         "push_failed",
         "project_already_listed",
+        "delete_blocked",
+        "name_mismatch",
+        "trash_failed",
+        "trash_uncertain",
         "internal_error",
     }
     assert {

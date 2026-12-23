@@ -6582,6 +6582,38 @@
           "detail": "Warp, Editor"
         }
       ]
+    },
+    "project_delete_preview": {
+      "_mock": true,
+      "ok": true,
+      "path": "/Users/mock/Developer/shop",
+      "display_path": "~/Developer/shop",
+      "name": "shop",
+      "blocked": null,
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": true,
+        "github_url": "https://github.com/mock/shop",
+        "has_remote": true,
+        "ahead": 2
+      }
+    },
+    "project_delete_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "path": "/Volumes/Extern/shop",
+      "display_path": "/Volumes/Extern/shop",
+      "name": "shop",
+      "blocked": "other_drive",
+      "git": null
+    },
+    "delete_project_result": {
+      "_mock": true,
+      "ok": true,
+      "trashed": true,
+      "name": "shop"
     }
   }
 }

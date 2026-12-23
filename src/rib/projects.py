@@ -460,6 +460,37 @@ class ProjectBook:
                 save_paths(self.state_path, name, kept)
         return {"removed": True}
 
+    def reached_by_link(self, resolved_path: str) -> bool:
+        """True if the folder is listed under a path with a link in it (the folder itself
+        or any part above it). A link would make the folder that moves differ from the
+        one the user sees."""
+        wanted = _key(Path(resolved_path))
+        listed = [
+            *self._stored(ADDED_PROJECTS),
+            *self._stored(KNOWN_PROJECTS),
+            *self._scan(),
+        ]
+        for raw in listed:
+            resolved = _resolve(raw)
+            if resolved is None or _key(resolved) != wanted:
+                continue
+            if _key(Path(os.path.abspath(raw))) != wanted:
+                return True
+        return False
+
+    def forget(self, resolved_path: str) -> None:
+        """Take a folder out of all three stored lists (after it was moved away)."""
+        wanted = _key(Path(resolved_path))
+        for name in (ADDED_PROJECTS, KNOWN_PROJECTS, HIDDEN_PROJECTS):
+            stored = self._stored(name)
+            kept = [
+                str(folder)
+                for folder in stored
+                if (resolved := _resolve(folder)) is None or _key(resolved) != wanted
+            ]
+            if len(kept) != len(stored):
+                save_paths(self.state_path, name, kept)
+
     def restart_draft(self, raw: Any) -> dict[str, Any]:
         """`project_as_draft`: only a project with a readable manifest has one."""
         entry = self.find(raw)

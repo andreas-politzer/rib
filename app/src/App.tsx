@@ -93,6 +93,7 @@ import {
   SettingsModal,
 } from "./components/Modals";
 import { HelpModal } from "./components/HelpModal";
+import { DeleteProjectModal } from "./components/DeleteProjectModal";
 import {
   DockerUploadModal,
   type DockerUploadOutputLine,
@@ -117,7 +118,9 @@ import {
   getMockProjectAdditionPreview,
   getMockProjectAsDraft,
   getMockProjectCommitPreview,
+  getMockProjectDeletePreview,
   getMockProjectDockerPreview,
+  runMockDeleteProject,
   getMockProjectGithubPreview,
   getMockProjectPushPreview,
   getMockProjects,
@@ -155,6 +158,8 @@ import {
   requestCreateGithubRepo,
   requestProjectAdditionPreview,
   requestProjectCommitPreview,
+  requestDeleteProject,
+  requestProjectDeletePreview,
   requestProjectDockerPreview,
   requestProjectGithubPreview,
   requestProjectPushPreview,
@@ -465,6 +470,9 @@ export function App() {
     running: boolean;
     result: CreateGithubRepoResponse | null;
     error: PublishRunError | null;
+  } | null>(null);
+  const [deleteProjectModal, setDeleteProjectModal] = useState<{
+    project: ProjectEntry;
   } | null>(null);
   const [dockerUploadModal, setDockerUploadModal] = useState<{
     project: ProjectEntry;
@@ -3934,6 +3942,7 @@ export function App() {
           onOpenPush={handleOpenPush}
           onOpenCreateGithub={handleOpenCreateGithub}
           onOpenDockerUpload={handleOpenDockerUpload}
+          onOpenDeleteProject={(p) => setDeleteProjectModal({ project: p })}
         />
       ) : (
       <main className="workspace-main">
@@ -5718,6 +5727,28 @@ export function App() {
           lang={lang}
           onLanguageChange={handleLanguageSwitch}
           onClose={() => setHelpModalOpen(false)}
+        />
+      )}
+
+      {deleteProjectModal && (
+        <DeleteProjectModal
+          lang={lang}
+          project={deleteProjectModal.project}
+          onFetchPreview={(project) =>
+            liveTauri
+              ? requestProjectDeletePreview(project.path)
+              : getMockProjectDeletePreview(project.path)
+          }
+          onConfirm={async (project, confirmName) => {
+            if (liveTauri) {
+              await requestDeleteProject(project.path, confirmName);
+            } else {
+              await runMockDeleteProject(project, confirmName);
+              removeMockProject(projects, project.path);
+            }
+          }}
+          onListChanged={() => void loadProjects(false, true)}
+          onClose={() => setDeleteProjectModal(null)}
         />
       )}
 

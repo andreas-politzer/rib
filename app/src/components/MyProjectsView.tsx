@@ -80,6 +80,7 @@ interface MyProjectsViewProps {
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
   onOpenDockerUpload: (project: ProjectEntry) => void;
+  onOpenDeleteProject: (project: ProjectEntry) => void;
 }
 
 export function MyProjectsView({
@@ -116,6 +117,7 @@ export function MyProjectsView({
   onOpenPush,
   onOpenCreateGithub,
   onOpenDockerUpload,
+  onOpenDeleteProject,
 }: MyProjectsViewProps) {
   const [showHidden, setShowHidden] = useState(false);
   const [statusMap, setStatusMap] = useState<
@@ -535,6 +537,16 @@ export function MyProjectsView({
     const cardCaps = getProjectCardCapabilities(project);
     const canRefit = canOpenRefitForProject(project, actionsDisabled);
     const canRestart = canRefit;
+    const deleteButton = (
+      <button
+        type="button"
+        className="btn-card-secondary"
+        disabled={!canRefit}
+        onClick={() => onOpenDeleteProject(project)}
+      >
+        {getUiText("deleteProject.btn", lang)}
+      </button>
+    );
     const canStart = cardCaps.allowStart && !actionsDisabled;
     const showNoAppsCardHint = Boolean(startNoAppsHintByPath[project.path]);
     const isStartMenuOpen = startMenu?.path === project.path;
@@ -877,7 +889,11 @@ export function MyProjectsView({
                   {getUiText("projects.btnDockerUpload", lang)}
                 </button>
               )}
+              {deleteButton}
             </div>
+          )}
+          {!cardCaps.showRibButtons && (
+            <div className="project-card-secondary-actions">{deleteButton}</div>
           )}
         </div>
 

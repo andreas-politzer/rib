@@ -16,6 +16,10 @@ import {
   sanitizeDraftForEngine,
   toggleEcosystemInDraft,
 } from "../src/engine/ecosystems.ts";
+import {
+  deleteNameMatches,
+  deleteWarnings,
+} from "../src/engine/deleteProjectLogic.ts";
 import { isBlockedByOutsideFix as realIsBlockedByOutsideFix } from "../src/engine/dockerPoll.ts";
 import {
   FOLDER_CREATED_REOPENABLE_STEPS,
@@ -5374,6 +5378,95 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// Block 13: delete a project (5.16)
+{
+  const git = (extra) => ({
+    is_repo: true,
+    branch: "main",
+    detached: false,
+    dirty: false,
+    github_url: null,
+    has_remote: true,
+    ahead: 0,
+    ...extra,
+  });
+  const keys = (g) => deleteWarnings(g).map((w) => w.key);
+  assert.deepEqual(keys(git({})), ["deleteProject.git.ok"], "clean is clean");
+  assert.deepEqual(keys(git({ dirty: true })), ["deleteProject.git.dirty"]);
+  assert.deepEqual(
+    keys(git({ dirty: null })),
+    ["deleteProject.git.dirtyUnknown"],
+    "unknown changes are never shown as clean"
+  );
+  assert.deepEqual(
+    keys(git({ ahead: null })),
+    ["deleteProject.git.aheadUnknown"],
+    "unknown unpushed commits are never shown as clean"
+  );
+  assert.deepEqual(keys(git({ ahead: undefined })), [
+    "deleteProject.git.aheadUnknown",
+  ]);
+  assert.equal(deleteWarnings(git({ ahead: 3 }))[0].count, 3);
+  assert.deepEqual(keys(git({ has_remote: false })), [
+    "deleteProject.git.noRemote",
+  ]);
+  assert.deepEqual(keys(git({ is_repo: false })), ["deleteProject.git.notRepo"]);
+  assert.deepEqual(deleteWarnings(null), []);
+  assert.ok(deleteNameMatches("shop", "shop"));
+  assert.ok(!deleteNameMatches("Shop", "shop"), "case counts");
+  assert.ok(!deleteNameMatches("shop ", "shop"), "a space counts");
+  assert.ok(!deleteNameMatches("", ""), "an empty name never confirms");
+  for (const reason of ["linked", "other_drive", "protected", "contains_projects"]) {
+    assert.equal(
+      uiStringsSrc.split(`"deleteProject.blocked.${reason}"`).length - 1,
+      2,
+      `an EN and a DE text for the blocker ${reason}`
+    );
+  }
+  for (const code of ["name_mismatch", "trash_failed", "trash_uncertain", "project_not_found"]) {
+    assert.equal(
+      uiStringsSrc.split(`"deleteProject.error.${code}"`).length - 1,
+      2,
+      `an EN and a DE text for ${code}`
+    );
+  }
+  const bridgeSrc13 = readFileSync(
+    resolve(appRoot, "src/engine/tauriBridge.ts"),
+    "utf8"
+  );
+  assert.ok(
+    bridgeSrc13.includes('"project_delete_preview"') &&
+      bridgeSrc13.includes('"delete_project"') &&
+      bridgeSrc13.includes("confirm_name"),
+    "tauriBridge must send both delete requests"
+  );
+  const appSrc13 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const modalSrc13 = readFileSync(
+    resolve(appRoot, "src/components/DeleteProjectModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalSrc13.indexOf("await onConfirm(") < modalSrc13.indexOf("onListChanged();\n      onClose();"),
+    "the list changes only after the trash call succeeded"
+  );
+  assert.ok(appSrc13.includes("<DeleteProjectModal"), "App must show the dialog");
+  const cardsSrc13 = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    /const deleteButton = \(\s*<button[^>]*?disabled=\{!canRefit\}\s+onClick=\{\(\) => onOpenDeleteProject\(project\)\}/s.test(
+      cardsSrc13
+    ),
+    "the card button is disabled while a run in that project is active"
+  );
+  assert.equal(
+    cardsSrc13.split("{deleteButton}").length - 1,
+    2,
+    "the delete button shows on Rib projects and on added Git folders"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, desktop/Tauri (1.8), help modal/card description, and the Docker Hub upload (5.15) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, desktop/Tauri (1.8), help modal/card description, the Docker Hub upload (5.15), and deleting a project (5.16) verified.`
 );

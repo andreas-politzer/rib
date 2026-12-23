@@ -59,6 +59,7 @@ from .state import load_last_parent, save_last_parent
 from .store import DraftStore
 from .system import SystemEnvironment, template_revision
 from .tools import SubprocessTools, Tools
+from .trash import Trasher, delete_preview, system_trash, trash_project
 
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 1_000_000
@@ -113,6 +114,8 @@ class Engine:
         template_dir: Path = DEFAULT_TEMPLATE_DIR,
         recipes: RecipeBook | None = None,
         clients: ClientBook | None = None,
+        home: Path | None = None,
+        trasher: Trasher | None = None,
     ) -> None:
         self.settings_path = settings_path or default_settings_path()
         self.state_path = self.settings_path.with_name("state.yaml")
@@ -126,6 +129,8 @@ class Engine:
         self.tools = tools or SubprocessTools()
         self.template_dir = template_dir
         self.clients = clients or ClientBook(self.tools)
+        self.home = home or Path.home()
+        self.trasher: Trasher = trasher or system_trash
         self._handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "get_options": self._get_options,
             "get_settings": self._get_settings,
@@ -153,6 +158,8 @@ class Engine:
             "add_project": self._add_project,
             "hide_project": self._hide_project,
             "remove_project": self._remove_project,
+            "project_delete_preview": self._project_delete_preview,
+            "delete_project": self._delete_project,
             "project_template_diff": self._project_template_diff,
             "project_addition_preview": self._project_addition_preview,
             "project_update_preview": self._project_update_preview,
@@ -424,6 +431,36 @@ class Engine:
 
     def _remove_project(self, message: dict[str, Any]) -> dict[str, Any]:
         return self._projects().remove(self._field(message, "path", str))
+
+    def _protected_folders(self, settings: dict[str, Any]) -> list[Path]:
+        """Folders a project delete must never touch or contain."""
+        return [
+            Path(settings["project_root"]).expanduser(),
+            self.settings_path.parent,
+            self.state_path.parent,
+            self.template_dir,
+        ]
+
+    def _project_delete_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        settings = self._settings()
+        return delete_preview(
+            self._projects(settings),
+            self.tools,
+            self._field(message, "path", str),
+            self.home,
+            self._protected_folders(settings),
+        )
+
+    def _delete_project(self, message: dict[str, Any]) -> dict[str, Any]:
+        settings = self._settings()
+        return trash_project(
+            self._projects(settings),
+            self._field(message, "path", str),
+            message.get("confirm_name"),
+            self.home,
+            self._protected_folders(settings),
+            self.trasher,
+        )
 
     def _project_template_diff(self, message: dict[str, Any]) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))

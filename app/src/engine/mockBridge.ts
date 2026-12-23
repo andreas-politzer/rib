@@ -33,6 +33,8 @@ import type {
   ProjectAdditionPreviewResponse,
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
+  DeleteProjectResponse,
+  ProjectDeletePreviewResponse,
   ProjectDockerPreviewResponse,
   ProjectEntry,
   ProjectGithubPreviewResponse,
@@ -2125,6 +2127,36 @@ export async function unlinkMockRemote(
   await delay(120);
   return structuredClone(
     appMocks.unlink_remote_result as unknown as UnlinkRemoteResponse
+  );
+}
+
+export async function getMockProjectDeletePreview(
+  path: string
+): Promise<ProjectDeletePreviewResponse> {
+  await delay(120);
+  const key = path.endsWith("/shop")
+    ? "project_delete_preview"
+    : "project_delete_preview_blocked";
+  return structuredClone(
+    appMocks[key] as unknown as ProjectDeletePreviewResponse
+  );
+}
+
+export async function runMockDeleteProject(
+  project: ProjectEntry,
+  confirmName: string
+): Promise<DeleteProjectResponse> {
+  await delay(150);
+  const folder = project.path.split("/").filter(Boolean).pop() ?? "";
+  if (confirmName.normalize("NFC") !== folder.normalize("NFC")) {
+    throw {
+      code: "name_mismatch",
+      message: "The typed name does not match the folder name.",
+      details: {},
+    };
+  }
+  return structuredClone(
+    appMocks.delete_project_result as unknown as DeleteProjectResponse
   );
 }
 

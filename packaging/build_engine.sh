@@ -29,6 +29,7 @@ uv run --with pyinstaller python -m PyInstaller \
   --add-data "$NATIVE_ROOT/src/rib/messages.json${SEP}rib" \
   --add-data "$NATIVE_ROOT/src/rib/top_packages.txt${SEP}rib" \
   --collect-all copier \
+  --collect-all send2trash \
   --collect-all jinja2_ansible_filters \
   --hidden-import jinja2_ansible_filters \
   --distpath "$NATIVE_WORK/dist" --workpath "$NATIVE_WORK/work" --specpath "$NATIVE_WORK" \

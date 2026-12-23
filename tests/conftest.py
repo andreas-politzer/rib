@@ -1,3 +1,5 @@
+import shutil
+
 import pytest
 from helpers import FakeEnv, FakeTools
 
@@ -36,7 +38,12 @@ def engine(tmp_path, root, env, tools):
         env_factory=lambda settings: env,
         tools=tools,
         recipes=recipes,
+        home=tmp_path,
+        trasher=lambda folder: shutil.move(
+            str(folder), str(tmp_path / "bin" / folder.name)
+        ),
     )
+    (tmp_path / "bin").mkdir()
     engine.handle(
         {
             "v": 1,

@@ -698,3 +698,22 @@ export interface PushDockerProjectResponse {
   hub_user: string;
   unchanged: boolean;
 }
+
+export type ProjectDeleteBlockedReason =
+  | "linked"
+  | "other_drive"
+  | "protected"
+  | "contains_projects";
+
+export interface ProjectDeletePreviewResponse {
+  path: string;
+  display_path: string;
+  name: string;
+  blocked: ProjectDeleteBlockedReason | null;
+  git: ProjectGitStatus | null;
+}
+
+export interface DeleteProjectResponse {
+  trashed: true;
+  name: string;
+}

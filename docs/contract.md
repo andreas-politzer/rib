@@ -614,6 +614,21 @@ Für ein gelistetes Rib-Projekt (Manifest `ok`; sonst `not_a_rib_project`), das 
 
 **Fehler:** `publish_blocked` (`details.reason` = `no_dockerfile` mit `details.missing`, oder `invalid_name`), `docker_not_running`, `step_failed` (`details`: `step`, `exit_code`, `output`; bei Build oder Push), `docker_push_denied` (Abschnitt 7). Ein Image, das schon gebaut oder gepusht ist, bleibt bei einem späteren Fehler bestehen; Rib löscht nichts.
 
+### 5.16 Projekt löschen (seit 0.16.0)
+
+Rib löscht nie endgültig. Es verschiebt den Projektordner in den **Papierkorb des Systems** (Bibliothek `send2trash`); was dort liegt, holt der Nutzer selbst zurück oder leert es selbst. Es gibt keinen Rückfall auf endgültiges Löschen und kein Kopieren über Laufwerke.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `project_delete_preview` | zeigt, was das Löschen bedeutet; **schreibt nichts, verschiebt nichts** | `path`. Antwort: `path` (aufgelöster Pfad), `display_path` (für die Anzeige), `name` (Ordnername, den der Nutzer eintippen muss), `blocked` (`null` oder ein Grund, siehe unten), `git` (wie `get_project_status`; `null`, wenn `blocked` gesetzt ist; unbekannte Werte bleiben `null` und gelten nie als „sauber") |
+| `delete_project` | verschiebt den Ordner in den Papierkorb | `path`, `confirm_name` (muss dem Ordnernamen genau entsprechen, Groß- und Kleinschreibung zählt, Unicode-Schreibweisen NFC/NFD sind gleich). Antwort: `trashed: true`, `name` |
+
+**Prüfung zum Zeitpunkt der Aktion:** `delete_project` verlässt sich nie auf die Vorschau. Die Engine sucht das Projekt noch einmal in der Liste (`project_not_found`, wenn es nicht mehr dort ist), vergleicht den Namen selbst (`name_mismatch`) und prüft die Sperren noch einmal (`delete_blocked`).
+
+**Sperren** (`details.reason` bei `delete_blocked`, in `blocked` der Vorschau): `linked` (der Ordner oder ein Teil seines Pfades ist ein Link), `other_drive` (anderes Laufwerk als der Home-Ordner, auch ein unter Home eingehängtes; die Nummer des Laufwerks nicht lesbar zählt ebenso), `protected` (der Ordner ist oder enthält den Home-Ordner, den Projekteordner `project_root`, den Ordner der Einstellungen oder des Zustands von Rib oder den Vorlagenordner), `contains_projects` (im Ordner liegt ein weiteres gelistetes Projekt).
+
+**Ergebnis:** Erfolg nur, wenn der Papierkorb keinen Fehler meldet **und** der Ordner danach weg ist; dann verschwindet das Projekt aus `added_projects`, `known_projects` und `hidden_projects`. Meldet der Papierkorb Erfolg, der Ordner ist aber noch da: `trash_failed` mit `details.reason` = `not_moved`. Fehler und Ordner noch da: `trash_failed` (`details.reason` = Name des Fehlertyps), das Projekt bleibt gelistet. Fehler, aber der Ordner ist weg: `trash_uncertain` (das Projekt wird aus der Liste genommen; der Nutzer soll im Papierkorb nachsehen). Git-Remote, GitHub-Repository und Docker-Images werden nie angefasst.
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
@@ -661,6 +676,10 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
 | `resume_not_possible` | nichts fortzusetzen |
 | `project_not_found` | `path` steht nicht in der aktuellen Projektliste, oder der Ordner wurde verschoben oder gelöscht (Abschnitt 5.6) |
+| `delete_blocked` | `delete_project` darf diesen Ordner nicht verschieben; `details.reason` und `details.path` (Abschnitt 5.16) |
+| `name_mismatch` | `confirm_name` entspricht dem Ordnernamen nicht (Abschnitt 5.16) |
+| `trash_failed` | der Papierkorb hat den Ordner nicht aufgenommen; nichts wurde verändert, `details.reason` nennt den Grund (Abschnitt 5.16) |
+| `trash_uncertain` | der Papierkorb meldete einen Fehler, der Ordner ist aber weg (Abschnitt 5.16) |
 | `not_a_rib_project` | kein lesbares Manifest für diese Anfrage; `details.reason` nennt den Grund (Abschnitt 5.6) |
 | `project_already_listed` | das Projekt steht schon in der Liste (Abschnitt 5.6) |
 | `diff_not_possible` | der Vergleich mit der Vorlage ist nicht möglich; `details.reason` ist `options_not_supported` (mit `dropped`), `render_failed` oder `template_missing` (Abschnitt 5.7) |

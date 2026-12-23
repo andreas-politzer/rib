@@ -9,9 +9,11 @@ import type {
   CommitProjectResponse,
   CreateGithubRepoPayload,
   CreateGithubRepoResponse,
+  DeleteProjectResponse,
   Draft,
   ProjectAdditionPreviewResponse,
   ProjectCommitPreviewResponse,
+  ProjectDeletePreviewResponse,
   ProjectDockerPreviewResponse,
   ProjectGithubPreviewResponse,
   ProjectPushPreviewResponse,
@@ -333,6 +335,25 @@ export async function requestProjectDockerPreview(
     "project_docker_preview",
     { path }
   );
+}
+
+export async function requestProjectDeletePreview(
+  path: string
+): Promise<ProjectDeletePreviewResponse> {
+  return sendEngineRequest<ProjectDeletePreviewResponse>(
+    "project_delete_preview",
+    { path }
+  );
+}
+
+export async function requestDeleteProject(
+  path: string,
+  confirmName: string
+): Promise<DeleteProjectResponse> {
+  return sendEngineRequest<DeleteProjectResponse>("delete_project", {
+    path,
+    confirm_name: confirmName,
+  });
 }
 
 export async function requestPushDockerProject(
