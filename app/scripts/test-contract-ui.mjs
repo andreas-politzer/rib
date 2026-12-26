@@ -68,6 +68,8 @@ import {
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
   getSafeDockerHubLinks,
+  getUploadGithubDisabledReason,
+  getUploadGithubTarget,
   findProjectByResultPath,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
@@ -90,6 +92,7 @@ import {
   showCreateGithubButton,
   showCreatePullRequestAction,
   showTemplateBadge,
+  showUploadGithubAction,
   START_APP_ORDER,
   summarizeCheckProjectResult,
   upsertProjectInList,
@@ -6907,6 +6910,171 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       `AddToProjectModal must not contain '${forbidden}' anymore`
     );
   }
+
+  // Upload to GitHub action in card menu + renamed "Not on GitHub" chip
+  const baseRibProject = {
+    manifest_state: "ok",
+    extras: ["ci", "dockerfile"],
+    removable: false,
+    hidden: false,
+  };
+  const gitWithRemoteDirty = {
+    is_repo: true,
+    branch: "main",
+    detached: false,
+    dirty: true,
+    ahead: 0,
+    github_url: "https://github.com/octocat/demo",
+    has_remote: true,
+  };
+  const gitWithRemoteAhead = {
+    ...gitWithRemoteDirty,
+    dirty: false,
+    ahead: 2,
+  };
+  const gitWithRemoteClean = {
+    ...gitWithRemoteDirty,
+    dirty: false,
+    ahead: 0,
+  };
+  const gitWithRemoteUnknownState = {
+    ...gitWithRemoteDirty,
+    dirty: null,
+    ahead: null,
+  };
+  const gitNoRemote = {
+    ...gitWithRemoteDirty,
+    github_url: null,
+    has_remote: false,
+  };
+
+  // Visibility & placement directly above docker_upload
+  const sectionsDirty = buildCardActionSections(
+    baseRibProject,
+    false,
+    gitWithRemoteDirty
+  );
+  const sec1Ids = sectionsDirty[0].map((i) => i.id);
+  const uploadIdx = sec1Ids.indexOf("upload_github");
+  const dockerIdx = sec1Ids.indexOf("docker_upload");
+  assert.ok(
+    uploadIdx >= 0 && uploadIdx + 1 === dockerIdx,
+    "upload_github must sit directly above docker_upload when remote is linked"
+  );
+  assert.equal(sectionsDirty[0][uploadIdx].disabled, false);
+  assert.equal(getUploadGithubTarget(gitWithRemoteDirty), "commit");
+
+  // Unpushed commits only -> enabled, opens push dialog
+  const sectionsAhead = buildCardActionSections(
+    baseRibProject,
+    false,
+    gitWithRemoteAhead
+  );
+  const aheadItem = sectionsAhead[0].find((i) => i.id === "upload_github");
+  assert.equal(aheadItem?.disabled, false);
+  assert.equal(getUploadGithubTarget(gitWithRemoteAhead), "push");
+
+  // Both dirty and ahead -> commit first
+  assert.equal(
+    getUploadGithubTarget({ ...gitWithRemoteDirty, ahead: 3 }),
+    "commit"
+  );
+
+  // Clean and nothing ahead -> disabled with already_on_github
+  const sectionsClean = buildCardActionSections(
+    baseRibProject,
+    false,
+    gitWithRemoteClean
+  );
+  const cleanItem = sectionsClean[0].find((i) => i.id === "upload_github");
+  assert.equal(cleanItem?.disabled, true);
+  assert.equal(cleanItem?.disabledReason, "already_on_github");
+  assert.equal(getUploadGithubTarget(gitWithRemoteClean), null);
+
+  // Remote linked, git state unknown -> disabled with git_unknown
+  const sectionsUnknown = buildCardActionSections(
+    baseRibProject,
+    false,
+    gitWithRemoteUnknownState
+  );
+  const unknownItem = sectionsUnknown[0].find((i) => i.id === "upload_github");
+  assert.equal(unknownItem?.disabled, true);
+  assert.equal(unknownItem?.disabledReason, "git_unknown");
+  assert.equal(
+    getUploadGithubDisabledReason(gitWithRemoteUnknownState, false),
+    "git_unknown"
+  );
+
+  // Remote missing -> upload_github hidden, create_github shown
+  const sectionsNoRemote = buildCardActionSections(
+    baseRibProject,
+    false,
+    gitNoRemote
+  );
+  assert.equal(
+    sectionsNoRemote[0].some((i) => i.id === "upload_github"),
+    false,
+    "upload_github must not appear when remote is missing"
+  );
+  assert.equal(
+    sectionsNoRemote[0].some((i) => i.id === "create_github"),
+    true,
+    "create_github must stay visible when remote is missing"
+  );
+  assert.equal(showUploadGithubAction(gitNoRemote), false);
+
+  // Busy project -> upload_github disabled with busy
+  const sectionsBusy = buildCardActionSections(
+    baseRibProject,
+    true,
+    gitWithRemoteDirty
+  );
+  const busyUpload = sectionsBusy[0].find((i) => i.id === "upload_github");
+  assert.equal(busyUpload?.disabled, true);
+  assert.equal(busyUpload?.disabledReason, "busy");
+
+  // Hidden project -> upload_github still works identically
+  const sectionsHidden = buildCardActionSections(
+    { ...baseRibProject, hidden: true },
+    false,
+    gitWithRemoteDirty
+  );
+  const hiddenUpload = sectionsHidden[0].find((i) => i.id === "upload_github");
+  assert.equal(hiddenUpload?.disabled, false);
+
+  // Non-Rib Git project with remote -> upload_github available in section 1
+  const sectionsNonRib = buildCardActionSections(
+    { manifest_state: "none", extras: [], removable: true, hidden: false },
+    false,
+    gitWithRemoteAhead
+  );
+  assert.equal(sectionsNonRib[0][0]?.id, "upload_github");
+  assert.equal(sectionsNonRib[0][0]?.disabled, false);
+
+  // Strings and wiring
+  assert.ok(
+    deBlock.includes('"projects.btnUploadGithub": "Zu GitHub hochladen"') &&
+      enBlock.includes('"projects.btnUploadGithub": "Upload to GitHub"') &&
+      deBlock.includes(
+        '"projects.actionDisabled.alreadyOnGithub": "Alles ist schon auf GitHub"'
+      ) &&
+      enBlock.includes(
+        '"projects.actionDisabled.alreadyOnGithub": "Everything is already on GitHub"'
+      ) &&
+      deBlock.includes('"projects.gitNotPushed": "Nicht auf GitHub ({count})"') &&
+      enBlock.includes('"projects.gitNotPushed": "Not on GitHub ({count})"'),
+    "Upload to GitHub menu, reason, and Not on GitHub chip strings must match DE and EN"
+  );
+  const myProjectsSrc17 = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjectsSrc17.includes('case "upload_github":') &&
+      myProjectsSrc17.includes("getUploadGithubTarget(") &&
+      myProjectsSrc17.includes("projects.actionDisabled.alreadyOnGithub"),
+    "MyProjectsView must wire upload_github to getUploadGithubTarget and alreadyOnGithub reason"
+  );
 }
 
 // =========================================================================

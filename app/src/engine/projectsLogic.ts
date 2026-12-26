@@ -972,6 +972,7 @@ export type CardActionId =
   | "check_project"
   | "compare_template"
   | "add_options"
+  | "upload_github"
   | "docker_upload"
   | "save_as_setup"
   | "restart_setup"
@@ -986,6 +987,7 @@ export type CardActionDisabledReason =
   | "manifest_unreadable"
   | "manifest_newer"
   | "no_dockerfile"
+  | "already_on_github"
   | "git_unknown";
 
 export interface CardActionItem {
@@ -1041,6 +1043,20 @@ export function buildCardActionSections(
     });
   }
 
+  const uploadGithubVisible =
+    showUploadGithubAction(gitStatus ?? null) && caps.allowGitActions;
+  const uploadGithubReason = uploadGithubVisible
+    ? getUploadGithubDisabledReason(gitStatus ?? null, actionsDisabled)
+    : null;
+  const uploadGithubItem: CardActionItem | null = uploadGithubVisible
+    ? {
+        id: "upload_github",
+        section: 1,
+        disabled: uploadGithubReason !== null,
+        disabledReason: uploadGithubReason,
+      }
+    : null;
+
   if (caps.showRibButtons) {
     const refitReason = getManifestRefitDisabledReason(
       project.manifest_state,
@@ -1069,6 +1085,7 @@ export function buildCardActionSections(
         disabled: refitReason !== null,
         disabledReason: refitReason,
       },
+      ...(uploadGithubItem ? [uploadGithubItem] : []),
       {
         id: "docker_upload",
         section: 1,
@@ -1088,6 +1105,8 @@ export function buildCardActionSections(
         disabledReason: refitReason,
       }
     );
+  } else if (uploadGithubItem) {
+    section1.push(uploadGithubItem);
   }
 
   if (section1.length > 0) {
@@ -1265,6 +1284,33 @@ export function showCreatePullRequestAction(
   const branch = git.branch.trim();
   if (branch === "main" || branch === "master") return false;
   return true;
+}
+
+export function showUploadGithubAction(
+  git: ProjectGitStatus | null | undefined
+): boolean {
+  return git?.is_repo === true && git.has_remote === true;
+}
+
+export function getUploadGithubTarget(
+  git: ProjectGitStatus | null | undefined
+): "commit" | "push" | null {
+  if (!showUploadGithubAction(git)) return null;
+  if (git!.dirty === true) return "commit";
+  if (typeof git!.ahead === "number" && git!.ahead > 0) return "push";
+  return null;
+}
+
+export function getUploadGithubDisabledReason(
+  git: ProjectGitStatus | null | undefined,
+  actionsDisabled: boolean
+): CardActionDisabledReason | null {
+  if (actionsDisabled) return "busy";
+  if (!git || !showUploadGithubAction(git)) return "git_unknown";
+  if (git.dirty === true) return null;
+  if (typeof git.ahead === "number" && git.ahead > 0) return null;
+  if (git.dirty === false && git.ahead === 0) return "already_on_github";
+  return "git_unknown";
 }
 
 export function canOfferPrAfterPush(

@@ -20,6 +20,7 @@ import {
   getProjectCardCapabilities,
   getProjectGitPills,
   getSafeDockerHubLinks,
+  getUploadGithubTarget,
   isActiveProjectCard,
   isSafeGithubUrl,
   partitionProjects,
@@ -391,7 +392,7 @@ export function MyProjectsView({
     const next = computeCardMenuPosition(
       triggerRect,
       { width: window.innerWidth, height: window.innerHeight },
-      { width: menuRect.width || 256, height: menuRect.height || 260 }
+      { width: menuRect.width || 260, height: menuRect.height || 320 }
     );
     if (
       Math.abs(next.top - actionsMenu.top) > 1 ||
@@ -686,7 +687,7 @@ export function MyProjectsView({
     const pos = computeCardMenuPosition(
       rect,
       { width: window.innerWidth, height: window.innerHeight },
-      { width: 260, height: 280 }
+      { width: 260, height: 320 }
     );
     setActionsMenu({ path, ...pos });
   }
@@ -706,6 +707,8 @@ export function MyProjectsView({
         return getUiText("projects.btnCompareTemplate", lang);
       case "add_options":
         return getUiText("projects.btnAddOptions", lang);
+      case "upload_github":
+        return getUiText("projects.btnUploadGithub", lang);
       case "docker_upload":
         return getUiText("projects.btnDockerUpload", lang);
       case "save_as_setup":
@@ -740,6 +743,8 @@ export function MyProjectsView({
         return getUiText("projects.actionDisabled.manifestNewer", lang);
       case "no_dockerfile":
         return getUiText("projects.actionDisabled.noDockerfile", lang);
+      case "already_on_github":
+        return getUiText("projects.actionDisabled.alreadyOnGithub", lang);
       case "git_unknown":
         return getUiText("projects.actionDisabled.gitUnknown", lang);
       default:
@@ -769,6 +774,18 @@ export function MyProjectsView({
       case "add_options":
         onOpenAddOptions(project);
         break;
+      case "upload_github": {
+        const rawGit = statusMap[project.path];
+        const target = getUploadGithubTarget(
+          rawGit && typeof rawGit === "object" ? rawGit : null
+        );
+        if (target === "commit") {
+          onOpenCommit(project);
+        } else if (target === "push") {
+          onOpenPush(project);
+        }
+        break;
+      }
       case "docker_upload":
         onOpenDockerUpload(project);
         break;
