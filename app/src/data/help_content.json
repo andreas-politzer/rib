@@ -128,7 +128,7 @@
             "heading": "Gespeicherte Setups",
             "paragraphs": [
               "Ein Setup speichert Projektteile, Optionen, Pakete und Ordner: Python-Version, Pakete, CI, Dockerfile, AGENTS.md und Pre-commit-Hooks. Nicht gespeichert werden Projektname, Pfade, GitHub-Einstellungen, Beschreibungen, Docker-Build/-Push und der Docker-Hub-Benutzername.",
-              "„Gespeicherte Setups“ in der Kopfzeile zeigt eingebaute und eigene Setups. Du lädst, benennst um oder löschst eigene Setups. Ein neues entsteht nach einem fertigen Projekt über „Als Setup speichern“.",
+              "Der Knopf „Setups“ in der Kopfzeile öffnet das Fenster mit eingebauten und eigenen Setups. Dort startest du mit „Laden“ ein neues Projekt aus einem Setup und benennst um oder löschst eigene Setups. Ein neues entsteht nach einem fertigen Projekt über „Als Setup speichern“.",
               "In „Meine Projekte“ übernimmt „Neues Projekt mit diesem Setup“ die Ausstattung eines vorhandenen Projekts, ohne Namen und Beschreibung."
             ]
           },
@@ -207,10 +207,11 @@
           {
             "heading": "Aktionen auf der Karte",
             "paragraphs": [
-              "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Weitere Knöpfe: Neues Projekt mit diesem Setup, Unterschiede zur Vorlage, Optionen nachrüsten, Auf GitHub anlegen und bei Projekten mit Dockerfile „Zu Docker Hub hochladen“.",
+              "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Optionen nachrüsten, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
               "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht gepushten Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
-              "Git-Remote, GitHub-Repository und Docker-Images bleiben unberührt. Rib verschiebt keinen Ordner, der oder dessen Pfad ein Link ist, der auf einem anderen Laufwerk liegt, der dein Home-Verzeichnis, deinen Projekteordner oder einen Ordner von Rib selbst enthält oder ein weiteres gelistetes Projekt enthält; das Fenster nennt den Grund. Während in diesem Projekt etwas läuft, ist der Knopf gesperrt."
+              "Git-Remote, GitHub-Repository und Docker-Images bleiben unberührt. Rib verschiebt keinen Ordner, der oder dessen Pfad ein Link ist, der auf einem anderen Laufwerk liegt, der dein Home-Verzeichnis, deinen Projekteordner oder einen Ordner von Rib selbst enthält oder ein weiteres gelistetes Projekt enthält; das Fenster nennt den Grund. Während in diesem Projekt etwas läuft, ist der Knopf gesperrt.",
+              "„GitHub-Verknüpfung entfernen…“ löscht nur den Eintrag origin in diesem Ordner; das GitHub-Repository und alle Dateien bleiben. „Docker-Hub-Link entfernen…“ löscht nur den Link „Docker Hub“ auf der Karte aus Ribs eigener Merkliste auf diesem Rechner."
             ]
           }
         ],
@@ -322,7 +323,8 @@
           {
             "heading": "Einstellungen",
             "paragraphs": [
-              "Standard-Projektwurzel (wo Rib nach deinen Projekten sucht), Standard-Editor und Standard-Terminal (automatisch nimmt das erste installierte) und was „Starten“ auf der Projektkarte öffnet. Beim Anlegen eines neuen Projekts wählst du die Programme für dieses Projekt einzeln. Die Sprache stellst du mit dem Umschalter DE/EN um."
+              "Standard-Projektwurzel (wo Rib nach deinen Projekten sucht), Standard-Editor und Standard-Terminal (automatisch nimmt das erste installierte) und was „Starten“ auf der Projektkarte öffnet. Beim Anlegen eines neuen Projekts wählst du die Programme für dieses Projekt einzeln. Die Sprache stellst du mit dem Umschalter DE/EN um.",
+              "„Beim Start nach einer neuen Rib-Version suchen“ (standardmäßig an): Rib fragt beim Start einmal anonym bei GitHub, ob eine neuere Version erschienen ist, und zeigt dann unter der Kopfzeile einen Hinweis mit „Zur Download-Seite“ und „Diese Version überspringen“. Es wird nichts installiert. „Jetzt prüfen“ fragt sofort."
             ]
           },
           {
@@ -472,7 +474,7 @@
             "heading": "Saved setups",
             "paragraphs": [
               "A setup stores project parts, options, packages and folders: Python version, packages, CI, Dockerfile, AGENTS.md and pre-commit hooks. Not stored are project name, paths, GitHub settings, descriptions, Docker build/push and the Docker Hub username.",
-              "Saved setups in the header lists built-in and your own setups. You can load, rename or delete your own. A new one is made after a finished project with Save as setup.",
+              "The Setups button in the header opens the window with built-in and your own setups. There Load starts a new project from a setup, and you can rename or delete your own. A new one is made after a finished project with Save as setup.",
               "In My projects, New project with this setup takes over the make-up of an existing project, without name and description."
             ]
           },
@@ -551,10 +553,11 @@
           {
             "heading": "Actions on the card",
             "paragraphs": [
-              "Start opens the programs you set in the settings; Start differently… opens other ones once. More buttons: New project with this setup, Differences from the template, Add options, Create on GitHub and, for projects with a Dockerfile, Upload to Docker Hub.",
+              "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add options, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
               "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, unpushed commits or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",
-              "The Git remote, the GitHub repository and Docker images stay untouched. Rib does not move a folder that is a link or has a link in its path, lies on another drive, contains your home folder, your projects folder or a folder Rib itself uses, or contains another listed project; the dialog names the reason. While something runs in this project, the button is locked."
+              "The Git remote, the GitHub repository and Docker images stay untouched. Rib does not move a folder that is a link or has a link in its path, lies on another drive, contains your home folder, your projects folder or a folder Rib itself uses, or contains another listed project; the dialog names the reason. While something runs in this project, the button is locked.",
+              "Remove GitHub link… deletes only the entry origin in this folder; the GitHub repository and all files stay. Remove Docker Hub link… deletes only the Docker Hub link on the card from Rib's own memory on this computer."
             ]
           }
         ],
@@ -666,7 +669,8 @@
           {
             "heading": "Settings",
             "paragraphs": [
-              "Default project root (where Rib looks for your projects), default editor and default terminal (automatic takes the first installed) and what Start on a project card opens. When creating a project you pick the programs for that project separately. You switch the language with the DE/EN toggle."
+              "Default project root (where Rib looks for your projects), default editor and default terminal (automatic takes the first installed) and what Start on a project card opens. When creating a project you pick the programs for that project separately. You switch the language with the DE/EN toggle.",
+              "Check for a newer Rib version at start (on by default): once at start Rib asks GitHub anonymously whether a newer release exists and then shows a notice under the header with Open download page and Skip this version. Nothing is installed. Check now asks right away."
             ]
           },
           {
