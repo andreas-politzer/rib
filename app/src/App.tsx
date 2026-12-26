@@ -3560,32 +3560,10 @@ export function App() {
               </span>
             )}
 
-            <select
-              className="header-select"
-              aria-label={getUiText("header.recipeLoad", lang)}
-              disabled={isDraftLocked || visibleRecipes.length === 0}
-              value=""
-              onChange={(e) => {
-                const found = visibleRecipes.find(
-                  (r) => r.id === e.target.value
-                );
-                if (found) handleLoadRecipe(found);
-              }}
-            >
-              <option value="" disabled>
-                {getUiText("header.recipeLoad", lang)}
-              </option>
-              {visibleRecipes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {draft.based_on_preset === r.id ? "✓ " : ""}
-                  {resolveLocalized(r.name, lang)}
-                </option>
-              ))}
-            </select>
-
             <button
               type="button"
               className="btn-header"
+              title={getUiText("header.recipesTooltip", lang)}
               onClick={() => setRecipesModalOpen(true)}
             >
               {getUiText("header.recipes", lang)}

@@ -172,8 +172,7 @@ body,
   backdrop-filter: blur(4px);
 }
 
-.btn-header,
-.header-select {
+.btn-header {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -188,14 +187,12 @@ body,
   backdrop-filter: blur(4px);
 }
 
-.btn-header:hover:not(:disabled),
-.header-select:hover:not(:disabled) {
+.btn-header:hover:not(:disabled) {
   border-color: var(--panel-border-strong);
   background: rgba(8, 28, 70, 0.75);
 }
 
-.btn-header:disabled,
-.header-select:disabled {
+.btn-header:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }

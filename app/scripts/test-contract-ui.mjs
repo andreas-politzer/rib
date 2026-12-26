@@ -3258,9 +3258,21 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
   }
 
-  // Preset -> Saved setups / Gespeicherte Setups rename check
-  assert.ok(uiStringsSrc.includes('"header.recipes": "Saved setups"'));
-  assert.ok(uiStringsSrc.includes('"header.recipes": "Gespeicherte Setups"'));
+  // Preset -> Setups rename check
+  assert.equal(
+    uiStringsSrc.match(/"header\.recipes": "Setups"/g)?.length,
+    2,
+    'header.recipes must be "Setups" in both EN and DE'
+  );
+  assert.equal(
+    uiStringsSrc.match(/"header\.recipesTooltip":/g)?.length,
+    2,
+    "header.recipesTooltip must be defined in both EN and DE"
+  );
+  assert.ok(
+    !uiStringsSrc.includes('"header.recipeLoad"'),
+    "Unused header.recipeLoad key must be removed from uiStrings.ts"
+  );
   assert.ok(uiStringsSrc.includes('"run.saveRecipeBtn": "Save as setup"'));
   assert.ok(uiStringsSrc.includes('"run.saveRecipeBtn": "Als Setup speichern"'));
   const uiStringValueLines = uiStringsSrc
@@ -5467,6 +5479,42 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// =========================================================================
+// 0.16.0: Single "Setups" button in header (no setup <select>)
+// =========================================================================
+{
+  const appSrc16 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const headerStart = appSrc16.indexOf('<header className="top-bar">');
+  const headerEnd = appSrc16.indexOf("</header>", headerStart);
+  const headerBody = appSrc16.slice(headerStart, headerEnd);
+
+  assert.ok(
+    !headerBody.includes("<select") || !headerBody.includes("visibleRecipes"),
+    "Header must not contain the setup <select> dropdown anymore"
+  );
+  assert.ok(
+    !appSrc16.includes("header-select") && !appSrc16.includes("header.recipeLoad"),
+    "Removed setup <select> class and string key must not remain in App.tsx"
+  );
+  assert.ok(
+    /<button[^>]*title=\{getUiText\("header\.recipesTooltip",\s*lang\)\}[^>]*onClick=\{\(\) => setRecipesModalOpen\(true\)\}[^>]*>\s*\{getUiText\("header\.recipes",\s*lang\)\}\s*<\/button>/s.test(
+      headerBody
+    ),
+    'Header "Setups" button must carry tooltip and open RecipesModal'
+  );
+
+  const modalsSrc16 = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrc16.includes("recipes.map((recipe) =>") &&
+      modalsSrc16.includes("onLoad(recipe);") &&
+      modalsSrc16.includes("recipe.built_in"),
+    "RecipesModal must list both built-in and custom setups and start via onLoad"
+  );
+}
+
 console.log(
-  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, desktop/Tauri (1.8), help modal/card description, the Docker Hub upload (5.15), and deleting a project (5.16) verified.`
+  `[test-contract-ui] OK: ${enKeys.length} en/de keys, ecosystems/frontend/desktop rules, preset filtering, 13 steps, add-ons package ownership (shared/chat/recipes), extra_packages_max=20, outside-fix auto-recheck (docker, frontend & desktop), console activity strings, recipe & client error codes, list/connect/disconnect clients, step_failed output (list & string), revision_conflict, python_versions, my-projects (5.6), refit stage 1 (5.7/5.8), refit stage 2a/remove_project (5.9/5.10), publish commit/push/github (5.11/5.12/5.13), manifest_state none, desktop/Tauri (1.8), help modal/card description, the Docker Hub upload (5.15), deleting a project (5.16), and single Setups header button verified.`
 );
