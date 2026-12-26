@@ -8,8 +8,10 @@ import type {
   AddToProjectResponse,
   CommitProjectResponse,
   CreateGithubRepoPayload,
+  CheckUpdateResponse,
   CreateGithubRepoResponse,
   DeleteProjectResponse,
+  DismissUpdateResponse,
   Draft,
   ProjectAdditionPreviewResponse,
   ProjectCommitPreviewResponse,
@@ -353,6 +355,20 @@ export async function requestDeleteProject(
   return sendEngineRequest<DeleteProjectResponse>("delete_project", {
     path,
     confirm_name: confirmName,
+  });
+}
+
+export async function requestCheckUpdate(
+  manual: boolean
+): Promise<CheckUpdateResponse> {
+  return sendEngineRequest<CheckUpdateResponse>("check_update", { manual });
+}
+
+export async function requestDismissUpdate(
+  version: string
+): Promise<DismissUpdateResponse> {
+  return sendEngineRequest<DismissUpdateResponse>("dismiss_update", {
+    version,
   });
 }
 

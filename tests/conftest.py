@@ -25,6 +25,10 @@ def tools():
     return FakeTools()
 
 
+def _no_network(url, user_agent):
+    raise OSError("the tests never reach the network")
+
+
 @pytest.fixture
 def engine(tmp_path, root, env, tools):
     recipes = RecipeBook(tmp_path / "data" / "recipes")
@@ -39,6 +43,8 @@ def engine(tmp_path, root, env, tools):
         tools=tools,
         recipes=recipes,
         home=tmp_path,
+        update_fetcher=_no_network,
+        version=lambda: "0.15.0",
         trasher=lambda folder: shutil.move(
             str(folder), str(tmp_path / "bin" / folder.name)
         ),

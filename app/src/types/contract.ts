@@ -144,6 +144,7 @@ export interface AppSettings {
   default_apps: AppChoice[];
   python_versions: string[];
   language: Language;
+  check_updates: boolean;
 }
 
 export interface InboxDraftSummary {
@@ -716,4 +717,18 @@ export interface ProjectDeletePreviewResponse {
 export interface DeleteProjectResponse {
   trashed: true;
   name: string;
+}
+
+export interface CheckUpdateResponse {
+  checked: boolean;
+  current: string | null;
+  latest: string | null;
+  newer: boolean;
+  url: string | null;
+  dismissed: boolean;
+}
+
+export interface DismissUpdateResponse {
+  dismissed: true;
+  version: string;
 }

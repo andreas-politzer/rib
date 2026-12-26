@@ -33,7 +33,9 @@ import type {
   ProjectAdditionPreviewResponse,
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
+  CheckUpdateResponse,
   DeleteProjectResponse,
+  DismissUpdateResponse,
   ProjectDeletePreviewResponse,
   ProjectDockerPreviewResponse,
   ProjectEntry,
@@ -2127,6 +2129,24 @@ export async function unlinkMockRemote(
   await delay(120);
   return structuredClone(
     appMocks.unlink_remote_result as unknown as UnlinkRemoteResponse
+  );
+}
+
+export async function getMockCheckUpdate(
+  _manual: boolean
+): Promise<CheckUpdateResponse> {
+  await delay(120);
+  return structuredClone(
+    appMocks.check_update_newer as unknown as CheckUpdateResponse
+  );
+}
+
+export async function runMockDismissUpdate(
+  _version: string
+): Promise<DismissUpdateResponse> {
+  await delay(60);
+  return structuredClone(
+    appMocks.dismiss_update_result as unknown as DismissUpdateResponse
   );
 }
 

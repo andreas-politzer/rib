@@ -28,6 +28,7 @@ SETTINGS_FIELDS = (
     "default_apps",
     "python_versions",
     "language",
+    "check_updates",
 )
 _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
 
@@ -40,6 +41,7 @@ def default_settings() -> dict[str, Any]:
         "default_apps": ["warp", "editor", "finder"],
         "python_versions": ["3.11", "3.12", "3.13", "3.14"],
         "language": "en",
+        "check_updates": True,
     }
 
 
@@ -107,6 +109,9 @@ def validate_settings(raw: Any) -> dict[str, Any]:
 
     if settings["language"] not in LANGUAGES:
         raise _fail("language", f"must be one of {', '.join(LANGUAGES)}")
+
+    if not isinstance(settings["check_updates"], bool):
+        raise _fail("check_updates", "must be true or false")
 
     return {field: settings[field] for field in SETTINGS_FIELDS}
 

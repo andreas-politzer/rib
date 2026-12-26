@@ -281,7 +281,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 |---|---|---|
 | `get_options` | Schema, `addons`, `frontend_frameworks`, `desktop`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
-| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`) |
+| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`), `check_updates` (`true` oder `false`, Standard `true`, seit 0.16.0, Abschnitt 5.17) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
 | `reopen_draft` | Entwurf nach einem lokalen Fehler wieder zum Bearbeiten öffnen. Nur wenn `failed_step` = `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend`, `verify_desktop` oder `init_git`; GitHub und Docker wurden nicht berührt, ein neuer Lauf ist danach mit `generate` möglich (ein schon angelegter Ordner muss ein anderes Ziel bekommen). Antwort wie `get_draft`. Sonst `resume_not_possible` | `draft_id` |
@@ -628,6 +628,23 @@ Rib löscht nie endgültig. Es verschiebt den Projektordner in den **Papierkorb 
 **Sperren** (`details.reason` bei `delete_blocked`, in `blocked` der Vorschau): `linked` (der Ordner oder ein Teil seines Pfades ist ein Link), `other_drive` (anderes Laufwerk als der Home-Ordner, auch ein unter Home eingehängtes; die Nummer des Laufwerks nicht lesbar zählt ebenso), `protected` (der Ordner ist oder enthält den Home-Ordner, den Projekteordner `project_root`, den Ordner der Einstellungen oder des Zustands von Rib oder den Vorlagenordner), `contains_projects` (im Ordner liegt ein weiteres gelistetes Projekt).
 
 **Ergebnis:** Erfolg nur, wenn der Papierkorb keinen Fehler meldet **und** der Ordner danach weg ist; dann verschwindet das Projekt aus `added_projects`, `known_projects` und `hidden_projects`. Meldet der Papierkorb Erfolg, der Ordner ist aber noch da: `trash_failed` mit `details.reason` = `not_moved`. Fehler und Ordner noch da: `trash_failed` (`details.reason` = Name des Fehlertyps), das Projekt bleibt gelistet. Fehler, aber der Ordner ist weg: `trash_uncertain` (das Projekt wird aus der Liste genommen; der Nutzer soll im Papierkorb nachsehen). Git-Remote, GitHub-Repository und Docker-Images werden nie angefasst.
+
+### 5.17 Hinweis auf eine neuere Rib-Version (seit 0.16.0)
+
+Rib sagt nur Bescheid. Es lädt nichts herunter, installiert nichts und öffnet nichts von selbst. Die einzige Anfrage nach außen ist **eine** anonyme Abfrage der öffentlichen Release-Liste von GitHub (`api.github.com`, feste Adresse, Zeitgrenze 5 s, höchstens 1 MB Antwort). Sie trägt nur den User-Agent `Rib/<Version>`, keine Anmeldung und keine Angaben zum Nutzer oder Rechner.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `check_update` | vergleicht die installierte Version mit dem neuesten Release | `manual` (optional, `true` oder `false`, Standard `false`). Antwort: `checked` (die Prüfung hat ein Ergebnis), `current`, `latest` (Zahl ohne `v`, sonst `null`), `newer`, `url` (Release-Seite, nur wenn `newer`, sonst `null`), `dismissed` (`true`, wenn der Nutzer genau diese Version übersprungen hat) |
+| `dismiss_update` | merkt sich, dass der Nutzer diese Version überspringt | `version` (`0.16.0` oder `v0.16.0`; sonst `invalid_request`). Antwort: `dismissed: true`, `version` (ohne `v`) |
+
+**Regeln:**
+- Ohne `manual` und bei `check_updates = false` in den Einstellungen geht keine Anfrage hinaus; die Antwort ist `checked: false`. Mit `manual: true` (Knopf „Jetzt prüfen“) wird der Schalter ignoriert.
+- Jeder Zweifel ergibt `checked: false`, **nie** einen Fehler: kein Netz, Zeitüberschreitung, Antwort nicht lesbar, Tag keine Zahl der Form `x.y.z` (auch `v1.0.0-rc1` nicht), Entwurf oder Vorabversion, oder die installierte Version ist nicht vergleichbar (zum Beispiel `null` oder `0.15.0.dev1`). Die App zeigt bei automatischem Lauf dann nichts; bei „Jetzt prüfen“ sagt sie, dass die Prüfung nicht möglich war.
+- Versionen werden als Zahlen verglichen, nicht als Text (`0.100.0` ist neuer als `0.20.0`).
+- Der Link `url` entsteht in Rib aus dem Tag (`https://github.com/<Besitzer>/<Repository>/releases/tag/v<Version>`); eine Adresse aus der GitHub-Antwort wird nie verwendet.
+- Übersprungen wird nur die genannte Version (`dismissed_update` in `state.yaml`); eine noch neuere Version meldet sich wieder.
+- Es entstehen keine neuen Fehlercodes.
 
 ## 6. Schrittliste
 

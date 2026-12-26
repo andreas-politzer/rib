@@ -24,6 +24,7 @@ LAST_PARENT = "last_parent"
 KNOWN_PROJECTS = "known_projects"
 ADDED_PROJECTS = "added_projects"
 HIDDEN_PROJECTS = "hidden_projects"
+DISMISSED_UPDATE = "dismissed_update"
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -83,3 +84,14 @@ def remember_path(path: Path, key: str, project: str) -> None:
 def save_paths(path: Path, key: str, items: list[str]) -> None:
     """Replace the list `key`; the other values in the file stay."""
     _update(path, lambda data: data.__setitem__(key, list(items)))
+
+
+def load_dismissed_update(path: Path) -> str | None:
+    """The Rib version whose update hint the user skipped, or None."""
+    value = _read(path).get(DISMISSED_UPDATE)
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def save_dismissed_update(path: Path, version: str) -> None:
+    """Remember the skipped version; the other values in the file stay."""
+    _update(path, lambda data: data.__setitem__(DISMISSED_UPDATE, version))

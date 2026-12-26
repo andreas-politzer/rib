@@ -1526,7 +1526,8 @@
         "3.13",
         "3.14"
       ],
-      "language": "en"
+      "language": "en",
+      "check_updates": true
     },
     "list_inbox": {
       "_mock": true,
@@ -6614,6 +6615,42 @@
       "ok": true,
       "trashed": true,
       "name": "shop"
+    },
+    "check_update_newer": {
+      "_mock": true,
+      "ok": true,
+      "checked": true,
+      "current": "0.15.0",
+      "latest": "0.16.0",
+      "newer": true,
+      "url": "https://github.com/mock/rib/releases/tag/v0.16.0",
+      "dismissed": false
+    },
+    "check_update_current": {
+      "_mock": true,
+      "ok": true,
+      "checked": true,
+      "current": "0.15.0",
+      "latest": "0.15.0",
+      "newer": false,
+      "url": null,
+      "dismissed": false
+    },
+    "check_update_unchecked": {
+      "_mock": true,
+      "ok": true,
+      "checked": false,
+      "current": "0.15.0",
+      "latest": null,
+      "newer": false,
+      "url": null,
+      "dismissed": false
+    },
+    "dismiss_update_result": {
+      "_mock": true,
+      "ok": true,
+      "dismissed": true,
+      "version": "0.16.0"
     }
   }
 }

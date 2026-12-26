@@ -19,6 +19,7 @@ from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
 from .docker_publish import docker_preview, push_docker_project
 from .errors import RibError
+from .manifest import rib_version
 from .messages import text
 from .names import derive_names
 from .projects import (
@@ -55,11 +56,17 @@ from .settings import (
     load_settings,
     save_settings,
 )
-from .state import load_last_parent, save_last_parent
+from .state import (
+    load_dismissed_update,
+    load_last_parent,
+    save_dismissed_update,
+    save_last_parent,
+)
 from .store import DraftStore
 from .system import SystemEnvironment, template_revision
 from .tools import SubprocessTools, Tools
 from .trash import Trasher, delete_preview, system_trash, trash_project
+from .update import Fetcher, check_update, fetch_release, normalized
 
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 1_000_000
@@ -116,6 +123,8 @@ class Engine:
         clients: ClientBook | None = None,
         home: Path | None = None,
         trasher: Trasher | None = None,
+        update_fetcher: Fetcher | None = None,
+        version: Callable[[], str | None] | None = None,
     ) -> None:
         self.settings_path = settings_path or default_settings_path()
         self.state_path = self.settings_path.with_name("state.yaml")
@@ -131,6 +140,8 @@ class Engine:
         self.clients = clients or ClientBook(self.tools)
         self.home = home or Path.home()
         self.trasher: Trasher = trasher or system_trash
+        self.update_fetcher: Fetcher = update_fetcher or fetch_release
+        self.version: Callable[[], str | None] = version or rib_version
         self._handlers: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "get_options": self._get_options,
             "get_settings": self._get_settings,
@@ -160,6 +171,8 @@ class Engine:
             "remove_project": self._remove_project,
             "project_delete_preview": self._project_delete_preview,
             "delete_project": self._delete_project,
+            "check_update": self._check_update,
+            "dismiss_update": self._dismiss_update,
             "project_template_diff": self._project_template_diff,
             "project_addition_preview": self._project_addition_preview,
             "project_update_preview": self._project_update_preview,
@@ -307,6 +320,24 @@ class Engine:
             if inside:
                 return display_path(parent.resolve())
         return settings["project_root"]
+
+    def _check_update(self, message: dict[str, Any]) -> dict[str, Any]:
+        manual = message.get("manual", False)
+        if not isinstance(manual, bool):
+            raise _invalid("manual has the wrong type", field="manual")
+        current = self.version()
+        if not manual and not self._settings()["check_updates"]:
+            return check_update(None, self.update_fetcher, None)
+        return check_update(
+            current, self.update_fetcher, load_dismissed_update(self.state_path)
+        )
+
+    def _dismiss_update(self, message: dict[str, Any]) -> dict[str, Any]:
+        version = normalized(self._field(message, "version", str))
+        if version is None:
+            raise _invalid("version is not a release number", field="version")
+        save_dismissed_update(self.state_path, version)
+        return {"dismissed": True, "version": version}
 
     def _get_settings(self, message: dict[str, Any]) -> dict[str, Any]:
         return self._settings()
