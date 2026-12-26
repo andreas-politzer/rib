@@ -48,6 +48,42 @@ import type {
 
 const MAX_CONCURRENT_STATUS = 2;
 
+interface CardExternalLinkProps {
+  href: string;
+  label: string;
+  lang: Language;
+  onOpenLinkError: (message: string) => void;
+}
+
+function CardExternalLink({
+  href,
+  label,
+  lang,
+  onOpenLinkError,
+}: CardExternalLinkProps) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => {
+        if (isTauriRuntime()) {
+          event.preventDefault();
+          void openExternalLink(href).catch(() => {
+            onOpenLinkError(getUiText("link.openFailed", lang));
+          });
+        }
+      }}
+      className="result-link project-external-link"
+    >
+      <span>{label}</span>
+      <span className="project-external-link-arrow" aria-hidden="true">
+        ↗
+      </span>
+    </a>
+  );
+}
+
 interface MyProjectsViewProps {
   lang: Language;
   projects: ProjectEntry[];
@@ -961,48 +997,29 @@ export function MyProjectsView({
               })()}
             </>
           )}
-          {(githubLinkUrl || dockerHubLinks.length > 0) && (
-            <div className="project-external-links">
-              {githubLinkUrl && (
-                <a
-                  href={githubLinkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => {
-                    if (isTauriRuntime()) {
-                      event.preventDefault();
-                      void openExternalLink(githubLinkUrl).catch(() => {
-                        onOpenLinkError(getUiText("link.openFailed", lang));
-                      });
-                    }
-                  }}
-                  className="result-link project-github-link"
-                >
-                  {getUiText("projects.githubLink", lang)}
-                </a>
-              )}
-              {dockerHubLinks.map((link) => (
-                <a
-                  key={link.url}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => {
-                    if (isTauriRuntime()) {
-                      event.preventDefault();
-                      void openExternalLink(link.url).catch(() => {
-                        onOpenLinkError(getUiText("link.openFailed", lang));
-                      });
-                    }
-                  }}
-                  className="result-link project-github-link"
-                >
-                  {link.label}
-                </a>
-              ))}
-            </div>
-          )}
         </div>
+
+        {(githubLinkUrl || dockerHubLinks.length > 0) && (
+          <div className="project-external-links">
+            {githubLinkUrl && (
+              <CardExternalLink
+                href={githubLinkUrl}
+                label={getUiText("projects.githubLink", lang)}
+                lang={lang}
+                onOpenLinkError={onOpenLinkError}
+              />
+            )}
+            {dockerHubLinks.map((link) => (
+              <CardExternalLink
+                key={link.url}
+                href={link.url}
+                label={link.label}
+                lang={lang}
+                onOpenLinkError={onOpenLinkError}
+              />
+            ))}
+          </div>
+        )}
 
         <div className="project-card-actions-wrap">
           <div className="project-card-actions">

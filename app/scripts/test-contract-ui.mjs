@@ -2265,9 +2265,10 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 
   // Verify updated wording, GitHub ↗ link text, {name} placeholder in dialog text, dismissible error & opened notice
-  assert.ok(
-    uiStringsSrc.includes('"projects.githubLink": "GitHub ↗"'),
-    "projects.githubLink must include external arrow ↗"
+  assert.equal(
+    uiStringsSrc.match(/"projects\.githubLink": "GitHub"/g)?.length,
+    2,
+    'projects.githubLink must be plain "GitHub" in EN and DE (arrow comes from shared CardExternalLink)'
   );
   assert.ok(
     uiStringsSrc.includes(
@@ -6065,6 +6066,44 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     !uiStringsSrc.includes("Not stored by Rib.") &&
       !uiStringsSrc.includes("Wird von Rib nicht gespeichert."),
     "dockerUpload.hubUserHint must no longer claim Rib stores nothing"
+  );
+
+  // Stacked external links via shared CardExternalLink component with ↗ arrow
+  const cardsSrcLinks = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    cardsSrcLinks.includes("function CardExternalLink(") &&
+      cardsSrcLinks.includes("↗") &&
+      cardsSrcLinks.includes("openExternalLink(href)"),
+    "CardExternalLink must render the shared ↗ arrow and open via openExternalLink"
+  );
+  const extStart = cardsSrcLinks.indexOf('className="project-external-links"');
+  const extEnd = cardsSrcLinks.indexOf('className="project-card-actions-wrap"', extStart);
+  const extBlock = cardsSrcLinks.slice(extStart, extEnd);
+  assert.ok(
+    extStart > 0 && extEnd > extStart,
+    "project-external-links block must sit above project-card-actions-wrap"
+  );
+  assert.ok(
+    !extBlock.includes("<a "),
+    "Every link inside project-external-links must go through CardExternalLink (no raw <a> tags)"
+  );
+  assert.equal(
+    extBlock.split("<CardExternalLink").length - 1,
+    2,
+    "project-external-links must render both GitHub and Docker Hub links through CardExternalLink"
+  );
+  const cssSrcLinks = readFileSync(
+    resolve(appRoot, "src/styles/rib.css"),
+    "utf8"
+  );
+  assert.ok(
+    /\.project-external-links\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*flex-start;/s.test(
+      cssSrcLinks
+    ),
+    ".project-external-links must stack vertically and align left"
   );
 }
 
