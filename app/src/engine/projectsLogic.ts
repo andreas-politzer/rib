@@ -1,3 +1,4 @@
+import { shouldShowDockerUpload } from "./dockerPushLogic.ts";
 import type {
   AppChoice,
   CommitChangeItem,
@@ -914,4 +915,159 @@ export function formatProjectDescription(
   if (typeof description !== "string") return null;
   const trimmed = description.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+export type CardActionId =
+  | "compare_template"
+  | "add_options"
+  | "docker_upload"
+  | "restart_setup"
+  | "toggle_hidden"
+  | "remove_from_list"
+  | "delete_project";
+
+export type CardActionDisabledReason =
+  | "busy"
+  | "manifest_unreadable"
+  | "manifest_newer"
+  | "no_dockerfile";
+
+export interface CardActionItem {
+  id: CardActionId;
+  section: 1 | 2 | 3;
+  disabled: boolean;
+  disabledReason: CardActionDisabledReason | null;
+  danger?: boolean;
+}
+
+function getManifestRefitDisabledReason(
+  manifestState: ProjectEntry["manifest_state"],
+  actionsDisabled: boolean
+): CardActionDisabledReason | null {
+  if (actionsDisabled) return "busy";
+  if (manifestState === "unreadable") return "manifest_unreadable";
+  if (manifestState === "newer_schema") return "manifest_newer";
+  return null;
+}
+
+export function buildCardActionSections(
+  project: Pick<
+    ProjectEntry,
+    "manifest_state" | "extras" | "removable" | "hidden"
+  >,
+  actionsDisabled: boolean
+): CardActionItem[][] {
+  const caps = getProjectCardCapabilities({
+    manifest_state: project.manifest_state,
+    template_changed: null,
+  });
+  const sections: CardActionItem[][] = [];
+
+  if (caps.showRibButtons) {
+    const refitReason = getManifestRefitDisabledReason(
+      project.manifest_state,
+      actionsDisabled
+    );
+    const hasDockerfile = shouldShowDockerUpload(project);
+    const dockerReason: CardActionDisabledReason | null =
+      refitReason ?? (hasDockerfile ? null : "no_dockerfile");
+
+    sections.push([
+      {
+        id: "compare_template",
+        section: 1,
+        disabled: refitReason !== null,
+        disabledReason: refitReason,
+      },
+      {
+        id: "add_options",
+        section: 1,
+        disabled: refitReason !== null,
+        disabledReason: refitReason,
+      },
+      {
+        id: "docker_upload",
+        section: 1,
+        disabled: dockerReason !== null,
+        disabledReason: dockerReason,
+      },
+      {
+        id: "restart_setup",
+        section: 1,
+        disabled: refitReason !== null,
+        disabledReason: refitReason,
+      },
+    ]);
+  }
+
+  const busyReason: CardActionDisabledReason | null = actionsDisabled
+    ? "busy"
+    : null;
+  const manageItems: CardActionItem[] = [
+    {
+      id: "toggle_hidden",
+      section: 2,
+      disabled: actionsDisabled,
+      disabledReason: busyReason,
+    },
+  ];
+  if (canRemoveProjectFromList(project)) {
+    manageItems.push({
+      id: "remove_from_list",
+      section: 2,
+      disabled: actionsDisabled,
+      disabledReason: busyReason,
+    });
+  }
+  sections.push(manageItems);
+
+  sections.push([
+    {
+      id: "delete_project",
+      section: 3,
+      disabled: actionsDisabled,
+      disabledReason: busyReason,
+      danger: true,
+    },
+  ]);
+
+  return sections;
+}
+
+export interface CardMenuRect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export function computeCardMenuPosition(
+  anchor: CardMenuRect,
+  viewport: { width: number; height: number },
+  menuSize: { width: number; height: number }
+): { top: number; left: number; placement: "below" | "above" } {
+  const margin = 8;
+  const gap = 6;
+  const spaceBelow = viewport.height - anchor.bottom - margin;
+  const spaceAbove = anchor.top - margin;
+  const shouldFlipUp =
+    spaceBelow < menuSize.height + gap && spaceAbove >= spaceBelow;
+
+  const top = shouldFlipUp
+    ? Math.max(margin, anchor.top - menuSize.height - gap)
+    : Math.min(
+        anchor.bottom + gap,
+        Math.max(margin, viewport.height - menuSize.height - margin)
+      );
+
+  const left = Math.max(
+    margin,
+    Math.min(anchor.left, viewport.width - menuSize.width - margin)
+  );
+
+  return {
+    top,
+    left,
+    placement: shouldFlipUp ? "above" : "below",
+  };
 }

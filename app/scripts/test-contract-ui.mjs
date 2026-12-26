@@ -28,6 +28,7 @@ import {
 import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
+  buildCardActionSections,
   buildCreateGithubRepoPayload,
   buildOneTimeStartApps,
   buildSelectedCommitFiles,
@@ -39,6 +40,7 @@ import {
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
   completeProjectsLoad,
+  computeCardMenuPosition,
   copyTextToClipboard,
   createProjectsLoadTracker,
   findDuplicateProjectNames,
@@ -4468,46 +4470,19 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.ok(
     myProjSrc.includes("getProjectCardCapabilities(project)") &&
-      myProjSrc.includes("cardCaps.showRibButtons") &&
       myProjSrc.includes("cardCaps.showNonRibNote") &&
-      myProjSrc.includes("cardCaps.allowGitActions"),
-    "MyProjectsView must drive card buttons, warning, non-Rib note, and Git actions via getProjectCardCapabilities"
-  );
-
-  // Extract all `{cardCaps.showRibButtons && ( ... )}` JSX blocks by balanced parens
-  const ribButtonBlocks = [];
-  const marker = "{cardCaps.showRibButtons && (";
-  let searchPos = 0;
-  while (true) {
-    const idx = myProjSrc.indexOf(marker, searchPos);
-    if (idx < 0) break;
-    let depth = 0;
-    let end = idx + marker.length - 1;
-    for (let i = end; i < myProjSrc.length; i += 1) {
-      if (myProjSrc[i] === "(") depth += 1;
-      else if (myProjSrc[i] === ")") {
-        depth -= 1;
-        if (depth === 0) {
-          end = i + 1;
-          break;
-        }
-      }
-    }
-    ribButtonBlocks.push(myProjSrc.slice(idx, end));
-    searchPos = end;
-  }
-  const combinedRibBlocks = ribButtonBlocks.join("\n");
-  assert.ok(
-    combinedRibBlocks.includes("onClick={() => onCompareTemplate(project)}"),
-    "Compare-template button onClick must be inside a cardCaps.showRibButtons && block"
+      myProjSrc.includes("cardCaps.allowGitActions") &&
+      myProjSrc.includes("buildCardActionSections("),
+    "MyProjectsView must drive card actions, warning, non-Rib note, and Git actions via getProjectCardCapabilities and buildCardActionSections"
   );
   assert.ok(
-    combinedRibBlocks.includes("onClick={() => onOpenAddOptions(project)}"),
-    "Add-options button onClick must be inside a cardCaps.showRibButtons && block"
-  );
-  assert.ok(
-    combinedRibBlocks.includes("onClick={() => void handleRestartClick(project)}"),
-    "Restart-with-setup button onClick must be inside a cardCaps.showRibButtons && block"
+    myProjSrc.includes('case "compare_template":') &&
+      myProjSrc.includes("onCompareTemplate(project);") &&
+      myProjSrc.includes('case "add_options":') &&
+      myProjSrc.includes("onOpenAddOptions(project);") &&
+      myProjSrc.includes('case "restart_setup":') &&
+      myProjSrc.includes("void handleRestartClick(project);"),
+    "Rib-only actions must be routed through the Actions menu built by buildCardActionSections"
   );
 
   // Localized add_project error (project.not_a_git_folder for no_manifest, catalog fallback otherwise)
@@ -5384,9 +5359,14 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     resolve(appRoot, "src/components/MyProjectsView.tsx"),
     "utf8"
   );
+  const projLogicSrc12 = readFileSync(
+    resolve(appRoot, "src/engine/projectsLogic.ts"),
+    "utf8"
+  );
   assert.ok(
-    cardsSrc12.includes("shouldShowDockerUpload(project)"),
-    "the card button must use shouldShowDockerUpload"
+    projLogicSrc12.includes("shouldShowDockerUpload(project)") &&
+      cardsSrc12.includes("buildCardActionSections("),
+    "the card Actions menu must gate Docker upload via shouldShowDockerUpload"
   );
 }
 
@@ -5467,16 +5447,177 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "utf8"
   );
   assert.ok(
-    /const deleteButton = \(\s*<button[^>]*?disabled=\{!canRefit\}\s+onClick=\{\(\) => onOpenDeleteProject\(project\)\}/s.test(
-      cardsSrc13
-    ),
-    "the card button is disabled while a run in that project is active"
+    cardsSrc13.includes('case "delete_project":') &&
+      cardsSrc13.includes("onOpenDeleteProject(project);"),
+    "Actions menu must route delete_project to onOpenDeleteProject"
+  );
+  assert.ok(
+    cardsSrc13.includes('className="btn-secondary btn-sm project-actions-trigger"') &&
+      /project-actions-trigger"[\s\S]*?disabled=\{actionsDisabled\}/.test(
+        cardsSrc13
+      ),
+    "Actions menu trigger must be disabled while a run/busy state is active"
+  );
+  assert.ok(
+    !cardsSrc13.includes("project-card-secondary-actions"),
+    "Old secondary button row must be removed from MyProjectsView.tsx"
+  );
+  assert.ok(
+    !cardsSrc13.includes("project-card-head-actions"),
+    "Old top-right Hide/Remove button row must be removed from MyProjectsView.tsx"
+  );
+  assert.ok(
+    cardsSrc13.includes("aria-disabled={item.disabled || undefined}") &&
+      cardsSrc13.includes('role="menu"') &&
+      cardsSrc13.includes('role="menuitem"') &&
+      cardsSrc13.includes('role="separator"'),
+    "Actions menu must use role=menu/menuitem/separator and aria-disabled instead of native disabled"
+  );
+}
+
+// =========================================================================
+// 0.16.0: RecipesModal locked state (Task A) & Card Actions menu (Task B)
+// =========================================================================
+{
+  const appSrc16ab = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const modalsSrc16ab = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    appSrc16ab.includes("locked={isDraftLocked}"),
+    "App.tsx must pass locked={isDraftLocked} to RecipesModal"
+  );
+  assert.ok(
+    modalsSrc16ab.includes("modal.recipesLockedHint") &&
+      modalsSrc16ab.includes("disabled={locked}") &&
+      modalsSrc16ab.includes("if (locked) return;"),
+    "RecipesModal must disable Use button and show locked hint when locked"
+  );
+
+  // Card action sections: Rib project with Dockerfile, not removable
+  const ribWithDocker = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["ci", "dockerfile"],
+      removable: false,
+      hidden: false,
+    },
+    false
+  );
+  assert.equal(ribWithDocker.length, 3, "Rib card must have 3 sections");
+  assert.deepEqual(
+    ribWithDocker[0].map((i) => i.id),
+    ["compare_template", "add_options", "docker_upload", "restart_setup"]
+  );
+  assert.ok(ribWithDocker[0].every((i) => !i.disabled));
+  assert.deepEqual(
+    ribWithDocker[1].map((i) => i.id),
+    ["toggle_hidden"],
+    "remove_from_list must not appear when removable is false"
+  );
+  assert.deepEqual(
+    ribWithDocker[2].map((i) => ({ id: i.id, disabled: i.disabled, danger: i.danger })),
+    [{ id: "delete_project", disabled: false, danger: true }]
+  );
+
+  // Rib project without Dockerfile, removable
+  const ribNoDocker = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["ci"],
+      removable: true,
+      hidden: false,
+    },
+    false
+  );
+  const dockerItem = ribNoDocker[0].find((i) => i.id === "docker_upload");
+  assert.equal(dockerItem?.disabled, true);
+  assert.equal(dockerItem?.disabledReason, "no_dockerfile");
+  assert.deepEqual(
+    ribNoDocker[1].map((i) => i.id),
+    ["toggle_hidden", "remove_from_list"]
+  );
+
+  // Rib project with unreadable manifest
+  const ribUnreadable = buildCardActionSections(
+    {
+      manifest_state: "unreadable",
+      extras: [],
+      removable: false,
+      hidden: false,
+    },
+    false
+  );
+  assert.ok(
+    ribUnreadable[0].every(
+      (i) => i.disabled && i.disabledReason === "manifest_unreadable"
+    )
+  );
+  assert.equal(ribUnreadable[2][0].disabled, false);
+
+  // Added Git folder without Rib manifest (manifest_state: "none")
+  const addedGit = buildCardActionSections(
+    {
+      manifest_state: "none",
+      extras: [],
+      removable: true,
+      hidden: false,
+    },
+    false
   );
   assert.equal(
-    cardsSrc13.split("{deleteButton}").length - 1,
+    addedGit.length,
     2,
-    "the delete button shows on Rib projects and on added Git folders"
+    "Added Git folder without manifest must show only sections 2 and 3"
   );
+  assert.deepEqual(
+    addedGit[0].map((i) => i.id),
+    ["toggle_hidden", "remove_from_list"]
+  );
+  assert.deepEqual(
+    addedGit[1].map((i) => ({ id: i.id, disabled: i.disabled, danger: i.danger })),
+    [{ id: "delete_project", disabled: false, danger: true }],
+    "Delete project must be reachable and enabled on added Git folders"
+  );
+
+  // Busy state blocks every action including Delete
+  const busyCard = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["dockerfile"],
+      removable: true,
+      hidden: false,
+    },
+    true
+  );
+  assert.ok(
+    busyCard.flat().every((i) => i.disabled && i.disabledReason === "busy"),
+    "When busy, every menu action (including delete) must be disabled with reason busy"
+  );
+
+  // Upward flip at 1280x800 for bottom card
+  const belowPos = computeCardMenuPosition(
+    { top: 180, bottom: 210, left: 100, right: 200 },
+    { width: 1280, height: 800 },
+    { width: 260, height: 300 }
+  );
+  assert.equal(belowPos.placement, "below");
+  const abovePos = computeCardMenuPosition(
+    { top: 720, bottom: 750, left: 100, right: 200 },
+    { width: 1280, height: 800 },
+    { width: 260, height: 300 }
+  );
+  assert.equal(
+    abovePos.placement,
+    "above",
+    "Bottom card at 1280x800 must flip the Actions menu upwards"
+  );
+  assert.ok(abovePos.top >= 8 && abovePos.top + 300 <= 720);
+
+  // Ellipsis on Delete project...
+  assert.ok(uiStringsSrc.includes('"deleteProject.btn": "Delete project..."'));
+  assert.ok(uiStringsSrc.includes('"deleteProject.btn": "Projekt löschen..."'));
 }
 
 // =========================================================================

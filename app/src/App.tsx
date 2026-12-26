@@ -5476,6 +5476,7 @@ export function App() {
           lang={lang}
           recipes={visibleRecipes}
           activePresetId={draft.based_on_preset}
+          locked={isDraftLocked}
           onLoad={handleLoadRecipe}
           onRename={handleRenameRecipe}
           onDelete={handleDeleteRecipe}

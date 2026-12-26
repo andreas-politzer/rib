@@ -228,6 +228,7 @@ interface RecipesModalProps {
   lang: Language;
   recipes: Preset[];
   activePresetId?: string | null;
+  locked?: boolean;
   onLoad: (recipe: Preset) => void;
   onRename: (id: string, name: string, description: string) => void;
   onDelete: (id: string) => void;
@@ -238,6 +239,7 @@ export function RecipesModal({
   lang,
   recipes,
   activePresetId = null,
+  locked = false,
   onLoad,
   onRename,
   onDelete,
@@ -271,6 +273,11 @@ export function RecipesModal({
           <p className="recipes-modal-hint">
             {getUiText("modal.recipesHint", lang)}
           </p>
+          {locked && (
+            <p className="recipes-locked-hint" role="note">
+              {getUiText("modal.recipesLockedHint", lang)}
+            </p>
+          )}
           {recipes.length === 0 ? (
             <p className="recipes-empty-own-hint">
               {getUiText("modal.recipesNoneMatching", lang)}
@@ -342,7 +349,14 @@ export function RecipesModal({
                         <button
                           type="button"
                           className="btn-primary btn-sm"
+                          disabled={locked}
+                          title={
+                            locked
+                              ? getUiText("modal.recipesLockedHint", lang)
+                              : undefined
+                          }
                           onClick={() => {
+                            if (locked) return;
                             onLoad(recipe);
                             onClose();
                           }}

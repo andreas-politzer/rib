@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
+  buildCardActionSections,
   buildOneTimeStartApps,
   canConfirmOneTimeStart,
-  canRemoveProjectFromList,
   classifyStartOutcome,
+  computeCardMenuPosition,
   findDuplicateProjectNames,
   formatProjectDescription,
   getCardFolderSuffix,
@@ -17,13 +25,13 @@ import {
   selectActiveProjectPath,
   showCreateGithubButton,
   START_APP_ORDER,
+  type CardActionDisabledReason,
+  type CardActionItem,
 } from "../engine/projectsLogic";
 import {
   buildProjectCardChips,
-  canOpenRefitForProject,
   type ProjectChipLabels,
 } from "../engine/refitLogic";
-import { shouldShowDockerUpload } from "../engine/dockerPushLogic";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { resolveLocalized } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
@@ -142,6 +150,15 @@ export function MyProjectsView({
   const startMenuRef = useRef<HTMLDivElement | null>(null);
   const startMenuFirstInputRef = useRef<HTMLInputElement | null>(null);
   const startArrowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const [actionsMenu, setActionsMenu] = useState<{
+    path: string;
+    top: number;
+    left: number;
+    placement: "below" | "above";
+  } | null>(null);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionsTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const actionsMenuItemRefs = useRef<HTMLButtonElement[]>([]);
   const openSuccessTimersRef = useRef<Record<string, number>>({});
   const mountedRef = useRef(true);
   const [busyPath, setBusyPath] = useState<string | null>(null);
@@ -309,6 +326,96 @@ export function MyProjectsView({
     });
   }, []);
 
+  const closeActionsMenu = useCallback((returnFocus: boolean) => {
+    setActionsMenu((prev) => {
+      if (prev && returnFocus) {
+        const trigger = actionsTriggerRefs.current.get(prev.path);
+        window.setTimeout(() => trigger?.focus(), 0);
+      }
+      return null;
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!actionsMenu || !actionsMenuRef.current) return;
+    const trigger = actionsTriggerRefs.current.get(actionsMenu.path);
+    if (!trigger) return;
+    const triggerRect = trigger.getBoundingClientRect();
+    const menuRect = actionsMenuRef.current.getBoundingClientRect();
+    const next = computeCardMenuPosition(
+      triggerRect,
+      { width: window.innerWidth, height: window.innerHeight },
+      { width: menuRect.width || 256, height: menuRect.height || 260 }
+    );
+    if (
+      Math.abs(next.top - actionsMenu.top) > 1 ||
+      Math.abs(next.left - actionsMenu.left) > 1 ||
+      next.placement !== actionsMenu.placement
+    ) {
+      setActionsMenu((prev) => (prev ? { ...prev, ...next } : null));
+    }
+  }, [actionsMenu]);
+
+  useEffect(() => {
+    if (!actionsMenu) return;
+    actionsMenuItemRefs.current[0]?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeActionsMenu(true);
+        return;
+      }
+      if (e.key === "Tab") {
+        closeActionsMenu(false);
+        return;
+      }
+      const items = actionsMenuItemRefs.current.filter(Boolean);
+      if (items.length === 0) return;
+      const activeIdx = items.indexOf(
+        document.activeElement as HTMLButtonElement
+      );
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const nextIdx = activeIdx < 0 ? 0 : (activeIdx + 1) % items.length;
+        items[nextIdx]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const prevIdx =
+          activeIdx <= 0 ? items.length - 1 : activeIdx - 1;
+        items[prevIdx]?.focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        items[0]?.focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        items[items.length - 1]?.focus();
+      }
+    }
+    function onPointerDown(e: MouseEvent) {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (actionsMenuRef.current?.contains(target)) return;
+      const trigger = actionsTriggerRefs.current.get(actionsMenu!.path);
+      if (trigger?.contains(target)) return;
+      closeActionsMenu(false);
+    }
+    function onScrollOrResize() {
+      closeActionsMenu(false);
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+    };
+  }, [actionsMenu, closeActionsMenu]);
+
   useEffect(() => {
     if (!startMenu) return;
     startMenuFirstInputRef.current?.focus();
@@ -413,6 +520,7 @@ export function MyProjectsView({
 
   function openStartMenuFor(path: string) {
     if (effectiveBusyPath || loading) return;
+    setActionsMenu(null);
     if (startMenu?.path === path) {
       closeStartMenu(false);
       return;
@@ -513,6 +621,101 @@ export function MyProjectsView({
     }
   }
 
+  function openActionsMenuFor(path: string) {
+    if (effectiveBusyPath || loading) return;
+    setStartMenu(null);
+    if (actionsMenu?.path === path) {
+      closeActionsMenu(false);
+      return;
+    }
+    const trigger = actionsTriggerRefs.current.get(path);
+    const rect = trigger?.getBoundingClientRect() ?? {
+      top: 20,
+      bottom: 50,
+      left: 20,
+      right: 120,
+    };
+    const pos = computeCardMenuPosition(
+      rect,
+      { width: window.innerWidth, height: window.innerHeight },
+      { width: 260, height: 280 }
+    );
+    setActionsMenu({ path, ...pos });
+  }
+
+  function getCardActionLabel(
+    item: CardActionItem,
+    project: ProjectEntry
+  ): string {
+    switch (item.id) {
+      case "compare_template":
+        return getUiText("projects.btnCompareTemplate", lang);
+      case "add_options":
+        return getUiText("projects.btnAddOptions", lang);
+      case "docker_upload":
+        return getUiText("projects.btnDockerUpload", lang);
+      case "restart_setup":
+        return getUiText("projects.btnRestart", lang);
+      case "toggle_hidden":
+        return getUiText(
+          project.hidden ? "projects.btnShowAgain" : "projects.btnHide",
+          lang
+        );
+      case "remove_from_list":
+        return getUiText("projects.btnRemove", lang);
+      case "delete_project":
+        return getUiText("deleteProject.btn", lang);
+    }
+  }
+
+  function getCardActionDisabledText(
+    reason: CardActionDisabledReason | null
+  ): string | null {
+    switch (reason) {
+      case "busy":
+        return getUiText("projects.actionDisabled.busy", lang);
+      case "manifest_unreadable":
+        return getUiText("projects.actionDisabled.manifestUnreadable", lang);
+      case "manifest_newer":
+        return getUiText("projects.actionDisabled.manifestNewer", lang);
+      case "no_dockerfile":
+        return getUiText("projects.actionDisabled.noDockerfile", lang);
+      default:
+        return null;
+    }
+  }
+
+  function handleSelectCardAction(
+    item: CardActionItem,
+    project: ProjectEntry
+  ) {
+    if (item.disabled) return;
+    closeActionsMenu(true);
+    switch (item.id) {
+      case "compare_template":
+        onCompareTemplate(project);
+        break;
+      case "add_options":
+        onOpenAddOptions(project);
+        break;
+      case "docker_upload":
+        onOpenDockerUpload(project);
+        break;
+      case "restart_setup":
+        void handleRestartClick(project);
+        break;
+      case "toggle_hidden":
+        void handleHideClick(project.path, !project.hidden);
+        break;
+      case "remove_from_list":
+        onRequestRemoveProject(project);
+        break;
+      case "delete_project":
+        onOpenDeleteProject(project);
+        break;
+    }
+  }
+
   async function handleAddClick() {
     if (adding || loading) return;
     setAdding(true);
@@ -535,23 +738,13 @@ export function MyProjectsView({
     const anyBusy = effectiveBusyPath !== null;
     const actionsDisabled = anyBusy || loading;
     const cardCaps = getProjectCardCapabilities(project);
-    const canRefit = canOpenRefitForProject(project, actionsDisabled);
-    const canRestart = canRefit;
-    const deleteButton = (
-      <button
-        type="button"
-        className="btn-card-secondary"
-        disabled={!canRefit}
-        onClick={() => onOpenDeleteProject(project)}
-      >
-        {getUiText("deleteProject.btn", lang)}
-      </button>
-    );
     const canStart = cardCaps.allowStart && !actionsDisabled;
     const showNoAppsCardHint = Boolean(startNoAppsHintByPath[project.path]);
     const isStartMenuOpen = startMenu?.path === project.path;
+    const isActionsMenuOpen = actionsMenu?.path === project.path;
     const cardDomId = `project-card-${project.hidden ? "hidden" : "visible"}-${cardIndex}`;
     const startDescId = `${cardDomId}-start-desc`;
+    const actionsMenuId = `${cardDomId}-actions-menu`;
     const ribVerDescId = `${cardDomId}-rib-ver`;
     const titleId = `${cardDomId}-title`;
     const gitBothUnknown =
@@ -644,35 +837,6 @@ export function MyProjectsView({
             <div className="project-card-path mono-inline">
               {project.display_path}
             </div>
-          </div>
-
-          <div className="project-card-head-actions">
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              disabled={actionsDisabled}
-              title={
-                project.hidden ? undefined : getUiText("projects.btnHideTip", lang)
-              }
-              onClick={() =>
-                void handleHideClick(project.path, !project.hidden)
-              }
-            >
-              {getUiText(
-                project.hidden ? "projects.btnShowAgain" : "projects.btnHide",
-                lang
-              )}
-            </button>
-            {canRemoveProjectFromList(project) && (
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                disabled={actionsDisabled}
-                onClick={() => onRequestRemoveProject(project)}
-              >
-                {getUiText("projects.btnRemove", lang)}
-              </button>
-            )}
           </div>
         </div>
 
@@ -849,52 +1013,32 @@ export function MyProjectsView({
                 : getUiText("projects.startNoAppsHint", lang)}
             </span>
 
-            {cardCaps.showRibButtons && (
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                disabled={!canRefit}
-                onClick={() => onCompareTemplate(project)}
-              >
-                {getUiText("projects.btnCompareTemplate", lang)}
-              </button>
-            )}
+            <button
+              type="button"
+              ref={(el) => {
+                if (el) {
+                  actionsTriggerRefs.current.set(project.path, el);
+                } else {
+                  actionsTriggerRefs.current.delete(project.path);
+                }
+              }}
+              className="btn-secondary btn-sm project-actions-trigger"
+              disabled={actionsDisabled}
+              aria-haspopup="menu"
+              aria-expanded={isActionsMenuOpen}
+              aria-controls={isActionsMenuOpen ? actionsMenuId : undefined}
+              onClick={() => openActionsMenuFor(project.path)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" && !actionsDisabled) {
+                  e.preventDefault();
+                  if (!isActionsMenuOpen) openActionsMenuFor(project.path);
+                }
+              }}
+            >
+              <span>{getUiText("projects.btnActions", lang)}</span>
+              <span aria-hidden="true">▾</span>
+            </button>
           </div>
-
-          {cardCaps.showRibButtons && (
-            <div className="project-card-secondary-actions">
-              <button
-                type="button"
-                className="btn-card-secondary"
-                disabled={!canRefit}
-                onClick={() => onOpenAddOptions(project)}
-              >
-                {getUiText("projects.btnAddOptions", lang)}
-              </button>
-              <button
-                type="button"
-                className="btn-card-secondary"
-                disabled={!canRestart}
-                onClick={() => void handleRestartClick(project)}
-              >
-                {getUiText("projects.btnRestart", lang)}
-              </button>
-              {shouldShowDockerUpload(project) && (
-                <button
-                  type="button"
-                  className="btn-card-secondary"
-                  disabled={!canRefit}
-                  onClick={() => onOpenDockerUpload(project)}
-                >
-                  {getUiText("projects.btnDockerUpload", lang)}
-                </button>
-              )}
-              {deleteButton}
-            </div>
-          )}
-          {!cardCaps.showRibButtons && (
-            <div className="project-card-secondary-actions">{deleteButton}</div>
-          )}
         </div>
 
         {showNoAppsCardHint && (
@@ -1196,6 +1340,80 @@ export function MyProjectsView({
           </div>,
           document.body
         )}
+      {actionsMenu &&
+        (() => {
+          const targetProject = projects.find(
+            (p) => p.path === actionsMenu.path
+          );
+          if (!targetProject) return null;
+          const menuActionsDisabled = effectiveBusyPath !== null || loading;
+          const sections = buildCardActionSections(
+            targetProject,
+            menuActionsDisabled
+          );
+          actionsMenuItemRefs.current = [];
+          let itemIdx = 0;
+
+          return createPortal(
+            <div
+              ref={actionsMenuRef}
+              className={`card-actions-menu is-${actionsMenu.placement}`}
+              role="menu"
+              aria-label={getUiText("projects.btnActions", lang)}
+              style={{
+                top: `${actionsMenu.top}px`,
+                left: `${actionsMenu.left}px`,
+              }}
+            >
+              {sections.map((sectionItems, secIdx) => (
+                <div key={`sec-${secIdx}`} role="group">
+                  {secIdx > 0 && (
+                    <div className="card-actions-separator" role="separator" />
+                  )}
+                  {sectionItems.map((item) => {
+                    const currentIdx = itemIdx;
+                    itemIdx += 1;
+                    const reasonText = getCardActionDisabledText(
+                      item.disabledReason
+                    );
+                    const hideTitle =
+                      item.id === "toggle_hidden" &&
+                      !targetProject.hidden &&
+                      !item.disabled
+                        ? getUiText("projects.btnHideTip", lang)
+                        : undefined;
+                    return (
+                      <button
+                        key={item.id}
+                        ref={(el) => {
+                          if (el) {
+                            actionsMenuItemRefs.current[currentIdx] = el;
+                          }
+                        }}
+                        type="button"
+                        role="menuitem"
+                        aria-disabled={item.disabled || undefined}
+                        title={hideTitle}
+                        className={`card-actions-item ${item.disabled ? "is-disabled" : ""} ${item.danger ? "is-danger" : ""}`}
+                        onClick={() =>
+                          handleSelectCardAction(item, targetProject)
+                        }
+                      >
+                        <span>{getCardActionLabel(item, targetProject)}</span>
+                        {reasonText && (
+                          <span className="card-actions-item-reason">
+                            {reasonText}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>,
+            document.body
+          );
+        })()}
     </main>
   );
 }
