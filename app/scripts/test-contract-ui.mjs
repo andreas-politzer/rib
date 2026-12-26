@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync as readFileRaw } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -125,6 +125,13 @@ import {
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
 } from "../src/engine/refitLogic.ts";
+
+// On Windows Git can check files out with CRLF line endings. The source-text checks
+// below look for patterns that contain "\n", so text files are read with LF only.
+function readFileSync(path, encoding) {
+  const content = readFileRaw(path, encoding);
+  return typeof content === "string" ? content.replace(/\r\n/g, "\n") : content;
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(__dirname, "..");
