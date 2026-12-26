@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   buildSavedSettingsPayload,
   classifyManualUpdateResult,
+  shouldShowUpdateNotice,
   type ManualUpdateOutcome,
 } from "../engine/updateLogic";
 import { resolveLocalized, tError } from "../i18n/translate";
@@ -28,8 +29,11 @@ interface SettingsModalProps {
   appLabels: Record<AppChoice, string>;
   canPickFolder: boolean;
   onPickFolder: (currentPath: string) => Promise<string | null>;
+  updateInfo?: CheckUpdateResponse | null;
+  dismissingUpdate?: boolean;
   onCheckUpdateNow?: () => Promise<CheckUpdateResponse>;
   onOpenUpdateUrl?: (url: string) => void;
+  onDismissUpdate?: () => void;
   onSave: (next: AppSettings) => void;
   onClose: () => void;
 }
@@ -58,8 +62,11 @@ export function SettingsModal({
   appLabels,
   canPickFolder,
   onPickFolder,
+  updateInfo = null,
+  dismissingUpdate = false,
   onCheckUpdateNow,
   onOpenUpdateUrl,
+  onDismissUpdate,
   onSave,
   onClose,
 }: SettingsModalProps) {
@@ -104,6 +111,37 @@ export function SettingsModal({
         </div>
 
         <div className="modal-body">
+          {shouldShowUpdateNotice(updateInfo) && (
+            <div className="settings-update-banner" role="status">
+              <div className="settings-update-banner-text">
+                {getUiText("update.noticeText", lang, {
+                  latest: updateInfo.latest,
+                })}
+              </div>
+              <div className="settings-update-banner-actions">
+                {onOpenUpdateUrl && (
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => onOpenUpdateUrl(updateInfo.url)}
+                  >
+                    {getUiText("update.openDownloadBtn", lang)}
+                  </button>
+                )}
+                {onDismissUpdate && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    disabled={dismissingUpdate}
+                    onClick={onDismissUpdate}
+                  >
+                    {getUiText("update.skipVersionBtn", lang)}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="field">
             <span className="field-label">
               {getUiText("modal.projectRoot", lang)}

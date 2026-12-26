@@ -2964,18 +2964,20 @@ export function App() {
   }, [liveTauri]);
 
   useEffect(() => {
-    if (liveTauri || startupUpdateCheckedRef.current) return;
-    startupUpdateCheckedRef.current = true;
-    if (!settings.check_updates) return;
+    if (liveTauri || !settings.check_updates) return;
+    let cancelled = false;
     void getMockCheckUpdate(false)
       .then((res) => {
-        if (shouldShowUpdateNotice(res)) {
+        if (!cancelled && shouldShowUpdateNotice(res)) {
           setUpdateInfo(res);
         }
       })
       .catch(() => {
         // Silent in mock mode too
       });
+    return () => {
+      cancelled = true;
+    };
   }, [liveTauri, settings.check_updates]);
 
   const handleUnlinkRemoteFromCard = useCallback(
@@ -3818,8 +3820,18 @@ export function App() {
             <button
               type="button"
               className="btn-header btn-header-icon"
-              aria-label={getUiText("header.settings", lang)}
-              title={getUiText("header.settings", lang)}
+              aria-label={getUiText(
+                shouldShowUpdateNotice(updateInfo)
+                  ? "header.settingsUpdateAvailable"
+                  : "header.settings",
+                lang
+              )}
+              title={getUiText(
+                shouldShowUpdateNotice(updateInfo)
+                  ? "header.settingsUpdateAvailable"
+                  : "header.settings",
+                lang
+              )}
               onClick={() => setSettingsModalOpen(true)}
             >
               <svg
@@ -3836,6 +3848,9 @@ export function App() {
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
+              {shouldShowUpdateNotice(updateInfo) && (
+                <span className="header-update-dot" aria-hidden="true" />
+              )}
             </button>
 
             <span className="header-divider" aria-hidden="true" />
@@ -3974,33 +3989,6 @@ export function App() {
           )}
         </div>
       </header>
-
-      {shouldShowUpdateNotice(updateInfo) && (
-        <div className="update-notice-bar" role="status">
-          <span className="update-notice-text">
-            {getUiText("update.noticeText", lang, {
-              latest: updateInfo.latest,
-            })}
-          </span>
-          <div className="update-notice-actions">
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              onClick={() => handleOpenUpdateUrl(updateInfo.url)}
-            >
-              {getUiText("update.openDownloadBtn", lang)}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              disabled={dismissingUpdate}
-              onClick={() => void handleDismissUpdate()}
-            >
-              {getUiText("update.skipVersionBtn", lang)}
-            </button>
-          </div>
-        </div>
-      )}
 
       <nav
         className="view-switch-bar"
@@ -5646,8 +5634,11 @@ export function App() {
           appLabels={options.app_labels}
           canPickFolder={tauriRuntime}
           onPickFolder={(curr) => pickFolderNative(curr)}
+          updateInfo={updateInfo}
+          dismissingUpdate={dismissingUpdate}
           onCheckUpdateNow={handleManualCheckUpdate}
           onOpenUpdateUrl={handleOpenUpdateUrl}
+          onDismissUpdate={() => void handleDismissUpdate()}
           onSave={(next) => void handleSaveSettings(next)}
           onClose={() => setSettingsModalOpen(false)}
         />

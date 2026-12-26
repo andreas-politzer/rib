@@ -5842,18 +5842,19 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       !bootstrapBody.includes("handleOpenUpdateUrl"),
     "Startup update check must never open the download link automatically"
   );
-  const noticeStart = appSrcD.indexOf('className="update-notice-bar"');
-  const noticeEnd = appSrcD.indexOf("<nav", noticeStart);
-  const noticeBlock = appSrcD.slice(noticeStart, noticeEnd);
-  assert.equal(
-    noticeBlock.split("<button").length - 1,
-    2,
-    "Update notice bar must have exactly two buttons (Open download page + Skip this version)"
+  assert.ok(
+    !appSrcD.includes("update-notice-bar"),
+    "Update notice bar must be removed from App.tsx"
   );
   assert.ok(
-    noticeBlock.includes("onClick={() => handleOpenUpdateUrl(updateInfo.url)}") &&
-      noticeBlock.includes("onClick={() => void handleDismissUpdate()}"),
-    "Update notice buttons must only open on click and call handleDismissUpdate"
+    appSrcD.includes("header-update-dot") &&
+      appSrcD.includes("header.settingsUpdateAvailable"),
+    "Settings gear button must render header-update-dot and update label when an update is known"
+  );
+  assert.ok(
+    appSrcD.includes("updateInfo={updateInfo}") &&
+      appSrcD.includes("onDismissUpdate={() => void handleDismissUpdate()}"),
+    "App.tsx must pass updateInfo and onDismissUpdate to SettingsModal"
   );
 
   const modalsSrcD = readFileSync(
@@ -6109,10 +6110,16 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // Header settings gear icon button & responsive 3-column projects grid at 1280px
   const appSrcGear = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   assert.ok(
-    /<button[^>]*className="btn-header btn-header-icon"[^>]*aria-label=\{getUiText\("header\.settings",\s*lang\)\}[^>]*title=\{getUiText\("header\.settings",\s*lang\)\}[^>]*onClick=\{\(\) => setSettingsModalOpen\(true\)\}[^>]*>\s*<svg/s.test(
+    /<button[^>]*className="btn-header btn-header-icon"[^>]*aria-label=\{getUiText\([\s\S]*?shouldShowUpdateNotice\(updateInfo\)[\s\S]*?"header\.settingsUpdateAvailable"[\s\S]*?"header\.settings"[\s\S]*?\)\}[^>]*title=\{getUiText\([\s\S]*?shouldShowUpdateNotice\(updateInfo\)[\s\S]*?"header\.settingsUpdateAvailable"[\s\S]*?"header\.settings"[\s\S]*?\)\}[^>]*onClick=\{\(\) => setSettingsModalOpen\(true\)\}[^>]*>\s*<svg/s.test(
       appSrcGear
     ),
-    "Settings header button must be an icon-only SVG button with aria-label and title"
+    "Settings header button must be an icon-only SVG button whose aria-label and title include the update hint only when an update is known"
+  );
+  assert.ok(
+    /\{shouldShowUpdateNotice\(updateInfo\) && \(\s*<span className="header-update-dot" aria-hidden="true" \/>\s*\)\}/.test(
+      appSrcGear
+    ),
+    "Gear update dot must render only when shouldShowUpdateNotice(updateInfo) is true"
   );
   assert.ok(
     !/\{getUiText\("header\.settings",\s*lang\)\}\s*<\/button>/.test(appSrcGear),
@@ -6143,6 +6150,75 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "Right-most column Actions menu must open to the left from anchor.right"
   );
   assert.ok(rightEdgePos.left >= 8 && rightEdgePos.left + 260 <= 1280 - 8);
+
+  // No update notice bar anywhere; .app-frame keeps 4 grid rows; SettingsModal shows top update block
+  assert.ok(
+    !appSrcGear.includes("update-notice-bar") &&
+      !cssSrcLinks.includes("update-notice-bar"),
+    ".update-notice-bar must not exist in App.tsx or rib.css"
+  );
+  const appFrameMatch = /\.app-frame\s*\{[^}]*grid-template-rows:\s*([^;]+);/s.exec(
+    cssSrcLinks
+  );
+  assert.ok(appFrameMatch, ".app-frame must define grid-template-rows");
+  const gridRowCount =
+    appFrameMatch[1].trim().match(/minmax\([^)]+\)|\S+/g)?.length ?? 0;
+  assert.equal(
+    gridRowCount,
+    4,
+    ".app-frame must keep 4 grid rows (header, view-switch-bar, main, console)"
+  );
+  const modalsSrcUpdate = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  const bannerIdx = modalsSrcUpdate.indexOf('className="settings-update-banner"');
+  const firstFieldIdx = modalsSrcUpdate.indexOf('getUiText("modal.projectRoot"', bannerIdx);
+  assert.ok(
+    bannerIdx > 0 && firstFieldIdx > bannerIdx,
+    "SettingsModal update notice block must appear at the top above the first field"
+  );
+  const bannerSnippet = modalsSrcUpdate.slice(bannerIdx, firstFieldIdx);
+  assert.ok(
+    bannerSnippet.includes('getUiText("update.openDownloadBtn", lang)') &&
+      bannerSnippet.includes('getUiText("update.skipVersionBtn", lang)') &&
+      bannerSnippet.includes("onOpenUpdateUrl(updateInfo.url)") &&
+      bannerSnippet.includes("onClick={onDismissUpdate}"),
+    "SettingsModal update block must have both Open download page and Skip this version buttons"
+  );
+  assert.ok(
+    /const handleDismissUpdate[\s\S]*?setUpdateInfo\(null\);/.test(appSrcGear),
+    "Skipping an update must clear updateInfo so both the block and the dot disappear"
+  );
+  assert.equal(
+    uiStringsSrc.match(/"header\.settingsUpdateAvailable":/g)?.length,
+    2,
+    "header.settingsUpdateAvailable must be defined in EN and DE"
+  );
+  assert.ok(
+    appSrcGear.includes("getMockCheckUpdate(false)") &&
+      /if\s*\(!cancelled\s*&&\s*shouldShowUpdateNotice\(res\)\)\s*\{\s*setUpdateInfo\(res\);/s.test(
+        appSrcGear
+      ),
+    "Mock startup effect must be StrictMode-safe (cancellation cleanup) and set updateInfo"
+  );
+  assert.ok(
+    mocks.app.get_settings.check_updates === true &&
+      shouldShowUpdateNotice(mocks.app.check_update_newer) === true,
+    "Mock startup fixtures must trigger the update notice"
+  );
+
+  // Updated publish.pushUpstreamNote wording (must not claim branch does not exist on remote)
+  assert.ok(
+    !uiStringsSrc.includes("does not exist on the remote yet") &&
+      !uiStringsSrc.includes("existiert auf dem Remote noch nicht"),
+    "publish.pushUpstreamNote must not claim the branch does not exist on the remote"
+  );
+  assert.ok(
+    uiStringsSrc.includes("This branch is not linked to the remote yet.") &&
+      uiStringsSrc.includes("Dieser Branch ist noch nicht mit dem Remote verknüpft."),
+    "publish.pushUpstreamNote must use the updated EN/DE wording"
+  );
 }
 
 // =========================================================================
