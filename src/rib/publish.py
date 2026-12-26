@@ -426,6 +426,18 @@ def _default_branch(tools: Tools, folder: Path) -> str | None:
     )
     if head.returncode == 0 and head.stdout.strip().startswith("origin/"):
         return head.stdout.strip().removeprefix("origin/")
+    # A repository that was not cloned has no origin/HEAD: look for the usual names.
+    for name in ("main", "master"):
+        found = _git(
+            tools,
+            folder,
+            "show-ref",
+            "--verify",
+            "--quiet",
+            f"refs/remotes/origin/{name}",
+        )
+        if found.returncode == 0:
+            return name
     return None
 
 

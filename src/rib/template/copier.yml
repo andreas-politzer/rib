@@ -43,6 +43,9 @@ agents_md:
 precommit:
   type: bool
   default: false
+dependabot:
+  type: bool
+  default: false
 python:
   type: bool
   default: true

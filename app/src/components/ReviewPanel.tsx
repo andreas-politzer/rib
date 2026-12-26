@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  getConfirmShortcutLabel,
+  isConfirmShortcutEvent,
+} from "../engine/projectsLogic";
 import { tEngine, tLabel } from "../i18n/translate";
 import { getUiText } from "../i18n/uiStrings";
 import type {
@@ -9,11 +13,14 @@ import type {
   ReviewResponse,
 } from "../types/contract";
 import { FileTree } from "./FileTree";
+import { ToolInstallCommand } from "./ToolInstallCommand";
 
 interface ReviewPanelProps {
   review: ReviewResponse | null;
   emptyReason?: string | null;
   lang: Language;
+  platform?: string | null;
+  shortcutActive?: boolean;
   availableAddons?: AddOn[];
   availableFrontendAddons?: FrontendAddon[];
   isLocked: boolean;
@@ -34,6 +41,8 @@ export function ReviewPanel({
   review,
   emptyReason,
   lang,
+  platform = null,
+  shortcutActive = false,
   availableAddons = [],
   availableFrontendAddons = [],
   isLocked,
@@ -50,6 +59,23 @@ export function ReviewPanel({
   savedPresetName = null,
 }: ReviewPanelProps) {
   const [treeExpanded, setTreeExpanded] = useState(false);
+
+  const canGenerateNow =
+    !isLocked && Boolean(review) && Boolean(review?.can_generate) && !forceBlocked;
+
+  useEffect(() => {
+    if (!shortcutActive || !canGenerateNow) return;
+    function onKeyDown(ev: KeyboardEvent) {
+      if (isConfirmShortcutEvent(ev)) {
+        ev.preventDefault();
+        onGenerate();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shortcutActive, canGenerateNow, onGenerate]);
+
+  const shortcutLabel = getConfirmShortcutLabel(platform);
 
   const allAddonLabels = [...availableAddons, ...availableFrontendAddons];
 
@@ -231,6 +257,8 @@ export function ReviewPanel({
 
                 {renderDidYouMeanChips(item)}
 
+                <ToolInstallCommand item={item} lang={lang} />
+
                 {item.id === "folders" &&
                   item.folders &&
                   item.folders.length > 0 && (
@@ -353,7 +381,10 @@ export function ReviewPanel({
             disabled={!review || !review.can_generate || forceBlocked}
             onClick={onGenerate}
           >
-            {getUiText("review.generateBtn", lang)}
+            <span>{getUiText("review.generateBtn", lang)}</span>
+            <span className="btn-shortcut-hint" aria-hidden="true">
+              {shortcutLabel}
+            </span>
           </button>
         )}
       </div>

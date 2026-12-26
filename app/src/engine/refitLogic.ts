@@ -1,9 +1,22 @@
 import type {
   ProjectAdditionPreviewResponse,
   ProjectEntry,
+  ProjectRetrofitPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
   RefitOption,
+  RetrofitOption,
+  RetrofitAvailable,
+  RetrofitByHandReason,
+  RetrofitChanges,
+  RetrofitCheck,
+  RetrofitChoiceFiles,
+  RetrofitChoiceKind,
+  RetrofitChoiceListing,
+  RetrofitEcosystem,
+  RetrofitFrontendFramework,
+  RetrofitProjectResponse,
+  ReviewItem,
   TemplateDiffFile,
   TemplateDiffState,
 } from "../types/contract";
@@ -122,10 +135,12 @@ export function getAddModalDisplayMode(input: {
   return "form";
 }
 
-export const REFIT_EXTRA_ORDER: readonly RefitOption[] = [
+export const REFIT_EXTRA_ORDER: readonly RetrofitOption[] = [
   "ci",
   "dockerfile",
   "agents_md",
+  "dependabot",
+  "precommit",
 ];
 
 export interface ProjectChipLabels {
@@ -135,7 +150,7 @@ export interface ProjectChipLabels {
   frameworks: Record<string, string>;
   addons: Record<string, string>;
   frontendAddons: Record<string, string>;
-  extras: Record<RefitOption, string>;
+  extras: Record<RetrofitOption, string>;
 }
 
 export function buildProjectCardChips(
@@ -271,5 +286,246 @@ export function getRefitStepLabelKey(
   if (runKind === "update" && stepName === "write_files") {
     return "step.write_files.update";
   }
+  if (runKind === "add" && stepName === "install_packages") {
+    return "step.install_packages.retrofit";
+  }
   return `step.${stepName}`;
+}
+
+// --- Refit stage 3 (Contract 5.18 & 5.19: project_retrofit_preview / retrofit_project) ---
+
+const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
+  not_a_repo: "refit.reason.not_a_repo",
+  dirty: "refit.reason.dirty",
+  detached: "refit.reason.detached",
+  git_unknown: "refit.reason.git_unknown",
+  nothing_to_add: "refit.reason.nothing_to_add",
+  nothing_to_update: "refit.reason.nothing_to_update",
+  nothing_to_change: "retrofit.reason.nothing_to_change",
+  branch_taken: "refit.reason.branch_taken",
+  already_enabled: "refit.reason.already_enabled",
+  options_not_supported: "refit.reason.options_not_supported",
+  render_failed: "refit.reason.render_failed",
+  template_missing: "refit.reason.template_missing",
+  needs_move: "retrofit.reason.needs_move",
+  desktop_needs_frontend: "retrofit.reason.desktop_needs_frontend",
+  addon_needs_python: "retrofit.reason.addon_needs_python",
+  addon_needs_frontend: "retrofit.reason.addon_needs_frontend",
+  option_needs_python: "retrofit.reason.option_needs_python",
+  in_the_way: "retrofit.reason.in_the_way",
+  tools_missing: "retrofit.reason.tools_missing",
+};
+
+export function getRetrofitReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return (
+    (RETROFIT_REASON_KEY_MAP as Record<string, string | undefined>)[reason] ??
+    null
+  );
+}
+
+const RETROFIT_BY_HAND_REASON_MAP: Record<RetrofitByHandReason, string> = {
+  never_taken: "retrofit.byHandReason.never_taken",
+  differs: "retrofit.byHandReason.differs",
+  scripts: "retrofit.byHandReason.scripts",
+  unreadable: "retrofit.byHandReason.unreadable",
+};
+
+export function getRetrofitByHandReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return (
+    (RETROFIT_BY_HAND_REASON_MAP as Record<string, string | undefined>)[
+      reason
+    ] ?? null
+  );
+}
+
+export function hasAvailableRetrofitItems(
+  available: RetrofitAvailable | null | undefined
+): boolean {
+  if (!available) return false;
+  return (
+    available.options.length > 0 ||
+    available.ecosystems.length > 0 ||
+    available.addons.length > 0 ||
+    available.frontend_addons.length > 0
+  );
+}
+
+export function hasSelectedRetrofitChanges(
+  changes: RetrofitChanges | null | undefined
+): boolean {
+  if (!changes) return false;
+  return (
+    (changes.options?.length ?? 0) > 0 ||
+    (changes.ecosystems?.length ?? 0) > 0 ||
+    (changes.addons?.length ?? 0) > 0 ||
+    (changes.frontend_addons?.length ?? 0) > 0
+  );
+}
+
+export interface BuildRetrofitChangesInput {
+  options: RetrofitOption[];
+  ecosystems: RetrofitEcosystem[];
+  addons: string[];
+  frontendAddons: string[];
+  frontendFramework: RetrofitFrontendFramework | null;
+  desktopIdentifier: string;
+  existingFrontendFramework: RetrofitFrontendFramework | null;
+}
+
+export function buildRetrofitChangesPayload(
+  input: BuildRetrofitChangesInput
+): RetrofitChanges {
+  const payload: RetrofitChanges = {};
+  if (input.options.length > 0) {
+    payload.options = [...input.options];
+  }
+  if (input.ecosystems.length > 0) {
+    payload.ecosystems = [...input.ecosystems];
+  }
+  if (input.addons.length > 0) {
+    payload.addons = [...input.addons];
+  }
+  if (input.frontendAddons.length > 0) {
+    payload.frontend_addons = [...input.frontendAddons];
+  }
+  if (
+    input.ecosystems.includes("frontend") &&
+    input.existingFrontendFramework === null &&
+    input.frontendFramework
+  ) {
+    payload.frontend_framework = input.frontendFramework;
+  }
+  if (input.ecosystems.includes("desktop")) {
+    const trimmed = input.desktopIdentifier.trim();
+    if (trimmed.length > 0) {
+      payload.desktop_identifier = trimmed;
+    }
+  }
+  return payload;
+}
+
+export function hasBlockingRetrofitToolError(
+  tools: readonly ReviewItem[] | null | undefined
+): boolean {
+  if (!Array.isArray(tools)) return false;
+  return tools.some((item) => item.status === "error");
+}
+
+export function canConfirmRetrofit(input: {
+  preview: ProjectRetrofitPreviewResponse | null;
+  changes: RetrofitChanges;
+  running: boolean;
+  previewLoading: boolean;
+}): boolean {
+  if (input.running || input.previewLoading) return false;
+  if (!input.preview) return false;
+  if (!hasSelectedRetrofitChanges(input.changes)) return false;
+  if (input.preview.blocked !== null) return false;
+  if (hasBlockingRetrofitToolError(input.preview.tools)) return false;
+  return true;
+}
+
+export function extractBlockedInTheWayPaths(
+  blockedDetails: Record<string, unknown> | undefined
+): string[] {
+  if (!blockedDetails) return [];
+  const rawPaths = blockedDetails.paths;
+  if (Array.isArray(rawPaths)) {
+    return rawPaths.filter((p): p is string => typeof p === "string" && p.length > 0);
+  }
+  const single = blockedDetails.path;
+  if (typeof single === "string" && single.length > 0) {
+    return [single];
+  }
+  return [];
+}
+
+export type RetrofitCheckCategory =
+  | "skipped_by_hand"
+  | "inconclusive"
+  | "ok"
+  | "failed";
+
+export function classifyRetrofitCheck(
+  check: RetrofitCheck
+): RetrofitCheckCategory {
+  if (check.skipped === "by_hand") return "skipped_by_hand";
+  if (check.inconclusive) return "inconclusive";
+  return check.ok ? "ok" : "failed";
+}
+
+export function getToolInstallCommand(
+  item: Pick<ReviewItem, "status" | "install_command"> | null | undefined
+): string | null {
+  if (!item || item.status !== "error") return null;
+  if (typeof item.install_command !== "string") return null;
+  const trimmed = item.install_command.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function formatRetrofitResultHeadline(
+  labels: readonly string[],
+  lang: "en" | "de"
+): string | null {
+  const clean = labels.map((l) => l.trim()).filter((l) => l.length > 0);
+  if (clean.length === 0) return null;
+  if (clean.length > 3) {
+    return lang === "de"
+      ? `${clean.length} Änderungen nachgerüstet`
+      : `${clean.length} changes added`;
+  }
+  const conj = lang === "de" ? " und " : " and ";
+  const joined =
+    clean.length === 1
+      ? clean[0]
+      : clean.length === 2
+        ? `${clean[0]}${conj}${clean[1]}`
+        : `${clean[0]}, ${clean[1]}${conj}${clean[2]}`;
+  return lang === "de" ? `${joined} nachgerüstet` : `${joined} added`;
+}
+
+export const PRECOMMIT_HOOKS_INSTALL_CMD =
+  "uv run pre-commit install --hook-type pre-commit --hook-type pre-push";
+
+export function getRetrofitHooksStatus(
+  result: Pick<RetrofitProjectResponse, "hooks"> | null | undefined
+): "installed" | "failed" | null {
+  if (result?.hooks === "installed") return "installed";
+  if (result?.hooks === "failed") return "failed";
+  return null;
+}
+
+export function getChoiceListing(
+  preview: Pick<ProjectRetrofitPreviewResponse, "by_choice"> | null | undefined,
+  kind: RetrofitChoiceKind,
+  id: string
+): RetrofitChoiceListing | null {
+  const list = preview?.by_choice;
+  if (!Array.isArray(list)) return null;
+  return list.find((item) => item.kind === kind && item.id === id) ?? null;
+}
+
+export function countChoiceFiles(
+  files: RetrofitChoiceFiles | null | undefined
+): number {
+  if (!files) return 0;
+  return (
+    (files.would_add?.length ?? 0) +
+    (files.would_replace?.length ?? 0) +
+    (files.would_merge?.length ?? 0) +
+    (files.by_hand?.length ?? 0) +
+    (files.skipped?.length ?? 0)
+  );
+}
+
+export function hasChoiceFiles(
+  files: RetrofitChoiceFiles | null | undefined
+): boolean {
+  return countChoiceFiles(files) > 0;
 }

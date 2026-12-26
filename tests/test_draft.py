@@ -32,6 +32,7 @@ def test_minimal_draft_gets_all_defaults():
             "dockerfile": False,
             "agents_md": False,
             "precommit": False,
+            "dependabot": False,
             "frontend_framework": None,
             "desktop_identifier": None,
         },

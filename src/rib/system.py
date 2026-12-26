@@ -373,6 +373,10 @@ class SystemEnvironment:
             return None
         return osenv.resolve(self.os_name, app, choice, self._installed)
 
+    def has_package_manager(self, name: str) -> bool:
+        """Is `brew` or `winget` on this machine? Used to decide which install command to offer."""
+        return self._which(name) is not None
+
     def app_available(self, app: str) -> bool:
         if app in ("warp", "editor"):
             return self.resolve(app) is not None

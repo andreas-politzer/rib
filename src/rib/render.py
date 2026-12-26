@@ -87,6 +87,7 @@ def copier_answers(
         "dockerfile": bool(options.get("dockerfile")),
         "agents_md": bool(options.get("agents_md")),
         "precommit": bool(options.get("precommit")),
+        "dependabot": bool(options.get("dependabot")),
         "python": "python" in ecosystems,
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),

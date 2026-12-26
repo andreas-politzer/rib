@@ -279,7 +279,7 @@ def checked_options(raw: Any, manifest: Mapping[str, Any]) -> list[str]:
             "invalid_request",
             text("error.invalid_request"),
             {
-                "reason": "options must be a list of ci, dockerfile or agents_md",
+                "reason": "options must be a list of ci, dockerfile, agents_md or dependabot",
                 "field": "options",
             },
         )

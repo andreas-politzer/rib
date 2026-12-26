@@ -3,6 +3,7 @@ import {
   buildSelectedCommitFiles,
   canConfirmCommit,
   canConfirmPush,
+  canOfferPrAfterPush,
   copyTextToClipboard,
   formatPushRepoLabel,
   getCommitStateLabelKey,
@@ -13,6 +14,8 @@ import {
   getPushPrimaryLabelKey,
   isSafeGithubUrl,
   retainCommitSelection,
+  getConfirmShortcutLabel,
+  isConfirmShortcutEvent,
 } from "../engine/projectsLogic";
 import { getAddModalDisplayMode } from "../engine/refitLogic";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
@@ -37,6 +40,7 @@ export interface PublishRunError {
 
 interface PublishModalProps {
   lang: Language;
+  platform?: string | null;
   project: ProjectEntry;
   initialMode: "commit" | "push";
   running: boolean;
@@ -59,6 +63,7 @@ interface PublishModalProps {
   ) => Promise<ProjectPushPreviewResponse>;
   onConfirmPush: (project: ProjectEntry) => Promise<void>;
   onUnlinkAndCreateRepo: (project: ProjectEntry) => Promise<void>;
+  onOpenCreatePr?: (project: ProjectEntry) => void;
   onClearCommitError: () => void;
   onOpenLinkError: (message: string) => void;
   onClose: () => void;
@@ -71,6 +76,7 @@ const CMD_GH_AUTH_LOGIN = "gh auth login";
 
 export function PublishModal({
   lang,
+  platform,
   project,
   initialMode,
   running,
@@ -85,6 +91,7 @@ export function PublishModal({
   onFetchPushPreview,
   onConfirmPush,
   onUnlinkAndCreateRepo,
+  onOpenCreatePr,
   onClearCommitError,
   onOpenLinkError,
   onClose,
@@ -247,6 +254,36 @@ export function PublishModal({
     step === "commit" && commitResult !== null && !commitResult.has_remote;
   const repoLabel = formatPushRepoLabel(pushPreview?.github_url);
   const pushActionMode = getPushActionMode(pushError);
+
+  const shortcutLabel = getConfirmShortcutLabel(platform);
+  const commitReady = step === "commit" && !isCommitDoneNoRemote && canCommit;
+  const pushReady =
+    step === "push" &&
+    pushActionMode === "default" &&
+    canPush &&
+    pushResult === null;
+  useEffect(() => {
+    if (!commitReady && !pushReady) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (!isConfirmShortcutEvent(e)) return;
+      e.preventDefault();
+      if (commitReady) {
+        void onConfirmCommit(project, selectedFiles, message.trim());
+      } else {
+        void onConfirmPush(project);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    commitReady,
+    pushReady,
+    onConfirmCommit,
+    onConfirmPush,
+    project,
+    selectedFiles,
+    message,
+  ]);
   const pushHintKey = pushError
     ? getPushErrorHintKey(pushError.code, { reason: pushError.reason })
     : null;
@@ -520,6 +557,22 @@ export function PublishModal({
                           )}
                           onChange={(e) => setMessage(e.target.value)}
                         />
+                        {message.length > 0 && !running && (
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm publish-message-clear"
+                            aria-label={getUiText("publish.messageClear", lang)}
+                            title={getUiText("publish.messageClear", lang)}
+                            onClick={() => {
+                              setMessage("");
+                              document
+                                .getElementById("publish-commit-message")
+                                ?.focus();
+                            }}
+                          >
+                            ×
+                          </button>
+                        )}
                       </div>
                     )}
                   </>
@@ -762,17 +815,44 @@ export function PublishModal({
                     void onConfirmCommit(project, selectedFiles, message.trim())
                   }
                 >
-                  {getUiText(
-                    running ? "publish.committingBtn" : "publish.commitBtn",
-                    lang
+                  <span>
+                    {getUiText(
+                      running ? "publish.committingBtn" : "publish.commitBtn",
+                      lang
+                    )}
+                  </span>
+                  {!running && (
+                    <span className="btn-shortcut-hint" aria-hidden="true">
+                      {shortcutLabel}
+                    </span>
                   )}
                 </button>
               </>
             )
           ) : pushResult ? (
-            <button type="button" className="btn-primary" onClick={onClose}>
-              {getUiText("publish.closeBtn", lang)}
-            </button>
+            <>
+              <button
+                type="button"
+                className={
+                  canOfferPrAfterPush(pushResult, pushPreview) && onOpenCreatePr
+                    ? "btn-secondary"
+                    : "btn-primary"
+                }
+                onClick={onClose}
+              >
+                {getUiText("publish.closeBtn", lang)}
+              </button>
+              {canOfferPrAfterPush(pushResult, pushPreview) &&
+                onOpenCreatePr && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onOpenCreatePr(project)}
+                  >
+                    {getUiText("pr.afterPushBtn", lang)}
+                  </button>
+                )}
+            </>
           ) : (
             <>
               <button

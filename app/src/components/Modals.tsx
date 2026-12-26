@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   buildSavedSettingsPayload,
@@ -375,6 +375,7 @@ export function RecipesModal({
   onClose,
 }: RecipesModalProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const hasOwnPresets = recipes.some((r) => !r.built_in);
@@ -501,13 +502,38 @@ export function RecipesModal({
                             >
                               {getUiText("modal.recipeRename", lang)}
                             </button>
-                            <button
-                              type="button"
-                              className="btn-ghost btn-sm danger-text"
-                              onClick={() => onDelete(recipe.id)}
-                            >
-                              {getUiText("modal.recipeDelete", lang)}
-                            </button>
+                            {confirmDeleteId === recipe.id ? (
+                              <>
+                                <span className="muted-text">
+                                  {getUiText("modal.recipeDeleteSure", lang)}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="btn-ghost btn-sm danger-text"
+                                  onClick={() => {
+                                    setConfirmDeleteId(null);
+                                    onDelete(recipe.id);
+                                  }}
+                                >
+                                  {getUiText("modal.recipeDeleteYes", lang)}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-secondary btn-sm"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                >
+                                  {getUiText("modal.cancel", lang)}
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm danger-text"
+                                onClick={() => setConfirmDeleteId(recipe.id)}
+                              >
+                                {getUiText("modal.recipeDelete", lang)}
+                              </button>
+                            )}
                           </>
                         )}
                       </div>
@@ -537,8 +563,9 @@ export function RecipesModal({
 
 interface SaveRecipeModalProps {
   lang: Language;
-  draft: Draft;
-  availableAddons: AddOn[];
+  draft?: Draft | null;
+  projectName?: string | null;
+  availableAddons?: AddOn[];
   availableFrontendAddons?: FrontendAddon[];
   frontendFrameworks?: FrontendFramework[];
   onSave: (
@@ -555,8 +582,9 @@ interface SaveRecipeModalProps {
 
 export function SaveRecipeModal({
   lang,
-  draft,
-  availableAddons,
+  draft = null,
+  projectName = null,
+  availableAddons = [],
   availableFrontendAddons = [],
   frontendFrameworks = [],
   onSave,
@@ -567,35 +595,49 @@ export function SaveRecipeModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const hasPy = draft.ecosystems.includes("python");
-  const hasFe = draft.ecosystems.includes("frontend");
-  const activeAddons = Array.isArray(draft.template_options.addons)
-    ? draft.template_options.addons
-    : [];
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !saving) {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, saving]);
+
+  const hasPy = draft ? draft.ecosystems.includes("python") : false;
+  const hasFe = draft ? draft.ecosystems.includes("frontend") : false;
+  const activeAddons =
+    draft && Array.isArray(draft.template_options.addons)
+      ? draft.template_options.addons
+      : [];
   const addonLabels = activeAddons.map((id) => {
     const found = availableAddons.find((a) => a.id === id);
     return found ? resolveLocalized(found.label, lang) : id;
   });
-  const activeFeAddons = Array.isArray(draft.template_options.frontend_addons)
-    ? draft.template_options.frontend_addons
-    : [];
+  const activeFeAddons =
+    draft && Array.isArray(draft.template_options.frontend_addons)
+      ? draft.template_options.frontend_addons
+      : [];
   const feAddonLabels = activeFeAddons.map((id) => {
     const found = availableFrontendAddons.find((a) => a.id === id);
     return found ? resolveLocalized(found.label, lang) : id;
   });
-  const fwObj = frontendFrameworks.find(
-    (fw) => fw.id === draft.template_options.frontend_framework
-  );
+  const fwObj = draft
+    ? frontendFrameworks.find(
+        (fw) => fw.id === draft.template_options.frontend_framework
+      )
+    : undefined;
   const fwLabel = fwObj
     ? resolveLocalized(fwObj.label, lang)
-    : draft.template_options.frontend_framework || "";
+    : draft?.template_options.frontend_framework || "";
 
   const partLabels: string[] = [];
   if (hasPy) partLabels.push(getUiText("sec1.partPython", lang));
   if (hasFe) partLabels.push(`${getUiText("sec1.partFrontend", lang)} (${fwLabel})`);
 
   const enabledOptions: string[] = [];
-  if (hasPy && draft.template_options.python_version) {
+  if (draft && hasPy && draft.template_options.python_version) {
     enabledOptions.push(`Python ${draft.template_options.python_version}`);
   }
   if (hasPy && addonLabels.length > 0) {
@@ -608,10 +650,10 @@ export function SaveRecipeModal({
       `${getUiText("sec1.frontendAddons", lang)}: ${feAddonLabels.join(", ")}`
     );
   }
-  if (draft.template_options.ci) enabledOptions.push("ci.yml");
-  if (draft.template_options.dockerfile) enabledOptions.push("Dockerfile");
-  if (draft.template_options.agents_md) enabledOptions.push("AGENTS.md");
-  if (hasPy && draft.template_options.precommit) {
+  if (draft?.template_options.ci) enabledOptions.push("ci.yml");
+  if (draft?.template_options.dockerfile) enabledOptions.push("Dockerfile");
+  if (draft?.template_options.agents_md) enabledOptions.push("AGENTS.md");
+  if (draft && hasPy && draft.template_options.precommit) {
     enabledOptions.push(getUiText("sec2.optPrecommit", lang));
   }
 
@@ -624,7 +666,11 @@ export function SaveRecipeModal({
         setErrorMsg(null);
         onClose();
       } else {
-        setErrorMsg(tError(res.code, lang, res.fallbackMessage));
+        setErrorMsg(
+          res.code === "recipe_same_settings"
+            ? res.fallbackMessage
+            : tError(res.code, lang, res.fallbackMessage)
+        );
       }
     } finally {
       setSaving(false);
@@ -640,7 +686,13 @@ export function SaveRecipeModal({
     >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>{getUiText("modal.saveRecipeTitle", lang)}</h3>
+          <h3>
+            {projectName
+              ? getUiText("modal.saveProjectRecipeTitle", lang, {
+                  name: projectName,
+                })
+              : getUiText("modal.saveRecipeTitle", lang)}
+          </h3>
           <button
             type="button"
             className="btn-ghost btn-sm"
@@ -686,52 +738,60 @@ export function SaveRecipeModal({
             />
           </label>
 
-          <div className="recipe-scope-box">
-            <div className="recipe-scope-title">
-              {getUiText("modal.recipeScopeTitle", lang)}
-            </div>
-            <div className="recipe-scope-line">
-              <span className="muted-tag">
-                {getUiText("modal.recipeScopeParts", lang)}:
-              </span>{" "}
-              <span className="mono-inline">{partLabels.join(", ")}</span>
-            </div>
-            <div className="recipe-scope-line">
-              <span className="muted-tag">
-                {getUiText("modal.recipeScopeOptions", lang)}:
-              </span>{" "}
-              <span className="mono-inline">
-                {enabledOptions.length > 0
-                  ? enabledOptions.join(", ")
-                  : getUiText("modal.recipeScopeNone", lang)}
-              </span>
-            </div>
-            {hasPy && (
+          {draft ? (
+            <div className="recipe-scope-box">
+              <div className="recipe-scope-title">
+                {getUiText("modal.recipeScopeTitle", lang)}
+              </div>
               <div className="recipe-scope-line">
                 <span className="muted-tag">
-                  {getUiText("modal.recipeScopePackages", lang)}:
+                  {getUiText("modal.recipeScopeParts", lang)}:
+                </span>{" "}
+                <span className="mono-inline">{partLabels.join(", ")}</span>
+              </div>
+              <div className="recipe-scope-line">
+                <span className="muted-tag">
+                  {getUiText("modal.recipeScopeOptions", lang)}:
                 </span>{" "}
                 <span className="mono-inline">
-                  {draft.catalog_packages.length > 0
-                    ? draft.catalog_packages.join(", ")
+                  {enabledOptions.length > 0
+                    ? enabledOptions.join(", ")
                     : getUiText("modal.recipeScopeNone", lang)}
                 </span>
               </div>
-            )}
-            <div className="recipe-scope-line">
-              <span className="muted-tag">
-                {getUiText("modal.recipeScopeFolders", lang)}:
-              </span>{" "}
-              <span className="mono-inline">
-                {draft.folders.length > 0
-                  ? draft.folders.join(", ")
-                  : getUiText("modal.recipeScopeNone", lang)}
-              </span>
+              {hasPy && (
+                <div className="recipe-scope-line">
+                  <span className="muted-tag">
+                    {getUiText("modal.recipeScopePackages", lang)}:
+                  </span>{" "}
+                  <span className="mono-inline">
+                    {draft.catalog_packages.length > 0
+                      ? draft.catalog_packages.join(", ")
+                      : getUiText("modal.recipeScopeNone", lang)}
+                  </span>
+                </div>
+              )}
+              <div className="recipe-scope-line">
+                <span className="muted-tag">
+                  {getUiText("modal.recipeScopeFolders", lang)}:
+                </span>{" "}
+                <span className="mono-inline">
+                  {draft.folders.length > 0
+                    ? draft.folders.join(", ")
+                    : getUiText("modal.recipeScopeNone", lang)}
+                </span>
+              </div>
+              <div className="recipe-scope-note">
+                {getUiText("modal.recipeScopeExcluded", lang)}
+              </div>
             </div>
-            <div className="recipe-scope-note">
-              {getUiText("modal.recipeScopeExcluded", lang)}
+          ) : (
+            <div className="recipe-scope-box">
+              <div className="recipe-scope-note">
+                {getUiText("modal.saveProjectRecipeScope", lang)}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="modal-footer">

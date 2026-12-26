@@ -64,6 +64,7 @@ TEMPLATE_FIELDS = frozenset(
         "dockerfile",
         "agents_md",
         "precommit",
+        "dependabot",
         "frontend_framework",
         "frontend_addons",
         "desktop_identifier",
@@ -341,6 +342,7 @@ def _template_options(
         "dockerfile": _bool(obj, "dockerfile", False, "template_options"),
         "agents_md": _bool(obj, "agents_md", False, "template_options"),
         "precommit": _bool(obj, "precommit", False, "template_options"),
+        "dependabot": _bool(obj, "dependabot", False, "template_options"),
         "frontend_framework": framework,
         "desktop_identifier": _desktop_identifier(obj, ecosystems, slug),
     }

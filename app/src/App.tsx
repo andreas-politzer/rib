@@ -101,6 +101,12 @@ import {
   type DockerUploadRunError,
   type DockerUploadStepState,
 } from "./components/DockerUploadModal";
+import {
+  CheckProjectModal,
+  PullRequestModal,
+  type PullRequestRunError,
+  type StreamOutputLine,
+} from "./components/ProjectToolsModals";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RibTitleBlock } from "./components/RibBrand";
 import {
@@ -117,14 +123,15 @@ import {
   getMockInbox,
   getMockInitialRecipes,
   getMockOptions,
-  getMockProjectAdditionPreview,
   getMockProjectAsDraft,
   getMockProjectCommitPreview,
   getMockProjectDeletePreview,
   getMockProjectDockerPreview,
   runMockDeleteProject,
   getMockProjectGithubPreview,
+  getMockProjectPrPreview,
   getMockProjectPushPreview,
+  getMockProjectRetrofitPreview,
   getMockProjects,
   getMockProjectStatus,
   getMockProjectTemplateDiff,
@@ -135,14 +142,17 @@ import {
   openMockProject,
   removeMockProject,
   reopenMockDraft,
-  runMockAddToProject,
+  runMockCheckProject,
   runMockCommitProject,
   runMockCreateGithubRepo,
+  runMockCreatePullRequest,
   runMockDismissUpdate,
   runMockGenerate,
   runMockPushDockerProject,
   runMockPushProject,
   runMockResume,
+  runMockRetrofitProject,
+  runMockSaveProjectAsRecipe,
   runMockUpdateFromTemplate,
   saveMockRecipe,
   suggestMockPackages,
@@ -158,23 +168,27 @@ import {
   isTauriRuntime,
   openExternalLink,
   pickFolderNative,
-  requestAddToProject,
+  requestCheckProject,
   requestCheckUpdate,
   requestCommitProject,
   requestCreateGithubRepo,
+  requestCreatePullRequest,
   requestDismissUpdate,
-  requestProjectAdditionPreview,
   requestProjectCommitPreview,
   requestDeleteProject,
   requestProjectDeletePreview,
   requestProjectDockerPreview,
   requestProjectGithubPreview,
+  requestProjectPrPreview,
   requestProjectPushPreview,
+  requestProjectRetrofitPreview,
   requestProjectTemplateDiff,
   requestProjectUpdatePreview,
   requestPushDockerProject,
   requestPushProject,
   requestRemoveProject,
+  requestRetrofitProject,
+  requestSaveProjectAsRecipe,
   requestUnlinkDockerHub,
   requestUnlinkRemote,
   requestUpdateFromTemplate,
@@ -190,16 +204,18 @@ import {
 } from "./i18n/translate";
 import { getUiText, type UiKey } from "./i18n/uiStrings";
 import type {
-  AddToProjectResponse,
   AppChoice,
   AppSettings,
   CatalogPackage,
+  CheckProjectResponse,
   CheckTargetResponse,
   CheckUpdateResponse,
   ClientActionResponse,
   CommitProjectResponse,
   CreateGithubRepoPayload,
   CreateGithubRepoResponse,
+  CreatePullRequestPayload,
+  CreatePullRequestResponse,
   DockerPushTarget,
   Draft,
   Ecosystem,
@@ -215,7 +231,6 @@ import type {
   OpenProjectResponse,
   OptionsResponse,
   Preset,
-  ProjectAdditionPreviewResponse,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftResponse,
   ProjectCommitPreviewResponse,
@@ -223,12 +238,15 @@ import type {
   ProjectEntry,
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
+  ProjectPrPreviewResponse,
   ProjectPushPreviewResponse,
+  ProjectRetrofitPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
   PushDockerProjectResponse,
   PushProjectResponse,
-  RefitOption,
+  RetrofitChanges,
+  RetrofitProjectResponse,
   ReviewResponse,
   RunEvent,
   RunResult,
@@ -274,6 +292,16 @@ function translateBridgeOrEngineError(err: BridgeError, lang: Language): string 
           : err.message;
       return tEngine(det.reason_key, undefined, lang, fallback);
     }
+  }
+  if (err.code === "recipe_same_settings") {
+    const det =
+      err.details && typeof err.details === "object"
+        ? (err.details as Record<string, unknown>)
+        : {};
+    const base = tError(err.code, lang, err.message);
+    return typeof det.name === "string" && det.name.trim().length > 0
+      ? `${base} (${det.name})`
+      : base;
   }
   return tError(err.code, lang, err.message);
 }
@@ -458,9 +486,12 @@ export function App() {
   const [addOptionsModal, setAddOptionsModal] = useState<{
     project: ProjectEntry;
     running: boolean;
-    result: AddToProjectResponse | null;
+    result: RetrofitProjectResponse | null;
     error: string | null;
   } | null>(null);
+  const [retrofitMockMode, setRetrofitMockMode] = useState<
+    "default" | "blocked" | "inconclusive"
+  >("default");
   const [updateModal, setUpdateModal] = useState<{
     project: ProjectEntry;
     running: boolean;
@@ -496,6 +527,22 @@ export function App() {
     result: PushDockerProjectResponse | null;
     error: DockerUploadRunError | null;
   } | null>(null);
+  const [checkProjectModal, setCheckProjectModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    outputLines: StreamOutputLine[];
+    result: CheckProjectResponse | null;
+    error: string | null;
+  } | null>(null);
+  const [pullRequestModal, setPullRequestModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    outputLines: StreamOutputLine[];
+    result: CreatePullRequestResponse | null;
+    error: PullRequestRunError | null;
+  } | null>(null);
+  const [saveProjectAsRecipeProject, setSaveProjectAsRecipeProject] =
+    useState<ProjectEntry | null>(null);
 
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning || refitRunning;
@@ -3161,6 +3208,244 @@ export function App() {
     [isRunning, refitRunning, liveTauri, lang]
   );
 
+  const handleRunCheckProject = useCallback(
+    async (project: ProjectEntry) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setCheckProjectModal({
+        project,
+        running: true,
+        outputLines: [],
+        result: null,
+        error: null,
+      });
+      const onCheckEvent = (ev: RunEvent) => {
+        if (ev.type === "output") {
+          setCheckProjectModal((prev) =>
+            prev && prev.project.path === project.path
+              ? {
+                  ...prev,
+                  outputLines: [
+                    ...prev.outputLines,
+                    {
+                      id: `chk-${prev.outputLines.length}`,
+                      text: ev.text,
+                      stream: ev.stream,
+                    },
+                  ],
+                }
+              : prev
+          );
+        }
+      };
+      try {
+        const res = liveTauri
+          ? await requestCheckProject(project.path, onCheckEvent)
+          : await runMockCheckProject(project, onCheckEvent);
+        setCheckProjectModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null }
+            : prev
+        );
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const msg =
+          tError(bErr.code, lang, bErr.message) || bErr.message || "Error";
+        setCheckProjectModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, error: msg }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [isRunning, refitRunning, liveTauri, lang]
+  );
+
+  const handleOpenCreatePr = useCallback((project: ProjectEntry) => {
+    setPullRequestModal({
+      project,
+      running: false,
+      outputLines: [],
+      result: null,
+      error: null,
+    });
+  }, []);
+
+  const handleFetchPrPreview = useCallback(
+    async (project: ProjectEntry): Promise<ProjectPrPreviewResponse> => {
+      return liveTauri
+        ? requestProjectPrPreview(project.path)
+        : getMockProjectPrPreview(project);
+    },
+    [liveTauri]
+  );
+
+  const handleRunCreatePullRequest = useCallback(
+    async (project: ProjectEntry, payload: CreatePullRequestPayload) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setPullRequestModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, outputLines: [], error: null }
+          : prev
+      );
+      const onPrEvent = (ev: RunEvent) => {
+        if (ev.type === "output") {
+          setPullRequestModal((prev) =>
+            prev && prev.project.path === project.path
+              ? {
+                  ...prev,
+                  outputLines: [
+                    ...prev.outputLines,
+                    {
+                      id: `pr-${prev.outputLines.length}`,
+                      text: ev.text,
+                      stream: ev.stream,
+                    },
+                  ],
+                }
+              : prev
+          );
+        }
+      };
+      try {
+        const res = liveTauri
+          ? await requestCreatePullRequest(payload, onPrEvent)
+          : await runMockCreatePullRequest(project, payload, onPrEvent);
+        setPullRequestModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null }
+            : prev
+        );
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const details =
+          bErr.details && typeof bErr.details === "object"
+            ? (bErr.details as Record<string, unknown>)
+            : null;
+        const rawOutput = details?.output;
+        const outputArr = Array.isArray(rawOutput)
+          ? rawOutput.map((line) => String(line))
+          : typeof rawOutput === "string" && rawOutput.trim()
+            ? rawOutput.split("\n")
+            : undefined;
+        const parsedError: PullRequestRunError = {
+          code: bErr.code,
+          message:
+            tError(bErr.code, lang, bErr.message) || bErr.message || "Error",
+          output: outputArr,
+        };
+        setPullRequestModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, error: parsedError }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [isRunning, refitRunning, liveTauri, lang]
+  );
+
+  const handleSaveProjectAsRecipe = useCallback(
+    async (
+      project: ProjectEntry,
+      name: string,
+      description: string
+    ): Promise<
+      { ok: true } | { ok: false; code: string; fallbackMessage: string }
+    > => {
+      if (liveTauri) {
+        try {
+          const saved = await requestSaveProjectAsRecipe(
+            project.path,
+            name,
+            description
+          );
+          try {
+            const [freshOpts, recRes] = await Promise.all([
+              sendEngineRequest<OptionsResponse>("get_options"),
+              sendEngineRequest<{ recipes?: Preset[] }>("list_recipes"),
+            ]);
+            if (freshOpts && Array.isArray(freshOpts.catalog)) {
+              setOptions(freshOpts);
+              if (Array.isArray(recRes.recipes)) {
+                setRecipes(
+                  recRes.recipes.map((r) => {
+                    const withSettings = freshOpts.presets.find(
+                      (p) => p.id === r.id
+                    );
+                    return withSettings
+                      ? { ...r, settings: withSettings.settings }
+                      : r;
+                  })
+                );
+              }
+            }
+          } catch {
+            // The recipe is saved; the list is reloaded at the next start.
+          }
+          showToast(
+            getUiText("modal.recipeSaved", lang, { id: saved.recipe_id }),
+            4000
+          );
+          return { ok: true };
+        } catch (err) {
+          const bErr = err as BridgeError;
+          return {
+            ok: false,
+            code: bErr.code || "internal_error",
+            fallbackMessage: translateBridgeOrEngineError(bErr, lang),
+          };
+        }
+      }
+      const res = await runMockSaveProjectAsRecipe(
+        recipes,
+        name,
+        options.template_revision
+      );
+      if ("error" in res) {
+        return {
+          ok: false,
+          code: res.error.code,
+          fallbackMessage: tError(res.error.code, lang),
+        };
+      }
+      const nextRecipe: Preset = {
+        id: res.recipe_id,
+        name,
+        description,
+        revision: res.revision || options.template_revision,
+        built_in: false,
+        settings: {
+          ecosystems: [...project.ecosystems],
+          template_options: structuredClone(
+            createEmptyDraft(options, settings).template_options
+          ),
+          catalog_packages: [],
+          folders: [],
+        },
+      };
+      setRecipes((prev) => [...prev, nextRecipe]);
+      showToast(
+        getUiText("modal.recipeSaved", lang, { id: res.recipe_id }),
+        4000
+      );
+      return { ok: true };
+    },
+    [
+      liveTauri,
+      lang,
+      recipes,
+      options,
+      settings,
+      refreshOptionsAfterRun,
+      showToast,
+    ]
+  );
+
   const handleUnlinkAndCreateRepo = useCallback(
     async (project: ProjectEntry) => {
       if (isRunning || refitRunning) return;
@@ -3293,25 +3578,34 @@ export function App() {
   const handleFetchAdditionPreview = useCallback(
     async (
       project: ProjectEntry,
-      opts: RefitOption[],
-      withoutGit: boolean
-    ): Promise<ProjectAdditionPreviewResponse> => {
+      changes?: RetrofitChanges
+    ): Promise<ProjectRetrofitPreviewResponse> => {
       try {
-        return liveTauri
-          ? await requestProjectAdditionPreview(project.path, opts, withoutGit)
-          : await getMockProjectAdditionPreview(project, opts, withoutGit);
+        if (liveTauri) {
+          return await requestProjectRetrofitPreview(project.path, changes);
+        }
+        const effectiveProject =
+          retrofitMockMode === "blocked"
+            ? { ...project, path: `${project.path.replace(/\/+$/, "")}/shop` }
+            : {
+                ...project,
+                path: project.path.endsWith("/shop")
+                  ? `${project.path}-ok`
+                  : project.path,
+              };
+        return await getMockProjectRetrofitPreview(effectiveProject, changes);
       } catch (err) {
         throw new Error(formatRefitError(err as BridgeError));
       }
     },
-    [liveTauri, formatRefitError]
+    [liveTauri, retrofitMockMode, formatRefitError]
   );
 
   const handleRunAddToProject = useCallback(
     async (
       project: ProjectEntry,
-      opts: RefitOption[],
-      withoutGit: boolean
+      changes: RetrofitChanges,
+      runChecks: boolean
     ) => {
       if (isRunning || refitRunning) return;
       setRefitRunning(true);
@@ -3325,20 +3619,39 @@ export function App() {
           : prev
       );
       try {
-        const res = liveTauri
-          ? await requestAddToProject(
-              project.path,
-              opts,
-              withoutGit,
-              true,
-              applyRefitRunEvent
-            )
-          : await runMockAddToProject(
-              project,
-              opts,
-              withoutGit,
-              applyRefitRunEvent
-            );
+        let res: RetrofitProjectResponse;
+        if (liveTauri) {
+          res = await requestRetrofitProject(
+            project.path,
+            changes,
+            runChecks,
+            applyRefitRunEvent
+          );
+        } else {
+          const effectiveProject =
+            retrofitMockMode === "blocked"
+              ? { ...project, path: `${project.path.replace(/\/+$/, "")}/shop` }
+              : {
+                  ...project,
+                  path: project.path.endsWith("/shop")
+                    ? `${project.path}-ok`
+                    : project.path,
+                };
+          const mockRes = await runMockRetrofitProject(
+            effectiveProject,
+            changes,
+            applyRefitRunEvent
+          );
+          res =
+            retrofitMockMode === "inconclusive"
+              ? {
+                  ...mockRes,
+                  checks: mockRes.checks.map((c, i) =>
+                    i === 0 ? { ...c, ok: false, inconclusive: true } : c
+                  ),
+                }
+              : mockRes;
+        }
         setAddOptionsModal((prev) =>
           prev && prev.project.path === project.path
             ? { ...prev, running: false, result: res, error: null }
@@ -3377,6 +3690,7 @@ export function App() {
       isRunning,
       refitRunning,
       liveTauri,
+      retrofitMockMode,
       formatRefitError,
       applyRefitRunEvent,
       loadProjects,
@@ -3971,6 +4285,28 @@ export function App() {
               <span className="scenario-hint">
                 {getUiText("header.scenarioHint", lang)}
               </span>
+              <label className="mock-control-item">
+                <span>{getUiText("retrofit.mockModeLabel", lang)}:</span>
+                <select
+                  className="mini-select"
+                  value={retrofitMockMode}
+                  onChange={(e) =>
+                    setRetrofitMockMode(
+                      e.target.value as "default" | "blocked" | "inconclusive"
+                    )
+                  }
+                >
+                  <option value="default">
+                    {getUiText("retrofit.mockMode.default", lang)}
+                  </option>
+                  <option value="blocked">
+                    {getUiText("retrofit.mockMode.blocked", lang)}
+                  </option>
+                  <option value="inconclusive">
+                    {getUiText("retrofit.mockMode.inconclusive", lang)}
+                  </option>
+                </select>
+              </label>
             </div>
           )}
 
@@ -4087,6 +4423,9 @@ export function App() {
           onOpenCommit={handleOpenCommit}
           onOpenPush={handleOpenPush}
           onOpenCreateGithub={handleOpenCreateGithub}
+          onOpenCheckProject={(p) => void handleRunCheckProject(p)}
+          onOpenCreatePr={handleOpenCreatePr}
+          onOpenSaveAsSetup={(p) => setSaveProjectAsRecipeProject(p)}
           onOpenDockerUpload={handleOpenDockerUpload}
           onOpenDeleteProject={(p) => setDeleteProjectModal({ project: p })}
         />
@@ -5561,6 +5900,26 @@ export function App() {
                 : liveReviewError
           }
           lang={lang}
+          platform={options.platform}
+          shortcutActive={
+            activeView === "new" &&
+            !settingsModalOpen &&
+            !recipesModalOpen &&
+            !saveRecipeModalOpen &&
+            !saveProjectAsRecipeProject &&
+            !helpModalOpen &&
+            !connectModalOpen &&
+            !confirmDialog &&
+            !diffModal &&
+            !addOptionsModal &&
+            !updateModal &&
+            !publishModal &&
+            !githubRepoModal &&
+            !deleteProjectModal &&
+            !dockerUploadModal &&
+            !checkProjectModal &&
+            !pullRequestModal
+          }
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
           isLocked={isDraftLocked}
@@ -5854,6 +6213,7 @@ export function App() {
       {publishModal && (
         <PublishModal
           lang={lang}
+          platform={options.platform}
           project={publishModal.project}
           initialMode={publishModal.initialMode}
           running={publishModal.running}
@@ -5868,6 +6228,10 @@ export function App() {
           onFetchPushPreview={handleFetchPushPreview}
           onConfirmPush={handleRunPushProject}
           onUnlinkAndCreateRepo={handleUnlinkAndCreateRepo}
+          onOpenCreatePr={(p) => {
+            setPublishModal(null);
+            handleOpenCreatePr(p);
+          }}
           onClearCommitError={() =>
             setPublishModal((prev) =>
               prev ? { ...prev, commitError: null } : prev
@@ -5961,6 +6325,7 @@ export function App() {
       {addOptionsModal && (
         <AddToProjectModal
           lang={lang}
+          platform={options.platform}
           project={addOptionsModal.project}
           running={addOptionsModal.running}
           result={addOptionsModal.result}
@@ -5972,6 +6337,54 @@ export function App() {
               setAddOptionsModal(null);
             }
           }}
+        />
+      )}
+
+      {checkProjectModal && (
+        <CheckProjectModal
+          lang={lang}
+          project={checkProjectModal.project}
+          running={checkProjectModal.running}
+          outputLines={checkProjectModal.outputLines}
+          result={checkProjectModal.result}
+          runError={checkProjectModal.error}
+          onRerun={(p) => void handleRunCheckProject(p)}
+          onClose={() => {
+            if (!checkProjectModal.running) {
+              setCheckProjectModal(null);
+            }
+          }}
+        />
+      )}
+
+      {pullRequestModal && (
+        <PullRequestModal
+          lang={lang}
+          platform={options.platform}
+          project={pullRequestModal.project}
+          running={pullRequestModal.running}
+          outputLines={pullRequestModal.outputLines}
+          result={pullRequestModal.result}
+          runError={pullRequestModal.error}
+          onFetchPreview={handleFetchPrPreview}
+          onConfirm={handleRunCreatePullRequest}
+          onOpenLinkError={(msg) => setProjectsError(msg)}
+          onClose={() => {
+            if (!pullRequestModal.running) {
+              setPullRequestModal(null);
+            }
+          }}
+        />
+      )}
+
+      {saveProjectAsRecipeProject && (
+        <SaveRecipeModal
+          lang={lang}
+          projectName={saveProjectAsRecipeProject.name}
+          onSave={(name, desc) =>
+            handleSaveProjectAsRecipe(saveProjectAsRecipeProject, name, desc)
+          }
+          onClose={() => setSaveProjectAsRecipeProject(null)}
         />
       )}
     </div>

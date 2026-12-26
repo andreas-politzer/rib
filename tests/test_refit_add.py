@@ -102,7 +102,7 @@ def test_the_preview_says_what_would_be_added_and_writes_nothing(engine, root):
     project = committed_project(root)
     reply = call(engine, "project_addition_preview", path=str(project), options=["ci"])
     assert reply["ok"] is True, reply
-    assert reply["available"] == ["ci", "dockerfile", "agents_md"]
+    assert reply["available"] == ["ci", "dockerfile", "agents_md", "dependabot"]
     assert reply["would_add"] == [".github/workflows/ci.yml"]
     assert reply["would_skip"] == []
     assert reply["blocked"] is None
@@ -116,7 +116,7 @@ def test_the_preview_says_what_would_be_added_and_writes_nothing(engine, root):
 def test_the_preview_without_options_lists_what_is_available(engine, root):
     project = committed_project(root)
     reply = call(engine, "project_addition_preview", path=str(project))
-    assert reply["available"] == ["ci", "dockerfile", "agents_md"]
+    assert reply["available"] == ["ci", "dockerfile", "agents_md", "dependabot"]
     assert reply["would_add"] == []
 
 

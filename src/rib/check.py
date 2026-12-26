@@ -19,7 +19,7 @@ from .errors import RibError
 from .frontend import at_least, parse_version
 from .messages import text
 from .names import Names, derive_names, hub_reference
-from .osenv import MACOS, app_labels
+from .osenv import MACOS, WINDOWS, app_labels
 from .render import render_fingerprint
 from .suggest import did_you_mean
 
@@ -298,6 +298,24 @@ def _frontend_addons_item(draft: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _node_command(env: Environment, *, upgrade: bool = False) -> dict[str, Any] | None:
+    """What the app offers to copy when Node is missing or too old. Rib never runs it.
+    Only where one command works without further choices (Homebrew, winget)."""
+    os_name = getattr(env, "os_name", None)
+    has = getattr(env, "has_package_manager", lambda name: True)
+    if os_name == MACOS and has("brew"):
+        command = "brew upgrade node" if upgrade else "brew install node"
+    elif os_name == WINDOWS and has("winget"):
+        command = (
+            "winget upgrade OpenJS.NodeJS.LTS"
+            if upgrade
+            else "winget install OpenJS.NodeJS.LTS"
+        )
+    else:
+        return None
+    return {"install_command": command}
+
+
 def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     """Node and npm for the frontend part. An unreadable version never blocks."""
     options = draft["template_options"]
@@ -306,18 +324,25 @@ def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     )
     node = env.node_version()
     if node is None:
-        return _item("frontend", "error", "frontend.node_missing", required=required)
+        return _item(
+            "frontend",
+            "error",
+            "frontend.node_missing",
+            _node_command(env),
+            required=required,
+        )
     if at_least(node, required) is False:
         return _item(
             "frontend",
             "error",
             "frontend.node_too_old",
+            _node_command(env, upgrade=True),
             found=node.lstrip("v"),
             required=required,
         )
     npm = env.npm_version()
     if npm is None:
-        return _item("frontend", "error", "frontend.npm_missing")
+        return _item("frontend", "error", "frontend.npm_missing", _node_command(env))
     return _item(
         "frontend", "ok", "frontend.ok", node=node.lstrip("v"), npm=npm.lstrip("v")
     )

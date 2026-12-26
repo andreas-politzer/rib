@@ -304,6 +304,26 @@ def test_no_pre_commit_files_by_default(tmp_path):
     assert "Hooks:" not in (target / "AGENTS.md").read_text()
 
 
+def test_the_dependabot_option_writes_one_valid_file_for_the_parts(tmp_path):
+    import yaml
+
+    target = render(
+        tmp_path, make_draft(template_options={"dependabot": True, "ci": True})
+    )
+    config = yaml.safe_load((target / ".github" / "dependabot.yml").read_text())
+    assert config["version"] == 2
+    assert [u["package-ecosystem"] for u in config["updates"]] == [
+        "github-actions",
+        "uv",
+    ]
+    assert all(u["schedule"] == {"interval": "weekly"} for u in config["updates"])
+
+
+def test_no_dependabot_file_by_default(tmp_path):
+    target = render(tmp_path, make_draft(template_options={"ci": True}))
+    assert ".github/dependabot.yml" not in files_in(target)
+
+
 FRONTEND_FILES = {
     "biome.json",
     "index.html",

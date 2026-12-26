@@ -53,7 +53,7 @@ MAX_PATH_CHARS = 4096
 # `git` is asked at most three times for one card, and all together for 5 seconds.
 GIT_BUDGET_SECONDS = 5.0
 SKIPPED_NAMES = frozenset({"node_modules"})
-TEMPLATE_FLAGS = ("ci", "dockerfile", "agents_md", "precommit")
+TEMPLATE_FLAGS = ("ci", "dockerfile", "agents_md", "precommit", "dependabot")
 _OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 _REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 _SCP_LIKE = re.compile(r"^git@([^:/]+):(.+)$")
@@ -174,7 +174,10 @@ def _display_text(value: Any, limit: int) -> str:
 
 
 # The options `add_to_project` can switch on later (docs/contract.md, section 5.8).
-EXTRAS = ("ci", "dockerfile", "agents_md")
+EXTRAS = ("ci", "dockerfile", "agents_md", "dependabot")
+# Options that `retrofit_project` can switch on: the files of `EXTRAS` plus one that also
+# needs a package and a Git hook (docs/contract.md, 5.18).
+RETROFIT_OPTIONS = (*EXTRAS, "precommit")
 
 
 def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
@@ -196,7 +199,7 @@ def _describe(data: dict[str, Any]) -> dict[str, Any] | None:
         return None
     addons = _string_list(template.get("addons", []))
     frontend_addons = _string_list(template.get("frontend_addons", []))
-    extras = [name for name in EXTRAS if template.get(name) is True]
+    extras = [name for name in RETROFIT_OPTIONS if template.get(name) is True]
     framework = template.get("frontend_framework")
     if addons is None or frontend_addons is None:
         return None

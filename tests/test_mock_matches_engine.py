@@ -366,3 +366,31 @@ def test_the_mock_run_lists_every_step_of_the_engine():
 
     first = MOCK["app"]["generate_events_success"]["lines"][0]
     assert [item["step"] for item in first["steps"]] == list(STEPS)
+
+
+def test_the_mock_answers_of_0_17_have_the_fields_of_the_engine(tmp_path):
+    from test_pullrequest import ScriptTools
+
+    from rib.pullrequest import pr_preview
+
+    app = MOCK["app"]
+    (tmp_path / ".git").mkdir()
+    real = pr_preview(ScriptTools(), tmp_path)
+    for name in ("project_pr_preview", "project_pr_preview_blocked"):
+        assert set(app[name]) - {"_mock", "ok"} == set(real)
+    assert app["project_pr_preview"]["blocked"] is None
+    assert app["project_pr_preview_blocked"]["blocked"] == "default_branch"
+    assert set(app["create_pull_request_result"]) - {"_mock", "ok"} == {
+        "url",
+        "branch",
+        "base",
+    }
+    assert set(app["check_project_result"]) - {"_mock", "ok"} == {"checks", "all_ok"}
+    checks = app["check_project_result"]["checks"]
+    assert all(set(item) == {"name", "ok"} for item in checks)
+    assert app["check_project_result"]["all_ok"] == all(c["ok"] for c in checks)
+    assert set(app["save_project_as_recipe_result"]) - {"_mock", "ok"} == {
+        "recipe_id",
+        "revision",
+    }
+    assert "hooks" in app["retrofit_project_result"]

@@ -35,7 +35,9 @@ import {
   canConfirmCommit,
   canConfirmCreateGithubRepo,
   canConfirmOneTimeStart,
+  canConfirmPullRequest,
   canConfirmPush,
+  canOfferPrAfterPush,
   canRemoveProjectFromList,
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
@@ -51,12 +53,14 @@ import {
   formatPushRepoLabel,
   getCardFolderSuffix,
   getCommitStateLabelKey,
+  getConfirmShortcutLabel,
   getDefaultCommitSelection,
   getFolderNameFromPath,
   getFreshDraftAppsToOpen,
   getGithubBlockedReasonKey,
   getGithubDescriptionErrorKey,
   getInitialOneTimeStartApps,
+  getPrBlockedReasonKey,
   getProjectCardCapabilities,
   getProjectGitPills,
   getPublishBlockedReasonKey,
@@ -68,21 +72,26 @@ import {
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isActiveProjectCard,
+  isConfirmShortcutEvent,
   isLatestRequest,
   isSafeDockerHubUrl,
   isSafeGithubUrl,
   isValidGithubDescription,
   isValidGithubRepoName,
+  isValidPrTitle,
   normalizeProjectPath,
   parsePublishBridgeError,
   partitionProjects,
+  PR_BLOCKED_REASONS,
   resolveAlreadyListedProject,
   retainCommitSelection,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
   showCreateGithubButton,
+  showCreatePullRequestAction,
   showTemplateBadge,
   START_APP_ORDER,
+  summarizeCheckProjectResult,
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
 import {
@@ -108,19 +117,33 @@ import {
 } from "../src/engine/dockerPushLogic.ts";
 import {
   buildProjectCardChips,
+  buildRetrofitChangesPayload,
   buildSelectedUpdateFiles,
   canConfirmAddition,
+  canConfirmRetrofit,
   canConfirmTemplateUpdate,
   canOpenRefitForProject,
+  classifyRetrofitCheck,
+  countChoiceFiles,
   DIFF_STATE_ORDER,
+  extractBlockedInTheWayPaths,
+  formatRetrofitResultHeadline,
   getAddModalDisplayMode,
+  getChoiceListing,
   getRefitReasonKey,
   getRefitStepLabelKey,
+  getRetrofitByHandReasonKey,
+  getRetrofitHooksStatus,
+  getRetrofitReasonKey,
   getSkipReasonKey,
+  getToolInstallCommand,
   getUpdateSkipReasonKey,
+  hasBlockingRetrofitToolError,
+  hasChoiceFiles,
   groupDiffFiles,
   hasTakeableDiffFiles,
   isDiffClean,
+  PRECOMMIT_HOOKS_INSTALL_CMD,
   selectConsoleSource,
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
@@ -3749,8 +3772,16 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const confirmPushCalls = publishModalBody.match(/\bonConfirmPush\s*\(/g) || [];
   assert.equal(
     confirmPushCalls.length,
-    1,
-    `onConfirmPush( must appear exactly once in PublishModal body, found ${confirmPushCalls.length}`
+    2,
+    `onConfirmPush( must appear exactly twice in PublishModal body (button and confirm shortcut), found ${confirmPushCalls.length}`
+  );
+  assert.ok(
+    /if \(!isConfirmShortcutEvent\(e\)\) return;[\s\S]*?void onConfirmPush\(project\)/.test(
+      publishModalBody
+    ) && /const pushReady =\s*step === "push" &&\s*pushActionMode === "default" &&\s*canPush &&\s*pushResult === null;/.test(
+      publishModalBody
+    ),
+    "The push shortcut must only run behind isConfirmShortcutEvent and pushReady (default mode, canPush, no result)"
   );
   assert.ok(
     /onClick=\{\(\)\s*=>\s*void onConfirmPush\(project\)\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.pushingBtn"\s*:\s*getPushPrimaryLabelKey\(pushError !== null\)/.test(
@@ -3993,14 +4024,23 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     publishModalBody.match(/\bonConfirmCommit\s*\(/g) || [];
   assert.equal(
     confirmCommitCalls.length,
-    1,
-    `onConfirmCommit( must appear exactly once in PublishModal body, found ${confirmCommitCalls.length}`
+    2,
+    `onConfirmCommit( must appear exactly twice in PublishModal body (button and confirm shortcut), found ${confirmCommitCalls.length}`
   );
   assert.ok(
-    /onClick=\{\(\)\s*=>\s*void onConfirmCommit\(project,\s*selectedFiles,\s*message\.trim\(\)\)\s*\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.committingBtn"\s*:\s*"publish\.commitBtn"/.test(
+    /onClick=\{\(\)\s*=>\s*void onConfirmCommit\(project,\s*selectedFiles,\s*message\.trim\(\)\)\s*\}\s*>\s*<span>\s*\{getUiText\(\s*running\s*\?\s*"publish\.committingBtn"\s*:\s*"publish\.commitBtn"/.test(
       publishModalBody
     ),
-    "The single onConfirmCommit( call in PublishModal must be inside the onClick of the Commit button"
+    "One onConfirmCommit( call in PublishModal must be inside the onClick of the Commit button"
+  );
+  assert.ok(
+    /if \(!isConfirmShortcutEvent\(e\)\) return;[\s\S]*?void onConfirmCommit\(project, selectedFiles, message\.trim\(\)\)/.test(
+      publishModalBody
+    ) &&
+      /const commitReady = step === "commit" && !isCommitDoneNoRemote && canCommit;/.test(
+        publishModalBody
+      ),
+    "The commit shortcut must only run behind isConfirmShortcutEvent and commitReady (canCommit, not done)"
   );
   assert.ok(
     publishModalBody.includes("<textarea") &&
@@ -5523,7 +5563,14 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(ribWithDocker.length, 3, "Rib card must have 3 sections");
   assert.deepEqual(
     ribWithDocker[0].map((i) => i.id),
-    ["compare_template", "add_options", "docker_upload", "restart_setup"]
+    [
+      "check_project",
+      "compare_template",
+      "add_options",
+      "docker_upload",
+      "save_as_setup",
+      "restart_setup",
+    ]
   );
   assert.ok(ribWithDocker[0].every((i) => !i.disabled));
   assert.deepEqual(
@@ -6226,6 +6273,640 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       uiStringsSrc.includes("Dieser Branch ist noch nicht mit dem Remote verknüpft."),
     "publish.pushUpstreamNote must use the updated EN/DE wording"
   );
+}
+
+// =========================================================================
+// 0.17.0: Refit Stage 3 (Contract 5.18 & 5.19: project_retrofit_preview / retrofit_project)
+// =========================================================================
+{
+  // Step label for install_packages in retrofit run
+  assert.equal(
+    getRefitStepLabelKey("install_packages", "add"),
+    "step.install_packages.retrofit"
+  );
+  assert.equal(
+    getRefitStepLabelKey("install_packages", null),
+    "step.install_packages"
+  );
+
+  // buildRetrofitChangesPayload: only chosen items; no frontend_framework when existing_frontend_framework != null
+  const payloadNewFe = buildRetrofitChangesPayload({
+    options: ["ci"],
+    ecosystems: ["frontend", "desktop"],
+    addons: ["api"],
+    frontendAddons: ["tailwind"],
+    frontendFramework: "vue",
+    desktopIdentifier: " com.example.demo ",
+    existingFrontendFramework: null,
+  });
+  assert.deepEqual(payloadNewFe, {
+    options: ["ci"],
+    ecosystems: ["frontend", "desktop"],
+    addons: ["api"],
+    frontend_addons: ["tailwind"],
+    frontend_framework: "vue",
+    desktop_identifier: "com.example.demo",
+  });
+
+  const payloadExistingFe = buildRetrofitChangesPayload({
+    options: [],
+    ecosystems: ["frontend"],
+    addons: [],
+    frontendAddons: ["playwright"],
+    frontendFramework: "svelte",
+    desktopIdentifier: "com.example.demo",
+    existingFrontendFramework: "react",
+  });
+  assert.equal(
+    "frontend_framework" in payloadExistingFe,
+    false,
+    "Must NOT send frontend_framework when existing_frontend_framework is already set"
+  );
+  assert.equal(
+    "desktop_identifier" in payloadExistingFe,
+    false,
+    "Must NOT send desktop_identifier when desktop is not chosen"
+  );
+
+  // canConfirmRetrofit: blocks on empty changes, any blocked reason (incl. not_a_repo), and any tools error; allows warning
+  const baseRetrofitPreview = mocks.app.project_retrofit_preview;
+  const blockedRetrofitPreview = mocks.app.project_retrofit_preview_blocked;
+  assert.equal(
+    canConfirmRetrofit({
+      preview: baseRetrofitPreview,
+      changes: { ecosystems: ["frontend"], frontend_framework: "vue" },
+      running: false,
+      previewLoading: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmRetrofit({
+      preview: baseRetrofitPreview,
+      changes: {},
+      running: false,
+      previewLoading: false,
+    }),
+    false,
+    "Empty changes must disable confirm"
+  );
+  assert.equal(
+    canConfirmRetrofit({
+      preview: blockedRetrofitPreview,
+      changes: { ecosystems: ["frontend"], frontend_framework: "vue" },
+      running: false,
+      previewLoading: false,
+    }),
+    false,
+    "Blocked preview (tools_missing) must disable confirm"
+  );
+  assert.equal(
+    canConfirmRetrofit({
+      preview: { ...baseRetrofitPreview, blocked: "not_a_repo" },
+      changes: { options: ["ci"] },
+      running: false,
+      previewLoading: false,
+    }),
+    false,
+    "not_a_repo must simply block (no without_git bypass in stage 3)"
+  );
+  assert.equal(
+    canConfirmRetrofit({
+      preview: {
+        ...baseRetrofitPreview,
+        blocked: null,
+        tools: [
+          {
+            id: "frontend",
+            label: "Frontend",
+            status: "error",
+            detail: "Node missing",
+          },
+        ],
+      },
+      changes: { ecosystems: ["frontend"] },
+      running: false,
+      previewLoading: false,
+    }),
+    false,
+    "Any tool item with status 'error' must disable confirm even if blocked is null"
+  );
+  assert.equal(
+    canConfirmRetrofit({
+      preview: {
+        ...baseRetrofitPreview,
+        blocked: null,
+        tools: [
+          {
+            id: "desktop",
+            label: "Desktop",
+            status: "warning",
+            detail: "Takes longer",
+          },
+        ],
+      },
+      changes: { ecosystems: ["frontend"] },
+      running: false,
+      previewLoading: false,
+    }),
+    true,
+    "Tool warning must NOT disable confirm"
+  );
+  assert.equal(
+    hasBlockingRetrofitToolError(blockedRetrofitPreview.tools),
+    true
+  );
+
+  // Every RetrofitBlockedReason & RetrofitByHandReason has an EN/DE string
+  for (const reason of [
+    "not_a_repo",
+    "dirty",
+    "detached",
+    "git_unknown",
+    "branch_taken",
+    "nothing_to_change",
+    "already_enabled",
+    "needs_move",
+    "desktop_needs_frontend",
+    "addon_needs_python",
+    "addon_needs_frontend",
+    "in_the_way",
+    "tools_missing",
+  ]) {
+    const key = getRetrofitReasonKey(reason);
+    assert.ok(key, `Missing reason key for ${reason}`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  for (const byHandReason of [
+    "never_taken",
+    "differs",
+    "scripts",
+    "unreadable",
+  ]) {
+    const key = getRetrofitByHandReasonKey(byHandReason);
+    assert.ok(key, `Missing by_hand reason key for ${byHandReason}`);
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+
+  assert.deepEqual(
+    extractBlockedInTheWayPaths({ paths: ["frontend/index.html", "frontend/src"] }),
+    ["frontend/index.html", "frontend/src"]
+  );
+  assert.equal(classifyRetrofitCheck({ name: "pytest", ok: true }), "ok");
+  assert.equal(classifyRetrofitCheck({ name: "pytest", ok: false }), "failed");
+  assert.equal(
+    classifyRetrofitCheck({ name: "vitest", ok: false, inconclusive: true }),
+    "inconclusive"
+  );
+  assert.equal(
+    classifyRetrofitCheck({ name: "vitest", ok: false, skipped: "by_hand" }),
+    "skipped_by_hand"
+  );
+
+  // Wiring checks: App.tsx & RefitModals.tsx use Stage 3 requests, no without_git toggle
+  const appSrc17 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const refitModalsSrc17 = readFileSync(
+    resolve(appRoot, "src/components/RefitModals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    appSrc17.includes("requestProjectRetrofitPreview(") &&
+      appSrc17.includes("requestRetrofitProject(") &&
+      appSrc17.includes("getMockProjectRetrofitPreview(") &&
+      appSrc17.includes("runMockRetrofitProject("),
+    "App.tsx must wire the new Stage 3 retrofit bridge and mock functions"
+  );
+  assert.ok(
+    refitModalsSrc17.includes("canConfirmRetrofit(") &&
+      refitModalsSrc17.includes("buildRetrofitChangesPayload(") &&
+      refitModalsSrc17.includes("retrofit.rollbackNote") &&
+      refitModalsSrc17.includes("retrofit.patchTruncated") &&
+      refitModalsSrc17.includes("retrofit.checkInconclusive") &&
+      refitModalsSrc17.includes("retrofit.checkSkippedByHand"),
+    "AddToProjectModal must wire Stage 3 logic, rollback note, patch truncation, and check states"
+  );
+  const addModalSection = refitModalsSrc17.slice(
+    refitModalsSrc17.indexOf("export function AddToProjectModal("),
+    refitModalsSrc17.indexOf("interface UpdateFromTemplateModalProps")
+  );
+  assert.ok(
+    !addModalSection.includes("withoutGitConfirmed"),
+    "AddToProjectModal (Stage 3) must not have a without_git switch"
+  );
+
+  // Follow-up fixes: result headline, hide branchNone when blocked, ToolInstallCommand wiring
+  assert.equal(
+    formatRetrofitResultHeadline(["Frontend"], "de"),
+    "Frontend nachgerüstet"
+  );
+  assert.equal(
+    formatRetrofitResultHeadline(["Frontend", "API-Dienst (FastAPI)", "CI"], "de"),
+    "Frontend, API-Dienst (FastAPI) und CI nachgerüstet"
+  );
+  assert.equal(
+    formatRetrofitResultHeadline(["A", "B", "C", "D", "E"], "de"),
+    "5 Änderungen nachgerüstet"
+  );
+  assert.equal(
+    formatRetrofitResultHeadline(["Frontend", "CI"], "en"),
+    "Frontend and CI added"
+  );
+  assert.equal(
+    formatRetrofitResultHeadline(["A", "B", "C", "D"], "en"),
+    "4 changes added"
+  );
+
+  assert.equal(
+    getToolInstallCommand({ status: "error", install_command: "brew install node" }),
+    "brew install node",
+    "install_command on error item must return trimmed command"
+  );
+  assert.equal(
+    getToolInstallCommand({ status: "error" }),
+    null,
+    "Absent install_command must not show the button"
+  );
+  assert.equal(
+    getToolInstallCommand({ status: "warning", install_command: "brew install node" }),
+    null,
+    "install_command on warning item must not show the button"
+  );
+  assert.equal(
+    getToolInstallCommand({ status: "error", install_command: "   " }),
+    null
+  );
+
+  const reviewPanelSrc17 = readFileSync(
+    resolve(appRoot, "src/components/ReviewPanel.tsx"),
+    "utf8"
+  );
+  const toolInstallSrc = readFileSync(
+    resolve(appRoot, "src/components/ToolInstallCommand.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    toolInstallSrc.includes("getToolInstallCommand(item)") &&
+      toolInstallSrc.includes("if (!cmd) return null;") &&
+      toolInstallSrc.includes("copyTextToClipboard(cmd)") &&
+      toolInstallSrc.includes('"tool.copyInstallCmd"') &&
+      toolInstallSrc.includes('"tool.copiedInstallCmd"'),
+    "ToolInstallCommand must gate on getToolInstallCommand and copy without running"
+  );
+  assert.ok(
+    addModalSection.includes("<ToolInstallCommand item={tool} lang={lang} />") &&
+      reviewPanelSrc17.includes("<ToolInstallCommand item={item} lang={lang} />"),
+    "Both AddToProjectModal and ReviewPanel must render ToolInstallCommand"
+  );
+  assert.ok(
+    addModalSection.includes("(preview.branch || !preview.blocked) &&"),
+    "AddToProjectModal must hide branchNone when preview.blocked is set"
+  );
+  assert.ok(
+    uiStringsSrc.includes('"refit.title": "Nachrüsten — {name}"') &&
+      uiStringsSrc.includes('"projects.btnAddOptions": "Nachrüsten"') &&
+      uiStringsSrc.includes("Rib ändert nur, was sich aus der Vorlage sicher ableiten lässt."),
+    "Updated Nachrüsten title, menu label and safetyNote must be present"
+  );
+}
+
+// =========================================================================
+// 0.17.0: Check project (5.20), Pull request (5.21), Save as setup (5.22),
+//         Refit hooks & option_needs_python, Keyboard shortcuts, checkInconclusive EN
+// =========================================================================
+{
+  const uiStringsSrc17 = readFileSync(
+    resolve(appRoot, "src/i18n/uiStrings.ts"),
+    "utf8"
+  );
+  // Key parity check between en and de blocks in uiStrings.ts
+  const enBlockStart = uiStringsSrc17.indexOf("en: {");
+  const deBlockStart = uiStringsSrc17.indexOf("de: {");
+  const enBlock = uiStringsSrc17.slice(enBlockStart, deBlockStart);
+  const deBlock = uiStringsSrc17.slice(deBlockStart);
+  const extractKeys = (block) =>
+    [...block.matchAll(/^\s+"([^"]+)":/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(
+    extractKeys(enBlock),
+    extractKeys(deBlock),
+    "uiStrings.ts must have exact EN/DE key parity"
+  );
+
+  // Small fix: EN retrofit.checkInconclusive matches DE
+  assert.ok(
+    enBlock.includes(
+      '"retrofit.checkInconclusive": "not conclusive (you still have to apply files by hand)"'
+    ),
+    "EN retrofit.checkInconclusive must match DE wording"
+  );
+
+  // 1. Check project summary logic (all_ok false -> red/failed, true -> ok)
+  assert.deepEqual(
+    summarizeCheckProjectResult({
+      checks: [
+        { name: "pytest", ok: true },
+        { name: "ruff", ok: true },
+        { name: "ty", ok: false },
+      ],
+      all_ok: false,
+    }),
+    { tone: "failed", passed: 2, failed: 1, total: 3 },
+    "all_ok false must classify as failed (red)"
+  );
+  assert.deepEqual(
+    summarizeCheckProjectResult({
+      checks: [
+        { name: "pytest", ok: true },
+        { name: "ruff", ok: true },
+      ],
+      all_ok: true,
+    }),
+    { tone: "ok", passed: 2, failed: 0, total: 2 },
+    "all_ok true must classify as ok (green)"
+  );
+  assert.deepEqual(
+    summarizeCheckProjectResult({ checks: [], all_ok: true }),
+    { tone: "ok", passed: 0, failed: 0, total: 0 },
+    "Empty checks with all_ok true must classify as ok with total 0"
+  );
+
+  // 2. Pull request blocked reasons all have EN + DE texts
+  assert.equal(PR_BLOCKED_REASONS.length, 10);
+  for (const reason of PR_BLOCKED_REASONS) {
+    const key = getPrBlockedReasonKey(reason);
+    assert.ok(key, `PR blocked reason '${reason}' must map to a uiStrings key`);
+    assert.ok(
+      enBlock.includes(`"${key}":`) && deBlock.includes(`"${key}":`),
+      `PR blocked reason key '${key}' must exist in both EN and DE`
+    );
+  }
+
+  // PR URL safety
+  assert.equal(
+    isSafeGithubUrl("https://github.com/octocat/demo/pull/42"),
+    true,
+    "isSafeGithubUrl must accept GitHub pull request URLs"
+  );
+  assert.equal(
+    isSafeGithubUrl("https://github.com/octocat/demo/pull/not-a-number"),
+    false,
+    "isSafeGithubUrl must reject non-numeric PR URLs"
+  );
+  assert.equal(
+    isSafeGithubUrl("https://github.com/octocat/demo/pull/42?evil=1"),
+    false,
+    "isSafeGithubUrl must reject PR URLs with query strings"
+  );
+
+  // PR never offered on default branch
+  assert.equal(
+    canOfferPrAfterPush(
+      { pushed: 1, branch: "main", github_url: "https://github.com/a/b" },
+      { is_default_branch: true }
+    ),
+    false,
+    "PR must never be offered after push on default branch"
+  );
+  assert.equal(
+    canOfferPrAfterPush(
+      { pushed: 1, branch: "rib-refit", github_url: "https://github.com/a/b" },
+      { is_default_branch: false }
+    ),
+    true,
+    "PR must be offered after push on non-default branch"
+  );
+  assert.equal(
+    showCreatePullRequestAction({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      github_url: "https://github.com/a/b",
+      has_remote: true,
+    }),
+    false,
+    "Actions menu must not offer Create PR on main"
+  );
+  assert.equal(
+    showCreatePullRequestAction({
+      is_repo: true,
+      branch: "rib-refit",
+      detached: false,
+      dirty: false,
+      github_url: "https://github.com/a/b",
+      has_remote: true,
+    }),
+    true,
+    "Actions menu offers Create PR on non-default branch with remote"
+  );
+
+  // PR title & confirm validation
+  assert.equal(isValidPrTitle("Add frontend"), true);
+  assert.equal(isValidPrTitle("   "), false);
+  assert.equal(isValidPrTitle("Line 1\nLine 2"), false);
+  assert.equal(isValidPrTitle("x".repeat(257)), false);
+  assert.equal(
+    canConfirmPullRequest({
+      preview: { branch: "rib-refit", base: "main", title: "Add CI", blocked: null },
+      title: "Add CI",
+      body: "",
+      running: false,
+    }),
+    true
+  );
+  assert.equal(
+    canConfirmPullRequest({
+      preview: {
+        branch: "main",
+        base: "main",
+        title: "Add CI",
+        blocked: "default_branch",
+      },
+      title: "Add CI",
+      body: "",
+      running: false,
+    }),
+    false,
+    "Blocked PR preview must disable confirmation"
+  );
+
+  // 4. Refit hooks line + option_needs_python
+  assert.equal(getRetrofitHooksStatus({ hooks: "installed" }), "installed");
+  assert.equal(getRetrofitHooksStatus({ hooks: "failed" }), "failed");
+  assert.equal(getRetrofitHooksStatus({ hooks: null }), null);
+  assert.equal(
+    PRECOMMIT_HOOKS_INSTALL_CMD,
+    "uv run pre-commit install --hook-type pre-commit --hook-type pre-push"
+  );
+  assert.equal(
+    getRetrofitReasonKey("option_needs_python"),
+    "retrofit.reason.option_needs_python"
+  );
+  assert.ok(
+    deBlock.includes(
+      '"retrofit.reason.option_needs_python": "Pre-commit gibt es nur für Projekte mit Python."'
+    ),
+    "option_needs_python German text must be present"
+  );
+
+  // 5. Keyboard shortcuts
+  assert.equal(
+    isConfirmShortcutEvent({
+      key: "Enter",
+      metaKey: true,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+    }),
+    true
+  );
+  assert.equal(
+    isConfirmShortcutEvent({
+      key: "Enter",
+      metaKey: false,
+      ctrlKey: true,
+      altKey: false,
+      shiftKey: false,
+    }),
+    true
+  );
+  assert.equal(
+    isConfirmShortcutEvent({
+      key: "Enter",
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+    }),
+    false,
+    "Plain Enter must not trigger confirm shortcut"
+  );
+  assert.equal(getConfirmShortcutLabel("macos"), "⌘↵");
+  assert.equal(getConfirmShortcutLabel("windows"), "Ctrl+↵");
+  assert.equal(getConfirmShortcutLabel("linux"), "Ctrl+↵");
+
+  // Component wiring checks
+  const projectToolsSrc = readFileSync(
+    resolve(appRoot, "src/components/ProjectToolsModals.tsx"),
+    "utf8"
+  );
+  const refitModalsSrc17 = readFileSync(
+    resolve(appRoot, "src/components/RefitModals.tsx"),
+    "utf8"
+  );
+  const reviewPanelSrc17b = readFileSync(
+    resolve(appRoot, "src/components/ReviewPanel.tsx"),
+    "utf8"
+  );
+  const publishModalSrc17 = readFileSync(
+    resolve(appRoot, "src/components/PublishModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    projectToolsSrc.includes("summarizeCheckProjectResult(result)") &&
+      projectToolsSrc.includes("isSafeGithubUrl(result.url)") &&
+      projectToolsSrc.includes("pr.urlUnreadable") &&
+      projectToolsSrc.includes('runError.code === "pr_exists"') &&
+      projectToolsSrc.includes("isConfirmShortcutEvent(ev)"),
+    "ProjectToolsModals must wire CheckProject summary, safe PR URL, pr_exists text, and Cmd+Enter"
+  );
+  assert.ok(
+    refitModalsSrc17.includes("getRetrofitHooksStatus(result)") &&
+      refitModalsSrc17.includes("PRECOMMIT_HOOKS_INSTALL_CMD") &&
+      refitModalsSrc17.includes("retrofit.hooksInstalled") &&
+      refitModalsSrc17.includes("isConfirmShortcutEvent(ev)"),
+    "AddToProjectModal must wire hooks status, ToolInstallCommand for failed hooks, and Cmd+Enter"
+  );
+  assert.ok(
+    reviewPanelSrc17b.includes("isConfirmShortcutEvent(ev)") &&
+      reviewPanelSrc17b.includes("btn-shortcut-hint"),
+    "ReviewPanel must wire Cmd+Enter shortcut and show shortcut hint"
+  );
+  assert.ok(
+    publishModalSrc17.includes("canOfferPrAfterPush(pushResult, pushPreview)"),
+    "PublishModal must gate the post-push PR button via canOfferPrAfterPush"
+  );
+
+  // Nested choice preview helpers & AddToProjectModal wiring (by_choice / shared)
+  const samplePreview = {
+    by_choice: [
+      {
+        kind: "part",
+        id: "frontend",
+        would_add: ["frontend/package.json", "frontend/src/App.tsx"],
+        would_replace: [],
+        would_merge: [".gitignore"],
+        by_hand: [{ path: "README.md", reason: "never_taken" }],
+        skipped: [],
+      },
+      {
+        kind: "option",
+        id: "ci",
+        would_add: [],
+        would_replace: [],
+        would_merge: [],
+        by_hand: [],
+        skipped: [],
+      },
+    ],
+  };
+  const feListing = getChoiceListing(samplePreview, "part", "frontend");
+  assert.ok(feListing, "getChoiceListing must find matching part/frontend");
+  assert.equal(countChoiceFiles(feListing), 4);
+  assert.equal(hasChoiceFiles(feListing), true);
+  assert.equal(
+    getChoiceListing(samplePreview, "option", "frontend"),
+    null,
+    "getChoiceListing must require both kind and id to match"
+  );
+  const ciListing = getChoiceListing(samplePreview, "option", "ci");
+  assert.ok(ciListing);
+  assert.equal(countChoiceFiles(ciListing), 0);
+  assert.equal(hasChoiceFiles(ciListing), false);
+  assert.equal(countChoiceFiles(null), 0);
+  assert.equal(hasChoiceFiles(undefined), false);
+
+  const addModalStart = refitModalsSrc17.indexOf("export function AddToProjectModal");
+  const addModalEnd = refitModalsSrc17.indexOf(
+    "interface UpdateFromTemplateModalProps",
+    addModalStart
+  );
+  const addModalBody = refitModalsSrc17.slice(addModalStart, addModalEnd);
+  assert.ok(
+    /renderChoicePreview\(\s*"part"/.test(addModalBody) &&
+      /renderChoicePreview\(\s*"addon"/.test(addModalBody) &&
+      /renderChoicePreview\(\s*"frontend_addon"/.test(addModalBody) &&
+      /renderChoicePreview\(\s*"option"/.test(addModalBody),
+    "AddToProjectModal must render nested choice preview for all four choice groups"
+  );
+  assert.ok(
+    addModalBody.includes("aria-expanded={isExpanded}") &&
+      addModalBody.includes('"retrofit.choiceNoFiles"') &&
+      addModalBody.includes('"retrofit.sharedChangesTitle"') &&
+      addModalBody.includes("hasChoiceFiles(preview.shared)"),
+    "AddToProjectModal must render collapsible nested card, empty-choice note, and shared block"
+  );
+  for (const forbidden of [
+    "preview.would_add.length",
+    "preview.would_replace.length",
+    "preview.would_merge.length",
+    "preview.skipped.length",
+    "preview.by_hand.length",
+    "previewShownRef",
+    "previewDetailsRef",
+    "scrollIntoView",
+  ]) {
+    assert.equal(
+      addModalBody.includes(forbidden),
+      false,
+      `AddToProjectModal must not contain '${forbidden}' anymore`
+    );
+  }
 }
 
 // =========================================================================

@@ -41,6 +41,7 @@ export interface TemplateOptions {
   dockerfile: boolean;
   agents_md: boolean;
   precommit?: boolean;
+  dependabot?: boolean;
   frontend_framework: string | null;
   frontend_addons?: string[];
   desktop_identifier?: string | null;
@@ -195,6 +196,7 @@ export interface ReviewItem {
   key: string;
   params: Record<string, string | number | string[]>;
   detail: string;
+  install_command?: string;
   highlight?: boolean;
   tree?: FileTreeNode;
   runtime?: string[];
@@ -328,7 +330,7 @@ export interface ProjectEntry {
   frontend_framework: string | null;
   addons: string[];
   frontend_addons: string[];
-  extras?: RefitOption[];
+  extras?: RetrofitOption[];
   rib_version: string | null;
   description: string;
   manifest_state: ProjectManifestState;
@@ -428,6 +430,10 @@ export interface ProjectTemplateDiffResponse {
 
 export type RefitOption = "ci" | "dockerfile" | "agents_md";
 
+// The options of the retrofit request (contract 5.18): the three above, plus two that
+// came with 0.17.0. `precommit` also installs a package and the Git hooks.
+export type RetrofitOption = RefitOption | "dependabot" | "precommit";
+
 export type RefitBlockedReason =
   | "not_a_repo"
   | "dirty"
@@ -479,6 +485,173 @@ export interface AddToProjectResponse {
   added: string[];
   skipped: RefitSkippedItem[];
   checks: AddToProjectCheck[];
+}
+
+// --- Refit stage 3 (Contract 5.18 & 5.19) ---
+
+export type RetrofitEcosystem = "frontend" | "desktop";
+export type RetrofitFrontendFramework = "react" | "vue" | "svelte";
+
+export interface RetrofitChanges {
+  options?: RetrofitOption[];
+  ecosystems?: RetrofitEcosystem[];
+  addons?: string[];
+  frontend_addons?: string[];
+  frontend_framework?: RetrofitFrontendFramework | null;
+  desktop_identifier?: string | null;
+}
+
+export interface RetrofitAvailable {
+  options: RetrofitOption[];
+  ecosystems: RetrofitEcosystem[];
+  addons: string[];
+  frontend_addons: string[];
+}
+
+export interface RetrofitDefaults {
+  frontend_framework: RetrofitFrontendFramework;
+  desktop_identifier: string;
+  existing_frontend_framework: RetrofitFrontendFramework | null;
+}
+
+export type RetrofitBlockedReason =
+  | RefitBlockedReason
+  | "nothing_to_change"
+  | "needs_move"
+  | "desktop_needs_frontend"
+  | "addon_needs_python"
+  | "addon_needs_frontend"
+  | "option_needs_python"
+  | "in_the_way"
+  | "tools_missing";
+
+export type RetrofitByHandReason =
+  | "never_taken"
+  | "differs"
+  | "scripts"
+  | "unreadable";
+
+export interface RetrofitByHandItem {
+  path: string;
+  reason: RetrofitByHandReason;
+  patch?: string;
+  truncated?: boolean;
+}
+
+export type RetrofitInstall =
+  | { tool: "uv"; packages: string[] }
+  | { tool: "npm"; folder: string };
+
+export type RetrofitChoiceKind = "part" | "addon" | "frontend_addon" | "option";
+
+/** The files of one choice (or the ones no choice explains). */
+export interface RetrofitChoiceFiles {
+  would_add: string[];
+  would_replace: string[];
+  would_merge: string[];
+  by_hand: RetrofitByHandItem[];
+  skipped: RefitSkippedItem[];
+}
+
+export interface RetrofitChoiceListing extends RetrofitChoiceFiles {
+  kind: RetrofitChoiceKind;
+  id: string;
+}
+
+export interface ProjectRetrofitPreviewResponse {
+  available: RetrofitAvailable;
+  defaults: RetrofitDefaults;
+  changes: RetrofitChanges;
+  would_add: string[];
+  would_replace: string[];
+  would_merge: string[];
+  by_choice: RetrofitChoiceListing[];
+  shared: RetrofitChoiceFiles;
+  scripts: string[];
+  by_hand: RetrofitByHandItem[];
+  skipped: RefitSkippedItem[];
+  installs: RetrofitInstall[];
+  tools: ReviewItem[];
+  git: ProjectAdditionGitInfo;
+  blocked: RetrofitBlockedReason | null;
+  blocked_details?: Record<string, unknown>;
+  branch: string | null;
+  checks: string[];
+}
+
+export interface RetrofitCheck {
+  name: string;
+  ok: boolean;
+  inconclusive?: boolean;
+  skipped?: "by_hand";
+}
+
+export interface RetrofitProjectResponse {
+  branch: string | null;
+  previous_branch: string | null;
+  added: string[];
+  replaced: string[];
+  merged: string[];
+  scripts: string[];
+  by_hand: RetrofitByHandItem[];
+  skipped: RefitSkippedItem[];
+  installed: string[];
+  // Only with `precommit`: did `pre-commit install` work? Otherwise null (5.19).
+  hooks: "installed" | "failed" | null;
+  checks: RetrofitCheck[];
+}
+
+// --- Check project (Contract 5.20) ---
+
+export interface ProjectCheckResult {
+  name: string;
+  ok: boolean;
+}
+
+export interface CheckProjectResponse {
+  checks: ProjectCheckResult[];
+  all_ok: boolean;
+}
+
+// --- Pull request (Contract 5.21) ---
+
+export type PrBlockedReason =
+  | "not_a_repo"
+  | "git_unreadable"
+  | "detached"
+  | "no_remote"
+  | "default_branch"
+  | "not_github"
+  | "not_pushed"
+  | "nothing_to_compare"
+  | "gh_missing"
+  | "gh_not_logged_in";
+
+export interface ProjectPrPreviewResponse {
+  branch: string | null;
+  base: string | null;
+  title: string;
+  blocked: PrBlockedReason | null;
+}
+
+export interface CreatePullRequestPayload {
+  path: string;
+  title: string;
+  body?: string;
+  draft?: boolean;
+}
+
+export interface CreatePullRequestResponse {
+  url: string | null;
+  branch: string;
+  base: string | null;
+}
+
+// --- Save a project as a recipe (Contract 5.22) ---
+
+export interface SaveProjectAsRecipeResponse {
+  recipe_id: string;
+  revision: string;
 }
 
 // --- Refit stage 2a & 5.10 (Contract 5.9 & 5.10) ---

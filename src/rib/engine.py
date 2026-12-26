@@ -18,14 +18,17 @@ from . import catalog, osenv, suggest
 from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
 from .docker_publish import docker_preview, hub_page_urls, push_docker_project
+from .draft import validate_draft
 from .errors import RibError
 from .manifest import rib_version
 from .messages import text
 from .names import derive_names
+from .projectcheck import check_project
 from .projects import (
     ProjectBook,
     checked_apps,
     open_apps,
+    project_draft,
     project_status,
     read_project_manifest,
     remember_created,
@@ -39,6 +42,7 @@ from .publish import (
     push_project,
     unlink_remote,
 )
+from .pullrequest import create_pull_request, pr_preview
 from .recipes import RecipeBook
 from .refit import (
     add_to_project,
@@ -48,6 +52,7 @@ from .refit import (
     update_preview,
 )
 from .render import DEFAULT_TEMPLATE_DIR, render_fingerprint
+from .retrofit import retrofit_preview, retrofit_project
 from .runner import Runner
 from .settings import (
     default_drafts_dir,
@@ -158,6 +163,7 @@ class Engine:
             "suggest_packages": self._suggest_packages,
             "list_recipes": self._list_recipes,
             "save_recipe": self._save_recipe,
+            "save_project_as_recipe": self._save_project_as_recipe,
             "rename_recipe": self._rename_recipe,
             "delete_recipe": self._delete_recipe,
             "list_clients": self._list_clients,
@@ -178,9 +184,11 @@ class Engine:
             "project_template_diff": self._project_template_diff,
             "project_addition_preview": self._project_addition_preview,
             "project_update_preview": self._project_update_preview,
+            "project_retrofit_preview": self._project_retrofit_preview,
             "project_commit_preview": self._project_commit_preview,
             "project_push_preview": self._project_push_preview,
             "project_github_preview": self._project_github_preview,
+            "project_pr_preview": self._project_pr_preview,
             "project_docker_preview": self._project_docker_preview,
             "unlink_remote": self._unlink_remote,
             "unlink_docker_hub": self._unlink_docker_hub,
@@ -191,10 +199,13 @@ class Engine:
         ] = {
             "add_to_project": self._add_to_project,
             "update_from_template": self._update_from_template,
+            "retrofit_project": self._retrofit_project,
+            "check_project": self._check_project,
             "commit_project": self._commit_project,
             "push_project": self._push_project,
             "push_docker_project": self._push_docker_project,
             "create_github_repo": self._create_github_repo,
+            "create_pull_request": self._create_pull_request,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -411,6 +422,23 @@ class Engine:
         revision = self.env_factory(self._settings()).template_revision()
         return self.recipes.save(name, description, draft, revision)
 
+    def _save_project_as_recipe(self, message: dict[str, Any]) -> dict[str, Any]:
+        """A recipe from the equipment of a listed project: what its manifest holds,
+        checked like any draft. Nothing in the project changes."""
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        equipment = project_draft(manifest, folder)["draft"]
+        draft = validate_draft(
+            {**equipment, "project_name": "rib-setup"},
+            catalog_ids=catalog.catalog_kinds(),
+        )
+        revision = self.env_factory(self._settings()).template_revision()
+        return self.recipes.save(
+            self._field(message, "name", str),
+            message.get("description", ""),
+            draft,
+            revision,
+        )
+
     def _rename_recipe(self, message: dict[str, Any]) -> dict[str, Any]:
         return self.recipes.rename(
             self._field(message, "recipe_id", str),
@@ -518,6 +546,41 @@ class Engine:
             without_git=self._optional_flag(message, "without_git", False),
         )
 
+    def _project_retrofit_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return retrofit_preview(
+            self.tools,
+            self.template_dir,
+            folder,
+            manifest,
+            message.get("changes"),
+            self.env_factory(self._settings()),
+        )
+
+    def _retrofit_project(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return retrofit_project(
+            self.tools,
+            self.template_dir,
+            folder,
+            manifest,
+            message.get("changes"),
+            self.env_factory(self._settings()),
+            run_checks=self._optional_flag(message, "run_checks", True),
+            emit=emit,
+            request_id=request_id,
+        )
+
+    def _check_project(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return check_project(
+            self.tools, folder, manifest, emit=emit, request_id=request_id
+        )
+
     def _project_update_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
         return update_preview(
@@ -592,6 +655,20 @@ class Engine:
             self.tools,
             folder,
             read_project_manifest(folder)[1],
+            message,
+            emit=emit,
+            request_id=request_id,
+        )
+
+    def _project_pr_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        return pr_preview(self.tools, self._listed_folder(message))
+
+    def _create_pull_request(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        return create_pull_request(
+            self.tools,
+            self._listed_folder(message),
             message,
             emit=emit,
             request_id=request_id,

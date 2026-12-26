@@ -200,14 +200,16 @@
             "heading": "Was in der Liste steht",
             "paragraphs": [
               "Rib sucht Projekte mit Manifest direkt in deiner Projektwurzel und eine Ebene darunter. Mit „Projekt hinzufügen“ nimmst du außerdem jeden anderen Git-Ordner auf; solche Projekte ohne Rib-Manifest haben nur „Starten“ und die Git-Funktionen. Die Ordnerauswahl gibt es nur in der Desktop-App.",
-              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
+              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
               "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht gepusht (n)“; ein Klick darauf öffnet Commit oder Push. „Neuerungen möglich“ heißt, dass sich die Vorlage seit dem Anlegen geändert hat."
             ]
           },
           {
             "heading": "Aktionen auf der Karte",
             "paragraphs": [
-              "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Optionen nachrüsten, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
+              "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Nachrüsten, Projekt prüfen, Pull Request erstellen (nur auf einem eigenen Branch), Als Setup speichern, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
+              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
+              "„Als Setup speichern“ merkt sich Teile, Optionen und Pakete des Projekts als Setup für künftige Projekte. Name, Texte, Pfade und GitHub-Angaben werden nie gespeichert.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
               "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht gepushten Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
               "Git-Remote, GitHub-Repository und Docker-Images bleiben unberührt. Rib verschiebt keinen Ordner, der oder dessen Pfad ein Link ist, der auf einem anderen Laufwerk liegt, der dein Home-Verzeichnis, deinen Projekteordner oder einen Ordner von Rib selbst enthält oder ein weiteres gelistetes Projekt enthält; das Fenster nennt den Grund. Während in diesem Projekt etwas läuft, ist der Knopf gesperrt.",
@@ -240,10 +242,12 @@
             ]
           },
           {
-            "heading": "Optionen nachrüsten",
+            "heading": "Nachrüsten",
             "paragraphs": [
-              "Legt GitHub Actions CI, Dockerfile (mit .dockerignore) oder AGENTS.md in einem bestehenden Projekt an. Rib legt nur neue Dateien an und überschreibt nie vorhandene. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf angelegt hat.",
-              "Voraussetzung ist ein sauberer Git-Stand (alles committet). Ohne Git-Repository kannst du ausdrücklich ohne eigenen Branch fortfahren. Committen, Pushen und Zusammenführen bleiben deine Aufgabe."
+              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Python-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot und Pre-commit. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
+              "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
+              "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Push). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
+              "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (Node, Rust), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen, Pushen und Zusammenführen bleiben deine Aufgabe."
             ]
           }
         ],
@@ -269,6 +273,13 @@
             "paragraphs": [
               "Gepusht werden nur Commits, nicht offene Änderungen. Rib holt nie selbst neue Commits (kein Pull) und erzwingt nie einen Push. Gibt es auf dem Remote Neueres, sagt Rib es dir und du holst es im Terminal.",
               "Ein eigener Arbeitszweig wird auf dem Remote neu angelegt; das Zusammenführen in main bleibt deine Aufgabe."
+            ]
+          },
+          {
+            "heading": "Pull Request erstellen",
+            "paragraphs": [
+              "Nach dem Push auf einen eigenen Branch bietet Rib „Pull Request erstellen“ an, auch im Menü „Aktionen“. Du siehst Branch, Zielbranch und einen änderbaren Titel und bestätigst selbst; danach zeigt Rib den Link. Auf dem Standard-Branch (meist main) gibt es das nicht, und Rib pusht oder führt nie nach main zusammen.",
+              "Voraussetzung sind ein GitHub-Remote, ein gepushter Branch mit mindestens einem Commit mehr als der Standard-Branch und das GitHub-Programm gh mit deiner Anmeldung. Gibt es für den Branch schon einen offenen Pull Request, sagt Rib das."
             ]
           },
           {
@@ -546,14 +557,16 @@
             "heading": "What the list contains",
             "paragraphs": [
               "Rib looks for projects with a manifest directly in your project root and one level below. With Add project you can also include any other Git folder; such projects without a Rib manifest only have Start and the Git functions. The folder picker exists only in the desktop app.",
-              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
+              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
               "The Git state reads Clean, Not committed or Not pushed (n); a click on it opens commit or push. News possible means the template has changed since the project was created."
             ]
           },
           {
             "heading": "Actions on the card",
             "paragraphs": [
-              "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add options, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
+              "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add to project, Check project, Create pull request (only on a branch of its own), Save as setup, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
+              "Check project runs the checks of the project (Python: tests, Ruff, ty; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
+              "Save as setup remembers the parts, options and packages of the project as a setup for future projects. Name, texts, paths and GitHub details are never saved.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
               "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, unpushed commits or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",
               "The Git remote, the GitHub repository and Docker images stay untouched. Rib does not move a folder that is a link or has a link in its path, lies on another drive, contains your home folder, your projects folder or a folder Rib itself uses, or contains another listed project; the dialog names the reason. While something runs in this project, the button is locked.",
@@ -586,10 +599,12 @@
             ]
           },
           {
-            "heading": "Add options",
+            "heading": "Add to project",
             "paragraphs": [
-              "Adds GitHub Actions CI, a Dockerfile (with .dockerignore) or AGENTS.md to an existing project. Rib only creates new files and never overwrites existing ones. If a step fails, Rib takes back what it created in that run.",
-              "A clean Git state (everything committed) is required. Without a Git repository you can expressly continue without its own branch. Committing, pushing and merging stay your job."
+              "Adds to an existing project: a frontend or desktop app as a new part, Python add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot and Pre-commit. The preview first shows every file, every package and the checks that run afterwards.",
+              "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
+              "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every push). If only the hook setup fails, Rib shows the command to run yourself.",
+              "A clean Git state (everything committed) in a Git repository is required. If a tool (Node, Rust) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. Committing, pushing and merging stay your job."
             ]
           }
         ],
@@ -615,6 +630,13 @@
             "paragraphs": [
               "Only commits are pushed, not open changes. Rib never pulls by itself and never forces a push. If the remote has newer commits, Rib tells you and you fetch them in the terminal.",
               "A separate working branch is created on the remote; merging into main stays your job."
+            ]
+          },
+          {
+            "heading": "Creating a pull request",
+            "paragraphs": [
+              "After pushing a branch of its own, Rib offers Create pull request, also in the Actions menu. You see the branch, the target branch and an editable title and confirm yourself; afterwards Rib shows the link. On the default branch (usually main) this is not offered, and Rib never pushes or merges into main.",
+              "This needs a GitHub remote, a pushed branch with at least one commit more than the default branch, and the GitHub program gh with your sign-in. If an open pull request for the branch already exists, Rib tells you."
             ]
           },
           {

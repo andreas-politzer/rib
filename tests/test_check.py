@@ -556,3 +556,35 @@ def test_python_only_projects_have_no_frontend_item(tmp_path):
         {"project_name": "Mein Tool"}, str(env.project_root / "mein-tool"), env
     )
     assert "frontend" not in [item["id"] for item in result["items"]]
+
+
+def test_a_missing_node_offers_an_install_command_where_one_exists(tmp_path):
+    env = FakeEnv(tmp_path)
+    for os_name, missing, too_old in (
+        ("macos", "brew install node", "brew upgrade node"),
+        (
+            "windows",
+            "winget install OpenJS.NodeJS.LTS",
+            "winget upgrade OpenJS.NodeJS.LTS",
+        ),
+    ):
+        env.os_name = os_name
+        env.node = None
+        assert frontend_item(env)[1]["install_command"] == missing
+        env.node = "v20.19.0"
+        assert frontend_item(env)[1]["install_command"] == too_old
+        env.node = "v22.24.0"
+        assert "install_command" not in frontend_item(env)[1]
+
+    env.os_name = "linux"  # no single command fits every distribution
+    env.node = None
+    assert "install_command" not in frontend_item(env)[1]
+
+
+def test_no_install_command_without_the_package_manager(tmp_path):
+    env = FakeEnv(tmp_path, os_name="macos")
+    env.node = None
+    env.has_package_manager = lambda name: False
+    assert "install_command" not in frontend_item(env)[1]
+    env.has_package_manager = lambda name: name == "brew"
+    assert frontend_item(env)[1]["install_command"] == "brew install node"

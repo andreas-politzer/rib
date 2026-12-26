@@ -125,6 +125,9 @@ interface MyProjectsViewProps {
   onOpenCommit: (project: ProjectEntry) => void;
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
+  onOpenCheckProject: (project: ProjectEntry) => void;
+  onOpenCreatePr: (project: ProjectEntry) => void;
+  onOpenSaveAsSetup: (project: ProjectEntry) => void;
   onOpenDockerUpload: (project: ProjectEntry) => void;
   onOpenDeleteProject: (project: ProjectEntry) => void;
 }
@@ -164,6 +167,9 @@ export function MyProjectsView({
   onOpenCommit,
   onOpenPush,
   onOpenCreateGithub,
+  onOpenCheckProject,
+  onOpenCreatePr,
+  onOpenSaveAsSetup,
   onOpenDockerUpload,
   onOpenDeleteProject,
 }: MyProjectsViewProps) {
@@ -534,6 +540,8 @@ export function MyProjectsView({
         ci: getUiText("projects.extraChip.ci", lang),
         dockerfile: getUiText("projects.extraChip.dockerfile", lang),
         agents_md: getUiText("projects.extraChip.agents_md", lang),
+        dependabot: getUiText("projects.extraChip.dependabot", lang),
+        precommit: getUiText("projects.extraChip.precommit", lang),
       },
     };
   }, [options.frontend_frameworks, options.addons, options.frontend_addons, lang]);
@@ -690,12 +698,18 @@ export function MyProjectsView({
     switch (item.id) {
       case "create_github":
         return getUiText("projects.btnCreateGithub", lang);
+      case "create_pr":
+        return getUiText("projects.btnCreatePr", lang);
+      case "check_project":
+        return getUiText("projects.btnCheckProject", lang);
       case "compare_template":
         return getUiText("projects.btnCompareTemplate", lang);
       case "add_options":
         return getUiText("projects.btnAddOptions", lang);
       case "docker_upload":
         return getUiText("projects.btnDockerUpload", lang);
+      case "save_as_setup":
+        return getUiText("projects.btnSaveAsSetup", lang);
       case "restart_setup":
         return getUiText("projects.btnRestart", lang);
       case "unlink_remote":
@@ -743,6 +757,12 @@ export function MyProjectsView({
       case "create_github":
         onOpenCreateGithub(project);
         break;
+      case "create_pr":
+        onOpenCreatePr(project);
+        break;
+      case "check_project":
+        onOpenCheckProject(project);
+        break;
       case "compare_template":
         onCompareTemplate(project);
         break;
@@ -751,6 +771,9 @@ export function MyProjectsView({
         break;
       case "docker_upload":
         onOpenDockerUpload(project);
+        break;
+      case "save_as_setup":
+        onOpenSaveAsSetup(project);
         break;
       case "restart_setup":
         void handleRestartClick(project);

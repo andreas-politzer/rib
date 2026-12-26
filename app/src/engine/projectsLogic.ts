@@ -1,6 +1,7 @@
 import { shouldShowDockerUpload } from "./dockerPushLogic.ts";
 import type {
   AppChoice,
+  CheckProjectResponse,
   CommitChangeItem,
   CommitChangeState,
   CreateGithubRepoPayload,
@@ -9,14 +10,17 @@ import type {
   Language,
   OpenProjectResponse,
   OptionsResponse,
+  PrBlockedReason,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftEquipment,
   ProjectCommitPreviewResponse,
   ProjectEntry,
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
+  ProjectPrPreviewResponse,
   ProjectPushPreviewResponse,
   PublishErrorDetails,
+  PushProjectResponse,
 } from "../types/contract";
 import {
   filterValidFrontendAddonIds,
@@ -595,7 +599,7 @@ export function partitionProjects(projects: ProjectEntry[]): {
 export function isSafeGithubUrl(url: string | null | undefined): url is string {
   if (typeof url !== "string") return false;
   const match =
-    /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:\/releases\/tag\/v\d+\.\d+\.\d+)?$/.exec(
+    /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:\/releases\/tag\/v\d+\.\d+\.\d+|\/pull\/\d+)?$/.exec(
       url
     );
   if (!match) return false;
@@ -964,9 +968,12 @@ export function formatProjectDescription(
 
 export type CardActionId =
   | "create_github"
+  | "create_pr"
+  | "check_project"
   | "compare_template"
   | "add_options"
   | "docker_upload"
+  | "save_as_setup"
   | "restart_setup"
   | "unlink_remote"
   | "unlink_docker_hub"
@@ -1025,6 +1032,14 @@ export function buildCardActionSections(
       disabledReason: busyReason,
     });
   }
+  if (showCreatePullRequestAction(gitStatus ?? null) && caps.allowGitActions) {
+    section1.push({
+      id: "create_pr",
+      section: 1,
+      disabled: actionsDisabled,
+      disabledReason: busyReason,
+    });
+  }
 
   if (caps.showRibButtons) {
     const refitReason = getManifestRefitDisabledReason(
@@ -1036,6 +1051,12 @@ export function buildCardActionSections(
       refitReason ?? (hasDockerfile ? null : "no_dockerfile");
 
     section1.push(
+      {
+        id: "check_project",
+        section: 1,
+        disabled: refitReason !== null,
+        disabledReason: refitReason,
+      },
       {
         id: "compare_template",
         section: 1,
@@ -1053,6 +1074,12 @@ export function buildCardActionSections(
         section: 1,
         disabled: dockerReason !== null,
         disabledReason: dockerReason,
+      },
+      {
+        id: "save_as_setup",
+        section: 1,
+        disabled: refitReason !== null,
+        disabledReason: refitReason,
       },
       {
         id: "restart_setup",
@@ -1166,4 +1193,134 @@ export function computeCardMenuPosition(
     left,
     placement: shouldFlipUp ? "above" : "below",
   };
+}
+
+// --- Check project, pull request, keyboard shortcuts (Contract 5.20 to 5.22) ---
+
+export interface CheckProjectSummary {
+  tone: "ok" | "failed";
+  passed: number;
+  failed: number;
+  total: number;
+}
+
+export function summarizeCheckProjectResult(
+  result: CheckProjectResponse | null | undefined
+): CheckProjectSummary | null {
+  if (!result) return null;
+  const checks = Array.isArray(result.checks) ? result.checks : [];
+  const passed = checks.filter((c) => c.ok).length;
+  const failed = checks.length - passed;
+  const tone: "ok" | "failed" = result.all_ok ? "ok" : "failed";
+  return {
+    tone,
+    passed,
+    failed,
+    total: checks.length,
+  };
+}
+
+export const PR_BLOCKED_REASONS: readonly PrBlockedReason[] = [
+  "default_branch",
+  "not_github",
+  "not_pushed",
+  "nothing_to_compare",
+  "gh_missing",
+  "gh_not_logged_in",
+  "no_remote",
+  "detached",
+  "not_a_repo",
+  "git_unreadable",
+];
+
+const PR_BLOCKED_REASON_KEY_MAP: Record<PrBlockedReason, string> = {
+  default_branch: "pr.reason.default_branch",
+  not_github: "pr.reason.not_github",
+  not_pushed: "pr.reason.not_pushed",
+  nothing_to_compare: "pr.reason.nothing_to_compare",
+  gh_missing: "pr.reason.gh_missing",
+  gh_not_logged_in: "pr.reason.gh_not_logged_in",
+  no_remote: "pr.reason.no_remote",
+  detached: "pr.reason.detached",
+  not_a_repo: "pr.reason.not_a_repo",
+  git_unreadable: "pr.reason.git_unreadable",
+};
+
+export function getPrBlockedReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return (PR_BLOCKED_REASON_KEY_MAP as Record<string, string>)[reason] ?? null;
+}
+
+export function showCreatePullRequestAction(
+  git: ProjectGitStatus | null | undefined
+): boolean {
+  if (!git || git.is_repo !== true) return false;
+  if (git.has_remote !== true) return false;
+  if (git.detached === true) return false;
+  if (typeof git.branch !== "string" || git.branch.trim().length === 0) {
+    return false;
+  }
+  const branch = git.branch.trim();
+  if (branch === "main" || branch === "master") return false;
+  return true;
+}
+
+export function canOfferPrAfterPush(
+  pushResult: PushProjectResponse | null | undefined,
+  pushPreview: Pick<ProjectPushPreviewResponse, "is_default_branch"> | null | undefined
+): boolean {
+  if (!pushResult) return false;
+  if (!pushPreview) return false;
+  return pushPreview.is_default_branch === false;
+}
+
+export function isValidPrTitle(title: string): boolean {
+  if (/[\r\n]/.test(title)) return false;
+  const trimmed = title.trim();
+  return trimmed.length >= 1 && trimmed.length <= 256;
+}
+
+export function isValidPrBody(body: string): boolean {
+  return body.length <= 5000;
+}
+
+export function canConfirmPullRequest(input: {
+  preview: ProjectPrPreviewResponse | null | undefined;
+  title: string;
+  body: string;
+  running: boolean;
+}): boolean {
+  if (input.running) return false;
+  if (!input.preview) return false;
+  if (input.preview.blocked !== null) return false;
+  if (!isValidPrTitle(input.title)) return false;
+  if (!isValidPrBody(input.body)) return false;
+  return true;
+}
+
+export function isConfirmShortcutEvent(ev: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): boolean {
+  if (ev.key !== "Enter") return false;
+  if (ev.altKey || ev.shiftKey) return false;
+  return ev.metaKey || ev.ctrlKey;
+}
+
+export function getConfirmShortcutLabel(platform?: string | null): string {
+  if (platform === "macos") return "⌘↵";
+  if (platform === "windows" || platform === "linux") return "Ctrl+↵";
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.platform === "string" &&
+    /mac/i.test(navigator.platform)
+  ) {
+    return "⌘↵";
+  }
+  return "Ctrl+↵";
 }

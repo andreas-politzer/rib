@@ -87,7 +87,7 @@ def test_names_must_be_new_and_valid(engine):
     assert save(engine, draft_id)["ok"] is True
     assert save(engine, draft_id)["code"] == "recipe_exists"
     assert save(engine, draft_id, name="Data analysis")["code"] == "recipe_exists"
-    assert save(engine, draft_id, name="Datenanalyse")["ok"] is True
+    assert save(engine, draft_id, name="Datenanalyse")["code"] == "recipe_same_settings"
     clash = call(engine, "save_recipe", draft_id=draft_id, name="data-analysis")
     assert clash["code"] == "recipe_exists"
     assert save(engine, draft_id, name="x")["code"] == "invalid_name"
@@ -219,3 +219,67 @@ def test_an_old_recipe_without_ecosystems_counts_as_python(engine, tmp_path):
     presets = call(engine, "get_options")["presets"]
     old = next(preset for preset in presets if preset["id"] == "alt")
     assert old["settings"]["ecosystems"] == ["python"]
+
+
+def test_a_project_becomes_a_setup_without_changing_anything(engine, root):
+    from test_refit import make_project
+
+    project = make_project(
+        root / "alpha", options={"ci": True}, folders=("data",), description="Mine"
+    )
+    before = sorted(p.name for p in project.rglob("*") if p.is_file())
+    reply = call(
+        engine,
+        "save_project_as_recipe",
+        path=str(project),
+        name="Wie Alpha",
+        description="Aus Alpha",
+    )
+    assert reply["ok"] is True and reply["recipe_id"] == "wie-alpha"
+    stored = json.loads(
+        (engine.recipes.root / "wie-alpha.json").read_text(encoding="utf-8")
+    )
+    assert stored["settings"]["template_options"]["ci"] is True
+    assert stored["settings"]["folders"] == ["data"]
+    assert stored["settings"]["ecosystems"] == ["python"]
+    settings = json.dumps(stored["settings"])
+    assert "Mine" not in settings and "alpha" not in settings
+    assert sorted(p.name for p in project.rglob("*") if p.is_file()) == before
+    again = call(engine, "save_project_as_recipe", path=str(project), name="Wie Alpha")
+    assert again["code"] == "recipe_exists"
+    options = call(engine, "get_options")
+    assert "wie-alpha" in {p["id"] for p in options["presets"]}
+
+
+def test_a_folder_that_is_not_listed_cannot_become_a_setup(engine, root):
+    plain = root / "plain"
+    plain.mkdir()
+    reply = call(engine, "save_project_as_recipe", path=str(plain), name="X")
+    assert reply["type"] == "error" and reply["code"] == "project_not_found"
+
+
+def test_the_same_equipment_cannot_be_saved_twice(engine, root):
+    from test_refit import make_project
+
+    project = make_project(root / "beta", options={"ci": True}, folders=("data",))
+    first = call(engine, "save_project_as_recipe", path=str(project), name="Eins")
+    assert first["ok"] is True
+    twin = call(engine, "save_project_as_recipe", path=str(project), name="Zwei")
+    assert twin["code"] == "recipe_same_settings"
+    assert twin["details"]["recipe_id"] == "eins" and twin["details"]["name"] == "Eins"
+    assert not (engine.recipes.root / "zwei.json").exists()
+    other = make_project(root / "gamma", options={"ci": False}, folders=("data",))
+    assert call(engine, "save_project_as_recipe", path=str(other), name="Drei")["ok"]
+
+
+def test_a_deleted_setup_can_be_saved_again(engine, root):
+    from test_refit import make_project
+
+    project = make_project(root / "delta", options={"ci": True})
+    assert call(engine, "save_project_as_recipe", path=str(project), name="Alpha eins")[
+        "ok"
+    ]
+    assert call(engine, "delete_recipe", recipe_id="alpha-eins")["ok"]
+    assert call(engine, "save_project_as_recipe", path=str(project), name="Alpha zwei")[
+        "ok"
+    ]

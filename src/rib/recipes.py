@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +53,19 @@ class _Ids:
 
 def _fail(code: str, **details: Any) -> RibError:
     return RibError(code, text(f"error.{code}"), details)
+
+
+def _same_settings(left: Any, right: Mapping[str, Any]) -> bool:
+    """Whether a stored recipe holds exactly these settings (order does not matter)."""
+    if not isinstance(left, Mapping):
+        return False
+    return (
+        left.get("template_options") == right["template_options"]
+        and sorted(left.get("catalog_packages", []))
+        == sorted(right["catalog_packages"])
+        and sorted(left.get("folders", [])) == sorted(right["folders"])
+        and sorted(left.get("ecosystems", [])) == sorted(right["ecosystems"])
+    )
 
 
 def _clean_text(value: Any, field: str, limit: int, *, required: bool) -> str:
@@ -179,19 +192,25 @@ class RecipeBook:
         if recipe_id in catalog.preset_ids() or self._path(recipe_id).exists():
             raise _fail("recipe_exists", recipe_id=recipe_id)
         options = draft["template_options"]
+        settings = {
+            "template_options": {key: options[key] for key in sorted(TEMPLATE_FIELDS)},
+            "catalog_packages": list(draft["catalog_packages"]),
+            "folders": list(draft["folders"]),
+            "ecosystems": list(draft["ecosystems"]),
+        }
+        for other in self.user_recipes():
+            if _same_settings(other.get("settings"), settings):
+                raise _fail(
+                    "recipe_same_settings",
+                    recipe_id=other["id"],
+                    name=other.get("name"),
+                )
         data = {
             "id": recipe_id,
             "name": name,
             "description": description,
             "revision": template_revision,
-            "settings": {
-                "template_options": {
-                    key: options[key] for key in sorted(TEMPLATE_FIELDS)
-                },
-                "catalog_packages": list(draft["catalog_packages"]),
-                "folders": list(draft["folders"]),
-                "ecosystems": list(draft["ecosystems"]),
-            },
+            "settings": settings,
         }
         self._write(recipe_id, data)
         return {"recipe_id": recipe_id, "revision": template_revision}

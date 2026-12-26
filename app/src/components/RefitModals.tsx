@@ -1,27 +1,52 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  getConfirmShortcutLabel,
+  isConfirmShortcutEvent,
+} from "../engine/projectsLogic";
+import {
+  buildRetrofitChangesPayload,
   buildSelectedUpdateFiles,
-  canConfirmAddition,
+  canConfirmRetrofit,
   canConfirmTemplateUpdate,
+  classifyRetrofitCheck,
+  countChoiceFiles,
+  extractBlockedInTheWayPaths,
+  formatRetrofitResultHeadline,
   getAddModalDisplayMode,
+  getChoiceListing,
   getRefitReasonKey,
+  getRetrofitByHandReasonKey,
+  getRetrofitHooksStatus,
+  getRetrofitReasonKey,
   getSkipReasonKey,
   getUpdateSkipReasonKey,
   groupDiffFiles,
+  hasAvailableRetrofitItems,
+  hasChoiceFiles,
+  hasSelectedRetrofitChanges,
   hasTakeableDiffFiles,
   isDiffClean,
+  PRECOMMIT_HOOKS_INSTALL_CMD,
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
 } from "../engine/refitLogic";
+import { tEngine, tLabel } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
+import { ToolInstallCommand } from "./ToolInstallCommand";
 import type {
-  AddToProjectResponse,
   Language,
-  ProjectAdditionPreviewResponse,
   ProjectEntry,
+  ProjectRetrofitPreviewResponse,
   ProjectTemplateDiffResponse,
   ProjectUpdatePreviewResponse,
-  RefitOption,
+  RetrofitOption,
+  RetrofitByHandItem,
+  RetrofitChanges,
+  RetrofitChoiceFiles,
+  RetrofitChoiceKind,
+  RetrofitEcosystem,
+  RetrofitFrontendFramework,
+  RetrofitProjectResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
 
@@ -212,25 +237,153 @@ export function TemplateDiffModal({
 
 interface AddToProjectModalProps {
   lang: Language;
+  platform?: string | null;
   project: ProjectEntry;
   running: boolean;
-  result: AddToProjectResponse | null;
+  result: RetrofitProjectResponse | null;
   runError: string | null;
   onFetchPreview: (
     project: ProjectEntry,
-    options: RefitOption[],
-    withoutGit: boolean
-  ) => Promise<ProjectAdditionPreviewResponse>;
+    changes?: RetrofitChanges
+  ) => Promise<ProjectRetrofitPreviewResponse>;
   onConfirm: (
     project: ProjectEntry,
-    options: RefitOption[],
-    withoutGit: boolean
+    changes: RetrofitChanges,
+    runChecks: boolean
   ) => Promise<void>;
   onClose: () => void;
 }
 
+const FRAMEWORKS: readonly RetrofitFrontendFramework[] = [
+  "react",
+  "vue",
+  "svelte",
+];
+
+function renderByHandList(items: RetrofitByHandItem[], lang: Language) {
+  return (
+    <div className="refit-diff-group">
+      <h3 className="refit-group-heading">
+        {getUiText("retrofit.previewByHand", lang, { count: items.length })}
+      </h3>
+      <ul className="refit-file-list">
+        {items.map((item) => {
+          const reasonKey = getRetrofitByHandReasonKey(item.reason);
+          const reasonText = reasonKey
+            ? getUiText(reasonKey as UiKey, lang)
+            : item.reason;
+          return (
+            <li key={item.path} className="retrofit-by-hand-item">
+              <div>
+                <span className="mono-inline">{item.path}</span> — {reasonText}
+              </div>
+              {item.patch && (
+                <details className="retrofit-patch-details">
+                  <summary>
+                    <span>{getUiText("retrofit.showPatch", lang)}</span>
+                    {item.truncated && (
+                      <span className="retrofit-truncated-badge">
+                        {getUiText("retrofit.patchTruncated", lang)}
+                      </span>
+                    )}
+                  </summary>
+                  <pre className="retrofit-patch-code">{item.patch}</pre>
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function renderChoiceFilesGroups(files: RetrofitChoiceFiles, lang: Language) {
+  return (
+    <div className="retrofit-choice-groups">
+      {files.would_add.length > 0 && (
+        <div className="refit-diff-group">
+          <h4 className="refit-group-heading">
+            {getUiText("refit.wouldAddTitle", lang, {
+              count: files.would_add.length,
+            })}
+          </h4>
+          <ul className="refit-file-list">
+            {files.would_add.map((path) => (
+              <li key={path} className="refit-file-item mono-inline">
+                {path}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {files.would_replace.length > 0 && (
+        <div className="refit-diff-group">
+          <h4 className="refit-group-heading">
+            {getUiText("retrofit.previewReplace", lang, {
+              count: files.would_replace.length,
+            })}
+          </h4>
+          <ul className="refit-file-list">
+            {files.would_replace.map((path) => (
+              <li key={path} className="refit-file-item mono-inline">
+                {path}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {files.would_merge.length > 0 && (
+        <div className="refit-diff-group">
+          <h4 className="refit-group-heading">
+            {getUiText("retrofit.previewMerge", lang, {
+              count: files.would_merge.length,
+            })}
+          </h4>
+          <ul className="refit-file-list">
+            {files.would_merge.map((path) => (
+              <li key={path} className="refit-file-item mono-inline">
+                {path}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {files.by_hand.length > 0 && renderByHandList(files.by_hand, lang)}
+
+      {files.skipped.length > 0 && (
+        <div className="refit-diff-group">
+          <h4 className="refit-group-heading">
+            {getUiText("refit.wouldSkipTitle", lang, {
+              count: files.skipped.length,
+            })}
+          </h4>
+          <ul className="refit-file-list">
+            {files.skipped.map((item) => {
+              const skipKey = getSkipReasonKey(item.reason);
+              const reasonText = skipKey
+                ? getUiText(skipKey as UiKey, lang)
+                : item.reason;
+              return (
+                <li key={item.path} className="refit-file-item">
+                  <span className="mono-inline">{item.path}</span> —{" "}
+                  {reasonText}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AddToProjectModal({
   lang,
+  platform = null,
   project,
   running,
   result,
@@ -239,14 +392,28 @@ export function AddToProjectModal({
   onConfirm,
   onClose,
 }: AddToProjectModalProps) {
-  const [preview, setPreview] = useState<ProjectAdditionPreviewResponse | null>(
-    null
-  );
+  const [preview, setPreview] =
+    useState<ProjectRetrofitPreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(true);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [selectedOptions, setSelectedOptions] = useState<RefitOption[]>([]);
-  const [withoutGitConfirmed, setWithoutGitConfirmed] = useState(false);
 
+  const [selectedOptions, setSelectedOptions] = useState<RetrofitOption[]>([]);
+  const [selectedEcosystems, setSelectedEcosystems] = useState<
+    RetrofitEcosystem[]
+  >([]);
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+  const [selectedFrontendAddons, setSelectedFrontendAddons] = useState<
+    string[]
+  >([]);
+  const [frontendFramework, setFrontendFramework] =
+    useState<RetrofitFrontendFramework>("react");
+  const [desktopIdentifier, setDesktopIdentifier] = useState<string>("");
+  const [runChecks, setRunChecks] = useState<boolean>(true);
+  const [collapsedChoices, setCollapsedChoices] = useState<
+    Record<string, boolean>
+  >({});
+
+  const defaultsLoadedRef = useRef(false);
   const previewReqIdRef = useRef(0);
   const onFetchPreviewRef = useRef(onFetchPreview);
   onFetchPreviewRef.current = onFetchPreview;
@@ -261,15 +428,53 @@ export function AddToProjectModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, running]);
 
+  const existingFrontendFramework =
+    preview?.defaults.existing_frontend_framework ?? null;
+
+  const changesPayload = useMemo(
+    () =>
+      buildRetrofitChangesPayload({
+        options: selectedOptions,
+        ecosystems: selectedEcosystems,
+        addons: selectedAddons,
+        frontendAddons: selectedFrontendAddons,
+        frontendFramework,
+        desktopIdentifier,
+        existingFrontendFramework,
+      }),
+    [
+      selectedOptions,
+      selectedEcosystems,
+      selectedAddons,
+      selectedFrontendAddons,
+      frontendFramework,
+      desktopIdentifier,
+      existingFrontendFramework,
+    ]
+  );
+
+  const hasSelection = hasSelectedRetrofitChanges(changesPayload);
+
+  // Initial empty preview call to fetch available items and defaults
   useEffect(() => {
+    defaultsLoadedRef.current = false;
     const reqId = ++previewReqIdRef.current;
     setPreviewLoading(true);
     setPreviewError(null);
     void onFetchPreviewRef
-      .current(project, selectedOptions, withoutGitConfirmed)
+      .current(project)
       .then((res) => {
         if (reqId !== previewReqIdRef.current) return;
         setPreview(res);
+        if (!defaultsLoadedRef.current) {
+          defaultsLoadedRef.current = true;
+          if (res.defaults?.frontend_framework) {
+            setFrontendFramework(res.defaults.frontend_framework);
+          }
+          if (res.defaults?.desktop_identifier) {
+            setDesktopIdentifier(res.defaults.desktop_identifier);
+          }
+        }
       })
       .catch((err) => {
         if (reqId !== previewReqIdRef.current) return;
@@ -285,33 +490,214 @@ export function AddToProjectModal({
         if (reqId !== previewReqIdRef.current) return;
         setPreviewLoading(false);
       });
-  }, [project, selectedOptions, withoutGitConfirmed, lang]);
+  }, [project, lang]);
 
-  function toggleOption(opt: RefitOption) {
+  // Debounced preview re-request whenever selection or extra inputs change
+  useEffect(() => {
+    if (!defaultsLoadedRef.current) return;
+    if (!hasSelection) {
+      setPreview((prev) =>
+        prev
+          ? {
+              ...prev,
+              changes: {},
+              would_add: [],
+              would_replace: [],
+              would_merge: [],
+              by_choice: [],
+              shared: {
+                would_add: [],
+                would_replace: [],
+                would_merge: [],
+                by_hand: [],
+                skipped: [],
+              },
+              scripts: [],
+              by_hand: [],
+              skipped: [],
+              installs: [],
+              tools: [],
+              blocked: null,
+              blocked_details: undefined,
+              branch: null,
+              checks: [],
+            }
+          : prev
+      );
+      setPreviewLoading(false);
+      return;
+    }
+
+    setPreviewLoading(true);
+    setPreviewError(null);
+    const timer = window.setTimeout(() => {
+      const reqId = ++previewReqIdRef.current;
+      void onFetchPreviewRef
+        .current(project, changesPayload)
+        .then((res) => {
+          if (reqId !== previewReqIdRef.current) return;
+          setPreview(res);
+        })
+        .catch((err) => {
+          if (reqId !== previewReqIdRef.current) return;
+          const msg =
+            err instanceof Error
+              ? err.message
+              : typeof err === "string"
+                ? err
+                : getUiText("refit.reason.git_unknown", lang);
+          setPreviewError(msg);
+        })
+        .finally(() => {
+          if (reqId !== previewReqIdRef.current) return;
+          setPreviewLoading(false);
+        });
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [project, changesPayload, hasSelection, lang]);
+
+  function toggleList<T extends string>(
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    item: T
+  ) {
     if (running || result) return;
-    setSelectedOptions((prev) =>
-      prev.includes(opt) ? prev.filter((item) => item !== opt) : [...prev, opt]
+    setter((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
     );
   }
 
-  const canConfirm = canConfirmAddition({
+  function toggleChoiceExpanded(choiceKey: string) {
+    setCollapsedChoices((prev) => ({
+      ...prev,
+      [choiceKey]: !prev[choiceKey],
+    }));
+  }
+
+  function renderChoicePreview(
+    kind: RetrofitChoiceKind,
+    id: string,
+    label: string,
+    checked: boolean
+  ) {
+    if (!checked || !preview) return null;
+    if (previewLoading && !getChoiceListing(preview, kind, id)) {
+      return (
+        <p className="refit-muted-note retrofit-choice-loading">
+          {getUiText("refit.previewLoading", lang)}
+        </p>
+      );
+    }
+    const listing = getChoiceListing(preview, kind, id);
+    if (!listing || !hasChoiceFiles(listing)) {
+      return (
+        <p className="refit-muted-note retrofit-choice-empty">
+          {getUiText("retrofit.choiceNoFiles", lang)}
+        </p>
+      );
+    }
+    const choiceKey = `${kind}:${id}`;
+    const isExpanded = !collapsedChoices[choiceKey];
+    const panelId = `retrofit-choice-panel-${kind}-${id}`;
+    const fileCount = countChoiceFiles(listing);
+    return (
+      <div className="retrofit-choice-card">
+        <button
+          type="button"
+          className="retrofit-choice-toggle"
+          aria-expanded={isExpanded}
+          aria-controls={panelId}
+          onClick={() => toggleChoiceExpanded(choiceKey)}
+        >
+          <span>
+            {getUiText("retrofit.choicePreviewToggle", lang, {
+              name: label,
+              count: fileCount,
+            })}
+          </span>
+          <span className="retrofit-choice-chevron" aria-hidden="true">
+            {isExpanded ? "▾" : "▸"}
+          </span>
+        </button>
+        {isExpanded && (
+          <div id={panelId} className="retrofit-choice-body">
+            {renderChoiceFilesGroups(listing, lang)}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const canConfirm = canConfirmRetrofit({
     preview,
-    selectedOptions,
-    withoutGitConfirmed,
-    running: running || previewLoading,
+    changes: changesPayload,
+    running,
+    previewLoading,
   });
 
-  const blockedReasonKey = getRefitReasonKey(preview?.blocked);
-  const showWithoutGitToggle =
-    preview !== null &&
-    !result &&
-    (preview.blocked === "not_a_repo" ||
-      (!preview.git.is_repo && withoutGitConfirmed));
-  const anyCheckFailed = Boolean(result?.checks.some((c) => !c.ok));
+  useEffect(() => {
+    if (!canConfirm || result) return;
+    function onKeyDown(ev: KeyboardEvent) {
+      if (isConfirmShortcutEvent(ev)) {
+        ev.preventDefault();
+        void onConfirm(project, changesPayload, runChecks);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canConfirm, result, onConfirm, project, changesPayload, runChecks]);
+
+  const shortcutLabel = getConfirmShortcutLabel(platform);
+  const hooksStatus = getRetrofitHooksStatus(result);
+
+  const blockedReasonKey = getRetrofitReasonKey(preview?.blocked);
+  const inTheWayPaths =
+    preview?.blocked === "in_the_way"
+      ? extractBlockedInTheWayPaths(preview.blocked_details)
+      : [];
+
+  const anyCheckFailed = Boolean(
+    result?.checks.some((c) => classifyRetrofitCheck(c) === "failed")
+  );
   const displayMode = getAddModalDisplayMode({
     running,
     hasResult: result !== null,
   });
+
+  const showFrameworkPicker =
+    selectedEcosystems.includes("frontend") &&
+    existingFrontendFramework === null;
+  const showDesktopIdInput = selectedEcosystems.includes("desktop");
+
+  function itemLabel(id: string): string {
+    const key = `retrofit.item.${id}.label` as UiKey;
+    return getUiText(key, lang);
+  }
+
+  function itemHint(id: string): string {
+    const key = `retrofit.item.${id}.hint` as UiKey;
+    return getUiText(key, lang);
+  }
+
+  const selectedLabels = useMemo(() => {
+    const out: string[] = [];
+    for (const eco of selectedEcosystems) out.push(itemLabel(eco));
+    for (const addon of selectedAddons) out.push(itemLabel(addon));
+    for (const feAddon of selectedFrontendAddons) out.push(itemLabel(feAddon));
+    for (const opt of selectedOptions) {
+      out.push(getUiText(`refit.opt.${opt}.label` as UiKey, lang));
+    }
+    return out;
+  }, [
+    selectedEcosystems,
+    selectedAddons,
+    selectedFrontendAddons,
+    selectedOptions,
+    lang,
+  ]);
+  const resultHeadline =
+    formatRetrofitResultHeadline(selectedLabels, lang) ??
+    getUiText("refit.resultTitle", lang);
 
   return (
     <div
@@ -341,7 +727,7 @@ export function AddToProjectModal({
           {result ? (
             <div className="refit-result-block">
               <div className="refit-clean-banner" role="status">
-                <strong>{getUiText("refit.resultTitle", lang)}</strong>
+                <strong>{resultHeadline}</strong>
                 <div>
                   {result.branch
                     ? getUiText("refit.resultBranch", lang, {
@@ -351,6 +737,14 @@ export function AddToProjectModal({
                     : getUiText("refit.resultNoBranch", lang)}
                 </div>
               </div>
+
+              {result.installed.length > 0 && (
+                <p className="refit-muted-note">
+                  {getUiText("retrofit.resultInstalled", lang, {
+                    tools: result.installed.join(", "),
+                  })}
+                </p>
+              )}
 
               {result.added.length > 0 && (
                 <div className="refit-diff-group">
@@ -363,6 +757,57 @@ export function AddToProjectModal({
                     {result.added.map((path) => (
                       <li key={path} className="refit-file-item mono-inline">
                         {path}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.replaced.length > 0 && (
+                <div className="refit-diff-group">
+                  <h3 className="refit-group-heading">
+                    {getUiText("retrofit.resultReplaced", lang, {
+                      count: result.replaced.length,
+                    })}
+                  </h3>
+                  <ul className="refit-file-list">
+                    {result.replaced.map((path) => (
+                      <li key={path} className="refit-file-item mono-inline">
+                        {path}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.merged.length > 0 && (
+                <div className="refit-diff-group">
+                  <h3 className="refit-group-heading">
+                    {getUiText("retrofit.resultMerged", lang, {
+                      count: result.merged.length,
+                    })}
+                  </h3>
+                  <ul className="refit-file-list">
+                    {result.merged.map((path) => (
+                      <li key={path} className="refit-file-item mono-inline">
+                        {path}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {result.scripts.length > 0 && (
+                <div className="refit-diff-group">
+                  <h3 className="refit-group-heading">
+                    {getUiText("retrofit.resultScripts", lang, {
+                      count: result.scripts.length,
+                    })}
+                  </h3>
+                  <ul className="refit-file-list">
+                    {result.scripts.map((line) => (
+                      <li key={line} className="refit-file-item mono-inline">
+                        {line}
                       </li>
                     ))}
                   </ul>
@@ -393,24 +838,62 @@ export function AddToProjectModal({
                 </div>
               )}
 
+              {result.by_hand.length > 0 &&
+                renderByHandList(result.by_hand, lang)}
+
+              {hooksStatus === "installed" && (
+                <p className="refit-muted-note" role="status">
+                  {getUiText("retrofit.hooksInstalled", lang)}
+                </p>
+              )}
+
+              {hooksStatus === "failed" && (
+                <div className="update-needs-install-banner" role="alert">
+                  <div>{getUiText("retrofit.hooksFailed", lang)}</div>
+                  <ToolInstallCommand
+                    item={{
+                      status: "error",
+                      install_command: PRECOMMIT_HOOKS_INSTALL_CMD,
+                    }}
+                    lang={lang}
+                  />
+                </div>
+              )}
+
               {result.checks.length > 0 && (
                 <div className="refit-diff-group">
                   <h3 className="refit-group-heading">
                     {getUiText("refit.resultChecks", lang)}
                   </h3>
                   <ul className="refit-check-list">
-                    {result.checks.map((chk) => (
-                      <li
-                        key={chk.name}
-                        className={`refit-check-item ${chk.ok ? "is-ok" : "is-failed"}`}
-                      >
-                        <span className="mono-inline">{chk.name}</span>:{" "}
-                        {getUiText(
-                          chk.ok ? "refit.checkOk" : "refit.checkFailed",
-                          lang
-                        )}
-                      </li>
-                    ))}
+                    {result.checks.map((chk) => {
+                      const cat = classifyRetrofitCheck(chk);
+                      const statusClass =
+                        cat === "ok"
+                          ? "is-ok"
+                          : cat === "failed"
+                            ? "is-failed"
+                            : cat === "inconclusive"
+                              ? "is-inconclusive"
+                              : "is-skipped";
+                      const statusText =
+                        cat === "ok"
+                          ? getUiText("refit.checkOk", lang)
+                          : cat === "failed"
+                            ? getUiText("refit.checkFailed", lang)
+                            : cat === "inconclusive"
+                              ? getUiText("retrofit.checkInconclusive", lang)
+                              : getUiText("retrofit.checkSkippedByHand", lang);
+                      return (
+                        <li
+                          key={chk.name}
+                          className={`refit-check-item ${statusClass}`}
+                        >
+                          <span className="mono-inline">{chk.name}</span>:{" "}
+                          {statusText}
+                        </li>
+                      );
+                    })}
                   </ul>
                   {anyCheckFailed && (
                     <p className="refit-muted-note">
@@ -442,7 +925,7 @@ export function AddToProjectModal({
                 <p className="refit-muted-note">
                   {getUiText("refit.loading", lang)}
                 </p>
-              ) : preview && preview.available.length === 0 ? (
+              ) : preview && !hasAvailableRetrofitItems(preview.available) ? (
                 <p className="refit-muted-note">
                   {getUiText("refit.noneAvailable", lang)}
                 </p>
@@ -452,95 +935,315 @@ export function AddToProjectModal({
                     {getUiText("refit.safetyNote", lang)}
                   </p>
 
-                  <div className="refit-options-section">
-                    <div className="field-label">
-                      {getUiText("refit.choosePrompt", lang)}
-                    </div>
-                    <div className="refit-options-list">
-                      {preview.available.map((opt) => {
-                        const checked = selectedOptions.includes(opt);
-                        return (
-                          <label
-                            key={opt}
-                            className={`toggle-card compact-card ${checked ? "is-checked" : ""}`}
-                          >
-                            <input
-                              type="checkbox"
-                              disabled={running}
-                              checked={checked}
-                              onChange={() => toggleOption(opt)}
-                            />
-                            <div>
-                              <div className="toggle-title">
-                                {getUiText(
-                                  `refit.opt.${opt}.label` as UiKey,
-                                  lang
-                                )}
-                              </div>
-                              <div className="toggle-hint">
-                                {getUiText(
-                                  `refit.opt.${opt}.desc` as UiKey,
-                                  lang
-                                )}
-                                {opt === "ci" && (
-                                  <>
-                                    {" "}
-                                    {getUiText("refit.opt.ci.githubNote", lang)}
-                                  </>
-                                )}
-                              </div>
+                  {preview.available.ecosystems.length > 0 && (
+                    <div className="retrofit-group">
+                      <div className="field-label">
+                        {getUiText("retrofit.group.ecosystems", lang)}
+                      </div>
+                      <div className="refit-options-list">
+                        {preview.available.ecosystems.map((eco) => {
+                          const checked = selectedEcosystems.includes(eco);
+                          const label = itemLabel(eco);
+                          return (
+                            <div
+                              key={eco}
+                              className={`retrofit-choice-wrap ${checked ? "is-checked" : ""}`}
+                            >
+                              <label
+                                className={`toggle-card compact-card ${checked ? "is-checked" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={running}
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleList(setSelectedEcosystems, eco)
+                                  }
+                                />
+                                <div>
+                                  <div className="toggle-title">{label}</div>
+                                  <div className="toggle-hint">
+                                    {itemHint(eco)}
+                                  </div>
+                                </div>
+                              </label>
+                              {renderChoicePreview("part", eco, label, checked)}
                             </div>
-                          </label>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {(showFrameworkPicker || showDesktopIdInput) && (
+                    <div className="retrofit-extra-inputs">
+                      {showFrameworkPicker && (
+                        <label className="field">
+                          <span className="field-label">
+                            {getUiText("retrofit.frameworkLabel", lang)}
+                          </span>
+                          <select
+                            className="input"
+                            disabled={running}
+                            value={frontendFramework}
+                            onChange={(e) =>
+                              setFrontendFramework(
+                                e.target.value as RetrofitFrontendFramework
+                              )
+                            }
+                          >
+                            {FRAMEWORKS.map((fw) => (
+                              <option key={fw} value={fw}>
+                                {fw === "react"
+                                  ? "React"
+                                  : fw === "vue"
+                                    ? "Vue"
+                                    : "Svelte"}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {showDesktopIdInput && (
+                        <label className="field">
+                          <span className="field-label">
+                            {getUiText("retrofit.desktopIdLabel", lang)}
+                          </span>
+                          <input
+                            type="text"
+                            className="input mono-inline"
+                            disabled={running}
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            value={desktopIdentifier}
+                            onChange={(e) =>
+                              setDesktopIdentifier(e.target.value)
+                            }
+                          />
+                          <span className="field-hint">
+                            {getUiText("retrofit.desktopIdHint", lang)}
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+
+                  {preview.available.addons.length > 0 && (
+                    <div className="retrofit-group">
+                      <div className="field-label">
+                        {getUiText("retrofit.group.addons", lang)}
+                      </div>
+                      <div className="refit-options-list">
+                        {preview.available.addons.map((addon) => {
+                          const checked = selectedAddons.includes(addon);
+                          const label = itemLabel(addon);
+                          return (
+                            <div
+                              key={addon}
+                              className={`retrofit-choice-wrap ${checked ? "is-checked" : ""}`}
+                            >
+                              <label
+                                className={`toggle-card compact-card ${checked ? "is-checked" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={running}
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleList(setSelectedAddons, addon)
+                                  }
+                                />
+                                <div>
+                                  <div className="toggle-title">{label}</div>
+                                  <div className="toggle-hint">
+                                    {itemHint(addon)}
+                                  </div>
+                                </div>
+                              </label>
+                              {renderChoicePreview(
+                                "addon",
+                                addon,
+                                label,
+                                checked
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {preview.available.frontend_addons.length > 0 && (
+                    <div className="retrofit-group">
+                      <div className="field-label">
+                        {getUiText("retrofit.group.frontendAddons", lang)}
+                      </div>
+                      <div className="refit-options-list">
+                        {preview.available.frontend_addons.map((feAddon) => {
+                          const checked =
+                            selectedFrontendAddons.includes(feAddon);
+                          const label = itemLabel(feAddon);
+                          return (
+                            <div
+                              key={feAddon}
+                              className={`retrofit-choice-wrap ${checked ? "is-checked" : ""}`}
+                            >
+                              <label
+                                className={`toggle-card compact-card ${checked ? "is-checked" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={running}
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleList(
+                                      setSelectedFrontendAddons,
+                                      feAddon
+                                    )
+                                  }
+                                />
+                                <div>
+                                  <div className="toggle-title">{label}</div>
+                                  <div className="toggle-hint">
+                                    {itemHint(feAddon)}
+                                  </div>
+                                </div>
+                              </label>
+                              {renderChoicePreview(
+                                "frontend_addon",
+                                feAddon,
+                                label,
+                                checked
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {preview.available.options.length > 0 && (
+                    <div className="retrofit-group">
+                      <div className="field-label">
+                        {getUiText("retrofit.group.options", lang)}
+                      </div>
+                      <div className="refit-options-list">
+                        {preview.available.options.map((opt) => {
+                          const checked = selectedOptions.includes(opt);
+                          const label = getUiText(
+                            `refit.opt.${opt}.label` as UiKey,
+                            lang
+                          );
+                          return (
+                            <div
+                              key={opt}
+                              className={`retrofit-choice-wrap ${checked ? "is-checked" : ""}`}
+                            >
+                              <label
+                                className={`toggle-card compact-card ${checked ? "is-checked" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={running}
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleList(setSelectedOptions, opt)
+                                  }
+                                />
+                                <div>
+                                  <div className="toggle-title">{label}</div>
+                                  <div className="toggle-hint">
+                                    {getUiText(
+                                      `refit.opt.${opt}.desc` as UiKey,
+                                      lang
+                                    )}
+                                    {opt === "ci" && (
+                                      <>
+                                        {" "}
+                                        {getUiText(
+                                          "refit.opt.ci.githubNote",
+                                          lang
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </label>
+                              {renderChoicePreview(
+                                "option",
+                                opt,
+                                label,
+                                checked
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {preview.tools.length > 0 && (
+                    <div className="refit-diff-group">
+                      <h3 className="refit-group-heading">
+                        {getUiText("retrofit.previewTools", lang)}
+                      </h3>
+                      <div className="retrofit-tool-list">
+                        {preview.tools.map((tool) => (
+                          <div
+                            key={`${tool.id}-${tool.key ?? tool.label}`}
+                            className={`retrofit-tool-row is-${tool.status}`}
+                            role={tool.status === "error" ? "alert" : "status"}
+                          >
+                            <strong>
+                              {tLabel(tool.id, lang, tool.label)}
+                            </strong>
+                            <span>
+                              {tEngine(
+                                tool.key,
+                                tool.params,
+                                lang,
+                                tool.detail
+                              )}
+                            </span>
+                            <ToolInstallCommand item={tool} lang={lang} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {preview.blocked && (
                     <div className="blocking-banner" role="alert">
-                      {blockedReasonKey
-                        ? getUiText(blockedReasonKey as UiKey, lang)
-                        : preview.blocked}
+                      <div>
+                        {blockedReasonKey
+                          ? getUiText(blockedReasonKey as UiKey, lang)
+                          : preview.blocked}
+                      </div>
+                      {inTheWayPaths.length > 0 && (
+                        <ul className="refit-file-list">
+                          {inTheWayPaths.map((p) => (
+                            <li key={p} className="refit-file-item mono-inline">
+                              {p}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   )}
 
-                  {showWithoutGitToggle && (
-                    <label className="toggle-card compact-card refit-without-git-box">
-                      <input
-                        type="checkbox"
-                        disabled={running}
-                        checked={withoutGitConfirmed}
-                        onChange={(e) =>
-                          setWithoutGitConfirmed(e.target.checked)
-                        }
-                      />
-                      <div>
-                        <div className="toggle-title">
-                          {getUiText("refit.withoutGitConfirm", lang)}
-                        </div>
-                        <div className="toggle-hint">
-                          {getUiText("refit.withoutGitNote", lang)}
-                        </div>
-                      </div>
-                    </label>
-                  )}
-
-                  {previewLoading && selectedOptions.length > 0 && (
-                    <p className="refit-muted-note">
-                      {getUiText("refit.previewLoading", lang)}
-                    </p>
-                  )}
-
-                  {selectedOptions.length > 0 && !previewLoading && (
+                  {hasSelection && !previewLoading && (
                     <div className="refit-preview-details">
                       <div className="refit-meta-strip">
-                        <span>
-                          {preview.branch
-                            ? getUiText("refit.branchPreview", lang, {
-                                branch: preview.branch,
-                              })
-                            : getUiText("refit.branchNone", lang)}
-                        </span>
+                        {(preview.branch || !preview.blocked) && (
+                          <span>
+                            {preview.branch
+                              ? getUiText("refit.branchPreview", lang, {
+                                  branch: preview.branch,
+                                })
+                              : getUiText("refit.branchNone", lang)}
+                          </span>
+                        )}
                         {preview.checks.length > 0 && (
                           <span>
                             {getUiText("refit.checksPreview", lang, {
@@ -550,51 +1253,74 @@ export function AddToProjectModal({
                         )}
                       </div>
 
-                      {preview.would_add.length > 0 && (
+                      {preview.scripts.length > 0 && (
                         <div className="refit-diff-group">
                           <h3 className="refit-group-heading">
-                            {getUiText("refit.wouldAddTitle", lang, {
-                              count: preview.would_add.length,
+                            {getUiText("retrofit.previewScripts", lang, {
+                              count: preview.scripts.length,
                             })}
                           </h3>
                           <ul className="refit-file-list">
-                            {preview.would_add.map((path) => (
+                            {preview.scripts.map((line) => (
                               <li
-                                key={path}
+                                key={line}
                                 className="refit-file-item mono-inline"
                               >
-                                {path}
+                                {line}
                               </li>
                             ))}
                           </ul>
                         </div>
                       )}
 
-                      {preview.would_skip.length > 0 && (
+                      {preview.installs.length > 0 && (
                         <div className="refit-diff-group">
                           <h3 className="refit-group-heading">
-                            {getUiText("refit.wouldSkipTitle", lang, {
-                              count: preview.would_skip.length,
-                            })}
+                            {getUiText("retrofit.previewInstalls", lang)}
                           </h3>
                           <ul className="refit-file-list">
-                            {preview.would_skip.map((item) => {
-                              const skipKey = getSkipReasonKey(item.reason);
-                              const reasonText = skipKey
-                                ? getUiText(skipKey as UiKey, lang)
-                                : item.reason;
-                              return (
-                                <li key={item.path} className="refit-file-item">
-                                  <span className="mono-inline">
-                                    {item.path}
-                                  </span>{" "}
-                                  — {reasonText}
-                                </li>
-                              );
-                            })}
+                            {preview.installs.map((inst, idx) => (
+                              <li
+                                key={`${inst.tool}-${idx}`}
+                                className="refit-file-item mono-inline"
+                              >
+                                {inst.tool === "uv"
+                                  ? getUiText("retrofit.installUv", lang, {
+                                      packages: inst.packages.join(", "),
+                                    })
+                                  : getUiText("retrofit.installNpm", lang, {
+                                      folder: inst.folder,
+                                    })}
+                              </li>
+                            ))}
                           </ul>
                         </div>
                       )}
+
+                      {hasChoiceFiles(preview.shared) && (
+                        <div className="refit-diff-group retrofit-shared-block">
+                          <h3 className="refit-group-heading">
+                            {getUiText("retrofit.sharedChangesTitle", lang)}
+                          </h3>
+                          {renderChoiceFilesGroups(preview.shared, lang)}
+                        </div>
+                      )}
+
+                      <p className="refit-muted-note">
+                        {getUiText("retrofit.rollbackNote", lang)}
+                      </p>
+
+                      <label className="retrofit-run-checks-label">
+                        <input
+                          type="checkbox"
+                          disabled={running}
+                          checked={runChecks}
+                          onChange={(e) => setRunChecks(e.target.checked)}
+                        />
+                        <span>
+                          {getUiText("retrofit.runChecksLabel", lang)}
+                        </span>
+                      </label>
                     </div>
                   )}
                 </>
@@ -623,12 +1349,19 @@ export function AddToProjectModal({
                 className="btn-primary"
                 disabled={!canConfirm}
                 onClick={() =>
-                  void onConfirm(project, selectedOptions, withoutGitConfirmed)
+                  void onConfirm(project, changesPayload, runChecks)
                 }
               >
-                {getUiText(
-                  running ? "refit.runningBtn" : "refit.confirmBtn",
-                  lang
+                <span>
+                  {getUiText(
+                    running ? "refit.runningBtn" : "refit.confirmBtn",
+                    lang
+                  )}
+                </span>
+                {!running && (
+                  <span className="btn-shortcut-hint" aria-hidden="true">
+                    {shortcutLabel}
+                  </span>
                 )}
               </button>
             </>

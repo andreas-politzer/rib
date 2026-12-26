@@ -136,6 +136,13 @@ def draft_schema(
                             "before every push. Installed in the new Git repository."
                         ),
                     },
+                    "dependabot": {
+                        **boolean,
+                        "description": (
+                            "Dependabot configuration (.github/dependabot.yml): "
+                            "weekly pull requests for new versions of dependencies."
+                        ),
+                    },
                 },
             },
             "catalog_packages": {

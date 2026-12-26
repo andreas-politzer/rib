@@ -74,6 +74,10 @@
                 "type": "boolean",
                 "default": false
               },
+              "dependabot": {
+                "type": "boolean",
+                "default": false
+              },
               "desktop_identifier": {
                 "type": [
                   "string",
@@ -599,7 +603,8 @@
             "ci": true,
             "dockerfile": false,
             "agents_md": false,
-            "precommit": false
+            "precommit": false,
+            "dependabot": false
           },
           "catalog_packages": [
             "pandas",
@@ -1247,6 +1252,10 @@
                 "type": "boolean",
                 "default": false
               },
+              "dependabot": {
+                "type": "boolean",
+                "default": false
+              },
               "desktop_identifier": {
                 "type": [
                   "string",
@@ -1572,7 +1581,8 @@
           "ci": true,
           "dockerfile": false,
           "agents_md": false,
-          "precommit": false
+          "precommit": false,
+          "dependabot": false
         },
         "catalog_packages": [
           "pandas",
@@ -4361,6 +4371,7 @@
           "dockerfile": false,
           "agents_md": true,
           "precommit": false,
+          "dependabot": false,
           "frontend_framework": "react"
         },
         "catalog_packages": [
@@ -4390,6 +4401,7 @@
           "dockerfile": false,
           "agents_md": false,
           "precommit": false,
+          "dependabot": false,
           "frontend_addons": [],
           "frontend_framework": null
         },
@@ -4544,7 +4556,8 @@
       "available": [
         "ci",
         "dockerfile",
-        "agents_md"
+        "agents_md",
+        "dependabot"
       ],
       "options": [
         "dockerfile",
@@ -4580,7 +4593,8 @@
       "available": [
         "ci",
         "dockerfile",
-        "agents_md"
+        "agents_md",
+        "dependabot"
       ],
       "options": [
         "ci"
@@ -4632,6 +4646,310 @@
           "ok": true
         }
       ]
+    },
+    "project_retrofit_preview": {
+      "_mock": true,
+      "ok": true,
+      "available": {
+        "options": [
+          "ci",
+          "dockerfile",
+          "agents_md",
+          "dependabot",
+          "precommit"
+        ],
+        "ecosystems": [
+          "frontend",
+          "desktop"
+        ],
+        "addons": [
+          "mcp_server",
+          "api"
+        ],
+        "frontend_addons": []
+      },
+      "defaults": {
+        "frontend_framework": "react",
+        "desktop_identifier": "com.example.shop",
+        "existing_frontend_framework": null
+      },
+      "changes": {
+        "options": [],
+        "ecosystems": [
+          "frontend"
+        ],
+        "addons": [],
+        "frontend_addons": [],
+        "frontend_framework": "vue",
+        "desktop_identifier": null
+      },
+      "would_add": [
+        "frontend/index.html",
+        "frontend/package.json",
+        "frontend/src/App.vue",
+        "frontend/src/main.ts"
+      ],
+      "would_replace": [],
+      "would_merge": [
+        ".gitignore"
+      ],
+      "by_choice": [
+        {
+          "kind": "part",
+          "id": "frontend",
+          "would_add": [
+            "frontend/index.html",
+            "frontend/package.json",
+            "frontend/src/App.vue",
+            "frontend/src/main.ts"
+          ],
+          "would_replace": [],
+          "would_merge": [
+            ".gitignore"
+          ],
+          "by_hand": [
+            {
+              "path": "README.md",
+              "reason": "never_taken",
+              "patch": "--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,7 @@\n # Shop\n+\n+## Frontend\n+\n+Run `npm run dev` in `frontend/`.\n",
+              "truncated": false
+            }
+          ],
+          "skipped": []
+        }
+      ],
+      "shared": {
+        "would_add": [],
+        "would_replace": [],
+        "would_merge": [],
+        "by_hand": [],
+        "skipped": []
+      },
+      "scripts": [],
+      "by_hand": [
+        {
+          "path": "README.md",
+          "reason": "never_taken",
+          "patch": "--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,7 @@\n # Shop\n+\n+## Frontend\n+\n+Run `npm run dev` in `frontend/`.\n",
+          "truncated": false
+        }
+      ],
+      "skipped": [],
+      "installs": [
+        {
+          "tool": "npm",
+          "folder": "frontend"
+        }
+      ],
+      "tools": [
+        {
+          "id": "frontend",
+          "label": "Frontend",
+          "status": "ok",
+          "key": "frontend.ok",
+          "params": {
+            "node": "22.24.0",
+            "npm": "10.9.2"
+          },
+          "detail": "Node 22.24.0 and npm 10.9.2 are installed."
+        }
+      ],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": false
+      },
+      "blocked": null,
+      "branch": "rib-refit",
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty",
+        "lint",
+        "test",
+        "build"
+      ]
+    },
+    "project_retrofit_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "available": {
+        "options": [
+          "ci",
+          "dockerfile",
+          "agents_md",
+          "dependabot",
+          "precommit"
+        ],
+        "ecosystems": [
+          "frontend",
+          "desktop"
+        ],
+        "addons": [
+          "mcp_server",
+          "api"
+        ],
+        "frontend_addons": []
+      },
+      "defaults": {
+        "frontend_framework": "react",
+        "desktop_identifier": "com.example.shop",
+        "existing_frontend_framework": null
+      },
+      "changes": {
+        "options": [],
+        "ecosystems": [
+          "frontend"
+        ],
+        "addons": [],
+        "frontend_addons": [],
+        "frontend_framework": "vue",
+        "desktop_identifier": null
+      },
+      "would_add": [
+        "frontend/index.html",
+        "frontend/package.json",
+        "frontend/src/App.vue",
+        "frontend/src/main.ts"
+      ],
+      "would_replace": [],
+      "would_merge": [
+        ".gitignore"
+      ],
+      "by_choice": [
+        {
+          "kind": "part",
+          "id": "frontend",
+          "would_add": [
+            "frontend/index.html",
+            "frontend/package.json",
+            "frontend/src/App.vue",
+            "frontend/src/main.ts"
+          ],
+          "would_replace": [],
+          "would_merge": [
+            ".gitignore"
+          ],
+          "by_hand": [
+            {
+              "path": "README.md",
+              "reason": "never_taken",
+              "patch": "--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,7 @@\n # Shop\n+\n+## Frontend\n+\n+Run `npm run dev` in `frontend/`.\n",
+              "truncated": false
+            }
+          ],
+          "skipped": []
+        }
+      ],
+      "shared": {
+        "would_add": [],
+        "would_replace": [],
+        "would_merge": [],
+        "by_hand": [],
+        "skipped": []
+      },
+      "scripts": [],
+      "by_hand": [
+        {
+          "path": "README.md",
+          "reason": "never_taken",
+          "patch": "--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,7 @@\n # Shop\n+\n+## Frontend\n+\n+Run `npm run dev` in `frontend/`.\n",
+          "truncated": false
+        }
+      ],
+      "skipped": [],
+      "installs": [
+        {
+          "tool": "npm",
+          "folder": "frontend"
+        }
+      ],
+      "tools": [
+        {
+          "id": "frontend",
+          "label": "Frontend",
+          "status": "error",
+          "key": "frontend.node_missing",
+          "params": {
+            "required": "22.22.2"
+          },
+          "detail": "Node is not installed. The frontend part needs Node 22.22.2 or newer.",
+          "install_command": "brew install node"
+        }
+      ],
+      "git": {
+        "is_repo": true,
+        "branch": "main",
+        "detached": false,
+        "dirty": false
+      },
+      "blocked": "tools_missing",
+      "branch": null,
+      "checks": [
+        "pytest",
+        "ruff",
+        "ty",
+        "lint",
+        "test",
+        "build"
+      ]
+    },
+    "retrofit_project_result": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "previous_branch": "main",
+      "added": [
+        "frontend/index.html",
+        "frontend/package.json",
+        "frontend/src/App.vue",
+        "frontend/src/main.ts"
+      ],
+      "replaced": [],
+      "merged": [
+        ".gitignore"
+      ],
+      "scripts": [],
+      "by_hand": [
+        {
+          "path": "README.md",
+          "reason": "never_taken",
+          "patch": "--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,7 @@\n # Shop\n+\n+## Frontend\n+\n+Run `npm run dev` in `frontend/`.\n",
+          "truncated": false
+        }
+      ],
+      "skipped": [],
+      "installed": [
+        "npm"
+      ],
+      "checks": [
+        {
+          "name": "pytest",
+          "ok": true
+        },
+        {
+          "name": "ruff",
+          "ok": true
+        },
+        {
+          "name": "ty",
+          "ok": true
+        },
+        {
+          "name": "lint",
+          "ok": true
+        },
+        {
+          "name": "test",
+          "ok": true
+        },
+        {
+          "name": "build",
+          "ok": true
+        }
+      ],
+      "hooks": null
     },
     "project_update_preview": {
       "_mock": true,
@@ -6664,6 +6982,54 @@
       "_mock": true,
       "ok": true,
       "unlinked": true
+    },
+    "check_project_result": {
+      "_mock": true,
+      "ok": true,
+      "checks": [
+        {
+          "name": "pytest",
+          "ok": true
+        },
+        {
+          "name": "ruff",
+          "ok": true
+        },
+        {
+          "name": "ty",
+          "ok": false
+        }
+      ],
+      "all_ok": false
+    },
+    "project_pr_preview": {
+      "_mock": true,
+      "ok": true,
+      "branch": "rib-refit",
+      "base": "main",
+      "title": "Add a frontend",
+      "blocked": null
+    },
+    "project_pr_preview_blocked": {
+      "_mock": true,
+      "ok": true,
+      "branch": "main",
+      "base": "main",
+      "title": "",
+      "blocked": "default_branch"
+    },
+    "create_pull_request_result": {
+      "_mock": true,
+      "ok": true,
+      "url": "https://github.com/Some-Owner/shop/pull/7",
+      "branch": "rib-refit",
+      "base": "main"
+    },
+    "save_project_as_recipe_result": {
+      "_mock": true,
+      "ok": true,
+      "recipe_id": "wie-shop",
+      "revision": "mock-rev"
     }
   }
 }

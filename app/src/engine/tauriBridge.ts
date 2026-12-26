@@ -6,6 +6,14 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { isSafeDockerHubUrl, isSafeGithubUrl } from "./projectsLogic";
 import type {
   AddToProjectResponse,
+  CheckProjectResponse,
+  CreatePullRequestPayload,
+  CreatePullRequestResponse,
+  ProjectPrPreviewResponse,
+  SaveProjectAsRecipeResponse,
+  ProjectRetrofitPreviewResponse,
+  RetrofitChanges,
+  RetrofitProjectResponse,
   CommitProjectResponse,
   CreateGithubRepoPayload,
   CheckUpdateResponse,
@@ -226,6 +234,33 @@ export async function requestAddToProject(
   );
 }
 
+export async function requestProjectRetrofitPreview(
+  path: string,
+  changes?: RetrofitChanges
+): Promise<ProjectRetrofitPreviewResponse> {
+  const payload: Record<string, unknown> = { path };
+  if (changes) {
+    payload.changes = changes;
+  }
+  return sendEngineRequest<ProjectRetrofitPreviewResponse>(
+    "project_retrofit_preview",
+    payload
+  );
+}
+
+export async function requestRetrofitProject(
+  path: string,
+  changes: RetrofitChanges,
+  runChecks: boolean,
+  onEvent: (ev: RunEvent) => void
+): Promise<RetrofitProjectResponse> {
+  return sendEngineRequest<RetrofitProjectResponse>(
+    "retrofit_project",
+    { path, changes, run_checks: runChecks },
+    onEvent
+  );
+}
+
 export async function requestProjectUpdatePreview(
   path: string,
   files?: string[]
@@ -322,6 +357,47 @@ export async function requestCreateGithubRepo(
     "create_github_repo",
     payload as unknown as Record<string, unknown>,
     onEvent
+  );
+}
+
+export async function requestCheckProject(
+  path: string,
+  onEvent: (ev: RunEvent) => void
+): Promise<CheckProjectResponse> {
+  return sendEngineRequest<CheckProjectResponse>(
+    "check_project",
+    { path },
+    onEvent
+  );
+}
+
+export async function requestProjectPrPreview(
+  path: string
+): Promise<ProjectPrPreviewResponse> {
+  return sendEngineRequest<ProjectPrPreviewResponse>("project_pr_preview", {
+    path,
+  });
+}
+
+export async function requestCreatePullRequest(
+  payload: CreatePullRequestPayload,
+  onEvent: (ev: RunEvent) => void
+): Promise<CreatePullRequestResponse> {
+  return sendEngineRequest<CreatePullRequestResponse>(
+    "create_pull_request",
+    payload as unknown as Record<string, unknown>,
+    onEvent
+  );
+}
+
+export async function requestSaveProjectAsRecipe(
+  path: string,
+  name: string,
+  description: string
+): Promise<SaveProjectAsRecipeResponse> {
+  return sendEngineRequest<SaveProjectAsRecipeResponse>(
+    "save_project_as_recipe",
+    { path, name, description }
   );
 }
 

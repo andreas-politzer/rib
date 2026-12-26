@@ -6,7 +6,7 @@ A local project bootstrapper. You or an LLM fill in a **draft**, you confirm it 
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.16.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.17.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -38,15 +38,15 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.16.0_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.16.0_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.16.0_amd64.deb` |
-| Linux, other distributions | `Rib_0.16.0_amd64.AppImage` |
-| Windows 10 and 11 | `Rib_0.16.0_x64-setup.exe` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.17.0_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.17.0_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.17.0_amd64.deb` |
+| Linux, other distributions | `Rib_0.17.0_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.17.0_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.16.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.16.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.17.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.17.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
 - Beta. If your system is not listed, build from source (below).
 
@@ -151,7 +151,8 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done: the desktop part (Tauri 2) for generated projects, with the Rust check on the review page, its own verification step and its own test run on Linux, macOS and Windows. Rib's own app is unchanged. A Python sidecar for the window and a release workflow for the desktop part are not included.
 - Done: a help window (button "Help" in the header, German and English) that describes everything the app does, a short description on each project card in "My projects", and uploading the Docker images of an existing project to Docker Hub afterwards.
 - Done (0.16.0): delete a project (type the name to confirm, moved to the trash only), one "Setups" button in the header, all card actions in one "Actions" menu (with "Remove GitHub link…"), a link to Docker Hub on the card after an upload (remembered only on your computer), and an optional hint when a newer Rib version exists (one anonymous request to GitHub at start, nothing is installed, can be switched off in the settings).
-- Next: refit stage 3 (add newer template parts and add-ons to existing projects), then further backend languages besides Python (starting with a database building block) together with npm package selection.
+- Done (0.17.0): "Add to project" (refit stage 3) adds parts (frontend, desktop app), add-ons and the options CI, Dockerfile, `AGENTS.md`, Dependabot and pre-commit hooks to an existing project, on its own branch with a preview first, checks afterwards and a full roll-back if a step fails; files you changed stay untouched and are listed with their difference. "Check project" runs a project's checks on request without changing anything. "Create pull request" after a push on a branch of its own (never on the default branch). "Save as setup" turns a project's equipment into a setup. Missing tools such as Node come with an install command you can copy (Rib never runs it), and Cmd/Ctrl+Enter confirms the main button of a dialog.
+- Next: further backend languages besides Python (starting with a database building block) together with npm package selection, then a wider MCP integration (read projects, prepare changes as drafts, always confirmed in the app).
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 

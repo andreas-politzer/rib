@@ -11,6 +11,11 @@ import { REOPENABLE_STEPS } from "./reopenSteps";
 import { getFreshDraftAppsToOpen } from "./projectsLogic";
 import type {
   AddToProjectResponse,
+  ProjectRetrofitPreviewResponse,
+  RetrofitChanges,
+  RetrofitChoiceFiles,
+  RetrofitChoiceKind,
+  RetrofitProjectResponse,
   AppChoice,
   AppSettings,
   ChatClientInfo,
@@ -46,6 +51,11 @@ import type {
   ProjectUpdatePreviewResponse,
   PushDockerProjectResponse,
   PushProjectResponse,
+  CheckProjectResponse,
+  CreatePullRequestPayload,
+  CreatePullRequestResponse,
+  ProjectPrPreviewResponse,
+  SaveProjectAsRecipeResponse,
   RefitOption,
   RemoveProjectResponse,
   ResumeDockerOverrides,
@@ -2267,4 +2277,246 @@ export async function runMockPushDockerProject(
     hub_user: normalizedUser,
     unchanged: base.unchanged,
   };
+}
+
+export async function getMockProjectRetrofitPreview(
+  project: ProjectEntry,
+  changes?: RetrofitChanges
+): Promise<ProjectRetrofitPreviewResponse> {
+  await delay(140);
+  if (project.manifest_state !== "ok") {
+    throw {
+      code: "not_a_rib_project",
+      message:
+        "This folder is not a Rib project that can be used here (the manifest .rib/manifest.json is missing or cannot be read).",
+      details: { reason: "manifest_unreadable" },
+    };
+  }
+  const key = project.path.endsWith("/shop")
+    ? "project_retrofit_preview_blocked"
+    : "project_retrofit_preview";
+  const base = structuredClone(
+    appMocks[key] as unknown as ProjectRetrofitPreviewResponse
+  );
+  if (!changes || isEmptyRetrofitChanges(changes)) {
+    return {
+      ...base,
+      changes: structuredClone(EMPTY_RETROFIT_CHANGES),
+      would_add: [],
+      would_replace: [],
+      would_merge: [],
+      by_choice: [],
+      shared: {
+        would_add: [],
+        would_replace: [],
+        would_merge: [],
+        by_hand: [],
+        skipped: [],
+      },
+      scripts: [],
+      by_hand: [],
+      skipped: [],
+      installs: [],
+      tools: [],
+      blocked: null,
+      branch: null,
+    };
+  }
+  const merged = { ...EMPTY_RETROFIT_CHANGES, ...changes };
+  const picked: Array<{ kind: RetrofitChoiceKind; id: string }> = [
+    ...(merged.ecosystems ?? []).map((id) => ({ kind: "part" as const, id })),
+    ...(merged.addons ?? []).map((id) => ({ kind: "addon" as const, id })),
+    ...(merged.frontend_addons ?? []).map((id) => ({
+      kind: "frontend_addon" as const,
+      id,
+    })),
+    ...(merged.options ?? []).map((id) => ({ kind: "option" as const, id })),
+  ];
+  const all: RetrofitChoiceFiles = {
+    would_add: base.would_add,
+    would_replace: base.would_replace,
+    would_merge: base.would_merge,
+    by_hand: base.by_hand,
+    skipped: base.skipped,
+  };
+  const none: RetrofitChoiceFiles = {
+    would_add: [],
+    would_replace: [],
+    would_merge: [],
+    by_hand: [],
+    skipped: [],
+  };
+  // The mock has one fixed set of files: the first choice gets them all.
+  return {
+    ...base,
+    changes: merged,
+    by_choice: picked.map((choice, index) =>
+      structuredClone({ ...choice, ...(index === 0 ? all : none) })
+    ),
+    shared: picked.length > 0 ? structuredClone(none) : structuredClone(all),
+  };
+}
+
+export async function runMockRetrofitProject(
+  project: ProjectEntry,
+  changes: RetrofitChanges,
+  onEvent: (event: RunEvent) => void
+): Promise<RetrofitProjectResponse> {
+  if (project.path.endsWith("/shop")) {
+    throw {
+      code: "refit_blocked",
+      message: "These changes cannot be applied to the project right now.",
+      details: { reason: "dirty" },
+    };
+  }
+  const steps: Array<{ step: string; status: "pending" | "skipped" }> = [
+    { step: "check_state", status: "pending" },
+    { step: "create_branch", status: "pending" },
+    { step: "write_files", status: "pending" },
+    { step: "install_packages", status: "pending" },
+    { step: "write_manifest", status: "pending" },
+    { step: "run_checks", status: "pending" },
+  ];
+  onEvent({ v: 1, id: "retrofit-1", type: "progress", steps });
+  await delay(140);
+  for (const s of steps) {
+    onEvent({
+      v: 1,
+      id: "retrofit-1",
+      type: "progress",
+      step: s.step,
+      status: "started",
+    });
+    if (s.step === "install_packages") {
+      onEvent({
+        v: 1,
+        id: "retrofit-1",
+        type: "output",
+        step: s.step,
+        stream: "stdout",
+        text: `npm install (${(changes.ecosystems ?? []).join(", ") || "no parts"})`,
+      });
+    }
+    await delay(180);
+    onEvent({
+      v: 1,
+      id: "retrofit-1",
+      type: "progress",
+      step: s.step,
+      status: "done",
+    });
+  }
+  return structuredClone(
+    appMocks.retrofit_project_result as unknown as RetrofitProjectResponse
+  );
+}
+
+const EMPTY_RETROFIT_CHANGES: RetrofitChanges = {
+  options: [],
+  ecosystems: [],
+  addons: [],
+  frontend_addons: [],
+  frontend_framework: null,
+  desktop_identifier: null,
+};
+
+function isEmptyRetrofitChanges(changes: RetrofitChanges): boolean {
+  return (
+    (changes.options ?? []).length === 0 &&
+    (changes.ecosystems ?? []).length === 0 &&
+    (changes.addons ?? []).length === 0 &&
+    (changes.frontend_addons ?? []).length === 0
+  );
+}
+
+// --- Check project, pull request, save as setup (Contract 5.20 to 5.22) ---
+
+async function runMockSteps(
+  id: string,
+  steps: string[],
+  lines: Record<string, string[]>,
+  onEvent: (event: RunEvent) => void
+): Promise<void> {
+  onEvent({
+    v: 1,
+    id,
+    type: "progress",
+    steps: steps.map((step) => ({ step, status: "pending" as const })),
+  });
+  await delay(100);
+  for (const step of steps) {
+    onEvent({ v: 1, id, type: "progress", step, status: "started" });
+    for (const text of lines[step] ?? []) {
+      onEvent({ v: 1, id, type: "output", step, stream: "stdout", text });
+      await delay(120);
+    }
+    await delay(120);
+    onEvent({ v: 1, id, type: "progress", step, status: "done" });
+  }
+}
+
+export async function runMockCheckProject(
+  _project: ProjectEntry,
+  onEvent: (event: RunEvent) => void
+): Promise<CheckProjectResponse> {
+  const res = structuredClone(
+    appMocks.check_project_result as unknown as CheckProjectResponse
+  );
+  await runMockSteps(
+    "check-1",
+    ["check_state", "run_checks"],
+    {
+      run_checks: [
+        "$ uv run pytest -q",
+        "12 passed",
+        "$ uv run ruff check .",
+        "All checks passed!",
+        "$ uv run ty check",
+        "error: Argument is incorrect (src/shop/app.py:14)",
+      ],
+    },
+    onEvent
+  );
+  return res;
+}
+
+export async function getMockProjectPrPreview(
+  project: ProjectEntry
+): Promise<ProjectPrPreviewResponse> {
+  await delay(120);
+  if (project.path.endsWith("/probelauf")) {
+    return structuredClone(
+      appMocks.project_pr_preview_blocked as unknown as ProjectPrPreviewResponse
+    );
+  }
+  return structuredClone(
+    appMocks.project_pr_preview as unknown as ProjectPrPreviewResponse
+  );
+}
+
+export async function runMockCreatePullRequest(
+  _project: ProjectEntry,
+  payload: CreatePullRequestPayload,
+  onEvent: (event: RunEvent) => void
+): Promise<CreatePullRequestResponse> {
+  await runMockSteps(
+    "pr-1",
+    ["check_state", "create_pr"],
+    { create_pr: [`$ gh pr create --head rib-refit`, `Creating "${payload.title}"`] },
+    onEvent
+  );
+  return structuredClone(
+    appMocks.create_pull_request_result as unknown as CreatePullRequestResponse
+  );
+}
+
+export async function runMockSaveProjectAsRecipe(
+  existingRecipes: Preset[],
+  name: string,
+  templateRevision: string
+): Promise<SaveProjectAsRecipeResponse | { error: { code: string } }> {
+  await delay(120);
+  const saved = saveMockRecipe(existingRecipes, name, templateRevision);
+  if (!saved.ok) return { error: { code: saved.error.code } };
+  return { recipe_id: saved.recipe_id, revision: saved.revision };
 }

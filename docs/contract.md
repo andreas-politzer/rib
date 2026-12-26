@@ -46,6 +46,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `dockerfile` | Wahrheitswert | `false` |
 | `agents_md` | Wahrheitswert | `false` |
 | `precommit` | Wahrheitswert | `false` |
+| `dependabot` | Wahrheitswert | `false` (legt `.github/dependabot.yml` an: wöchentliche Pull Requests für neue Versionen; je ein Eintrag für `github-actions` (mit `ci`), `uv` (Python), `npm` (Frontend), `cargo` (Desktop) und `docker` (mit `dockerfile`); gilt für alle Teile) |
 | `frontend_framework` | Text oder null | `null` (mit `frontend`: `"react"`) |
 | `frontend_addons` | Liste von Texten, IDs aus `frontend_addons` (Abschnitt 1.5) | `[]` |
 | `desktop_identifier` | Text oder null | `null` (mit `desktop`: aus dem Namen abgeleitet, Abschnitt 1.8) |
@@ -312,7 +313,7 @@ Antworten der Rezept-Nachrichten (alle mit `ok: true`):
 | `rename_recipe` | `recipe_id` (die ID bleibt gleich, nur Name und Beschreibung ändern sich) |
 | `delete_recipe` | `recipe_id` |
 
-Ein eigenes Rezept speichert nur `template_options`, `catalog_packages`, `folders` und `ecosystems` aus dem Entwurf (alte Rezepte ohne `ecosystems` gelten als `["python"]`; die App bietet nur Rezepte an, deren `ecosystems` alle im Entwurf stehen), nie Namen, Texte, Pfade oder GitHub-Angaben. Die ID ergibt sich aus dem Namen (Abschnitt 4, wie bei Projektnamen). `save_recipe` überschreibt nie: ein vorhandener Name ergibt `recipe_exists`. Eingebaute Rezepte lassen sich nicht umbenennen oder löschen (`recipe_built_in`). `get_options` liefert eigene Rezepte zusätzlich in `presets` (mit `settings`, `built_in: false`), eingebaute tragen `built_in: true`.
+Ein eigenes Rezept speichert nur `template_options`, `catalog_packages`, `folders` und `ecosystems` aus dem Entwurf (alte Rezepte ohne `ecosystems` gelten als `["python"]`; die App bietet nur Rezepte an, deren `ecosystems` alle im Entwurf stehen), nie Namen, Texte, Pfade oder GitHub-Angaben. Die ID ergibt sich aus dem Namen (Abschnitt 4, wie bei Projektnamen). `save_recipe` überschreibt nie: ein vorhandener Name ergibt `recipe_exists`, ein eigenes Rezept mit genau derselben Ausstattung (Reihenfolge egal) `recipe_same_settings`. Eingebaute Rezepte lassen sich nicht umbenennen oder löschen (`recipe_built_in`). `get_options` liefert eigene Rezepte zusätzlich in `presets` (mit `settings`, `built_in: false`), eingebaute tragen `built_in: true`.
 
 ### 5.2 Antworten und Ereignisse (Engine zu App)
 
@@ -358,6 +359,8 @@ Feste Einträge (`id`): `target`, `template`, `addons`, `filetree`, `packages`, 
 | `github` | Name, Sichtbarkeit, Lizenz, Push. Bei `public` eigene hervorgehobene Zeile. Status `error` mit `github.repo_exists` (Parameter `repo`), wenn das Konto schon ein Repository dieses Namens hat; ist die Antwort von GitHub unklar, gibt es kein Urteil |
 | `docker_image` | nur bei `docker_build` oder `docker_push`; eine Zeile, die die Ziele nennt. Schlüssel `docker_image.local` (nur bauen), `docker_image.ghcr`, `docker_image.dockerhub`, `docker_image.both`. Bei `dockerhub` und `both` trägt der Eintrag den Parameter `hub_image` (`<docker_hub_user>/<slug>:latest`), damit ein falscher Hub-Benutzername vor dem Klick auffällt. Der Status ist bei Docker Hub `warning` (gelb, Erzeugen bleibt möglich): ein neues Hub-Repository kann öffentlich angelegt werden, und das Image enthält die Projektdateien; Status `error` (Schlüssel `docker_image.not_running`), wenn Docker nicht läuft, und `error` mit `docker_image.ghcr_scope_missing`, wenn das GitHub-Token bei `ghcr` das Recht `write:packages` nachweislich nicht hat (unbekannte Rechte blockieren nie). Nur `warning`, nie blockierend: `docker_image.ghcr_not_signed_in`, `docker_image.hub_not_signed_in` und `docker_image.hub_user_mismatch` (Parameter `signed_in_as`, `typed`), gelesen aus Docker-Konfiguration und Credential-Helper (nur Server- und Benutzernamen). Diese Antworten und die von `github` werden 10 Sekunden zwischengespeichert; ohne Netz oder bei unklarer Antwort gibt es kein Urteil |
 | `apps` | Programme, die danach geöffnet werden; fehlende als `warning` |
+
+**Installationsbefehl (seit 0.17.0):** Ein Eintrag mit `status: "error"` für `frontend` (`frontend.node_missing`, `frontend.node_too_old`, `frontend.npm_missing`) trägt, wenn es auf dem System genau einen passenden Befehl gibt, das Feld `install_command` (Text): macOS `brew install node` bzw. `brew upgrade node`, Windows `winget install OpenJS.NodeJS.LTS` bzw. `winget upgrade OpenJS.NodeJS.LTS`. Unter Linux fehlt das Feld. Rib führt den Befehl nie selbst aus; die App bietet nur an, ihn zu kopieren. Die Neuprüfung nach der Installation läuft wie bisher von selbst.
 
 ### 5.4 Ergebnis der Erzeugung (`result` auf `generate` und `resume`)
 
@@ -413,7 +416,7 @@ Ziel: Rib zeigt die Projekte, die es selbst erzeugt hat (Ordner mit `.rib/manife
 
 | `type` | Zweck | Felder / Antwort |
 |---|---|---|
-| `list_projects` | Projekte lesen. Schnell: nur Dateien lesen, **kein** `git`, kein Netz | Antwort: `projects`, sortiert nach `name` (Groß-/Kleinschreibung ignoriert), dann nach `path`. Pro Eintrag: `path` (absoluter Pfad des Betriebssystems), `display_path` (mit `~` für den Home-Ordner, nur zur Anzeige), `name` (immer der Ordnername, auch bei kopierten oder umbenannten Ordnern, deren Manifest noch den alten Projektnamen trägt; Steuer- und Formatzeichen entfernt, höchstens 100 Zeichen), `ecosystems`, `frontend_framework` (oder `null`), `addons`, `frontend_addons` (IDs), `extras` (die nachrüstbaren Optionen aus Abschnitt 5.8, die das Manifest als eingeschaltet führt: Teilliste von `ci`, `dockerfile`, `agents_md`, in dieser Reihenfolge; auch Optionen, die schon beim Anlegen gewählt wurden), `rib_version` (oder `null`), `description` (die Kurzbeschreibung aus dem Manifest, `options.description`; reiner Text in einer Zeile: Zeilenumbruch und Tabulator werden zu Leerzeichen, Steuer- und Formatzeichen fallen weg, höchstens 350 Zeichen; leer, wenn das Manifest keine hat, kein Text ist oder nicht `ok` ist), `manifest_state` (`ok`, `none`, `unreadable`, `newer_schema`; `none`: ein Git-Projekt ohne Rib-Manifest, das nicht mit Rib angelegt wurde, siehe `add_project`), `source` (`scan`, `remembered` oder `added`; bei mehreren Quellen gilt die erste in dieser Reihenfolge: `added`, `remembered`, `scan`) `hidden` (`true` für ausgeblendete Projekte) `removable` und `template_changed` (Abschnitt 5.10) und `docker_hub_urls` (Abschnitt 5.15, immer eine Liste, meist leer). **Ausgeblendete Projekte stehen in derselben Liste** mit `hidden: true`; die App filtert. Die Suche im `project_root` sammelt weiterhin **nur** Ordner mit Manifest ein; ein Git-Projekt ohne Manifest steht nur in der Liste, wenn es mit `add_project` hinzugefügt wurde (`source` = `added`, `removable` = `true`). Ist der Zustand nicht `ok`, bleibt der Eintrag sichtbar mit festen Ersatzwerten: die Listen (auch `extras`) leer, `frontend_framework` und `rib_version` `null`, `description` leer |
+| `list_projects` | Projekte lesen. Schnell: nur Dateien lesen, **kein** `git`, kein Netz | Antwort: `projects`, sortiert nach `name` (Groß-/Kleinschreibung ignoriert), dann nach `path`. Pro Eintrag: `path` (absoluter Pfad des Betriebssystems), `display_path` (mit `~` für den Home-Ordner, nur zur Anzeige), `name` (immer der Ordnername, auch bei kopierten oder umbenannten Ordnern, deren Manifest noch den alten Projektnamen trägt; Steuer- und Formatzeichen entfernt, höchstens 100 Zeichen), `ecosystems`, `frontend_framework` (oder `null`), `addons`, `frontend_addons` (IDs), `extras` (die nachrüstbaren Optionen aus Abschnitt 5.8, die das Manifest als eingeschaltet führt: Teilliste von `ci`, `dockerfile`, `agents_md`, `dependabot`, `precommit`, in dieser Reihenfolge; auch Optionen, die schon beim Anlegen gewählt wurden), `rib_version` (oder `null`), `description` (die Kurzbeschreibung aus dem Manifest, `options.description`; reiner Text in einer Zeile: Zeilenumbruch und Tabulator werden zu Leerzeichen, Steuer- und Formatzeichen fallen weg, höchstens 350 Zeichen; leer, wenn das Manifest keine hat, kein Text ist oder nicht `ok` ist), `manifest_state` (`ok`, `none`, `unreadable`, `newer_schema`; `none`: ein Git-Projekt ohne Rib-Manifest, das nicht mit Rib angelegt wurde, siehe `add_project`), `source` (`scan`, `remembered` oder `added`; bei mehreren Quellen gilt die erste in dieser Reihenfolge: `added`, `remembered`, `scan`) `hidden` (`true` für ausgeblendete Projekte) `removable` und `template_changed` (Abschnitt 5.10) und `docker_hub_urls` (Abschnitt 5.15, immer eine Liste, meist leer). **Ausgeblendete Projekte stehen in derselben Liste** mit `hidden: true`; die App filtert. Die Suche im `project_root` sammelt weiterhin **nur** Ordner mit Manifest ein; ein Git-Projekt ohne Manifest steht nur in der Liste, wenn es mit `add_project` hinzugefügt wurde (`source` = `added`, `removable` = `true`). Ist der Zustand nicht `ok`, bleibt der Eintrag sichtbar mit festen Ersatzwerten: die Listen (auch `extras`) leer, `frontend_framework` und `rib_version` `null`, `description` leer |
 | `get_project_status` | Git-Stand eines Projekts, **pro Karte nachgeladen** | `path`. Antwort: `git` mit `is_repo`, `branch` (`null` bei losgelöstem HEAD), `detached` (`true` bei losgelöstem HEAD, sonst `false`, `null` wenn unbekannt), `dirty` (`true` auch bei nur nicht verfolgten Dateien) `github_url`, `has_remote` (`true`, wenn es einen Remote `origin` gibt; `null` wenn unbekannt) und `ahead` (Zahl der Commits des aktuellen Branches, die auf keiner Ref von `origin` liegen, also auch auf einem Branch, der nie gepusht wurde; `null` ohne Remote, bei losgelöstem HEAD, ohne Antwort oder bei Zeitüberschreitung). Ohne `.git` im Projektordner ist `is_repo` `false` und alles andere `null`. Höchstens vier `git`-Aufrufe, alle mit `--no-optional-locks` und `GIT_TERMINAL_PROMPT=0`, zusammen höchstens 5 s. Wird die Zeit überschritten, stehen die noch fehlenden Felder auf `null`; das ist kein Fehler |
 | `open_project` | Programme für ein Projekt starten, wie der Schritt `open_apps` nach dem Erzeugen | `path`; optional `apps` (Liste der IDs, sonst `default_apps` aus den Einstellungen). Antwort: `opened` (IDs) und `failed` (Einträge mit `id` und `reason`; `reason` ist `not_installed`, `not_supported` (zum Beispiel Docker Desktop außerhalb von macOS) oder `start_failed`). Die Reihenfolge ist wie beim Schritt `open_apps`. `apps` mit einer unbekannten ID ist `invalid_request`; eine leere Liste öffnet nichts |
 | `project_as_draft` | „Neues Projekt mit diesem Setup“: die Ausstattung als Entwurf laden | `path`. Nur bei `manifest_state` = `ok`, sonst `not_a_rib_project`. Antwort: `draft` mit nur `ecosystems`, `template_options`, `catalog_packages`, `extra_packages` und `folders`, dazu `dropped`: Liste von `{field, value}` (`value` ist der ursprüngliche JSON-Wert: meist Text, aber auch Ja/Nein, Zahl oder Liste) für Werte, die es in dieser Rib-Version nicht mehr gibt (zum Beispiel ein entferntes Add-on oder Paket) und die darum nicht übernommen wurden. **Ohne** Projektname, Beschreibung (`readme_intro`), Zielordner, GitHub-, Docker- und Programmangaben: die gehören zum einzelnen Projekt, nicht zur Ausstattung. Die App übernimmt die Ausstattung ins Formular und lässt den Namen leer; der Entwurf in der Engine entsteht wie bei jedem neuen Projekt, sobald ein Name da ist |
@@ -652,6 +655,118 @@ Rib sagt nur Bescheid. Es lädt nichts herunter, installiert nichts und öffnet 
 - Übersprungen wird nur die genannte Version (`dismissed_update` in `state.yaml`); eine noch neuere Version meldet sich wieder.
 - Es entstehen keine neuen Fehlercodes.
 
+### 5.18 Teile und Add-ons nachrüsten: Vorschau (seit 0.17.0, Refit Stufe 3)
+
+Ziel: Ein bestehendes Projekt bekommt Teile (`frontend`, `desktop`), Python-Add-ons (`api`, `mcp_server`), Frontend-Add-ons (`react_router` bzw. `vue_router`, `tailwind`, `tanstack_query`, `playwright`) und die Optionen `ci`, `dockerfile`, `agents_md`, `dependabot` und `precommit`. Die Anfragen aus 5.7 bis 5.9 bleiben unverändert bestehen. Rib löscht nie Nutzerdaten, arbeitet nur auf einem sauberen Git-Baum und auf einem eigenen Branch (`rib-refit`). Anders als bei 5.8 gibt es **kein** `without_git`: ohne Git-Repo ist die Anfrage `blocked` (`not_a_repo`).
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `project_retrofit_preview` | zeigen, was sich ändern würde; **schreibt nichts** | `path` (aus `list_projects`, Manifest `ok`), `changes` (Objekt, optional): `options` (Liste), `ecosystems` (Liste mit `frontend`, `desktop`), `addons` (Liste), `frontend_addons` (Liste), `frontend_framework` (`react`, `vue` oder `svelte`; nötig, wenn `frontend` neu dazukommt), `desktop_identifier` (Kennung, nötig, wenn `desktop` neu dazukommt). Antwort siehe unten. Ohne `changes` sind nur `available`, `defaults`, `git` und `blocked` gefüllt |
+
+**Antwortfelder:**
+
+| Feld | Inhalt |
+|---|---|
+| `available` | was das Projekt noch nicht hat, gruppiert: `options` (in der Reihenfolge `ci`, `dockerfile`, `agents_md`, `dependabot`, `precommit`; `precommit` nur bei einem Projekt mit Python), `ecosystems`, `addons`, `frontend_addons` |
+| `defaults` | `frontend_framework`, `desktop_identifier` (Vorschläge für die Eingabefelder) und `existing_frontend_framework` (das Framework, falls das Projekt schon ein Frontend hat, sonst `null`) |
+| `changes` | die geprüften Änderungen, wie Rib sie versteht |
+| `would_add` | Pfade neuer Dateien |
+| `would_replace` | Pfade vorhandener Dateien, die durch die neue Fassung ersetzt würden |
+| `would_merge` | Pfade, in die Rib nur fehlende Zeilen einträgt (`.gitignore`) |
+| `by_choice` | dieselben Dateien, aufgeteilt nach den Wünschen: Liste von `{kind, id, would_add, would_replace, would_merge, by_hand, skipped}` (`kind`: `part`, `addon`, `frontend_addon` oder `option`; `id` wie in `changes`), in der Reihenfolge Teile, Add-ons, Frontend-Add-ons, Optionen. Eine Datei steht bei dem Wunsch, der sie neu entstehen lässt (oder auf eine andere Art behandelt werden lässt); eine, die auch ohne ihn da wäre und nur anders aussieht, steht bei den Wünschen, die sie verändern. Braucht sie mehr als ein Wunsch, steht sie bei jedem. Bei nur einem Wunsch gehören ihm alle Dateien. Ohne Wünsche: `[]` |
+| `shared` | die Dateien, die kein Wunsch allein erklärt: `{would_add, would_replace, would_merge, by_hand, skipped}`, sonst leer. `would_add`, `would_replace` und `would_merge` der Antwort sind die Vereinigung aus `by_choice` und `shared` |
+| `scripts` | neue Zeilen in `[project.scripts]` der `pyproject.toml` |
+| `by_hand` | Liste von `{path, reason, patch, truncated}`: Dateien, die Rib **nicht** selbst ändert; `patch` ist ein Unterschied im Standardformat (höchstens 4000 Zeichen, sonst `truncated: true`) |
+| `skipped` | Pfade, die Rib bewusst nicht anfasst |
+| `installs` | geplante Paketaufrufe: `{tool: "uv", packages: [...]}` und `{tool: "npm", folder}` (ob ein Paket als Entwicklungspaket installiert wird, entscheidet Rib beim Ausführen) |
+| `tools` | Werkzeugprüfung wie auf der Bestätigungsseite (5.3): Einträge mit `status` `ok`, `warning` oder `error` und `key` (zum Beispiel `frontend.node_missing`) |
+| `git` | `is_repo`, `branch`, `detached`, `dirty` |
+| `blocked` | `null` oder Grund; bei `in_the_way` und `tools_missing` zusätzlich `blocked_details` |
+| `branch` | Name des Branches, den Rib anlegen würde, oder `null` |
+| `checks` | Namen der Prüfungen, die danach laufen |
+
+**So rechnet die Engine:** Sie rendert das Projekt zweimal aus der heutigen Vorlage: A (so, wie es heute ist, aus dem Manifest) und B (mit den Änderungen). **Nur Dateien, in denen A und B sich unterscheiden, werden berührt:**
+
+- Gibt es die Datei nur in B: anlegen, wenn der Weg frei ist. Liegt bei einem neuen Teil irgendetwas im Weg, ist die Anfrage `blocked` mit `in_the_way`.
+- Gibt es sie in A und B, und die Projektdatei ist **byte-gleich zu A** (Zeilenenden normalisiert): durch B ersetzen (`would_replace`). Ist die Projektdatei anders als A, bleibt sie unverändert und steht in `by_hand` mit `reason` = `differs` und einem `patch` von A nach B.
+- `.gitignore`: nur die Zeilen aus B, die fehlen, werden angehängt (`would_merge`).
+- `pyproject.toml`: neue Zeilen für `[project.scripts]` werden nur eingefügt, wenn die Kopfzeile genau einmal vorkommt und der Rest der Datei in A und B gleich ist; sonst `by_hand` mit `reason` = `scripts`. Neue Pakete kommen über `uv add` (`uv add --dev` für Entwicklungspakete, etwa `httpx2`), nicht durch Umschreiben der Datei.
+- `README.md`, `LICENSE`, `AGENTS.md`: Rib nimmt sie nie; sie stehen in `by_hand` mit `reason` = `never_taken` und einem `patch`.
+- Eine nicht lesbare Datei steht in `by_hand` mit `reason` = `unreadable`.
+- `package.json` ist eine gewöhnliche gerenderte Datei und folgt denselben Regeln; wird sie angelegt oder ersetzt, läuft danach `npm install` im Frontend-Ordner.
+
+Das Frontend liegt in `frontend/`, wenn das Projekt auch Python hat, sonst im Projektordner selbst.
+
+**`blocked` und `refit_blocked` (`details.reason`):**
+
+| `reason` | Bedeutung |
+|---|---|
+| `not_a_repo`, `dirty`, `detached`, `git_unknown`, `branch_taken` | wie in 5.8 |
+| `nothing_to_change` | die Änderungen würden keine Datei berühren |
+| `already_enabled` | Option, Teil oder Add-on ist schon da |
+| `needs_move` | nicht unterstützt: Python zu einem reinen Frontend-Projekt (der Ordner müsste umgebaut werden); dazu: Framework wechseln, Teile oder Add-ons entfernen |
+| `desktop_needs_frontend` | `desktop` setzt ein Frontend voraus (vorhanden oder in derselben Anfrage) |
+| `addon_needs_python` | ein Python-Add-on braucht den Teil Python |
+| `option_needs_python` | `precommit` braucht den Teil Python (Pre-commit deckt nur Python ab) |
+| `addon_needs_frontend` | ein Frontend-Add-on braucht ein Frontend (oder passt nicht zum Framework) |
+| `in_the_way` | bei einem neuen Teil liegt eine Datei oder ein Ordner im Weg (`blocked_details`: Pfade) |
+| `tools_missing` | ein nötiges Werkzeug fehlt: Node für Frontend und Frontend-Add-ons, Rust und Systemwerkzeuge für `desktop`; `blocked_details` nennt die Einträge aus `tools` mit `status` `error` |
+
+**`precommit`** legt `.pre-commit-config.yaml` an, installiert `pre-commit` als Entwicklungspaket (`installs` nennt es; es kommt **nicht** in `catalog_packages` des Manifests) und richtet danach die Hooks ein (Abschnitt 5.19). `dependabot` legt nur `.github/dependabot.yml` an. Beide folgen sonst den Regeln oben.
+
+Unbekannte Namen, eine leere `changes` und fehlende Eingaben (Framework, Kennung) ergeben `invalid_request`.
+
+### 5.19 Teile und Add-ons nachrüsten: Ausführen (seit 0.17.0)
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `retrofit_project` | nachrüsten (streamend wie `generate`) | `path`, `changes` (wie in 5.18, nicht leer), `run_checks` (bool, Standard `true`). Antwort: `branch`, `previous_branch`, `added`, `replaced`, `merged`, `scripts`, `by_hand` (wie in 5.18), `skipped`, `installed` (Namen der Werkzeuge, die Pakete installiert haben: `uv`, `npm`), `hooks` (`null`, außer bei `precommit`: `installed` oder `failed`), `checks` (`{name, ok}`, dazu `inconclusive: true` oder `skipped: "by_hand"`, siehe unten) |
+
+**Ablauf** (Fortschritt und Ausgabe wie in Abschnitt 6): `check_state` (Git-Stand, Werkzeuge, Weg frei), `create_branch` (`git switch -c rib-refit`, bei Kollision `-2` bis `-9`), `write_files` (anlegen, ersetzen, zusammenführen, Zeilen in `[project.scripts]`), `install_packages` (`uv add`, `npm install`; entfällt, wenn nichts zu installieren ist), `write_manifest` (atomar; Teile, Add-ons und Optionen werden eingetragen, die berührten Dateien mit Prüfsumme), `run_checks`. Danach liefert `project_template_diff` für die berührten Dateien keine Unterschiede.
+
+**Hooks (nur bei `precommit`):** Im Schritt `install_packages` läuft nach `uv add --dev pre-commit` `uv run pre-commit install --hook-type pre-commit --hook-type pre-push`. Scheitert das (zum Beispiel weil schon andere Hooks liegen, die `pre-commit` nicht überschreibt), ist das **kein** Grund zum Rollback: `hooks` ist `failed`, und die App nennt den Befehl zum Selbstausführen. Hook-Dateien, die dieser Lauf neu angelegt hat, nimmt ein Rollback wieder weg.
+
+**Prüfungen:** Python: `uv run pytest -q`, `uv run ruff check .`, `uv run ty check`; Frontend im Frontend-Ordner: `npm run lint`, `npm test`, `npm run build`; bei `desktop` zusätzlich `cargo check` im Ordner `src-tauri` (in einem temporären Zielordner). **Eine fehlgeschlagene Prüfung macht die Antwort nicht zum Fehler und löst keinen Rollback aus.** Stehen in `by_hand` Dateien mit einem anderen `reason` als `never_taken`, sind die Ergebnisse nicht aussagekräftig: jeder Eintrag in `checks` trägt `inconclusive: true`. Ist `package.json` in `by_hand`, werden die Frontend-Prüfungen nicht ausgeführt; sie stehen mit `skipped: "by_hand"` in `checks`.
+
+**Rollback:** Schlägt `create_branch`, `write_files`, `install_packages` oder `write_manifest` fehl, nimmt Rib zurück, was diese Anfrage gemacht hat: neue Dateien, ersetzte und zusammengeführte Dateien (aus gesicherten Bytes), `pyproject.toml`, `uv.lock`, `package.json` und `package-lock.json` (vor den Installationen gesichert), Ordner, die Rib angelegt hat (zum Beispiel ein neues `frontend/` samt `node_modules`), das alte Manifest und den Branch (`git switch` zurück, `git branch -d`). `.venv` und `node_modules` in schon vorhandenen Ordnern bleiben liegen (Git ignoriert sie); die Vorschau weist darauf hin. Die Antwort ist `step_failed` mit `details.step` und `details.rolled_back`.
+
+**Sicherheit (verbindlich):** Es werden nur Dateien aus der mitgelieferten Vorlage geschrieben. Ein Link auf dem Weg wird nie verfolgt. Antworten enthalten Pfade, Namen und Zahlen, keine Dateiinhalte (außer dem `patch` der Vorschau) und nie die GitHub-Adresse. Rib speichert und fragt keine Zugangsdaten.
+
+**Für die App:** Die Maske „Nachrüsten“ wählt Optionen, Teile und Add-ons und fragt bei neuem Frontend das Framework und bei neuem Desktop die Kennung ab (Vorschläge aus `defaults`). Die Vorschau muss vor dem Ausführen ausdrücklich bestätigt werden; Einträge in `tools` mit `error` und jedes `blocked` sperren den Knopf. `by_hand` wird mit den Patches angezeigt, damit die Nutzerin oder der Nutzer sie selbst übernehmen kann. Danach den Git-Stand der Karte neu laden.
+
+### 5.20 Projekt prüfen (seit 0.17.0)
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `check_project` | die Prüfungen eines Projekts laufen lassen (streamend wie `generate`); **ändert nichts** | `path` (aus `list_projects`, Manifest `ok`). Antwort: `checks` (Liste von `{name, ok}` in der Reihenfolge der Ausführung) und `all_ok` (`true`, wenn jede Prüfung `ok` ist; ohne Prüfungen ebenfalls `true`) |
+
+Es entsteht kein Branch, es wird keine Datei und kein Paket angefasst, und es gibt keinen Rollback. Git wird nicht gebraucht. **Eine fehlgeschlagene Prüfung ist ein Ergebnis, kein Fehler** (`ok: false` in `checks`); ein fehlendes Programm zählt als fehlgeschlagene Prüfung, die Ausgabe nennt es. Alle Prüfungen laufen, auch wenn eine früher scheitert. Fehler gibt es nur für die Anfrage selbst: `project_not_found`, `not_a_rib_project`.
+
+Die Prüfungen sind dieselben wie nach dem Nachrüsten (5.19): Python `uv run pytest -q`, `uv run ruff check .`, `uv run ty check` (Namen `pytest`, `ruff`, `ty`); Frontend im Frontend-Ordner `npm run lint`, `npm test`, `npm run build` (`lint`, `test`, `build`); bei `desktop` zusätzlich `cargo check` im Ordner `src-tauri` (`cargo`, mit dem eigenen Zielordner des Projekts). Schritte: `check_state`, `run_checks`; jede Ausgabezeile kommt als Ereignis `output` mit `step` = `run_checks`, jedem Befehl geht eine Zeile `$ <Befehl>` voraus.
+
+Grenze: Die Prüfungen finden Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken. Logikfehler ohne Test finden sie nicht. **Für die App:** Eintrag „Projekt prüfen“ im Menü „Aktionen“ der Karte, Konsole mit der Ausgabe, am Ende pro Prüfung grün oder rot.
+
+### 5.21 Pull Request (seit 0.17.0)
+
+Nach einem Push auf einen Branch, der nicht der Standard-Branch ist. Rib schlägt vor, die Nutzerin oder der Nutzer bestätigt; nach `main` pusht oder zusammenführt Rib nie.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `project_pr_preview` | Vorschlag und Hindernisse; **schreibt nichts, kein Netz** | `path`. Antwort: `branch`, `base` (Standard-Branch laut `origin/HEAD`, sonst `null`), `title` (Vorschlag: Betreff des letzten Commits, höchstens 256 Zeichen), `blocked` (`null` oder Grund) |
+| `create_pull_request` | `gh pr create` (streamend; Schritte `check_state`, `create_pr`) | `path`, `title` (eine Zeile, 1 bis 256 Zeichen), `body` (optional, höchstens 5000 Zeichen), `draft` (bool, Standard `false`). Antwort: `url` (nur eine saubere Adresse `https://github.com/<Konto>/<Repo>/pull/<Nummer>`, sonst `null`), `branch`, `base` |
+
+**`blocked` und `publish_blocked` (`details.reason`):** `not_a_repo`, `git_unreadable`, `detached`, `no_remote` (wie in 5.12), dazu `default_branch` (der aktuelle Branch ist der Standard-Branch), `not_github` (`origin` ist kein GitHub-Remote), `not_pushed` (der Branch hat keinen Upstream oder noch nicht gepushte Commits), `nothing_to_compare` (der Branch hat keine Commits gegenüber dem Standard-Branch), `gh_missing`, `gh_not_logged_in`. Gibt es schon einen offenen Pull Request, kommt `pr_exists`; scheitert `gh` anders, `step_failed`. Titel und Text gehen nur über die Befehlszeile an `gh`; Rib speichert nichts davon und zeigt nie die Remote-Adresse.
+
+**Für die App:** Nach erfolgreichem Push (5.12) auf einem Branch außer dem Standard-Branch bietet die App „Pull Request erstellen“ an: Vorschau mit Titel (änderbar), Branch und `base`, ausdrückliche Bestätigung, danach der Link zum Pull Request.
+
+### 5.22 Als Setup speichern (seit 0.17.0)
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `save_project_as_recipe` | die Ausstattung eines Projekts als Rezept („Setup“) speichern; **ändert nichts im Projekt** | `path` (aus `list_projects`, Manifest `ok`), `name`, `description` (optional). Antwort wie `save_recipe`: `recipe_id`, `revision` |
+
+Das Rezept enthält nur das, was `project_as_draft` (5.6) aus dem Manifest macht und was ein Rezept überhaupt speichert (Abschnitt 1.3): `ecosystems`, `template_options`, `catalog_packages`, `folders`; nie Name, Texte, Pfade oder GitHub-Angaben, auch keine Zusatzpakete. Fehler wie bei `save_recipe` (`recipe_exists`, `invalid_text`) und bei `project_as_draft`.
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.
@@ -675,6 +790,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `unknown_preset` | Rezept nicht gefunden oder nicht mehr zum Schema passend |
 | `recipe_not_found` | `recipe_id` gibt es nicht |
 | `recipe_exists` | ein Rezept mit dieser ID gibt es schon (auch eingebaute) |
+| `recipe_same_settings` | ein eigenes Rezept mit genau dieser Ausstattung gibt es schon (`details`: `recipe_id`, `name` des vorhandenen) |
 | `recipe_built_in` | eingebaute Rezepte lassen sich nicht ändern oder löschen |
 | `client_unknown` | `client_id` gibt es nicht |
 | `client_not_found` | das Chat-Programm ist auf diesem Rechner nicht zu finden |
@@ -695,6 +811,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `docker_not_running` | ein Docker-Image gewünscht (`docker_build` oder `docker_push`), aber Docker läuft nicht oder fehlt |
 | `remote_unlink_failed` | `git remote remove origin` ist gescheitert, der Ordner bleibt unverändert (Abschnitt 5.14) |
 | `repo_name_taken` | GitHub-Name schon vergeben (auch bei `create_github_repo`, Abschnitt 5.13) |
+| `pr_exists` | für diesen Branch gibt es schon einen offenen Pull Request (`create_pull_request`, Abschnitt 5.21) |
 | `license_required` | öffentlich ohne Lizenz |
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
 | `resume_not_possible` | nichts fortzusetzen |

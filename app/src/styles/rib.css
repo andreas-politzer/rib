@@ -2984,6 +2984,134 @@ body,
   gap: 8px;
 }
 
+.retrofit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.retrofit-extra-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background: rgba(8, 26, 52, 0.45);
+}
+
+.retrofit-tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.retrofit-tool-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  font-size: 12.5px;
+}
+
+.retrofit-tool-row.is-ok {
+  border-color: rgba(57, 255, 106, 0.35);
+  background: rgba(57, 255, 106, 0.06);
+}
+
+.retrofit-tool-row.is-warning {
+  border-color: rgba(255, 200, 80, 0.5);
+  background: rgba(255, 200, 80, 0.09);
+}
+
+.retrofit-tool-row.is-error {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.retrofit-by-hand-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: rgba(8, 26, 52, 0.45);
+}
+
+.retrofit-patch-details {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.retrofit-patch-details summary {
+  cursor: pointer;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.retrofit-truncated-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 200, 80, 0.16);
+  color: #fde68a;
+}
+
+.retrofit-patch-code {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: rgba(4, 14, 30, 0.85);
+  border: 1px solid var(--panel-border);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.refit-check-item.is-inconclusive {
+  color: #fde68a;
+}
+
+.refit-check-item.is-skipped {
+  color: var(--text-muted);
+}
+
+.retrofit-run-checks-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.tool-install-cmd-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tool-install-cmd-code {
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(4, 14, 30, 0.72);
+  border: 1px solid var(--panel-border);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
 .settings-update-field {
   padding-top: 8px;
   border-top: 1px solid rgba(130, 200, 255, 0.14);
@@ -3459,9 +3587,19 @@ body,
 }
 
 .publish-message-field {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.publish-message-clear {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  padding: 0 10px;
+  font-size: 20px;
+  line-height: 1.4;
 }
 
 .publish-textarea {
@@ -4143,4 +4281,80 @@ body,
 
 .docker-upload-ref-row > code {
   margin-right: auto;
+}
+
+.btn-shortcut-hint {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+  letter-spacing: 0.02em;
+}
+
+.project-stream-console {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.retrofit-choice-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.retrofit-choice-loading,
+.retrofit-choice-empty {
+  margin: 0 0 2px 26px;
+  font-size: 12px;
+}
+
+.retrofit-choice-card {
+  margin-left: 22px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  background: rgba(8, 22, 44, 0.55);
+  overflow: hidden;
+}
+
+.retrofit-choice-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.retrofit-choice-toggle:hover,
+.retrofit-choice-toggle:focus-visible {
+  background: rgba(125, 211, 252, 0.08);
+}
+
+.retrofit-choice-chevron {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.retrofit-choice-body {
+  padding: 0 10px 10px 10px;
+  border-top: 1px solid rgba(125, 211, 252, 0.14);
+}
+
+.retrofit-choice-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.retrofit-shared-block {
+  border-top: 1px solid var(--panel-border);
+  padding-top: 10px;
 }
