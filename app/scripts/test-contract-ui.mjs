@@ -6105,6 +6105,44 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     ),
     ".project-external-links must stack vertically and align left"
   );
+
+  // Header settings gear icon button & responsive 3-column projects grid at 1280px
+  const appSrcGear = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    /<button[^>]*className="btn-header btn-header-icon"[^>]*aria-label=\{getUiText\("header\.settings",\s*lang\)\}[^>]*title=\{getUiText\("header\.settings",\s*lang\)\}[^>]*onClick=\{\(\) => setSettingsModalOpen\(true\)\}[^>]*>\s*<svg/s.test(
+      appSrcGear
+    ),
+    "Settings header button must be an icon-only SVG button with aria-label and title"
+  );
+  assert.ok(
+    !/\{getUiText\("header\.settings",\s*lang\)\}\s*<\/button>/.test(appSrcGear),
+    "Settings header button must not render visible text inside the button"
+  );
+  const gridMatch = /\.projects-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\((\d+)px,\s*1fr\)\);/s.exec(
+    cssSrcLinks
+  );
+  assert.ok(
+    gridMatch,
+    ".projects-grid must use repeat(auto-fill, minmax(Npx, 1fr))"
+  );
+  const cardMinPx = Number(gridMatch[1]);
+  assert.ok(
+    cardMinPx * 3 + 24 <= 1180,
+    `minmax(${cardMinPx}px, 1fr) must fit 3 columns inside a 1280px window`
+  );
+
+  // Right-most column card menu opens to the left without overflowing 1280px viewport
+  const rightEdgePos = computeCardMenuPosition(
+    { top: 200, bottom: 230, left: 1040, right: 1135 },
+    { width: 1280, height: 800 },
+    { width: 260, height: 300 }
+  );
+  assert.equal(
+    rightEdgePos.left,
+    1135 - 260,
+    "Right-most column Actions menu must open to the left from anchor.right"
+  );
+  assert.ok(rightEdgePos.left >= 8 && rightEdgePos.left + 260 <= 1280 - 8);
 }
 
 // =========================================================================

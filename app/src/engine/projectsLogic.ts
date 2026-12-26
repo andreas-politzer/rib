@@ -1152,9 +1152,13 @@ export function computeCardMenuPosition(
         Math.max(margin, viewport.height - menuSize.height - margin)
       );
 
+  const preferredLeft =
+    anchor.left + menuSize.width > viewport.width - margin
+      ? anchor.right - menuSize.width
+      : anchor.left;
   const left = Math.max(
     margin,
-    Math.min(anchor.left, viewport.width - menuSize.width - margin)
+    Math.min(preferredLeft, viewport.width - menuSize.width - margin)
   );
 
   return {

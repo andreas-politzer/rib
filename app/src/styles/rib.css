@@ -197,6 +197,17 @@ body,
   cursor: not-allowed;
 }
 
+.btn-header-icon {
+  width: 31px;
+  padding: 0;
+  justify-content: center;
+}
+
+.btn-header:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .count-badge {
   display: inline-flex;
   align-items: center;
@@ -2646,7 +2657,8 @@ body,
 
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-items: stretch;
   gap: 12px;
 }
 
@@ -2761,6 +2773,7 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  max-width: 100%;
   font-size: 12px;
   font-weight: 600;
   color: var(--accent);
