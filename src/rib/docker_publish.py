@@ -31,6 +31,27 @@ MAX_PUSH_LINES = 2000
 _LAYER_LINE = re.compile(r"^(?P<layer>[0-9a-f]{6,}): (?P<status>.+)$")
 
 
+_HUB_REFERENCE = re.compile(
+    r"^(?P<user>[a-z0-9][a-z0-9_.-]*)/(?P<image>[a-z0-9][a-z0-9_.-]*)(?::[A-Za-z0-9_.-]+)?$"
+)
+
+
+def hub_page_urls(references: Any) -> list[str]:
+    """Public Docker Hub pages for the references a push made. Only plain
+    `user/image[:tag]` references count; `ghcr.io/...` and anything else is skipped."""
+    if not isinstance(references, list):
+        return []
+    urls: list[str] = []
+    for reference in references:
+        match = _HUB_REFERENCE.match(reference) if isinstance(reference, str) else None
+        if match is None:
+            continue
+        url = f"https://hub.docker.com/r/{match['user']}/{match['image']}"
+        if url not in urls:
+            urls.append(url)
+    return urls
+
+
 def push_unchanged(lines: list[str]) -> bool:
     """True if `docker push` found every layer already on the registry.
 

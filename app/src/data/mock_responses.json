@@ -4170,7 +4170,8 @@
           "source": "scan",
           "hidden": false,
           "removable": false,
-          "template_changed": null
+          "template_changed": null,
+          "docker_hub_urls": []
         },
         {
           "path": "/Users/max/Developer/daten-notizbuch",
@@ -4189,7 +4190,8 @@
           "source": "remembered",
           "hidden": false,
           "removable": true,
-          "template_changed": true
+          "template_changed": true,
+          "docker_hub_urls": []
         },
         {
           "path": "/Volumes/Extern/probelauf",
@@ -4208,7 +4210,8 @@
           "source": "added",
           "hidden": true,
           "removable": true,
-          "template_changed": false
+          "template_changed": false,
+          "docker_hub_urls": []
         },
         {
           "path": "/Users/max/Developer/shop",
@@ -4236,7 +4239,10 @@
           "source": "scan",
           "hidden": false,
           "removable": false,
-          "template_changed": true
+          "template_changed": true,
+          "docker_hub_urls": [
+            "https://hub.docker.com/r/mockuser/shop"
+          ]
         }
       ]
     },
@@ -4427,7 +4433,8 @@
       "source": "added",
       "hidden": false,
       "removable": true,
-      "template_changed": false
+      "template_changed": false,
+      "docker_hub_urls": []
     },
     "hide_project": {
       "_mock": true,
@@ -4457,7 +4464,8 @@
       "source": "scan",
       "hidden": true,
       "removable": false,
-      "template_changed": true
+      "template_changed": true,
+      "docker_hub_urls": []
     },
     "project_template_diff": {
       "_mock": true,
@@ -6651,6 +6659,11 @@
       "ok": true,
       "dismissed": true,
       "version": "0.16.0"
+    },
+    "unlink_docker_hub_result": {
+      "_mock": true,
+      "ok": true,
+      "unlinked": true
     }
   }
 }

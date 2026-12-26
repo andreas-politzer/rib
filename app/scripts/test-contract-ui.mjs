@@ -63,11 +63,13 @@ import {
   getPushActionMode,
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
+  getSafeDockerHubLinks,
   findProjectByResultPath,
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   isActiveProjectCard,
   isLatestRequest,
+  isSafeDockerHubUrl,
   isSafeGithubUrl,
   isValidGithubDescription,
   isValidGithubRepoName,
@@ -83,6 +85,11 @@ import {
   START_APP_ORDER,
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
+import {
+  buildSavedSettingsPayload,
+  classifyManualUpdateResult,
+  shouldShowUpdateNotice,
+} from "../src/engine/updateLogic.ts";
 import {
   createInitialOpenHelpBlocks,
   openHelpBlock,
@@ -5513,9 +5520,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(ribWithDocker[0].every((i) => !i.disabled));
   assert.deepEqual(
     ribWithDocker[1].map((i) => i.id),
-    ["toggle_hidden"],
-    "remove_from_list must not appear when removable is false"
+    ["unlink_remote", "toggle_hidden"],
+    "remove_from_list must not appear when removable is false; unlink_remote precedes toggle_hidden when git status is unknown"
   );
+  assert.equal(ribWithDocker[1][0].disabled, true);
+  assert.equal(ribWithDocker[1][0].disabledReason, "git_unknown");
   assert.deepEqual(
     ribWithDocker[2].map((i) => ({ id: i.id, disabled: i.disabled, danger: i.danger })),
     [{ id: "delete_project", disabled: false, danger: true }]
@@ -5536,7 +5545,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(dockerItem?.disabledReason, "no_dockerfile");
   assert.deepEqual(
     ribNoDocker[1].map((i) => i.id),
-    ["toggle_hidden", "remove_from_list"]
+    ["unlink_remote", "toggle_hidden", "remove_from_list"]
   );
 
   // Rib project with unreadable manifest
@@ -5573,7 +5582,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.deepEqual(
     addedGit[0].map((i) => i.id),
-    ["toggle_hidden", "remove_from_list"]
+    ["unlink_remote", "toggle_hidden", "remove_from_list"]
   );
   assert.deepEqual(
     addedGit[1].map((i) => ({ id: i.id, disabled: i.disabled, danger: i.danger })),
@@ -5618,6 +5627,445 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // Ellipsis on Delete project...
   assert.ok(uiStringsSrc.includes('"deleteProject.btn": "Delete project..."'));
   assert.ok(uiStringsSrc.includes('"deleteProject.btn": "Projekt löschen..."'));
+}
+
+// =========================================================================
+// 0.16.0 Task C (Create on GitHub in Actions menu) & Task D (Update hint 5.17)
+// =========================================================================
+{
+  // Task C: Create on GitHub as first entry of section 1 when gitStatus allows it
+  const noRemoteGit = {
+    is_repo: true,
+    branch: "main",
+    detached: false,
+    dirty: false,
+    github_url: null,
+    has_remote: false,
+    ahead: null,
+  };
+  const withRemoteGit = {
+    ...noRemoteGit,
+    has_remote: true,
+    github_url: "https://github.com/andypol/shop",
+  };
+
+  const ribWithCreateGh = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["dockerfile"],
+      removable: false,
+      hidden: false,
+    },
+    false,
+    noRemoteGit
+  );
+  assert.equal(ribWithCreateGh.length, 3);
+  assert.equal(
+    ribWithCreateGh[0][0].id,
+    "create_github",
+    "Create on GitHub must be the FIRST entry of section 1"
+  );
+  assert.equal(ribWithCreateGh[0][0].disabled, false);
+
+  const ribWithRemote = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["dockerfile"],
+      removable: false,
+      hidden: false,
+    },
+    false,
+    withRemoteGit
+  );
+  assert.ok(
+    !ribWithRemote[0].some((i) => i.id === "create_github"),
+    "Create on GitHub must not appear when a remote already exists"
+  );
+
+  // Added Git folder (manifest_state: "none") with no remote gets section 1 with ONLY create_github
+  const addedGitNoRemote = buildCardActionSections(
+    {
+      manifest_state: "none",
+      extras: [],
+      removable: true,
+      hidden: false,
+    },
+    false,
+    noRemoteGit
+  );
+  assert.equal(
+    addedGitNoRemote.length,
+    3,
+    "Added Git folder without remote must have section 1 (create_github only) + sections 2 and 3"
+  );
+  assert.deepEqual(
+    addedGitNoRemote[0].map((i) => i.id),
+    ["create_github"]
+  );
+  assert.equal(addedGitNoRemote[2][0].id, "delete_project");
+  assert.equal(addedGitNoRemote[2][0].disabled, false);
+
+  // Busy disables create_github too
+  const addedGitBusy = buildCardActionSections(
+    {
+      manifest_state: "none",
+      extras: [],
+      removable: true,
+      hidden: false,
+    },
+    true,
+    noRemoteGit
+  );
+  assert.equal(addedGitBusy[0][0].disabled, true);
+  assert.equal(addedGitBusy[0][0].disabledReason, "busy");
+
+  const cardsSrcC = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    !cardsSrcC.includes("is-create-github"),
+    "Old Create-on-GitHub chip must be removed from MyProjectsView.tsx"
+  );
+  assert.ok(
+    cardsSrcC.includes('case "create_github":') &&
+      cardsSrcC.includes("onOpenCreateGithub(project);") &&
+      cardsSrcC.includes("buildCardActionSections(\n            targetProject,\n            menuActionsDisabled,\n            targetGit\n          )"),
+    "MyProjectsView must pass loaded targetGit to buildCardActionSections and route create_github"
+  );
+
+  // Task D: Update hint logic & settings persistence (Contract 5.17)
+  const releaseUrl = "https://github.com/andypol/rib/releases/tag/v0.17.0";
+  assert.equal(isSafeGithubUrl(releaseUrl), true);
+  assert.equal(
+    isSafeGithubUrl("https://github.com/andypol/rib/releases/tag/beta"),
+    false
+  );
+
+  const newerRes = {
+    checked: true,
+    current: "0.16.0",
+    latest: "0.17.0",
+    newer: true,
+    url: releaseUrl,
+    dismissed: false,
+  };
+  assert.equal(shouldShowUpdateNotice(newerRes), true);
+  assert.equal(
+    shouldShowUpdateNotice({ ...newerRes, dismissed: true }),
+    false,
+    "Dismissed update must not show the notice"
+  );
+  assert.equal(shouldShowUpdateNotice({ ...newerRes, checked: false }), false);
+  assert.equal(shouldShowUpdateNotice({ ...newerRes, newer: false }), false);
+  assert.equal(shouldShowUpdateNotice({ ...newerRes, url: null }), false);
+  assert.equal(shouldShowUpdateNotice({ ...newerRes, latest: null }), false);
+  assert.equal(shouldShowUpdateNotice(null), false);
+
+  assert.deepEqual(classifyManualUpdateResult(newerRes), {
+    kind: "newer",
+    latest: "0.17.0",
+    url: releaseUrl,
+  });
+  assert.deepEqual(
+    classifyManualUpdateResult({
+      checked: true,
+      current: "0.16.0",
+      latest: "0.16.0",
+      newer: false,
+      url: null,
+      dismissed: false,
+    }),
+    { kind: "up_to_date", current: "0.16.0" }
+  );
+  assert.deepEqual(
+    classifyManualUpdateResult({
+      checked: false,
+      current: "0.16.0",
+      latest: null,
+      newer: false,
+      url: null,
+      dismissed: false,
+    }),
+    { kind: "failed" }
+  );
+
+  // Settings payload must explicitly include check_updates (false must not be dropped)
+  const baseSettings = {
+    project_root: "~/Developer",
+    editor: "auto",
+    terminal: "auto",
+    default_apps: ["warp", "editor"],
+    python_versions: ["3.12", "3.13"],
+    language: "de",
+    check_updates: true,
+  };
+  const savedOff = buildSavedSettingsPayload(baseSettings, {
+    project_root: "~/Developer",
+    editor: "codium",
+    terminal: "warp",
+    default_apps: ["warp"],
+    check_updates: false,
+  });
+  assert.equal(
+    savedOff.check_updates,
+    false,
+    "Saved settings payload must preserve check_updates: false"
+  );
+  assert.equal("check_updates" in savedOff, true);
+  const savedOn = buildSavedSettingsPayload(
+    { ...baseSettings, check_updates: false },
+    {
+      project_root: "~/Developer",
+      editor: "auto",
+      terminal: "auto",
+      default_apps: [],
+      check_updates: true,
+    }
+  );
+  assert.equal(savedOn.check_updates, true);
+
+  // Wiring checks for App.tsx and Modals.tsx
+  const appSrcD = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrcD.includes("requestCheckUpdate(false)") &&
+      appSrcD.includes("getMockCheckUpdate(false)") &&
+      appSrcD.includes("shouldShowUpdateNotice(updateInfo)"),
+    "App.tsx must run startup update check and gate notice on shouldShowUpdateNotice"
+  );
+  const bootstrapStart = appSrcD.indexOf("const bootstrapLiveEngine");
+  const bootstrapEnd = appSrcD.indexOf("catch (err)", bootstrapStart);
+  const bootstrapBody = appSrcD.slice(bootstrapStart, bootstrapEnd);
+  assert.ok(
+    !bootstrapBody.includes("openExternalLink") &&
+      !bootstrapBody.includes("handleOpenUpdateUrl"),
+    "Startup update check must never open the download link automatically"
+  );
+  const noticeStart = appSrcD.indexOf('className="update-notice-bar"');
+  const noticeEnd = appSrcD.indexOf("<nav", noticeStart);
+  const noticeBlock = appSrcD.slice(noticeStart, noticeEnd);
+  assert.equal(
+    noticeBlock.split("<button").length - 1,
+    2,
+    "Update notice bar must have exactly two buttons (Open download page + Skip this version)"
+  );
+  assert.ok(
+    noticeBlock.includes("onClick={() => handleOpenUpdateUrl(updateInfo.url)}") &&
+      noticeBlock.includes("onClick={() => void handleDismissUpdate()}"),
+    "Update notice buttons must only open on click and call handleDismissUpdate"
+  );
+
+  const modalsSrcD = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrcD.includes("buildSavedSettingsPayload(") &&
+      modalsSrcD.includes("check_updates: checkUpdates"),
+    "SettingsModal must send check_updates via buildSavedSettingsPayload on save"
+  );
+  assert.ok(
+    modalsSrcD.includes("settings.checkUpdatesLabel") &&
+      modalsSrcD.includes("settings.checkNowBtn") &&
+      modalsSrcD.includes("onCheckUpdateNow"),
+    "SettingsModal must render check_updates checkbox and Check now button"
+  );
+
+  for (const key of [
+    "update.noticeText",
+    "update.openDownloadBtn",
+    "update.skipVersionBtn",
+    "settings.checkUpdatesLabel",
+    "settings.checkUpdatesHint",
+    "settings.checkNowBtn",
+    "settings.checkingUpdateBtn",
+    "settings.updateUpToDate",
+    "settings.updateUpToDateNoVersion",
+    "settings.updateCheckFailed",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+}
+
+// =========================================================================
+// 0.16.0: Docker Hub card links & unlink entries in Actions menu section 2
+// =========================================================================
+{
+  // Strict Docker Hub URL validation
+  assert.equal(isSafeDockerHubUrl("https://hub.docker.com/r/andypol/shop"), true);
+  assert.equal(
+    isSafeDockerHubUrl("https://hub.docker.com/r/user123/shop-frontend"),
+    true
+  );
+  for (const badUrl of [
+    "http://hub.docker.com/r/andypol/shop",
+    "https://HUB.DOCKER.COM/r/andypol/shop",
+    "https://Hub.Docker.com/r/andypol/shop",
+    "https://evil.com/r/andypol/shop",
+    "https://hub.docker.com.evil.com/r/andypol/shop",
+    "https://hub.docker.com/r/andypol/shop/tags",
+    "https://hub.docker.com/r/andypol/shop/",
+    "https://hub.docker.com/r/andypol/shop?tab=tags",
+    "https://hub.docker.com/r/andypol/shop#top",
+    "https://user:pass@hub.docker.com/r/andypol/shop",
+    "https://hub.docker.com:443/r/andypol/shop",
+    "https://hub.docker.com/r/andypol/..",
+    "https://hub.docker.com/r/../shop",
+    "https://hub.docker.com/r/andypol/a..b",
+    "https://hub.docker.com/r/andypol/shop%2ftags",
+    "https://hub.docker.com/r/andypol/shop%2Ftags",
+    "https://hub.docker.com/u/andypol",
+    "",
+    null,
+    undefined,
+  ]) {
+    assert.equal(
+      isSafeDockerHubUrl(badUrl),
+      false,
+      `isSafeDockerHubUrl must reject "${String(badUrl)}"`
+    );
+  }
+
+  // Link label formatting (1 URL -> "Docker Hub", 2 URLs -> "Docker Hub: <last>")
+  assert.deepEqual(getSafeDockerHubLinks([]), []);
+  assert.deepEqual(
+    getSafeDockerHubLinks(["https://hub.docker.com/r/andypol/shop"]),
+    [{ url: "https://hub.docker.com/r/andypol/shop", label: "Docker Hub" }]
+  );
+  assert.deepEqual(
+    getSafeDockerHubLinks([
+      "https://hub.docker.com/r/andypol/shop",
+      "https://hub.docker.com/r/andypol/shop-frontend",
+      "https://evil.com/r/andypol/bad",
+    ]),
+    [
+      {
+        url: "https://hub.docker.com/r/andypol/shop",
+        label: "Docker Hub: shop",
+      },
+      {
+        url: "https://hub.docker.com/r/andypol/shop-frontend",
+        label: "Docker Hub: shop-frontend",
+      },
+    ]
+  );
+
+  // Actions menu section 2 order & states
+  const withRemote = {
+    is_repo: true,
+    branch: "main",
+    detached: false,
+    dirty: false,
+    github_url: "https://github.com/andypol/shop",
+    has_remote: true,
+    ahead: 0,
+  };
+  const noRemote = {
+    ...withRemote,
+    github_url: null,
+    has_remote: false,
+  };
+  const fullManage = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["dockerfile"],
+      removable: true,
+      hidden: false,
+      docker_hub_urls: ["https://hub.docker.com/r/andypol/shop"],
+    },
+    false,
+    withRemote
+  );
+  assert.deepEqual(
+    fullManage[1].map((i) => i.id),
+    ["unlink_remote", "unlink_docker_hub", "toggle_hidden", "remove_from_list"],
+    "Section 2 must place unlink_remote and unlink_docker_hub before toggle_hidden"
+  );
+  assert.ok(fullManage[1].every((i) => !i.disabled));
+
+  const noRemoteNoDocker = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: [],
+      removable: false,
+      hidden: false,
+      docker_hub_urls: [],
+    },
+    false,
+    noRemote
+  );
+  assert.deepEqual(
+    noRemoteNoDocker[1].map((i) => i.id),
+    ["toggle_hidden"],
+    "unlink_remote absent when has_remote=false, unlink_docker_hub absent when docker_hub_urls empty"
+  );
+
+  const busyManage = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["dockerfile"],
+      removable: true,
+      hidden: false,
+      docker_hub_urls: ["https://hub.docker.com/r/andypol/shop"],
+    },
+    true,
+    withRemote
+  );
+  assert.ok(
+    busyManage[1].every((i) => i.disabled && i.disabledReason === "busy"),
+    "Busy state must lock unlink_remote and unlink_docker_hub as well"
+  );
+
+  // Mock data & bridge verification
+  const mockShop = mocks.app.list_projects.projects.find((p) =>
+    p.path.endsWith("/shop")
+  );
+  assert.ok(
+    Array.isArray(mockShop?.docker_hub_urls) &&
+      mockShop.docker_hub_urls.length === 1 &&
+      isSafeDockerHubUrl(mockShop.docker_hub_urls[0]),
+    'Mock project "shop" must carry one valid Docker Hub URL'
+  );
+  assert.deepEqual(mocks.app.unlink_docker_hub_result, {
+    _mock: true,
+    ok: true,
+    unlinked: true,
+  });
+
+  const tauriBridgeSrc = readFileSync(
+    resolve(appRoot, "src/engine/tauriBridge.ts"),
+    "utf8"
+  );
+  assert.ok(
+    tauriBridgeSrc.includes("isSafeDockerHubUrl(url)"),
+    "openExternalLink in tauriBridge.ts must allow safe Docker Hub URLs"
+  );
+
+  // EN/DE strings parity & updated dockerUpload.hubUserHint
+  for (const key of [
+    "projects.actionDisabled.gitUnknown",
+    "projects.btnUnlinkRemote",
+    "projects.btnUnlinkDockerHub",
+    "modal.unlinkRemoteTitle",
+    "modal.unlinkRemoteText",
+    "modal.unlinkRemoteConfirm",
+    "modal.unlinkDockerHubTitle",
+    "modal.unlinkDockerHubText",
+    "modal.unlinkDockerHubConfirm",
+  ]) {
+    const matches = uiStringsSrc.match(
+      new RegExp(`"${key.replaceAll(".", "\\.")}":`, "g")
+    );
+    assert.equal(matches?.length, 2, `uiStrings.ts must define ${key} in EN and DE`);
+  }
+  assert.ok(
+    !uiStringsSrc.includes("Not stored by Rib.") &&
+      !uiStringsSrc.includes("Wird von Rib nicht gespeichert."),
+    "dockerUpload.hubUserHint must no longer claim Rib stores nothing"
+  );
 }
 
 // =========================================================================

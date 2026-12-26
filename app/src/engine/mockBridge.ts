@@ -52,6 +52,7 @@ import type {
   ReviewResponse,
   RunEvent,
   RunResult,
+  UnlinkDockerHubResponse,
   UnlinkRemoteResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
@@ -1559,6 +1560,7 @@ export function addMockProject(
             hidden: false,
             removable: true,
             template_changed: null,
+            docker_hub_urls: [],
           }
         : {
             ...base,
@@ -1598,6 +1600,7 @@ export function addMockProject(
           hidden: false,
           removable: true,
           template_changed: null,
+          docker_hub_urls: [],
         }
       : {
           ...base,
@@ -2129,6 +2132,15 @@ export async function unlinkMockRemote(
   await delay(120);
   return structuredClone(
     appMocks.unlink_remote_result as unknown as UnlinkRemoteResponse
+  );
+}
+
+export async function unlinkMockDockerHub(
+  _project: ProjectEntry
+): Promise<UnlinkDockerHubResponse> {
+  await delay(120);
+  return structuredClone(
+    appMocks.unlink_docker_hub_result as unknown as UnlinkDockerHubResponse
   );
 }
 

@@ -3,7 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isSafeGithubUrl } from "./projectsLogic";
+import { isSafeDockerHubUrl, isSafeGithubUrl } from "./projectsLogic";
 import type {
   AddToProjectResponse,
   CommitProjectResponse,
@@ -26,6 +26,7 @@ import type {
   RefitOption,
   RemoveProjectResponse,
   RunEvent,
+  UnlinkDockerHubResponse,
   UnlinkRemoteResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
@@ -330,6 +331,12 @@ export async function requestUnlinkRemote(
   return sendEngineRequest<UnlinkRemoteResponse>("unlink_remote", { path });
 }
 
+export async function requestUnlinkDockerHub(
+  path: string
+): Promise<UnlinkDockerHubResponse> {
+  return sendEngineRequest<UnlinkDockerHubResponse>("unlink_docker_hub", { path });
+}
+
 export async function requestProjectDockerPreview(
   path: string
 ): Promise<ProjectDockerPreviewResponse> {
@@ -388,7 +395,7 @@ export async function requestPushDockerProject(
  * (its permission only allows GitHub repository addresses); in a plain browser the
  * normal link behaviour is kept, so this returns false and the caller does nothing. */
 export async function openExternalLink(url: string): Promise<boolean> {
-  if (!isSafeGithubUrl(url)) {
+  if (!isSafeGithubUrl(url) && !isSafeDockerHubUrl(url)) {
     throw new Error("Unsupported external URL");
   }
   if (!isTauriRuntime()) return false;

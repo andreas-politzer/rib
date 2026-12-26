@@ -37,7 +37,10 @@ from .runner import OPEN_ORDER
 from .state import (
     ADDED_PROJECTS,
     HIDDEN_PROJECTS,
+    HUB_LINKS,
     KNOWN_PROJECTS,
+    drop_links,
+    load_links,
     load_paths,
     remember_path,
     save_paths,
@@ -365,10 +368,19 @@ class ProjectBook:
             if (resolved := _resolve(folder)) is not None
         }
         current = self.revision() if self.revision is not None else None
+        links = {
+            _key(Path(project)): urls
+            for project, urls in load_links(self.state_path, HUB_LINKS).items()
+        }
         entries = [
             (
                 key,
-                _entry(folder, source, key in hidden, key not in scanned, current),
+                {
+                    **_entry(
+                        folder, source, key in hidden, key not in scanned, current
+                    ),
+                    "docker_hub_urls": links.get(key, []),
+                },
             )
             for key, (folder, source) in sources.items()
         ]
@@ -458,6 +470,7 @@ class ProjectBook:
             ]
             if len(kept) != len(stored):
                 save_paths(self.state_path, name, kept)
+        self.forget_hub_links(entry["path"])
         return {"removed": True}
 
     def reached_by_link(self, resolved_path: str) -> bool:
@@ -490,6 +503,17 @@ class ProjectBook:
             ]
             if len(kept) != len(stored):
                 save_paths(self.state_path, name, kept)
+        self.forget_hub_links(resolved_path)
+
+    def forget_hub_links(self, project_path: str) -> bool:
+        """Drop the remembered Docker Hub pages of one project (a local note only)."""
+        wanted = _key(Path(project_path))
+        return drop_links(
+            self.state_path,
+            HUB_LINKS,
+            project_path,
+            lambda name: _key(Path(name)) == wanted,
+        )
 
     def restart_draft(self, raw: Any) -> dict[str, Any]:
         """`project_as_draft`: only a project with a readable manifest has one."""

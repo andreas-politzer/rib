@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  buildSavedSettingsPayload,
+  classifyManualUpdateResult,
+  type ManualUpdateOutcome,
+} from "../engine/updateLogic";
 import { resolveLocalized, tError } from "../i18n/translate";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
   AddOn,
   AppChoice,
   AppSettings,
+  CheckUpdateResponse,
   Draft,
   EditorChoice,
   FrontendAddon,
@@ -22,6 +28,8 @@ interface SettingsModalProps {
   appLabels: Record<AppChoice, string>;
   canPickFolder: boolean;
   onPickFolder: (currentPath: string) => Promise<string | null>;
+  onCheckUpdateNow?: () => Promise<CheckUpdateResponse>;
+  onOpenUpdateUrl?: (url: string) => void;
   onSave: (next: AppSettings) => void;
   onClose: () => void;
 }
@@ -50,6 +58,8 @@ export function SettingsModal({
   appLabels,
   canPickFolder,
   onPickFolder,
+  onCheckUpdateNow,
+  onOpenUpdateUrl,
   onSave,
   onClose,
 }: SettingsModalProps) {
@@ -61,6 +71,12 @@ export function SettingsModal({
   const [defaultApps, setDefaultApps] = useState<AppChoice[]>(
     settings.default_apps.filter((a) => a !== "docker")
   );
+  const [checkUpdates, setCheckUpdates] = useState<boolean>(
+    settings.check_updates ?? true
+  );
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [manualUpdateOutcome, setManualUpdateOutcome] =
+    useState<ManualUpdateOutcome | null>(null);
 
   const visibleApps: AppChoice[] = ["warp", "editor", "finder"];
 
@@ -195,6 +211,79 @@ export function SettingsModal({
               })}
             </div>
           </div>
+
+          <div className="field settings-update-field">
+            <div className="settings-update-row">
+              <label className="settings-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={checkUpdates}
+                  onChange={(e) => setCheckUpdates(e.target.checked)}
+                />
+                <span>{getUiText("settings.checkUpdatesLabel", lang)}</span>
+              </label>
+              {onCheckUpdateNow && (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={checkingUpdate}
+                  onClick={async () => {
+                    setCheckingUpdate(true);
+                    setManualUpdateOutcome(null);
+                    try {
+                      const res = await onCheckUpdateNow();
+                      setManualUpdateOutcome(classifyManualUpdateResult(res));
+                    } catch {
+                      setManualUpdateOutcome({ kind: "failed" });
+                    } finally {
+                      setCheckingUpdate(false);
+                    }
+                  }}
+                >
+                  {checkingUpdate
+                    ? getUiText("settings.checkingUpdateBtn", lang)
+                    : getUiText("settings.checkNowBtn", lang)}
+                </button>
+              )}
+            </div>
+            <span className="field-hint">
+              {getUiText("settings.checkUpdatesHint", lang)}
+            </span>
+            {manualUpdateOutcome && (
+              <div className="settings-update-result" role="status">
+                {manualUpdateOutcome.kind === "up_to_date" ? (
+                  <span>
+                    {manualUpdateOutcome.current
+                      ? getUiText("settings.updateUpToDate", lang, {
+                          version: manualUpdateOutcome.current,
+                        })
+                      : getUiText("settings.updateUpToDateNoVersion", lang)}
+                  </span>
+                ) : manualUpdateOutcome.kind === "newer" ? (
+                  <>
+                    <span>
+                      {getUiText("update.noticeText", lang, {
+                        latest: manualUpdateOutcome.latest,
+                      })}
+                    </span>
+                    {onOpenUpdateUrl && (
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() =>
+                          onOpenUpdateUrl(manualUpdateOutcome.url)
+                        }
+                      >
+                        {getUiText("update.openDownloadBtn", lang)}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <span>{getUiText("settings.updateCheckFailed", lang)}</span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="modal-footer">
@@ -205,13 +294,15 @@ export function SettingsModal({
             type="button"
             className="btn-primary"
             onClick={() => {
-              onSave({
-                ...settings,
-                project_root: projectRoot.trim() || "~/Developer",
-                editor,
-                terminal: terminal || "auto",
-                default_apps: defaultApps.filter((a) => a !== "docker"),
-              });
+              onSave(
+                buildSavedSettingsPayload(settings, {
+                  project_root: projectRoot,
+                  editor,
+                  terminal,
+                  default_apps: defaultApps,
+                  check_updates: checkUpdates,
+                })
+              );
               onClose();
             }}
           >

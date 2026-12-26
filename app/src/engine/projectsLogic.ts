@@ -595,13 +595,58 @@ export function partitionProjects(projects: ProjectEntry[]): {
 export function isSafeGithubUrl(url: string | null | undefined): url is string {
   if (typeof url !== "string") return false;
   const match =
-    /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/.exec(url);
+    /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:\/releases\/tag\/v\d+\.\d+\.\d+)?$/.exec(
+      url
+    );
   if (!match) return false;
   const [, owner, repo] = match;
   if (owner === "." || owner === ".." || repo === "." || repo === "..") {
     return false;
   }
   return true;
+}
+
+export function isSafeDockerHubUrl(
+  url: string | null | undefined
+): url is string {
+  if (typeof url !== "string") return false;
+  const match =
+    /^https:\/\/hub\.docker\.com\/r\/([a-z0-9][a-z0-9._-]*)\/([a-z0-9][a-z0-9._-]*)$/.exec(
+      url
+    );
+  if (!match) return false;
+  const [, user, image] = match;
+  if (
+    user === "." ||
+    user === ".." ||
+    user.includes("..") ||
+    image === "." ||
+    image === ".." ||
+    image.includes("..")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export interface DockerHubLinkItem {
+  url: string;
+  label: string;
+}
+
+export function getSafeDockerHubLinks(
+  urls: readonly string[] | null | undefined
+): DockerHubLinkItem[] {
+  if (!Array.isArray(urls) || urls.length === 0) return [];
+  const safe = urls.filter((u): u is string => isSafeDockerHubUrl(u));
+  if (safe.length === 0) return [];
+  if (safe.length === 1) {
+    return [{ url: safe[0], label: "Docker Hub" }];
+  }
+  return safe.map((url) => {
+    const lastSeg = url.slice(url.lastIndexOf("/") + 1);
+    return { url, label: `Docker Hub: ${lastSeg}` };
+  });
 }
 
 export function isLatestRequest(
@@ -918,10 +963,13 @@ export function formatProjectDescription(
 }
 
 export type CardActionId =
+  | "create_github"
   | "compare_template"
   | "add_options"
   | "docker_upload"
   | "restart_setup"
+  | "unlink_remote"
+  | "unlink_docker_hub"
   | "toggle_hidden"
   | "remove_from_list"
   | "delete_project";
@@ -930,7 +978,8 @@ export type CardActionDisabledReason =
   | "busy"
   | "manifest_unreadable"
   | "manifest_newer"
-  | "no_dockerfile";
+  | "no_dockerfile"
+  | "git_unknown";
 
 export interface CardActionItem {
   id: CardActionId;
@@ -954,14 +1003,28 @@ export function buildCardActionSections(
   project: Pick<
     ProjectEntry,
     "manifest_state" | "extras" | "removable" | "hidden"
-  >,
-  actionsDisabled: boolean
+  > & { docker_hub_urls?: string[] },
+  actionsDisabled: boolean,
+  gitStatus?: ProjectGitStatus | null
 ): CardActionItem[][] {
   const caps = getProjectCardCapabilities({
     manifest_state: project.manifest_state,
     template_changed: null,
   });
   const sections: CardActionItem[][] = [];
+  const busyReason: CardActionDisabledReason | null = actionsDisabled
+    ? "busy"
+    : null;
+
+  const section1: CardActionItem[] = [];
+  if (showCreateGithubButton(gitStatus ?? null) && caps.allowGitActions) {
+    section1.push({
+      id: "create_github",
+      section: 1,
+      disabled: actionsDisabled,
+      disabledReason: busyReason,
+    });
+  }
 
   if (caps.showRibButtons) {
     const refitReason = getManifestRefitDisabledReason(
@@ -972,7 +1035,7 @@ export function buildCardActionSections(
     const dockerReason: CardActionDisabledReason | null =
       refitReason ?? (hasDockerfile ? null : "no_dockerfile");
 
-    sections.push([
+    section1.push(
       {
         id: "compare_template",
         section: 1,
@@ -996,21 +1059,50 @@ export function buildCardActionSections(
         section: 1,
         disabled: refitReason !== null,
         disabledReason: refitReason,
-      },
-    ]);
+      }
+    );
   }
 
-  const busyReason: CardActionDisabledReason | null = actionsDisabled
-    ? "busy"
-    : null;
-  const manageItems: CardActionItem[] = [
-    {
-      id: "toggle_hidden",
+  if (section1.length > 0) {
+    sections.push(section1);
+  }
+
+  const manageItems: CardActionItem[] = [];
+  const hasKnownNoRemote =
+    gitStatus !== null &&
+    gitStatus !== undefined &&
+    (gitStatus.is_repo === false || gitStatus.has_remote === false);
+  if (!hasKnownNoRemote) {
+    const remoteUnknown = !gitStatus || gitStatus.has_remote !== true;
+    const unlinkRemoteReason: CardActionDisabledReason | null = actionsDisabled
+      ? "busy"
+      : remoteUnknown
+        ? "git_unknown"
+        : null;
+    manageItems.push({
+      id: "unlink_remote",
+      section: 2,
+      disabled: unlinkRemoteReason !== null,
+      disabledReason: unlinkRemoteReason,
+    });
+  }
+  if (
+    Array.isArray(project.docker_hub_urls) &&
+    project.docker_hub_urls.length > 0
+  ) {
+    manageItems.push({
+      id: "unlink_docker_hub",
       section: 2,
       disabled: actionsDisabled,
       disabledReason: busyReason,
-    },
-  ];
+    });
+  }
+  manageItems.push({
+    id: "toggle_hidden",
+    section: 2,
+    disabled: actionsDisabled,
+    disabledReason: busyReason,
+  });
   if (canRemoveProjectFromList(project)) {
     manageItems.push({
       id: "remove_from_list",

@@ -173,9 +173,10 @@
             "heading": "Nachträglich hochladen",
             "paragraphs": [
               "Bei einem vorhandenen Projekt mit Dockerfile gibt es auf der Karte „Zu Docker Hub hochladen“ (nur bei Rib-Projekten, die ein Dockerfile haben). Es lädt zu Docker Hub, nicht zu ghcr.io.",
-              "Der Dialog zeigt die Images, die entstehen (bei Python plus Frontend zwei), und schlägt den Benutzernamen vor, mit dem Docker bei Docker Hub angemeldet ist. Du kannst ihn ändern; Rib speichert ihn nicht. Darunter stehen die vollständigen Namen, die hochgeladen würden.",
+              "Der Dialog zeigt die Images, die entstehen (bei Python plus Frontend zwei), und schlägt den Benutzernamen vor, mit dem Docker bei Docker Hub angemeldet ist. Du kannst ihn ändern; Rib speichert ihn nicht als Einstellung. Darunter stehen die vollständigen Namen, die hochgeladen würden.",
               "Rib baut den aktuellen Stand des Ordners, auch nicht committete Dateien, soweit sie nicht in .dockerignore stehen, nicht den letzten Commit. Erst wenn alle Images gebaut sind, beginnt das Hochladen. Fehlt das Dockerfile im Ordner oder läuft Docker nicht, ist der Knopf gesperrt und sagt warum.",
-              "Ist Docker Hub schon aktuell (gleiche Ebenen, gleiche Einstellungen, gleiche Plattform), baut Rib kurz mit Cache, lädt aber nichts hoch und meldet „Nichts Neues“. Nach dem Hochladen kopiert der Knopf neben dem Image den Befehl docker pull, mit dem du es auf einem anderen Rechner holst."
+              "Ist Docker Hub schon aktuell (gleiche Ebenen, gleiche Einstellungen, gleiche Plattform), baut Rib kurz mit Cache, lädt aber nichts hoch und meldet „Nichts Neues“. Nach dem Hochladen kopiert der Knopf neben dem Image den Befehl docker pull, mit dem du es auf einem anderen Rechner holst.",
+              "Nach einem erfolgreichen Hochladen merkt sich Rib auf diesem Rechner die öffentliche Adresse der Images (sie enthält deinen Docker-Hub-Namen) und zeigt auf der Karte einen Link „Docker Hub“. Die Adresse steht weder im Projektordner noch im Manifest, Git bleibt sauber. Passwörter und Token speichert Rib nie. Im Menü „Aktionen“ entfernt „Docker-Hub-Link entfernen…“ nur diese Merkzeile; auf Docker Hub ändert sich nichts."
             ]
           },
           {
@@ -516,9 +517,10 @@
             "heading": "Uploading later",
             "paragraphs": [
               "For an existing project with a Dockerfile, the card has Upload to Docker Hub (only Rib projects that have a Dockerfile). It uploads to Docker Hub, not to ghcr.io.",
-              "The dialog shows the images that would be made (two for Python plus frontend) and suggests the user name Docker is signed in with at Docker Hub. You can change it; Rib does not store it. Below it are the full names that would be uploaded.",
+              "The dialog shows the images that would be made (two for Python plus frontend) and suggests the user name Docker is signed in with at Docker Hub. You can change it; Rib does not keep it as a setting. Below it are the full names that would be uploaded.",
               "Rib builds the current state of the folder, including uncommitted files unless they are in .dockerignore, not the last commit. Uploading starts only after all images are built. If the Dockerfile is missing in the folder or Docker is not running, the button is locked and says why.",
-              "If Docker Hub is already up to date (same layers, same settings, same platform), Rib builds briefly with cache, uploads nothing and says Nothing new. After the upload, the button next to the image copies the docker pull command that fetches it on another computer."
+              "If Docker Hub is already up to date (same layers, same settings, same platform), Rib builds briefly with cache, uploads nothing and says Nothing new. After the upload, the button next to the image copies the docker pull command that fetches it on another computer.",
+              "After a successful upload Rib remembers the public address of the images on this computer (it contains your Docker Hub name) and shows a Docker Hub link on the card. The address is stored neither in the project folder nor in the manifest, so Git stays clean. Rib never stores passwords or tokens. In the Actions menu, Remove Docker Hub link… deletes only that remembered line; nothing changes on Docker Hub."
             ]
           },
           {

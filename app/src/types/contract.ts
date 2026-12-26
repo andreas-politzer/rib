@@ -336,6 +336,8 @@ export interface ProjectEntry {
   hidden: boolean;
   removable?: boolean;
   template_changed: boolean | null;
+  /** Public Docker Hub pages remembered after an upload (Contract 5.15). */
+  docker_hub_urls: string[];
 }
 
 export interface ListProjectsResponse {
@@ -663,6 +665,12 @@ export interface CreateGithubRepoResponse {
 // --- Remove remote link (Contract 5.14) ---
 
 export interface UnlinkRemoteResponse {
+  unlinked: boolean;
+}
+
+// --- Forget the remembered Docker Hub link (Contract 5.15) ---
+
+export interface UnlinkDockerHubResponse {
   unlinked: boolean;
 }
 

@@ -19,11 +19,11 @@ import {
   getInitialOneTimeStartApps,
   getProjectCardCapabilities,
   getProjectGitPills,
+  getSafeDockerHubLinks,
   isActiveProjectCard,
   isSafeGithubUrl,
   partitionProjects,
   selectActiveProjectPath,
-  showCreateGithubButton,
   START_APP_ORDER,
   type CardActionDisabledReason,
   type CardActionItem,
@@ -84,6 +84,8 @@ interface MyProjectsViewProps {
   onAddProject: () => Promise<void>;
   onToggleHidden: (path: string, hidden: boolean) => Promise<void>;
   onRequestRemoveProject: (project: ProjectEntry) => void;
+  onRequestUnlinkRemote: (project: ProjectEntry) => void;
+  onRequestUnlinkDockerHub: (project: ProjectEntry) => void;
   onOpenCommit: (project: ProjectEntry) => void;
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
@@ -121,6 +123,8 @@ export function MyProjectsView({
   onAddProject,
   onToggleHidden,
   onRequestRemoveProject,
+  onRequestUnlinkRemote,
+  onRequestUnlinkDockerHub,
   onOpenCommit,
   onOpenPush,
   onOpenCreateGithub,
@@ -648,6 +652,8 @@ export function MyProjectsView({
     project: ProjectEntry
   ): string {
     switch (item.id) {
+      case "create_github":
+        return getUiText("projects.btnCreateGithub", lang);
       case "compare_template":
         return getUiText("projects.btnCompareTemplate", lang);
       case "add_options":
@@ -656,6 +662,10 @@ export function MyProjectsView({
         return getUiText("projects.btnDockerUpload", lang);
       case "restart_setup":
         return getUiText("projects.btnRestart", lang);
+      case "unlink_remote":
+        return getUiText("projects.btnUnlinkRemote", lang);
+      case "unlink_docker_hub":
+        return getUiText("projects.btnUnlinkDockerHub", lang);
       case "toggle_hidden":
         return getUiText(
           project.hidden ? "projects.btnShowAgain" : "projects.btnHide",
@@ -680,6 +690,8 @@ export function MyProjectsView({
         return getUiText("projects.actionDisabled.manifestNewer", lang);
       case "no_dockerfile":
         return getUiText("projects.actionDisabled.noDockerfile", lang);
+      case "git_unknown":
+        return getUiText("projects.actionDisabled.gitUnknown", lang);
       default:
         return null;
     }
@@ -692,6 +704,9 @@ export function MyProjectsView({
     if (item.disabled) return;
     closeActionsMenu(true);
     switch (item.id) {
+      case "create_github":
+        onOpenCreateGithub(project);
+        break;
       case "compare_template":
         onCompareTemplate(project);
         break;
@@ -703,6 +718,12 @@ export function MyProjectsView({
         break;
       case "restart_setup":
         void handleRestartClick(project);
+        break;
+      case "unlink_remote":
+        onRequestUnlinkRemote(project);
+        break;
+      case "unlink_docker_hub":
+        onRequestUnlinkDockerHub(project);
         break;
       case "toggle_hidden":
         void handleHideClick(project.path, !project.hidden);
@@ -762,6 +783,14 @@ export function MyProjectsView({
 
     const folderSuffix = getCardFolderSuffix(project, duplicateNames);
     const shortDescription = formatProjectDescription(project.description);
+    const dockerHubLinks = getSafeDockerHubLinks(project.docker_hub_urls);
+    const githubLinkUrl =
+      gitState &&
+      typeof gitState === "object" &&
+      gitState.is_repo &&
+      isSafeGithubUrl(gitState.github_url)
+        ? gitState.github_url
+        : null;
 
     return (
       <article
@@ -930,40 +959,48 @@ export function MyProjectsView({
                   </>
                 );
               })()}
-              {isSafeGithubUrl(gitState.github_url) ? (
+            </>
+          )}
+          {(githubLinkUrl || dockerHubLinks.length > 0) && (
+            <div className="project-external-links">
+              {githubLinkUrl && (
                 <a
-                  href={gitState.github_url}
+                  href={githubLinkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(event) => {
                     if (isTauriRuntime()) {
                       event.preventDefault();
-                      void openExternalLink(gitState.github_url as string).catch(
-                        () => {
-                          onOpenLinkError(getUiText("link.openFailed", lang));
-                        }
-                      );
+                      void openExternalLink(githubLinkUrl).catch(() => {
+                        onOpenLinkError(getUiText("link.openFailed", lang));
+                      });
                     }
                   }}
                   className="result-link project-github-link"
                 >
                   {getUiText("projects.githubLink", lang)}
                 </a>
-              ) : showCreateGithubButton(gitState) && cardCaps.allowGitActions ? (
-                <button
-                  type="button"
-                  className="project-git-action is-create-github"
-                  disabled={actionsDisabled}
-                  title={getUiText("projects.btnCreateGithubTooltip", lang)}
-                  onClick={() => onOpenCreateGithub(project)}
+              )}
+              {dockerHubLinks.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => {
+                    if (isTauriRuntime()) {
+                      event.preventDefault();
+                      void openExternalLink(link.url).catch(() => {
+                        onOpenLinkError(getUiText("link.openFailed", lang));
+                      });
+                    }
+                  }}
+                  className="result-link project-github-link"
                 >
-                  <span>{getUiText("projects.btnCreateGithub", lang)}</span>
-                  <span aria-hidden="true" className="project-git-action-sign">
-                    +
-                  </span>
-                </button>
-              ) : null}
-            </>
+                  {link.label}
+                </a>
+              ))}
+            </div>
           )}
         </div>
 
@@ -1347,9 +1384,15 @@ export function MyProjectsView({
           );
           if (!targetProject) return null;
           const menuActionsDisabled = effectiveBusyPath !== null || loading;
+          const rawTargetGit = statusMap[targetProject.path];
+          const targetGit =
+            rawTargetGit && typeof rawTargetGit === "object"
+              ? rawTargetGit
+              : null;
           const sections = buildCardActionSections(
             targetProject,
-            menuActionsDisabled
+            menuActionsDisabled,
+            targetGit
           );
           actionsMenuItemRefs.current = [];
           let itemIdx = 0;
@@ -1376,12 +1419,14 @@ export function MyProjectsView({
                     const reasonText = getCardActionDisabledText(
                       item.disabledReason
                     );
-                    const hideTitle =
+                    const itemTitle =
                       item.id === "toggle_hidden" &&
                       !targetProject.hidden &&
                       !item.disabled
                         ? getUiText("projects.btnHideTip", lang)
-                        : undefined;
+                        : item.id === "create_github" && !item.disabled
+                          ? getUiText("projects.btnCreateGithubTooltip", lang)
+                          : undefined;
                     return (
                       <button
                         key={item.id}
@@ -1393,7 +1438,7 @@ export function MyProjectsView({
                         type="button"
                         role="menuitem"
                         aria-disabled={item.disabled || undefined}
-                        title={hideTitle}
+                        title={itemTitle}
                         className={`card-actions-item ${item.disabled ? "is-disabled" : ""} ${item.danger ? "is-danger" : ""}`}
                         onClick={() =>
                           handleSelectCardAction(item, targetProject)

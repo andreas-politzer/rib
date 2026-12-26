@@ -17,7 +17,7 @@ from typing import Any, TextIO
 from . import catalog, osenv, suggest
 from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
-from .docker_publish import docker_preview, push_docker_project
+from .docker_publish import docker_preview, hub_page_urls, push_docker_project
 from .errors import RibError
 from .manifest import rib_version
 from .messages import text
@@ -57,10 +57,12 @@ from .settings import (
     save_settings,
 )
 from .state import (
+    HUB_LINKS,
     load_dismissed_update,
     load_last_parent,
     save_dismissed_update,
     save_last_parent,
+    set_links,
 )
 from .store import DraftStore
 from .system import SystemEnvironment, template_revision
@@ -181,6 +183,7 @@ class Engine:
             "project_github_preview": self._project_github_preview,
             "project_docker_preview": self._project_docker_preview,
             "unlink_remote": self._unlink_remote,
+            "unlink_docker_hub": self._unlink_docker_hub,
         }
         # These send progress lines too, but do not need a runner.
         self._emitting: dict[
@@ -560,7 +563,7 @@ class Engine:
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
-        return push_docker_project(
+        result = push_docker_project(
             self.tools,
             folder,
             manifest,
@@ -569,6 +572,13 @@ class Engine:
             emit=emit,
             request_id=request_id,
         )
+        self._remember_hub_links(folder, result.get("image_refs"))
+        return result
+
+    def _unlink_docker_hub(self, message: dict[str, Any]) -> dict[str, Any]:
+        entry = self._projects().find(self._field(message, "path", str))
+        self._projects().forget_hub_links(entry["path"])
+        return {"unlinked": True}
 
     def _project_github_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         folder = self._listed_folder(message)
@@ -646,6 +656,19 @@ class Engine:
         path = result.get("project_path")
         if result.get("ok") and isinstance(path, str):
             remember_created(self.state_path, Path(path).expanduser())
+            self._remember_hub_links(Path(path).expanduser(), result.get("image_refs"))
+
+    def _remember_hub_links(self, folder: Path, references: Any) -> None:
+        """After a successful push to Docker Hub: keep the public pages of the images,
+        locally, for the link on the card. Nothing else about the upload is kept."""
+        urls = hub_page_urls(references)
+        if not urls:
+            return
+        try:
+            resolved = folder.resolve()
+        except OSError:
+            return
+        set_links(self.state_path, HUB_LINKS, str(resolved), urls)
 
     def _resume(self, message: dict[str, Any], runner: Runner) -> dict[str, Any]:
         hub_user = message.get("docker_hub_user")

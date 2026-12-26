@@ -86,6 +86,7 @@ import {
   selectConsoleSource,
   type RefitRunKind,
 } from "./engine/refitLogic";
+import { shouldShowUpdateNotice } from "./engine/updateLogic";
 import {
   ConfirmModal,
   RecipesModal,
@@ -110,6 +111,7 @@ import {
   deriveNamesFromRule,
   disconnectMockClient,
   getMockCheckDraft,
+  getMockCheckUpdate,
   getMockClients,
   getMockDraft,
   getMockInbox,
@@ -136,6 +138,7 @@ import {
   runMockAddToProject,
   runMockCommitProject,
   runMockCreateGithubRepo,
+  runMockDismissUpdate,
   runMockGenerate,
   runMockPushDockerProject,
   runMockPushProject,
@@ -143,6 +146,7 @@ import {
   runMockUpdateFromTemplate,
   saveMockRecipe,
   suggestMockPackages,
+  unlinkMockDockerHub,
   unlinkMockRemote,
   updateMockDraft,
 } from "./engine/mockBridge";
@@ -152,10 +156,13 @@ import {
   initTauriBridge,
   isLiveTauriMode,
   isTauriRuntime,
+  openExternalLink,
   pickFolderNative,
   requestAddToProject,
+  requestCheckUpdate,
   requestCommitProject,
   requestCreateGithubRepo,
+  requestDismissUpdate,
   requestProjectAdditionPreview,
   requestProjectCommitPreview,
   requestDeleteProject,
@@ -168,6 +175,7 @@ import {
   requestPushDockerProject,
   requestPushProject,
   requestRemoveProject,
+  requestUnlinkDockerHub,
   requestUnlinkRemote,
   requestUpdateFromTemplate,
   restartTauriEngine,
@@ -187,6 +195,7 @@ import type {
   AppSettings,
   CatalogPackage,
   CheckTargetResponse,
+  CheckUpdateResponse,
   ClientActionResponse,
   CommitProjectResponse,
   CreateGithubRepoPayload,
@@ -346,6 +355,9 @@ export function App() {
   );
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<CheckUpdateResponse | null>(null);
+  const [dismissingUpdate, setDismissingUpdate] = useState(false);
+  const startupUpdateCheckedRef = useRef(false);
   const [recipesModalOpen, setRecipesModalOpen] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [saveRecipeModalOpen, setSaveRecipeModalOpen] = useState(false);
@@ -356,6 +368,8 @@ export function App() {
     | { type: "disable_frontend_unfit_preset" }
     | { type: "restart_like_project"; project: ProjectEntry }
     | { type: "remove_project"; project: ProjectEntry }
+    | { type: "unlink_remote"; project: ProjectEntry }
+    | { type: "unlink_docker_hub"; project: ProjectEntry }
     | null
   >(null);
   const [savedPresetName, setSavedPresetName] = useState<string | null>(null);
@@ -735,6 +749,20 @@ export function App() {
       });
       setEngineStopped(false);
       setBridgeBanner(null);
+      if (!startupUpdateCheckedRef.current) {
+        startupUpdateCheckedRef.current = true;
+        if (setRes.check_updates) {
+          void requestCheckUpdate(false)
+            .then((res) => {
+              if (shouldShowUpdateNotice(res)) {
+                setUpdateInfo(res);
+              }
+            })
+            .catch(() => {
+              // Startup update check fails silently by contract 5.17
+            });
+        }
+      }
     } catch (err) {
       const bErr = err as BridgeError;
       if (bErr.code === "engine_exited" || bErr.code === "engine_not_found") {
@@ -2894,6 +2922,107 @@ export function App() {
     });
   }, []);
 
+  const handleOpenUpdateUrl = useCallback(
+    (url: string) => {
+      if (isTauriRuntime()) {
+        void openExternalLink(url).catch(() => {
+          showToast(getUiText("link.openFailed", lang));
+        });
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    },
+    [lang]
+  );
+
+  const handleDismissUpdate = useCallback(async () => {
+    if (!updateInfo?.latest || dismissingUpdate) return;
+    const targetVersion = updateInfo.latest;
+    setDismissingUpdate(true);
+    try {
+      if (liveTauri) {
+        await requestDismissUpdate(targetVersion);
+      } else {
+        await runMockDismissUpdate(targetVersion);
+      }
+      setUpdateInfo(null);
+    } catch {
+      setUpdateInfo(null);
+    } finally {
+      setDismissingUpdate(false);
+    }
+  }, [updateInfo, dismissingUpdate, liveTauri]);
+
+  const handleManualCheckUpdate = useCallback(async (): Promise<CheckUpdateResponse> => {
+    const res = liveTauri
+      ? await requestCheckUpdate(true)
+      : await getMockCheckUpdate(true);
+    if (shouldShowUpdateNotice(res)) {
+      setUpdateInfo(res);
+    }
+    return res;
+  }, [liveTauri]);
+
+  useEffect(() => {
+    if (liveTauri || startupUpdateCheckedRef.current) return;
+    startupUpdateCheckedRef.current = true;
+    if (!settings.check_updates) return;
+    void getMockCheckUpdate(false)
+      .then((res) => {
+        if (shouldShowUpdateNotice(res)) {
+          setUpdateInfo(res);
+        }
+      })
+      .catch(() => {
+        // Silent in mock mode too
+      });
+  }, [liveTauri, settings.check_updates]);
+
+  const handleUnlinkRemoteFromCard = useCallback(
+    async (project: ProjectEntry) => {
+      if (isRunning || refitRunning) return;
+      try {
+        if (liveTauri) {
+          await requestUnlinkRemote(project.path);
+          void loadProjects(false, true);
+        } else {
+          await unlinkMockRemote(project);
+        }
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } catch (err) {
+        const msg = translateBridgeOrEngineError(err as BridgeError, lang);
+        setCardErrorsByPath((prev) => ({ ...prev, [project.path]: msg }));
+      }
+    },
+    [isRunning, refitRunning, liveTauri, lang, loadProjects]
+  );
+
+  const handleUnlinkDockerHubFromCard = useCallback(
+    async (project: ProjectEntry) => {
+      if (isRunning || refitRunning) return;
+      try {
+        if (liveTauri) {
+          await requestUnlinkDockerHub(project.path);
+          void loadProjects(false, true);
+        } else {
+          await unlinkMockDockerHub(project);
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.path === project.path ? { ...p, docker_hub_urls: [] } : p
+            )
+          );
+        }
+      } catch (err) {
+        const msg = translateBridgeOrEngineError(err as BridgeError, lang);
+        setCardErrorsByPath((prev) => ({ ...prev, [project.path]: msg }));
+      }
+    },
+    [isRunning, refitRunning, liveTauri, lang, loadProjects]
+  );
+
   const handleOpenDockerUpload = useCallback((project: ProjectEntry) => {
     setDockerUploadModal({
       project,
@@ -2989,6 +3118,9 @@ export function App() {
             ? { ...prev, running: false, result: res, error: null }
             : prev
         );
+        if (liveTauri) {
+          void loadProjects(false, true);
+        }
       } catch (err) {
         const bErr = err as BridgeError;
         const details =
@@ -3828,6 +3960,33 @@ export function App() {
         </div>
       </header>
 
+      {shouldShowUpdateNotice(updateInfo) && (
+        <div className="update-notice-bar" role="status">
+          <span className="update-notice-text">
+            {getUiText("update.noticeText", lang, {
+              latest: updateInfo.latest,
+            })}
+          </span>
+          <div className="update-notice-actions">
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => handleOpenUpdateUrl(updateInfo.url)}
+            >
+              {getUiText("update.openDownloadBtn", lang)}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={dismissingUpdate}
+              onClick={() => void handleDismissUpdate()}
+            >
+              {getUiText("update.skipVersionBtn", lang)}
+            </button>
+          </div>
+        </div>
+      )}
+
       <nav
         className="view-switch-bar"
         aria-label={getUiText("view.navLabel", lang)}
@@ -3915,6 +4074,12 @@ export function App() {
           onToggleHidden={handleToggleProjectHidden}
           onRequestRemoveProject={(p) =>
             setConfirmDialog({ type: "remove_project", project: p })
+          }
+          onRequestUnlinkRemote={(p) =>
+            setConfirmDialog({ type: "unlink_remote", project: p })
+          }
+          onRequestUnlinkDockerHub={(p) =>
+            setConfirmDialog({ type: "unlink_docker_hub", project: p })
           }
           onOpenCommit={handleOpenCommit}
           onOpenPush={handleOpenPush}
@@ -5466,6 +5631,8 @@ export function App() {
           appLabels={options.app_labels}
           canPickFolder={tauriRuntime}
           onPickFolder={(curr) => pickFolderNative(curr)}
+          onCheckUpdateNow={handleManualCheckUpdate}
+          onOpenUpdateUrl={handleOpenUpdateUrl}
           onSave={(next) => void handleSaveSettings(next)}
           onClose={() => setSettingsModalOpen(false)}
         />
@@ -5605,6 +5772,36 @@ export function App() {
             const targetProject = confirmDialog.project;
             setConfirmDialog(null);
             void handleRemoveProject(targetProject);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "unlink_remote" && (
+        <ConfirmModal
+          title={getUiText("modal.unlinkRemoteTitle", lang)}
+          message={getUiText("modal.unlinkRemoteText", lang)}
+          confirmLabel={getUiText("modal.unlinkRemoteConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const targetProject = confirmDialog.project;
+            setConfirmDialog(null);
+            void handleUnlinkRemoteFromCard(targetProject);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "unlink_docker_hub" && (
+        <ConfirmModal
+          title={getUiText("modal.unlinkDockerHubTitle", lang)}
+          message={getUiText("modal.unlinkDockerHubText", lang)}
+          confirmLabel={getUiText("modal.unlinkDockerHubConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const targetProject = confirmDialog.project;
+            setConfirmDialog(null);
+            void handleUnlinkDockerHubFromCard(targetProject);
           }}
           onCancel={() => setConfirmDialog(null)}
         />

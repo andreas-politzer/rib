@@ -25,6 +25,7 @@ KNOWN_PROJECTS = "known_projects"
 ADDED_PROJECTS = "added_projects"
 HIDDEN_PROJECTS = "hidden_projects"
 DISMISSED_UPDATE = "dismissed_update"
+HUB_LINKS = "docker_hub_links"
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -95,3 +96,45 @@ def load_dismissed_update(path: Path) -> str | None:
 def save_dismissed_update(path: Path, version: str) -> None:
     """Remember the skipped version; the other values in the file stay."""
     _update(path, lambda data: data.__setitem__(DISMISSED_UPDATE, version))
+
+
+def load_links(path: Path, key: str) -> dict[str, list[str]]:
+    """The stored map `key` (project path -> list of addresses); empty if there is none."""
+    value = _read(path).get(key)
+    if not isinstance(value, dict):
+        return {}
+    links: dict[str, list[str]] = {}
+    for project, urls in value.items():
+        if isinstance(project, str) and isinstance(urls, list):
+            kept = [url for url in urls if isinstance(url, str) and url.strip()]
+            if kept:
+                links[project] = kept
+    return links
+
+
+def set_links(path: Path, key: str, project: str, urls: list[str]) -> None:
+    """Replace the addresses of one project; the rest of the file stays."""
+
+    def change(data: dict[str, Any]) -> None:
+        links = load_links(path, key)
+        links[project] = list(urls)
+        data[key] = links
+
+    _update(path, change)
+
+
+def drop_links(path: Path, key: str, project: str, same: Callable[[str], bool]) -> bool:
+    """Remove the addresses of every project for which `same(stored_path)` is true.
+    True if something was removed."""
+    removed = False
+
+    def change(data: dict[str, Any]) -> None:
+        nonlocal removed
+        links = load_links(path, key)
+        kept = {name: urls for name, urls in links.items() if not same(name)}
+        removed = len(kept) != len(links)
+        if removed:
+            data[key] = kept
+
+    _update(path, change)
+    return removed

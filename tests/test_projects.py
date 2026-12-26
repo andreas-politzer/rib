@@ -116,6 +116,7 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "source": "scan",
         "hidden": False,
         "removable": False,
+        "docker_hub_urls": [],
         "template_changed": True,
     }
 
@@ -199,6 +200,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "source": "scan",
         "hidden": False,
         "removable": False,
+        "docker_hub_urls": [],
         "template_changed": None,
     }
 

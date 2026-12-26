@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal capabilities for Rib: window events, engine_request/engine_restart commands, folder picker dialog, and opening GitHub repository links in the system browser.",
+  "description": "Minimal capabilities for Rib: window events, engine_request/engine_restart commands, folder picker dialog, and opening GitHub repository and release links and Docker Hub image links in the system browser.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -10,7 +10,11 @@
     "dialog:allow-ask",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://github.com/*/*" }]
+      "allow": [
+        { "url": "https://github.com/*/*" },
+        { "url": "https://github.com/*/*/releases/tag/v*" },
+        { "url": "https://hub.docker.com/r/*/*" }
+      ]
     }
   ]
 }
