@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .branches import merged_branches
+from .branches import contains, merged_branches
 from .errors import RibError
 from .messages import text
 from .projects import github_url
@@ -38,6 +38,8 @@ SUGGESTED_MESSAGE = "Update project files"
 COMMIT_STEPS = ("check_state", "stage_files", "commit")
 PUSH_STEPS = ("check_state", "push")
 GITHUB_STEPS = ("check_state", "create_repo")
+
+_MAIN = ("main", "master")
 
 # Marks of a git operation that has not been finished (names inside the git folder).
 _UNFINISHED = (
@@ -483,9 +485,9 @@ def push_preview(tools: Tools, folder: Path) -> dict[str, Any]:
     known = f"refs/remotes/origin/{base['branch']}"
     count = _git(tools, folder, "rev-list", "--count", f"{known}..HEAD")
     if count.returncode != 0:
-        count = _git(
-            tools, folder, "rev-list", "--count", "HEAD", "--not", "--remotes=origin"
-        )
+        # A main branch that is not there yet lacks everything.
+        rest = [] if base["branch"] in _MAIN else ["--not", "--remotes=origin"]
+        count = _git(tools, folder, "rev-list", "--count", "HEAD", *rest)
     if count.returncode == 0 and count.stdout.strip().isdigit():
         result["ahead"] = int(count.stdout.strip())
     changes = _git(tools, folder, "-c", "core.fsmonitor=false", "status", "--porcelain")
@@ -591,12 +593,50 @@ def unlink_remote(tools: Tools, folder: Path) -> dict[str, Any]:
     return {"unlinked": True}
 
 
+def _main_to_send_first(tools: Tools, folder: Path, branch: str) -> str | None:
+    """The main branch to push before `branch`: only when `origin` has nothing yet and
+    every commit of it is part of `branch` anyway."""
+    if branch in _MAIN:
+        return None
+    known = _git(tools, folder, "for-each-ref", "refs/remotes/origin/")
+    if known.returncode != 0 or known.stdout.strip():
+        return None
+    for name in _MAIN:
+        if contains(tools, folder, f"refs/heads/{name}", "HEAD"):
+            return name
+    return None
+
+
+def _was_default_on_github(
+    tools: Tools,
+    folder: Path,
+    name: str,
+    main: str,
+    on_line: Callable[[str, str], None],
+) -> bool:
+    """GitHub does not delete its default branch. When that is a merged branch of Rib,
+    the main branch that was just pushed takes its place; True if it did."""
+    view = ["gh", "repo", "view", "--json", "defaultBranchRef", "--jq"]
+    shown = tools.capture(
+        [*view, ".defaultBranchRef.name"], cwd=folder, timeout=GH_TIMEOUT
+    )
+    if shown.returncode != 0 or shown.stdout.strip() != name:
+        return False
+    on_line("stdout", f"$ gh repo edit --default-branch {main}")
+    return tools.run(
+        ["gh", "repo", "edit", "--default-branch", main],
+        cwd=folder,
+        on_line=on_line,
+        timeout=GH_TIMEOUT,
+    ).ok
+
+
 def _remove_from_remote(
     tools: Tools,
     folder: Path,
     names: list[str],
+    main: str,
     on_line: Callable[[str, str], None],
-    scrub: Callable[[str], str | None],
 ) -> tuple[list[str], list[str]]:
     """Remove merged branches of Rib from `origin`, after the default branch arrived
     there. A branch that moved on in the meantime stays (`--force-with-lease`), and
@@ -612,6 +652,12 @@ def _remove_from_remote(
         argv.append(f":{ref}")
         on_line("stdout", f"$ git push origin --delete {name}")
         if tools.run(argv, cwd=folder, on_line=on_line, timeout=PUSH_TIMEOUT).ok:
+            removed.append(name)
+            continue
+        if (
+            _was_default_on_github(tools, folder, name, main, on_line)
+            and tools.run(argv, cwd=folder, on_line=on_line, timeout=PUSH_TIMEOUT).ok
+        ):
             removed.append(name)
             continue
         listed = tools.capture(
@@ -647,6 +693,18 @@ def push_project(
 
     step = "push"
     stream.progress(step=step, status="started")
+    first = _main_to_send_first(tools, folder, preview["branch"])
+    if first is not None:
+        # GitHub makes the branch that arrives first the default one (5.23).
+        argv = ["git", "push", "-u", "origin", first]
+        stream.line(step)("stdout", "$ " + " ".join(argv))
+        done = tools.run(
+            argv, cwd=folder, on_line=stream.line(step), timeout=PUSH_TIMEOUT
+        )
+        if not done.ok:
+            stream.progress(step=step, status="failed")
+            tail = [shown for line in done.tail if (shown := scrub(line)) is not None]
+            raise _push_failure(tools, folder, done, tail)
     argv = ["git", "push"]
     if not preview["upstream"]:
         argv += ["-u", "origin", preview["branch"]]
@@ -657,7 +715,11 @@ def push_project(
         tail = [shown for line in done.tail if (shown := scrub(line)) is not None]
         raise _push_failure(tools, folder, done, tail)
     removed, kept = _remove_from_remote(
-        tools, folder, preview["removes_remote_branches"], stream.line(step), scrub
+        tools,
+        folder,
+        preview["removes_remote_branches"],
+        preview["branch"],
+        stream.line(step),
     )
     stream.progress(step=step, status="done")
     return {

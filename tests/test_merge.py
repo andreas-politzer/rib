@@ -6,9 +6,10 @@ import pytest
 
 from rib.errors import RibError
 from rib.merge import merge_into_default, merge_preview
+from rib.projects import project_status
 from rib.publish import push_preview, push_project
 from rib.refit import _free_branch
-from rib.tools import SubprocessTools
+from rib.tools import CommandResult, SubprocessTools
 
 
 def git(folder, *args):
@@ -218,3 +219,73 @@ def test_a_branch_already_gone_on_the_remote_is_no_complaint(pushed):
     result = push(folder)
     assert result["removed_remote_branches"] == ["rib-refit"]
     assert result["kept_remote_branches"] == []
+
+
+def test_status_names_a_side_branch_without_a_remote(folder):
+    def status():
+        return project_status(SubprocessTools(), folder)["git"]["is_default_branch"]
+
+    assert status() is False
+    git(folder, "switch", "-q", "main")
+    assert status() is True
+
+
+def test_a_main_that_was_never_pushed_can_be_pushed_after_merging(folder, tmp_path):
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "rib-refit", str(bare))
+    git(folder, "remote", "add", "origin", str(bare))
+    git(folder, "push", "-q", "-u", "origin", "rib-refit")
+    run(folder)
+    status = project_status(SubprocessTools(), folder)["git"]
+    assert status["ahead"] == 2
+    assert push_preview(SubprocessTools(), folder)["ahead"] == 2
+    # the remote will not delete its default branch: a hint, not a failure
+    result = push(folder)
+    assert result["kept_remote_branches"] == ["rib-refit"]
+    assert branches(bare) == ["main", "rib-refit"]
+
+
+def test_the_first_push_of_a_branch_sends_main_before_it(folder, tmp_path):
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "init", "-q", "--bare", str(bare))
+    git(folder, "remote", "add", "origin", str(bare))
+    events = []
+    push_project(SubprocessTools(), folder, emit=events.append, request_id="p")
+    commands = [e["text"] for e in events if e.get("text", "").startswith("$ ")]
+    assert commands == ["$ git push -u origin main", "$ git push -u origin rib-refit"]
+    assert branches(bare) == ["main", "rib-refit"]
+
+
+class GitHubDefault(SubprocessTools):
+    """Real git; `gh` is played: the default branch of the bare repository."""
+
+    def __init__(self, bare):
+        super().__init__()
+        self.bare, self.edits = bare, []
+
+    def capture(self, argv, **kwargs):
+        if argv[0] != "gh":
+            return super().capture(argv, **kwargs)
+        return CommandResult(
+            0, stdout=git(self.bare, "symbolic-ref", "--short", "HEAD")
+        )
+
+    def run(self, argv, **kwargs):
+        if argv[0] != "gh":
+            return super().run(argv, **kwargs)
+        self.edits.append(argv[-1])
+        git(self.bare, "symbolic-ref", "HEAD", f"refs/heads/{argv[-1]}")
+        return CommandResult(0)
+
+
+def test_a_default_branch_of_ribs_own_is_replaced_and_then_removed(folder, tmp_path):
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "rib-refit", str(bare))
+    git(folder, "remote", "add", "origin", str(bare))
+    git(folder, "push", "-q", "-u", "origin", "rib-refit")
+    run(folder)
+    tools = GitHubDefault(bare)
+    result = push_project(tools, folder, emit=lambda event: None, request_id="p")
+    assert tools.edits == ["main"]
+    assert result["removed_remote_branches"] == ["rib-refit"]
+    assert branches(bare) == ["main"]

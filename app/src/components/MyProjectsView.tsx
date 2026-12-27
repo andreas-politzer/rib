@@ -123,10 +123,14 @@ interface MyProjectsViewProps {
   onRequestRemoveProject: (project: ProjectEntry) => void;
   onRequestUnlinkRemote: (project: ProjectEntry) => void;
   onRequestUnlinkDockerHub: (project: ProjectEntry) => void;
-  onOpenCommit: (project: ProjectEntry) => void;
+  onOpenCommit: (
+    project: ProjectEntry,
+    isDefaultBranch?: boolean | null
+  ) => void;
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
   onOpenCheckProject: (project: ProjectEntry) => void;
+  onOpenMergeIntoDefault: (project: ProjectEntry) => void;
   onOpenCreatePr: (project: ProjectEntry) => void;
   onOpenSaveAsSetup: (project: ProjectEntry) => void;
   onOpenDockerUpload: (project: ProjectEntry) => void;
@@ -169,6 +173,7 @@ export function MyProjectsView({
   onOpenPush,
   onOpenCreateGithub,
   onOpenCheckProject,
+  onOpenMergeIntoDefault,
   onOpenCreatePr,
   onOpenSaveAsSetup,
   onOpenDockerUpload,
@@ -720,6 +725,8 @@ export function MyProjectsView({
     switch (item.id) {
       case "create_github":
         return getUiText("projects.btnCreateGithub", lang);
+      case "merge_into_default":
+        return getUiText("projects.btnMergeIntoDefault", lang);
       case "create_pr":
         return getUiText("projects.btnCreatePr", lang);
       case "check_project":
@@ -783,6 +790,9 @@ export function MyProjectsView({
       case "create_github":
         onOpenCreateGithub(project);
         break;
+      case "merge_into_default":
+        onOpenMergeIntoDefault(project);
+        break;
       case "create_pr":
         onOpenCreatePr(project);
         break;
@@ -801,7 +811,12 @@ export function MyProjectsView({
           rawGit && typeof rawGit === "object" ? rawGit : null
         );
         if (target === "commit") {
-          onOpenCommit(project);
+          onOpenCommit(
+            project,
+            rawGit && typeof rawGit === "object"
+              ? (rawGit.is_default_branch ?? null)
+              : null
+          );
         } else if (target === "push") {
           onOpenPush(project);
         }
@@ -1016,7 +1031,12 @@ export function MyProjectsView({
                         className="project-git-action is-dirty"
                         disabled={actionsDisabled}
                         title={getUiText("projects.gitDirtyActionTooltip", lang)}
-                        onClick={() => onOpenCommit(project)}
+                        onClick={() =>
+                          onOpenCommit(
+                            project,
+                            gitState.is_default_branch ?? null
+                          )
+                        }
                       >
                         <span>{getUiText("projects.gitDirty", lang)}</span>
                         <span aria-hidden="true" className="project-git-action-sign">

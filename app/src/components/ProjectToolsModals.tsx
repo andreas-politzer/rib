@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  canConfirmMergeIntoDefault,
   canConfirmPullRequest,
+  canOfferPushAfterMerge,
   getConfirmShortcutLabel,
+  getMergeBlockedReasonKey,
   getPrBlockedReasonKey,
   isConfirmShortcutEvent,
   isSafeGithubUrl,
@@ -15,7 +18,9 @@ import type {
   CreatePullRequestPayload,
   CreatePullRequestResponse,
   Language,
+  MergeIntoDefaultResponse,
   ProjectEntry,
+  ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
 } from "../types/contract";
 
@@ -27,6 +32,13 @@ export interface StreamOutputLine {
 
 export interface PullRequestRunError {
   code?: string;
+  message: string;
+  output?: string[];
+}
+
+export interface MergeRunError {
+  code?: string;
+  reason?: string;
   message: string;
   output?: string[];
 }
@@ -518,6 +530,318 @@ export function PullRequestModal({
                     running ? "pr.creatingBtn" : "pr.confirmBtn",
                     lang
                   )}
+                </span>
+                {!running && (
+                  <span className="btn-shortcut-hint" aria-hidden="true">
+                    {shortcutLabel}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface MergeIntoDefaultModalProps {
+  lang: Language;
+  platform?: string | null;
+  project: ProjectEntry;
+  running: boolean;
+  outputLines: StreamOutputLine[];
+  result: MergeIntoDefaultResponse | null;
+  runError: MergeRunError | null;
+  onFetchPreview: (project: ProjectEntry) => Promise<ProjectMergePreviewResponse>;
+  onConfirm: (project: ProjectEntry) => Promise<void>;
+  onOpenPush: (project: ProjectEntry) => void;
+  onClose: () => void;
+}
+
+export function MergeIntoDefaultModal({
+  lang,
+  platform,
+  project,
+  running,
+  outputLines,
+  result,
+  runError,
+  onFetchPreview,
+  onConfirm,
+  onOpenPush,
+  onClose,
+}: MergeIntoDefaultModalProps) {
+  const [preview, setPreview] = useState<ProjectMergePreviewResponse | null>(
+    null
+  );
+  const [previewLoading, setPreviewLoading] = useState<boolean>(true);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const reqIdRef = useRef<number>(0);
+  const outputEndRef = useRef<HTMLDivElement | null>(null);
+
+  const loadPreview = useCallback(() => {
+    const reqId = reqIdRef.current + 1;
+    reqIdRef.current = reqId;
+    setPreviewLoading(true);
+    setPreviewError(null);
+    onFetchPreview(project)
+      .then((res) => {
+        if (reqIdRef.current !== reqId) return;
+        setPreview(res);
+        setPreviewLoading(false);
+      })
+      .catch((err) => {
+        if (reqIdRef.current !== reqId) return;
+        setPreviewError(err instanceof Error ? err.message : String(err));
+        setPreviewLoading(false);
+      });
+  }, [project, onFetchPreview]);
+
+  useEffect(() => {
+    loadPreview();
+  }, [loadPreview]);
+
+  useEffect(() => {
+    if (running && outputEndRef.current) {
+      outputEndRef.current.scrollIntoView({ block: "end" });
+    }
+  }, [running, outputLines.length]);
+
+  const canConfirm = canConfirmMergeIntoDefault(
+    preview,
+    running || previewLoading
+  );
+
+  const handleConfirm = useCallback(() => {
+    if (!canConfirm || result) return;
+    void onConfirm(project);
+  }, [canConfirm, result, onConfirm, project]);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape" && !running) {
+        ev.preventDefault();
+        onClose();
+        return;
+      }
+      if (isConfirmShortcutEvent(ev) && canConfirm && !result) {
+        ev.preventDefault();
+        handleConfirm();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [running, onClose, canConfirm, result, handleConfirm]);
+
+  const targetName = result?.target ?? preview?.target ?? null;
+  const blockedKey = getMergeBlockedReasonKey(preview?.blocked);
+  const runErrorBlockedKey =
+    runError?.code === "publish_blocked"
+      ? getMergeBlockedReasonKey(runError.reason)
+      : null;
+  const shortcutLabel = getConfirmShortcutLabel(platform);
+  const showPushOffer = canOfferPushAfterMerge(result);
+
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="merge-modal-title"
+      onClick={() => {
+        if (!running) onClose();
+      }}
+    >
+      <div
+        className="modal-card refit-modal-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 id="merge-modal-title" className="modal-title">
+            {targetName
+              ? getUiText("merge.title", lang, {
+                  target: targetName,
+                  name: project.name,
+                })
+              : getUiText("merge.titleFallback", lang, { name: project.name })}
+          </h2>
+          <button
+            type="button"
+            className="link-btn refit-modal-close"
+            aria-label={getUiText("merge.closeBtn", lang)}
+            disabled={running}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body refit-modal-body">
+          {result ? (
+            <div className="refit-result-block">
+              <div className="refit-clean-banner" role="status">
+                {getUiText("merge.doneTitle", lang, {
+                  merged: result.merged,
+                  target: result.target,
+                })}
+              </div>
+              {result.removed_branches.length > 0 && (
+                <p className="refit-muted-note" role="status">
+                  {getUiText("merge.removedBranchesDone", lang, {
+                    branches: result.removed_branches.join(", "),
+                  })}
+                </p>
+              )}
+              {result.kept_branches.length > 0 && (
+                <div className="update-needs-install-banner" role="note">
+                  {getUiText("merge.keptBranchesHint", lang, {
+                    branches: result.kept_branches.join(", "),
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {runError && (
+                <div className="blocking-banner" role="alert">
+                  <div>
+                    {runErrorBlockedKey
+                      ? getUiText(runErrorBlockedKey as UiKey, lang)
+                      : runError.message}
+                  </div>
+                  {runError.output && runError.output.length > 0 && (
+                    <div className="publish-output-wrap">
+                      <pre className="publish-error-output">
+                        {runError.output.join("\n")}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {previewError && (
+                <div className="blocking-banner" role="alert">
+                  {previewError}
+                </div>
+              )}
+
+              {previewLoading && !preview ? (
+                <p className="refit-muted-note">
+                  {getUiText("merge.loading", lang)}
+                </p>
+              ) : preview ? (
+                <>
+                  {preview.blocked && (
+                    <div className="blocking-banner" role="alert">
+                      {blockedKey
+                        ? getUiText(blockedKey as UiKey, lang)
+                        : preview.blocked}
+                    </div>
+                  )}
+
+                  {!preview.blocked && (
+                    <div className="refit-result-block">
+                      <p className="publish-push-summary">
+                        {getUiText("merge.summary", lang, {
+                          commits: preview.commits,
+                          branch: preview.branch ?? "—",
+                          target: preview.target ?? "—",
+                        })}
+                      </p>
+
+                      <div className="refit-meta-strip">
+                        <span className="mono-inline">
+                          {getUiText("merge.branchMeta", lang, {
+                            branch: preview.branch ?? "—",
+                            target: preview.target ?? "—",
+                          })}
+                        </span>
+                        <span>
+                          {getUiText("merge.commitsMeta", lang, {
+                            commits: preview.commits,
+                          })}
+                        </span>
+                      </div>
+
+                      <p className="refit-safety-note">
+                        {getUiText("merge.localOnlyNote", lang)}
+                      </p>
+
+                      {preview.removes_branches.length > 0 && (
+                        <div className="update-needs-install-banner" role="note">
+                          {getUiText("merge.removesBranchesNote", lang, {
+                            branches: preview.removes_branches.join(", "),
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : null}
+
+              {(running || outputLines.length > 0) && (
+                <div className="publish-output-wrap">
+                  <div className="publish-output-label">
+                    {getUiText("checkProject.consoleTitle", lang)}
+                  </div>
+                  <pre className="publish-error-output project-stream-console">
+                    {outputLines.map((line) => line.text).join("\n")}
+                    <div ref={outputEndRef} />
+                  </pre>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="modal-footer">
+          {result ? (
+            <>
+              <button
+                type="button"
+                className={showPushOffer ? "btn-secondary" : "btn-primary"}
+                onClick={onClose}
+              >
+                {getUiText("merge.closeBtn", lang)}
+              </button>
+              {showPushOffer && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onOpenPush(project)}
+                >
+                  {getUiText("merge.pushNowBtn", lang, {
+                    target: result.target,
+                  })}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={running}
+                onClick={onClose}
+              >
+                {getUiText("merge.cancelBtn", lang)}
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={!canConfirm}
+                onClick={handleConfirm}
+              >
+                <span>
+                  {running
+                    ? getUiText("merge.runningBtn", lang)
+                    : targetName
+                      ? getUiText("merge.confirmBtn", lang, {
+                          target: targetName,
+                        })
+                      : getUiText("merge.confirmBtnFallback", lang)}
                 </span>
                 {!running && (
                   <span className="btn-shortcut-hint" aria-hidden="true">

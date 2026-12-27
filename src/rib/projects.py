@@ -629,6 +629,9 @@ def project_status(
     remote = ask("remote", "get-url", "origin")
     if remote is not None:
         git["has_remote"] = remote.returncode == 0
+    if git["has_remote"] is False and git["detached"] is False:
+        # Without a remote the usual names are all there is to go by (5.23).
+        git["is_default_branch"] = git["branch"] in ("main", "master")
     if remote is not None and remote.returncode == 0:
         git["github_url"] = github_url(remote.stdout.strip())
         if git["detached"] is False:
@@ -637,7 +640,13 @@ def project_status(
             known = f"refs/remotes/origin/{git['branch']}"
             count = ask("rev-list", "--count", f"{known}..HEAD")
             if count is not None and count.returncode != 0:
-                count = ask("rev-list", "--count", "HEAD", "--not", "--remotes=origin")
+                # A main branch that is not there yet lacks everything.
+                if git["branch"] in ("main", "master"):
+                    count = ask("rev-list", "--count", "HEAD")
+                else:
+                    count = ask(
+                        "rev-list", "--count", "HEAD", "--not", "--remotes=origin"
+                    )
             if count is not None and count.returncode == 0:
                 text_count = count.stdout.strip()
                 git["ahead"] = int(text_count) if text_count.isdigit() else None

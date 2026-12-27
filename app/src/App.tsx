@@ -109,7 +109,9 @@ import {
 } from "./components/DockerUploadModal";
 import {
   CheckProjectModal,
+  MergeIntoDefaultModal,
   PullRequestModal,
+  type MergeRunError,
   type PullRequestRunError,
   type StreamOutputLine,
 } from "./components/ProjectToolsModals";
@@ -128,6 +130,7 @@ import {
   getMockDraft,
   getMockInbox,
   getMockInitialRecipes,
+  getMockMergePreview,
   getMockOptions,
   getMockProjectAsDraft,
   getMockProjectCommitPreview,
@@ -144,6 +147,7 @@ import {
   getMockProjectUpdatePreview,
   getMockSettings,
   hideMockProject,
+  mergeMockIntoDefault,
   normalizeDraftDockerFields,
   openMockProject,
   removeMockProject,
@@ -182,9 +186,11 @@ import {
   requestDismissUpdate,
   requestProjectCommitPreview,
   requestDeleteProject,
+  requestMergeIntoDefault,
   requestProjectDeletePreview,
   requestProjectDockerPreview,
   requestProjectGithubPreview,
+  requestProjectMergePreview,
   requestProjectPrPreview,
   requestProjectPushPreview,
   requestProjectRetrofitPreview,
@@ -233,6 +239,7 @@ import type {
   ListClientsResponse,
   ListProjectsResponse,
   LoadedDraft,
+  MergeIntoDefaultResponse,
   MockRunMode,
   MockScenario,
   OpenProjectResponse,
@@ -245,6 +252,7 @@ import type {
   ProjectEntry,
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
+  ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
   ProjectPushPreviewResponse,
   ProjectRetrofitPreviewResponse,
@@ -514,6 +522,7 @@ export function App() {
   const [publishModal, setPublishModal] = useState<{
     project: ProjectEntry;
     initialMode: "commit" | "push";
+    initialIsDefaultBranch?: boolean | null;
     running: boolean;
     unlinking: boolean;
     unlinkError: string | null;
@@ -552,6 +561,13 @@ export function App() {
     outputLines: StreamOutputLine[];
     result: CreatePullRequestResponse | null;
     error: PullRequestRunError | null;
+  } | null>(null);
+  const [mergeModal, setMergeModal] = useState<{
+    project: ProjectEntry;
+    running: boolean;
+    outputLines: StreamOutputLine[];
+    result: MergeIntoDefaultResponse | null;
+    error: MergeRunError | null;
   } | null>(null);
   const [saveProjectAsRecipeProject, setSaveProjectAsRecipeProject] =
     useState<ProjectEntry | null>(null);
@@ -2805,19 +2821,23 @@ export function App() {
     [lang]
   );
 
-  const handleOpenCommit = useCallback((project: ProjectEntry) => {
-    setPublishModal({
-      project,
-      initialMode: "commit",
-      running: false,
-      unlinking: false,
-      unlinkError: null,
-      commitResult: null,
-      commitError: null,
-      pushResult: null,
-      pushError: null,
-    });
-  }, []);
+  const handleOpenCommit = useCallback(
+    (project: ProjectEntry, isDefaultBranch?: boolean | null) => {
+      setPublishModal({
+        project,
+        initialMode: "commit",
+        initialIsDefaultBranch: isDefaultBranch ?? null,
+        running: false,
+        unlinking: false,
+        unlinkError: null,
+        commitResult: null,
+        commitError: null,
+        pushResult: null,
+        pushError: null,
+      });
+    },
+    []
+  );
 
   const handleOpenPush = useCallback((project: ProjectEntry) => {
     setPublishModal({
@@ -3291,6 +3311,98 @@ export function App() {
       error: null,
     });
   }, []);
+
+  const handleOpenMergeIntoDefault = useCallback((project: ProjectEntry) => {
+    setMergeModal({
+      project,
+      running: false,
+      outputLines: [],
+      result: null,
+      error: null,
+    });
+  }, []);
+
+  const handleFetchMergePreview = useCallback(
+    async (project: ProjectEntry): Promise<ProjectMergePreviewResponse> => {
+      return liveTauri
+        ? requestProjectMergePreview(project.path)
+        : getMockMergePreview(project);
+    },
+    [liveTauri]
+  );
+
+  const handleRunMergeIntoDefault = useCallback(
+    async (project: ProjectEntry) => {
+      if (isRunning || refitRunning) return;
+      setRefitRunning(true);
+      setMergeModal((prev) =>
+        prev && prev.project.path === project.path
+          ? { ...prev, running: true, outputLines: [], error: null }
+          : prev
+      );
+      const onMergeEvent = (ev: RunEvent) => {
+        if (ev.type === "output") {
+          setMergeModal((prev) =>
+            prev && prev.project.path === project.path
+              ? {
+                  ...prev,
+                  outputLines: [
+                    ...prev.outputLines,
+                    {
+                      id: `merge-${prev.outputLines.length}`,
+                      text: ev.text,
+                      stream: ev.stream,
+                    },
+                  ],
+                }
+              : prev
+          );
+        }
+      };
+      try {
+        const res = liveTauri
+          ? await requestMergeIntoDefault(project.path, onMergeEvent)
+          : await mergeMockIntoDefault(project);
+        setMergeModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, result: res, error: null }
+            : prev
+        );
+        setStatusReloadSignal((prev) => ({
+          path: project.path,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const details =
+          bErr.details && typeof bErr.details === "object"
+            ? (bErr.details as Record<string, unknown>)
+            : null;
+        const rawOutput = details?.output;
+        const outputArr = Array.isArray(rawOutput)
+          ? rawOutput.map((line) => String(line))
+          : typeof rawOutput === "string" && rawOutput.trim()
+            ? rawOutput.split("\n")
+            : undefined;
+        const parsedError: MergeRunError = {
+          code: bErr.code,
+          reason:
+            typeof details?.reason === "string" ? details.reason : undefined,
+          message:
+            tError(bErr.code, lang, bErr.message) || bErr.message || "Error",
+          output: outputArr,
+        };
+        setMergeModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, running: false, error: parsedError }
+            : prev
+        );
+      } finally {
+        setRefitRunning(false);
+      }
+    },
+    [isRunning, refitRunning, liveTauri, lang]
+  );
 
   const handleFetchPrPreview = useCallback(
     async (project: ProjectEntry): Promise<ProjectPrPreviewResponse> => {
@@ -4509,6 +4621,7 @@ export function App() {
           onOpenPush={handleOpenPush}
           onOpenCreateGithub={handleOpenCreateGithub}
           onOpenCheckProject={(p) => void handleRunCheckProject(p)}
+          onOpenMergeIntoDefault={handleOpenMergeIntoDefault}
           onOpenCreatePr={handleOpenCreatePr}
           onOpenSaveAsSetup={(p) => setSaveProjectAsRecipeProject(p)}
           onOpenDockerUpload={handleOpenDockerUpload}
@@ -6101,7 +6214,8 @@ export function App() {
             !deleteProjectModal &&
             !dockerUploadModal &&
             !checkProjectModal &&
-            !pullRequestModal
+            !pullRequestModal &&
+            !mergeModal
           }
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
@@ -6434,6 +6548,7 @@ export function App() {
           platform={options.platform}
           project={publishModal.project}
           initialMode={publishModal.initialMode}
+          initialIsDefaultBranch={publishModal.initialIsDefaultBranch ?? null}
           running={publishModal.running}
           commitResult={publishModal.commitResult}
           commitError={publishModal.commitError}
@@ -6449,6 +6564,10 @@ export function App() {
           onOpenCreatePr={(p) => {
             setPublishModal(null);
             handleOpenCreatePr(p);
+          }}
+          onOpenMergeIntoDefault={(p) => {
+            setPublishModal(null);
+            handleOpenMergeIntoDefault(p);
           }}
           onClearCommitError={() =>
             setPublishModal((prev) =>
@@ -6590,6 +6709,29 @@ export function App() {
           onClose={() => {
             if (!pullRequestModal.running) {
               setPullRequestModal(null);
+            }
+          }}
+        />
+      )}
+
+      {mergeModal && (
+        <MergeIntoDefaultModal
+          lang={lang}
+          platform={options.platform}
+          project={mergeModal.project}
+          running={mergeModal.running}
+          outputLines={mergeModal.outputLines}
+          result={mergeModal.result}
+          runError={mergeModal.error}
+          onFetchPreview={handleFetchMergePreview}
+          onConfirm={handleRunMergeIntoDefault}
+          onOpenPush={(p) => {
+            setMergeModal(null);
+            handleOpenPush(p);
+          }}
+          onClose={() => {
+            if (!mergeModal.running) {
+              setMergeModal(null);
             }
           }}
         />

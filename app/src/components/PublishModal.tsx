@@ -3,6 +3,8 @@ import {
   buildSelectedCommitFiles,
   canConfirmCommit,
   canConfirmPush,
+  canOfferMergeAfterCommit,
+  canOfferMergeAfterPush,
   canOfferPrAfterPush,
   copyTextToClipboard,
   formatPushRepoLabel,
@@ -12,8 +14,10 @@ import {
   getPushActionMode,
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
+  getRemoteCleanupTargetKind,
   isSafeGithubUrl,
   retainCommitSelection,
+  shouldShowRemoteBranchCleanupNote,
   getConfirmShortcutLabel,
   isConfirmShortcutEvent,
 } from "../engine/projectsLogic";
@@ -43,6 +47,7 @@ interface PublishModalProps {
   platform?: string | null;
   project: ProjectEntry;
   initialMode: "commit" | "push";
+  initialIsDefaultBranch?: boolean | null;
   running: boolean;
   commitResult: CommitProjectResponse | null;
   commitError: PublishRunError | null;
@@ -64,6 +69,7 @@ interface PublishModalProps {
   onConfirmPush: (project: ProjectEntry) => Promise<void>;
   onUnlinkAndCreateRepo: (project: ProjectEntry) => Promise<void>;
   onOpenCreatePr?: (project: ProjectEntry) => void;
+  onOpenMergeIntoDefault?: (project: ProjectEntry) => void;
   onClearCommitError: () => void;
   onOpenLinkError: (message: string) => void;
   onClose: () => void;
@@ -79,6 +85,7 @@ export function PublishModal({
   platform,
   project,
   initialMode,
+  initialIsDefaultBranch = null,
   running,
   commitResult,
   commitError,
@@ -92,6 +99,7 @@ export function PublishModal({
   onConfirmPush,
   onUnlinkAndCreateRepo,
   onOpenCreatePr,
+  onOpenMergeIntoDefault,
   onClearCommitError,
   onOpenLinkError,
   onClose,
@@ -609,16 +617,61 @@ export function PublishModal({
                   </a>
                 </div>
               )}
+              {shouldShowRemoteBranchCleanupNote(
+                pushResult.removed_remote_branches
+              ) && (
+                <p className="refit-muted-note" role="status">
+                  {getUiText(
+                    getRemoteCleanupTargetKind(pushResult.github_url) ===
+                      "github"
+                      ? "publish.removedRemoteBranchesDone"
+                      : "publish.removedRemoteBranchesRemoteDone",
+                    lang,
+                    {
+                      branches: pushResult.removed_remote_branches.join(", "),
+                    }
+                  )}
+                </p>
+              )}
+              {shouldShowRemoteBranchCleanupNote(
+                pushResult.kept_remote_branches
+              ) && (
+                <div className="update-needs-install-banner" role="note">
+                  {getUiText("publish.keptRemoteBranchesHint", lang, {
+                    branches: pushResult.kept_remote_branches.join(", "),
+                  })}
+                </div>
+              )}
             </div>
           ) : (
             <>
               {commitResult && (
                 <div className="refit-clean-banner" role="status">
-                  {getUiText("publish.commitDoneNextPush", lang, {
-                    count: commitResult.committed.length,
-                    branch: commitResult.branch ?? "—",
-                    commit: commitResult.commit,
-                  })}
+                  <div>
+                    {getUiText("publish.commitDoneNextPush", lang, {
+                      count: commitResult.committed.length,
+                      branch: commitResult.branch ?? "—",
+                      commit: commitResult.commit,
+                    })}
+                  </div>
+                  {canOfferMergeAfterCommit(
+                    commitResult,
+                    pushPreview
+                      ? pushPreview.is_default_branch
+                      : initialIsDefaultBranch
+                  ) &&
+                    onOpenMergeIntoDefault && (
+                      <div style={{ marginTop: "8px" }}>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          disabled={running}
+                          onClick={() => onOpenMergeIntoDefault(project)}
+                        >
+                          {getUiText("merge.offerBtn", lang)}
+                        </button>
+                      </div>
+                    )}
                 </div>
               )}
 
@@ -783,6 +836,25 @@ export function PublishModal({
                           {getUiText("publish.pushDirtyNote", lang)}
                         </div>
                       )}
+
+                      {shouldShowRemoteBranchCleanupNote(
+                        pushPreview.removes_remote_branches
+                      ) && (
+                        <div className="update-needs-install-banner" role="note">
+                          {getUiText(
+                            getRemoteCleanupTargetKind(
+                              pushPreview.github_url
+                            ) === "github"
+                              ? "publish.removesRemoteBranchesGithub"
+                              : "publish.removesRemoteBranchesRemote",
+                            lang,
+                            {
+                              branches:
+                                pushPreview.removes_remote_branches.join(", "),
+                            }
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
@@ -794,9 +866,35 @@ export function PublishModal({
         <div className="modal-footer">
           {step === "commit" ? (
             isCommitDoneNoRemote ? (
-              <button type="button" className="btn-primary" onClick={onClose}>
-                {getUiText("publish.closeBtn", lang)}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={
+                    canOfferMergeAfterCommit(
+                      commitResult,
+                      initialIsDefaultBranch
+                    ) && onOpenMergeIntoDefault
+                      ? "btn-secondary"
+                      : "btn-primary"
+                  }
+                  onClick={onClose}
+                >
+                  {getUiText("publish.closeBtn", lang)}
+                </button>
+                {canOfferMergeAfterCommit(
+                  commitResult,
+                  initialIsDefaultBranch
+                ) &&
+                  onOpenMergeIntoDefault && (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => onOpenMergeIntoDefault(project)}
+                    >
+                      {getUiText("merge.offerBtn", lang)}
+                    </button>
+                  )}
+              </>
             ) : (
               <>
                 <button
@@ -834,7 +932,10 @@ export function PublishModal({
               <button
                 type="button"
                 className={
-                  canOfferPrAfterPush(pushResult, pushPreview) && onOpenCreatePr
+                  (canOfferPrAfterPush(pushResult, pushPreview) &&
+                    onOpenCreatePr) ||
+                  (canOfferMergeAfterPush(pushResult, pushPreview) &&
+                    onOpenMergeIntoDefault)
                     ? "btn-secondary"
                     : "btn-primary"
                 }
@@ -842,6 +943,16 @@ export function PublishModal({
               >
                 {getUiText("publish.closeBtn", lang)}
               </button>
+              {canOfferMergeAfterPush(pushResult, pushPreview) &&
+                onOpenMergeIntoDefault && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => onOpenMergeIntoDefault(project)}
+                  >
+                    {getUiText("merge.offerBtn", lang)}
+                  </button>
+                )}
               {canOfferPrAfterPush(pushResult, pushPreview) &&
                 onOpenCreatePr && (
                   <button

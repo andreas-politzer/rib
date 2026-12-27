@@ -8,6 +8,8 @@ import type {
   Draft,
   GithubRepoVisibility,
   Language,
+  MergeBlockedReason,
+  MergeIntoDefaultResponse,
   OpenProjectResponse,
   OptionsResponse,
   PrBlockedReason,
@@ -17,6 +19,7 @@ import type {
   ProjectEntry,
   ProjectGithubPreviewResponse,
   ProjectGitStatus,
+  ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
   ProjectPushPreviewResponse,
   PublishErrorDetails,
@@ -974,6 +977,7 @@ export function formatProjectDescription(
 
 export type CardActionId =
   | "create_github"
+  | "merge_into_default"
   | "create_pr"
   | "check_project"
   | "compare_template"
@@ -1035,6 +1039,14 @@ export function buildCardActionSections(
   if (showCreateGithubButton(gitStatus ?? null) && caps.allowGitActions) {
     section1.push({
       id: "create_github",
+      section: 1,
+      disabled: actionsDisabled,
+      disabledReason: busyReason,
+    });
+  }
+  if (showMergeIntoDefaultAction(gitStatus ?? null) && caps.allowGitActions) {
+    section1.push({
+      id: "merge_into_default",
       section: 1,
       disabled: actionsDisabled,
       disabledReason: busyReason,
@@ -1332,6 +1344,88 @@ export function canOfferPrAfterPush(
   if (!pushResult) return false;
   if (!pushPreview) return false;
   return pushPreview.is_default_branch === false;
+}
+
+export function showMergeIntoDefaultAction(
+  git: ProjectGitStatus | null | undefined
+): boolean {
+  return (
+    git?.is_repo === true &&
+    git.detached !== true &&
+    git.is_default_branch === false
+  );
+}
+
+export function canOfferMergeAfterCommit(
+  commitResult: { committed: string[] } | null | undefined,
+  isDefaultBranch: boolean | null | undefined
+): boolean {
+  return Boolean(commitResult) && isDefaultBranch === false;
+}
+
+export function canOfferMergeAfterPush(
+  pushResult: PushProjectResponse | null | undefined,
+  pushPreview: Pick<ProjectPushPreviewResponse, "is_default_branch"> | null | undefined
+): boolean {
+  return Boolean(pushResult && pushPreview && pushPreview.is_default_branch === false);
+}
+
+export function canOfferPushAfterMerge(
+  result: Pick<MergeIntoDefaultResponse, "has_remote"> | null | undefined
+): boolean {
+  return Boolean(result && result.has_remote === true);
+}
+
+export const MERGE_BLOCKED_REASONS: readonly MergeBlockedReason[] = [
+  "not_a_repo",
+  "detached",
+  "git_unreadable",
+  "operation_in_progress",
+  "no_default_branch",
+  "default_branch",
+  "uncommitted_changes",
+  "nothing_to_merge",
+  "diverged",
+];
+
+const MERGE_BLOCKED_REASON_KEY_MAP: Record<MergeBlockedReason, string> = {
+  not_a_repo: "merge.reason.not_a_repo",
+  detached: "merge.reason.detached",
+  git_unreadable: "merge.reason.git_unreadable",
+  operation_in_progress: "merge.reason.operation_in_progress",
+  no_default_branch: "merge.reason.no_default_branch",
+  default_branch: "merge.reason.default_branch",
+  uncommitted_changes: "merge.reason.uncommitted_changes",
+  nothing_to_merge: "merge.reason.nothing_to_merge",
+  diverged: "merge.reason.diverged",
+};
+
+export function getMergeBlockedReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return (
+    (MERGE_BLOCKED_REASON_KEY_MAP as Record<string, string>)[reason] ?? null
+  );
+}
+
+export function canConfirmMergeIntoDefault(
+  preview: ProjectMergePreviewResponse | null | undefined,
+  running: boolean
+): boolean {
+  return !running && Boolean(preview) && preview!.blocked === null;
+}
+
+export function shouldShowRemoteBranchCleanupNote(
+  branches: readonly string[] | null | undefined
+): boolean {
+  return Array.isArray(branches) && branches.length > 0;
+}
+
+export function getRemoteCleanupTargetKind(
+  githubUrl: string | null | undefined
+): "github" | "remote" {
+  return isSafeGithubUrl(githubUrl) ? "github" : "remote";
 }
 
 export function isValidPrTitle(title: string): boolean {

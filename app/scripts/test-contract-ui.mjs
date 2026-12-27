@@ -40,10 +40,14 @@ import {
   buildSelectedCommitFiles,
   canConfirmCommit,
   canConfirmCreateGithubRepo,
+  canConfirmMergeIntoDefault,
   canConfirmOneTimeStart,
   canConfirmPullRequest,
   canConfirmPush,
+  canOfferMergeAfterCommit,
+  canOfferMergeAfterPush,
   canOfferPrAfterPush,
+  canOfferPushAfterMerge,
   canRemoveProjectFromList,
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
@@ -66,6 +70,7 @@ import {
   getGithubBlockedReasonKey,
   getGithubDescriptionErrorKey,
   getInitialOneTimeStartApps,
+  getMergeBlockedReasonKey,
   getPrBlockedReasonKey,
   getProjectCardCapabilities,
   getProjectGitPills,
@@ -73,6 +78,7 @@ import {
   getPushActionMode,
   getPushErrorHintKey,
   getPushPrimaryLabelKey,
+  getRemoteCleanupTargetKind,
   getSafeDockerHubLinks,
   getUploadGithubDisabledReason,
   getUploadGithubTarget,
@@ -87,6 +93,7 @@ import {
   isValidGithubDescription,
   isValidGithubRepoName,
   isValidPrTitle,
+  MERGE_BLOCKED_REASONS,
   normalizeProjectPath,
   parsePublishBridgeError,
   partitionProjects,
@@ -95,8 +102,10 @@ import {
   retainCommitSelection,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
+  shouldShowRemoteBranchCleanupNote,
   showCreateGithubButton,
   showCreatePullRequestAction,
+  showMergeIntoDefaultAction,
   showTemplateBadge,
   showUploadGithubAction,
   START_APP_ORDER,
@@ -7596,6 +7605,213 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       uiSrc18Switch.includes('"sec1.backendLanguage": "Backend-Sprache"') &&
       uiSrc18Switch.includes('"sec1.backendLanguage": "Backend language"'),
     "Unified Backend card EN/DE strings must exist in uiStrings.ts"
+  );
+
+  // Contract 5.23: Bring into default branch & branch cleanup
+  const nonDefaultGit = {
+    is_repo: true,
+    branch: "rib-refit",
+    detached: false,
+    dirty: false,
+    ahead: 1,
+    github_url: "https://github.com/octocat/demo",
+    has_remote: true,
+    is_default_branch: false,
+  };
+  assert.equal(
+    showMergeIntoDefaultAction(nonDefaultGit),
+    true,
+    "merge_into_default must be visible when is_default_branch is false"
+  );
+  assert.equal(
+    showMergeIntoDefaultAction({ ...nonDefaultGit, is_default_branch: true }),
+    false,
+    "merge_into_default must be hidden on the default branch"
+  );
+  assert.equal(
+    showMergeIntoDefaultAction({ ...nonDefaultGit, is_default_branch: null }),
+    false,
+    "merge_into_default must be hidden when is_default_branch is null"
+  );
+  assert.equal(
+    showMergeIntoDefaultAction({ ...nonDefaultGit, detached: true }),
+    false,
+    "merge_into_default must be hidden on detached HEAD"
+  );
+  const mergeMenuSections = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["ci"],
+      removable: false,
+      hidden: false,
+    },
+    false,
+    nonDefaultGit
+  );
+  assert.equal(
+    mergeMenuSections[0].some((i) => i.id === "merge_into_default"),
+    true,
+    "Card menu must contain merge_into_default when is_default_branch is false"
+  );
+  const defaultMenuSections = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["ci"],
+      removable: false,
+      hidden: false,
+    },
+    false,
+    { ...nonDefaultGit, is_default_branch: true }
+  );
+  assert.equal(
+    defaultMenuSections[0].some((i) => i.id === "merge_into_default"),
+    false,
+    "Card menu must not contain merge_into_default on the default branch"
+  );
+
+  // Commit & push entry point visibility
+  assert.equal(
+    canOfferMergeAfterCommit({ committed: ["a.py"] }, false),
+    true
+  );
+  assert.equal(
+    canOfferMergeAfterCommit({ committed: ["a.py"] }, true),
+    false
+  );
+  assert.equal(
+    canOfferMergeAfterCommit({ committed: ["a.py"] }, null),
+    false
+  );
+  assert.equal(
+    canOfferMergeAfterPush(
+      {
+        pushed: 1,
+        branch: "rib-refit",
+        github_url: "https://github.com/a/b",
+        upstream_set: false,
+        removed_remote_branches: [],
+        kept_remote_branches: [],
+      },
+      { is_default_branch: false }
+    ),
+    true
+  );
+  assert.equal(
+    canOfferMergeAfterPush(
+      {
+        pushed: 1,
+        branch: "main",
+        github_url: "https://github.com/a/b",
+        upstream_set: false,
+        removed_remote_branches: [],
+        kept_remote_branches: [],
+      },
+      { is_default_branch: true }
+    ),
+    false
+  );
+
+  // Every MergeBlockedReason has EN and DE text
+  assert.equal(MERGE_BLOCKED_REASONS.length, 9);
+  const enSplit = uiSrc18Switch.slice(
+    uiSrc18Switch.indexOf("en: {"),
+    uiSrc18Switch.indexOf("de: {")
+  );
+  const deSplit = uiSrc18Switch.slice(uiSrc18Switch.indexOf("de: {"));
+  for (const reason of MERGE_BLOCKED_REASONS) {
+    const key = getMergeBlockedReasonKey(reason);
+    assert.ok(key, `MergeBlockedReason '${reason}' must map to a uiStrings key`);
+    assert.ok(
+      enSplit.includes(`"${key}":`) && deSplit.includes(`"${key}":`),
+      `MergeBlockedReason key '${key}' must exist in both EN and DE`
+    );
+  }
+  assert.ok(
+    deSplit.includes('"merge.reason.diverged"') &&
+      deSplit.includes("Pull Request") &&
+      enSplit.includes('"merge.reason.diverged"') &&
+      enSplit.includes("pull request"),
+    "diverged reason must recommend a pull request in DE and EN"
+  );
+
+  // Confirm & push offer after merge only with has_remote
+  assert.equal(
+    canConfirmMergeIntoDefault(
+      {
+        branch: "rib-refit",
+        detached: false,
+        target: "main",
+        commits: 2,
+        has_remote: true,
+        removes_branches: ["rib-refit"],
+        blocked: null,
+      },
+      false
+    ),
+    true
+  );
+  assert.equal(
+    canConfirmMergeIntoDefault(
+      {
+        branch: "rib-refit",
+        detached: false,
+        target: "main",
+        commits: 0,
+        has_remote: true,
+        removes_branches: [],
+        blocked: "diverged",
+      },
+      false
+    ),
+    false
+  );
+  assert.equal(canOfferPushAfterMerge({ has_remote: true }), true);
+  assert.equal(
+    canOfferPushAfterMerge({ has_remote: false }),
+    false,
+    "Push offer after merge must only show when has_remote is true"
+  );
+
+  // Remote branch cleanup note only when non-empty + GitHub vs remote target
+  assert.equal(shouldShowRemoteBranchCleanupNote(["rib-refit"]), true);
+  assert.equal(
+    shouldShowRemoteBranchCleanupNote([]),
+    false,
+    "Remote removal note must not show when list is empty"
+  );
+  assert.equal(shouldShowRemoteBranchCleanupNote(null), false);
+  assert.equal(
+    getRemoteCleanupTargetKind("https://github.com/octocat/demo"),
+    "github"
+  );
+  assert.equal(getRemoteCleanupTargetKind(null), "remote");
+
+  // Component wiring checks for MergeIntoDefaultModal & PublishModal
+  const toolsSrc523 = readFileSync(
+    resolve(appRoot, "src/components/ProjectToolsModals.tsx"),
+    "utf8"
+  );
+  const publishSrc523 = readFileSync(
+    resolve(appRoot, "src/components/PublishModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    toolsSrc523.includes("export function MergeIntoDefaultModal") &&
+      toolsSrc523.includes("merge.localOnlyNote") &&
+      toolsSrc523.includes("preview.removes_branches.length > 0") &&
+      toolsSrc523.includes("result.removed_branches.length > 0") &&
+      toolsSrc523.includes("result.kept_branches.length > 0") &&
+      toolsSrc523.includes("canOfferPushAfterMerge(result)"),
+    "MergeIntoDefaultModal must wire local-only note, branch removal preview/result, kept hint, and conditional push offer"
+  );
+  assert.ok(
+    publishSrc523.includes("canOfferMergeAfterCommit(") &&
+      publishSrc523.includes("canOfferMergeAfterPush(pushResult, pushPreview)") &&
+      publishSrc523.includes("canOfferPrAfterPush(pushResult, pushPreview)") &&
+      publishSrc523.includes("pushPreview.removes_remote_branches") &&
+      publishSrc523.includes("pushResult.removed_remote_branches") &&
+      publishSrc523.includes("pushResult.kept_remote_branches"),
+    "PublishModal must wire merge offers after commit & push, keep PR offer, and render remote branch cleanup notes"
   );
 }
 
