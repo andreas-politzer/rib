@@ -130,7 +130,7 @@ interface MyProjectsViewProps {
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
   onOpenCheckProject: (project: ProjectEntry) => void;
-  onOpenMergeIntoDefault: (project: ProjectEntry) => void;
+  onOpenBranches: (project: ProjectEntry) => void;
   onOpenCreatePr: (project: ProjectEntry) => void;
   onOpenSaveAsSetup: (project: ProjectEntry) => void;
   onOpenDockerUpload: (project: ProjectEntry) => void;
@@ -173,7 +173,7 @@ export function MyProjectsView({
   onOpenPush,
   onOpenCreateGithub,
   onOpenCheckProject,
-  onOpenMergeIntoDefault,
+  onOpenBranches,
   onOpenCreatePr,
   onOpenSaveAsSetup,
   onOpenDockerUpload,
@@ -725,8 +725,8 @@ export function MyProjectsView({
     switch (item.id) {
       case "create_github":
         return getUiText("projects.btnCreateGithub", lang);
-      case "merge_into_default":
-        return getUiText("projects.btnMergeIntoDefault", lang);
+      case "branches":
+        return getUiText("projects.btnBranches", lang);
       case "create_pr":
         return getUiText("projects.btnCreatePr", lang);
       case "check_project":
@@ -790,8 +790,8 @@ export function MyProjectsView({
       case "create_github":
         onOpenCreateGithub(project);
         break;
-      case "merge_into_default":
-        onOpenMergeIntoDefault(project);
+      case "branches":
+        onOpenBranches(project);
         break;
       case "create_pr":
         onOpenCreatePr(project);
@@ -1016,11 +1016,25 @@ export function MyProjectsView({
             </>
           ) : !gitState.is_repo ? null : (
             <>
-              <span className="project-git-branch mono-inline">
-                {gitState.detached === true
-                  ? getUiText("projects.gitDetached", lang)
-                  : gitState.branch ?? getUiText("projects.gitPending", lang)}
-              </span>
+              {cardCaps.allowGitActions ? (
+                <button
+                  type="button"
+                  className="project-git-branch is-clickable mono-inline"
+                  disabled={actionsDisabled}
+                  title={getUiText("projects.gitBranchTooltip", lang)}
+                  onClick={() => onOpenBranches(project)}
+                >
+                  {gitState.detached === true
+                    ? getUiText("projects.gitDetached", lang)
+                    : gitState.branch ?? getUiText("projects.gitPending", lang)}
+                </button>
+              ) : (
+                <span className="project-git-branch mono-inline">
+                  {gitState.detached === true
+                    ? getUiText("projects.gitDetached", lang)
+                    : gitState.branch ?? getUiText("projects.gitPending", lang)}
+                </span>
+              )}
               {(() => {
                 const pills = getProjectGitPills(gitState);
                 return (

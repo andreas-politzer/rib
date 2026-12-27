@@ -108,6 +108,7 @@ import {
   type DockerUploadStepState,
 } from "./components/DockerUploadModal";
 import {
+  BranchesModal,
   CheckProjectModal,
   MergeIntoDefaultModal,
   PullRequestModal,
@@ -120,10 +121,12 @@ import { RibTitleBlock } from "./components/RibBrand";
 import {
   addMockProject,
   checkMockTarget,
+  cleanupMockBranch,
   connectMockClient,
   createEmptyDraft,
   deriveNamesFromRule,
   disconnectMockClient,
+  getMockBranches,
   getMockCheckDraft,
   getMockCheckUpdate,
   getMockClients,
@@ -166,6 +169,7 @@ import {
   runMockUpdateFromTemplate,
   saveMockRecipe,
   suggestMockPackages,
+  switchMockBranch,
   unlinkMockDockerHub,
   unlinkMockRemote,
   updateMockDraft,
@@ -180,10 +184,12 @@ import {
   pickFolderNative,
   requestCheckProject,
   requestCheckUpdate,
+  requestCleanupBranch,
   requestCommitProject,
   requestCreateGithubRepo,
   requestCreatePullRequest,
   requestDismissUpdate,
+  requestListBranches,
   requestProjectCommitPreview,
   requestDeleteProject,
   requestMergeIntoDefault,
@@ -201,6 +207,7 @@ import {
   requestRemoveProject,
   requestRetrofitProject,
   requestSaveProjectAsRecipe,
+  requestSwitchBranch,
   requestUnlinkDockerHub,
   requestUnlinkRemote,
   requestUpdateFromTemplate,
@@ -242,6 +249,8 @@ import type {
   MergeIntoDefaultResponse,
   MockRunMode,
   MockScenario,
+  CleanupBranchResponse,
+  ListBranchesResponse,
   OpenProjectResponse,
   OptionsResponse,
   Preset,
@@ -266,6 +275,7 @@ import type {
   RunEvent,
   RunResult,
   StepItem,
+  SwitchBranchResponse,
   TargetBlockedReason,
   UpdateFromTemplateResponse,
 } from "./types/contract";
@@ -564,10 +574,15 @@ export function App() {
   } | null>(null);
   const [mergeModal, setMergeModal] = useState<{
     project: ProjectEntry;
+    branch: string | null;
     running: boolean;
     outputLines: StreamOutputLine[];
     result: MergeIntoDefaultResponse | null;
     error: MergeRunError | null;
+  } | null>(null);
+  const [branchesModal, setBranchesModal] = useState<{
+    project: ProjectEntry;
+    reloadNonce: number;
   } | null>(null);
   const [saveProjectAsRecipeProject, setSaveProjectAsRecipeProject] =
     useState<ProjectEntry | null>(null);
@@ -3312,27 +3327,93 @@ export function App() {
     });
   }, []);
 
-  const handleOpenMergeIntoDefault = useCallback((project: ProjectEntry) => {
-    setMergeModal({
-      project,
-      running: false,
-      outputLines: [],
-      result: null,
-      error: null,
-    });
+  const handleOpenBranches = useCallback((project: ProjectEntry) => {
+    setBranchesModal({ project, reloadNonce: 0 });
   }, []);
 
-  const handleFetchMergePreview = useCallback(
-    async (project: ProjectEntry): Promise<ProjectMergePreviewResponse> => {
+  const notifyBranchesChildClosed = useCallback((projectPath: string) => {
+    setBranchesModal((prev) =>
+      prev && prev.project.path === projectPath
+        ? { ...prev, reloadNonce: prev.reloadNonce + 1 }
+        : prev
+    );
+    setStatusReloadSignal((prev) => ({
+      path: projectPath,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+  }, []);
+
+  const handleFetchBranches = useCallback(
+    async (project: ProjectEntry): Promise<ListBranchesResponse> => {
       return liveTauri
-        ? requestProjectMergePreview(project.path)
+        ? requestListBranches(project.path)
+        : getMockBranches(project);
+    },
+    [liveTauri]
+  );
+
+  const handleSwitchBranch = useCallback(
+    async (
+      project: ProjectEntry,
+      branch: string
+    ): Promise<SwitchBranchResponse> => {
+      const res = liveTauri
+        ? await requestSwitchBranch(project.path, branch)
+        : await switchMockBranch(project, branch);
+      setStatusReloadSignal((prev) => ({
+        path: project.path,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+      return res;
+    },
+    [liveTauri]
+  );
+
+  const handleCleanupBranch = useCallback(
+    async (
+      project: ProjectEntry,
+      branch: string
+    ): Promise<CleanupBranchResponse> => {
+      const res = liveTauri
+        ? await requestCleanupBranch(project.path, branch)
+        : await cleanupMockBranch(project, branch);
+      setStatusReloadSignal((prev) => ({
+        path: project.path,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+      return res;
+    },
+    [liveTauri]
+  );
+
+  const handleOpenMergeIntoDefault = useCallback(
+    (project: ProjectEntry, branch?: string | null) => {
+      setMergeModal({
+        project,
+        branch: branch ?? null,
+        running: false,
+        outputLines: [],
+        result: null,
+        error: null,
+      });
+    },
+    []
+  );
+
+  const handleFetchMergePreview = useCallback(
+    async (
+      project: ProjectEntry,
+      branch?: string | null
+    ): Promise<ProjectMergePreviewResponse> => {
+      return liveTauri
+        ? requestProjectMergePreview(project.path, branch ?? undefined)
         : getMockMergePreview(project);
     },
     [liveTauri]
   );
 
   const handleRunMergeIntoDefault = useCallback(
-    async (project: ProjectEntry) => {
+    async (project: ProjectEntry, branch?: string | null) => {
       if (isRunning || refitRunning) return;
       setRefitRunning(true);
       setMergeModal((prev) =>
@@ -3361,7 +3442,11 @@ export function App() {
       };
       try {
         const res = liveTauri
-          ? await requestMergeIntoDefault(project.path, onMergeEvent)
+          ? await requestMergeIntoDefault(
+              project.path,
+              onMergeEvent,
+              branch ?? undefined
+            )
           : await mergeMockIntoDefault(project);
         setMergeModal((prev) =>
           prev && prev.project.path === project.path
@@ -4621,7 +4706,7 @@ export function App() {
           onOpenPush={handleOpenPush}
           onOpenCreateGithub={handleOpenCreateGithub}
           onOpenCheckProject={(p) => void handleRunCheckProject(p)}
-          onOpenMergeIntoDefault={handleOpenMergeIntoDefault}
+          onOpenBranches={handleOpenBranches}
           onOpenCreatePr={handleOpenCreatePr}
           onOpenSaveAsSetup={(p) => setSaveProjectAsRecipeProject(p)}
           onOpenDockerUpload={handleOpenDockerUpload}
@@ -6215,7 +6300,8 @@ export function App() {
             !dockerUploadModal &&
             !checkProjectModal &&
             !pullRequestModal &&
-            !mergeModal
+            !mergeModal &&
+            !branchesModal
           }
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
@@ -6542,6 +6628,23 @@ export function App() {
         />
       )}
 
+      {branchesModal && (
+        <BranchesModal
+          lang={lang}
+          project={branchesModal.project}
+          reloadNonce={branchesModal.reloadNonce}
+          suspended={Boolean(publishModal || pullRequestModal || mergeModal)}
+          onFetchBranches={handleFetchBranches}
+          onSwitchBranch={handleSwitchBranch}
+          onCleanupBranch={handleCleanupBranch}
+          onOpenCommit={handleOpenCommit}
+          onOpenMerge={handleOpenMergeIntoDefault}
+          onOpenPush={handleOpenPush}
+          onOpenCreatePr={handleOpenCreatePr}
+          onClose={() => setBranchesModal(null)}
+        />
+      )}
+
       {publishModal && (
         <PublishModal
           lang={lang}
@@ -6577,7 +6680,9 @@ export function App() {
           onOpenLinkError={(msg) => setProjectsError(msg)}
           onClose={() => {
             if (!publishModal.running) {
+              const path = publishModal.project.path;
               setPublishModal(null);
+              notifyBranchesChildClosed(path);
             }
           }}
         />
@@ -6708,7 +6813,9 @@ export function App() {
           onOpenLinkError={(msg) => setProjectsError(msg)}
           onClose={() => {
             if (!pullRequestModal.running) {
+              const path = pullRequestModal.project.path;
               setPullRequestModal(null);
+              notifyBranchesChildClosed(path);
             }
           }}
         />
@@ -6719,6 +6826,7 @@ export function App() {
           lang={lang}
           platform={options.platform}
           project={mergeModal.project}
+          branch={mergeModal.branch}
           running={mergeModal.running}
           outputLines={mergeModal.outputLines}
           result={mergeModal.result}
@@ -6731,7 +6839,9 @@ export function App() {
           }}
           onClose={() => {
             if (!mergeModal.running) {
+              const path = mergeModal.project.path;
               setMergeModal(null);
+              notifyBranchesChildClosed(path);
             }
           }}
         />

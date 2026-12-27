@@ -4,7 +4,13 @@ import {
   canConfirmMergeIntoDefault,
   canConfirmPullRequest,
   canOfferPushAfterMerge,
+  formatCommitDate,
+  getBranchActionLabelKey,
+  getBranchErrorReasonKey,
+  getBranchStateKey,
   getConfirmShortcutLabel,
+  getDivergedExtraHintKey,
+  getMainBranchUnpushedKey,
   getMergeBlockedReasonKey,
   getPrBlockedReasonKey,
   isConfirmShortcutEvent,
@@ -14,14 +20,19 @@ import {
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
+  BranchAction,
+  BranchRow,
   CheckProjectResponse,
+  CleanupBranchResponse,
   CreatePullRequestPayload,
   CreatePullRequestResponse,
   Language,
+  ListBranchesResponse,
   MergeIntoDefaultResponse,
   ProjectEntry,
   ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
+  SwitchBranchResponse,
 } from "../types/contract";
 
 export interface StreamOutputLine {
@@ -550,12 +561,16 @@ interface MergeIntoDefaultModalProps {
   lang: Language;
   platform?: string | null;
   project: ProjectEntry;
+  branch?: string | null;
   running: boolean;
   outputLines: StreamOutputLine[];
   result: MergeIntoDefaultResponse | null;
   runError: MergeRunError | null;
-  onFetchPreview: (project: ProjectEntry) => Promise<ProjectMergePreviewResponse>;
-  onConfirm: (project: ProjectEntry) => Promise<void>;
+  onFetchPreview: (
+    project: ProjectEntry,
+    branch?: string | null
+  ) => Promise<ProjectMergePreviewResponse>;
+  onConfirm: (project: ProjectEntry, branch?: string | null) => Promise<void>;
   onOpenPush: (project: ProjectEntry) => void;
   onClose: () => void;
 }
@@ -564,6 +579,7 @@ export function MergeIntoDefaultModal({
   lang,
   platform,
   project,
+  branch = null,
   running,
   outputLines,
   result,
@@ -586,7 +602,7 @@ export function MergeIntoDefaultModal({
     reqIdRef.current = reqId;
     setPreviewLoading(true);
     setPreviewError(null);
-    onFetchPreview(project)
+    onFetchPreview(project, branch)
       .then((res) => {
         if (reqIdRef.current !== reqId) return;
         setPreview(res);
@@ -597,7 +613,7 @@ export function MergeIntoDefaultModal({
         setPreviewError(err instanceof Error ? err.message : String(err));
         setPreviewLoading(false);
       });
-  }, [project, onFetchPreview]);
+  }, [project, branch, onFetchPreview]);
 
   useEffect(() => {
     loadPreview();
@@ -616,8 +632,8 @@ export function MergeIntoDefaultModal({
 
   const handleConfirm = useCallback(() => {
     if (!canConfirm || result) return;
-    void onConfirm(project);
-  }, [canConfirm, result, onConfirm, project]);
+    void onConfirm(project, branch);
+  }, [canConfirm, result, onConfirm, project, branch]);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -851,6 +867,448 @@ export function MergeIntoDefaultModal({
               </button>
             </>
           )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface BranchActionError {
+  message: string;
+  output?: string[];
+}
+
+function parseBranchBridgeError(err: unknown, lang: Language): BranchActionError {
+  const rec =
+    err && typeof err === "object" ? (err as Record<string, unknown>) : null;
+  const code = typeof rec?.code === "string" ? rec.code : undefined;
+  const rawMessage =
+    typeof rec?.message === "string"
+      ? rec.message
+      : err instanceof Error
+        ? err.message
+        : String(err);
+  const details =
+    rec?.details && typeof rec.details === "object"
+      ? (rec.details as Record<string, unknown>)
+      : null;
+  const reason =
+    typeof details?.reason === "string" ? details.reason : undefined;
+  const rawOutput = details?.output;
+  const output = Array.isArray(rawOutput)
+    ? rawOutput.map((line) => String(line))
+    : typeof rawOutput === "string" && rawOutput.trim().length > 0
+      ? rawOutput.split(/\r?\n/)
+      : undefined;
+
+  if (code === "publish_blocked") {
+    const reasonKey = getBranchErrorReasonKey(reason);
+    if (reasonKey) {
+      return {
+        message: getUiText(reasonKey as UiKey, lang),
+        output,
+      };
+    }
+  }
+  return {
+    message: rawMessage || "Error",
+    output,
+  };
+}
+
+function formatBranchStatusLine(
+  row: BranchRow,
+  githubUrl: string | null,
+  lang: Language
+): string {
+  if (row.state === "main") {
+    const mainLabel = getUiText("branches.state.main", lang);
+    const unpushedKey = getMainBranchUnpushedKey(row.unpushed);
+    const unpushedText =
+      unpushedKey === "branches.mainUnpushed.count"
+        ? getUiText(unpushedKey, lang, { count: row.unpushed ?? 0 })
+        : getUiText(unpushedKey, lang);
+    return `${mainLabel} — ${unpushedText}`;
+  }
+  if (row.state === "inside") {
+    return getUiText("branches.state.inside", lang, {
+      inside: row.inside ?? "",
+    });
+  }
+  if (row.state === "diverged") {
+    const base = getUiText("branches.state.diverged", lang);
+    const hintKey = getDivergedExtraHintKey(row, githubUrl);
+    return hintKey ? `${base} ${getUiText(hintKey, lang)}` : base;
+  }
+  return getUiText(getBranchStateKey(row.state) as UiKey, lang);
+}
+
+interface BranchesModalProps {
+  lang: Language;
+  project: ProjectEntry;
+  reloadNonce: number;
+  suspended?: boolean;
+  onFetchBranches: (project: ProjectEntry) => Promise<ListBranchesResponse>;
+  onSwitchBranch: (
+    project: ProjectEntry,
+    branch: string
+  ) => Promise<SwitchBranchResponse>;
+  onCleanupBranch: (
+    project: ProjectEntry,
+    branch: string
+  ) => Promise<CleanupBranchResponse>;
+  onOpenCommit: (
+    project: ProjectEntry,
+    isDefaultBranch?: boolean | null
+  ) => void;
+  onOpenMerge: (project: ProjectEntry, branch: string) => void;
+  onOpenPush: (project: ProjectEntry) => void;
+  onOpenCreatePr: (project: ProjectEntry) => void;
+  onClose: () => void;
+}
+
+export function BranchesModal({
+  lang,
+  project,
+  reloadNonce,
+  suspended = false,
+  onFetchBranches,
+  onSwitchBranch,
+  onCleanupBranch,
+  onOpenCommit,
+  onOpenMerge,
+  onOpenPush,
+  onOpenCreatePr,
+  onClose,
+}: BranchesModalProps) {
+  const [data, setData] = useState<ListBranchesResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyBranch, setBusyBranch] = useState<string | null>(null);
+  const [confirmCleanupBranch, setConfirmCleanupBranch] = useState<
+    string | null
+  >(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<BranchActionError | null>(
+    null
+  );
+  const reqIdRef = useRef<number>(0);
+
+  const loadBranches = useCallback(() => {
+    const reqId = reqIdRef.current + 1;
+    reqIdRef.current = reqId;
+    setLoading(true);
+    setLoadError(null);
+    onFetchBranches(project)
+      .then((res) => {
+        if (reqIdRef.current !== reqId) return;
+        setData(res);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (reqIdRef.current !== reqId) return;
+        setLoadError(err instanceof Error ? err.message : String(err));
+        setLoading(false);
+      });
+  }, [project, onFetchBranches]);
+
+  useEffect(() => {
+    loadBranches();
+  }, [loadBranches, reloadNonce]);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || suspended || busyBranch !== null) return;
+      ev.preventDefault();
+      if (confirmCleanupBranch !== null) {
+        setConfirmCleanupBranch(null);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [suspended, busyBranch, confirmCleanupBranch, onClose]);
+
+  const handleSwitch = useCallback(
+    async (branchName: string) => {
+      if (busyBranch !== null) return;
+      setBusyBranch(branchName);
+      setActionError(null);
+      setStatusNotice(null);
+      setConfirmCleanupBranch(null);
+      try {
+        const res = await onSwitchBranch(project, branchName);
+        setStatusNotice(
+          getUiText("branches.switchedNotice", lang, { branch: res.branch })
+        );
+        loadBranches();
+      } catch (err) {
+        setActionError(parseBranchBridgeError(err, lang));
+      } finally {
+        setBusyBranch(null);
+      }
+    },
+    [busyBranch, onSwitchBranch, project, lang, loadBranches]
+  );
+
+  const handleConfirmCleanup = useCallback(
+    async (branchName: string) => {
+      if (busyBranch !== null) return;
+      setBusyBranch(branchName);
+      setActionError(null);
+      setStatusNotice(null);
+      try {
+        const res = await onCleanupBranch(project, branchName);
+        setConfirmCleanupBranch(null);
+        setStatusNotice(
+          getUiText("branches.cleanupDoneNotice", lang, { branch: res.removed })
+        );
+        loadBranches();
+      } catch (err) {
+        setActionError(parseBranchBridgeError(err, lang));
+      } finally {
+        setBusyBranch(null);
+      }
+    },
+    [busyBranch, onCleanupBranch, project, lang, loadBranches]
+  );
+
+  const handleRowAction = useCallback(
+    (row: BranchRow, action: BranchAction) => {
+      if (busyBranch !== null) return;
+      setActionError(null);
+      switch (action) {
+        case "commit":
+          onOpenCommit(project, row.is_main);
+          break;
+        case "merge":
+          onOpenMerge(project, row.name);
+          break;
+        case "push":
+          onOpenPush(project);
+          break;
+        case "pull_request":
+          onOpenCreatePr(project);
+          break;
+        case "switch":
+          void handleSwitch(row.name);
+          break;
+        case "cleanup":
+          setConfirmCleanupBranch(row.name);
+          break;
+      }
+    },
+    [
+      busyBranch,
+      onOpenCommit,
+      onOpenMerge,
+      onOpenPush,
+      onOpenCreatePr,
+      project,
+      handleSwitch,
+    ]
+  );
+
+  const blockedKey = getBranchErrorReasonKey(data?.blocked);
+
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="branches-modal-title"
+      onClick={() => {
+        if (busyBranch === null && !suspended) onClose();
+      }}
+    >
+      <div
+        className="modal-card refit-modal-card branches-modal-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 id="branches-modal-title" className="modal-title">
+            {getUiText("branches.title", lang, { name: project.name })}
+          </h2>
+          <button
+            type="button"
+            className="link-btn refit-modal-close"
+            aria-label={getUiText("branches.closeBtn", lang)}
+            disabled={busyBranch !== null}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body refit-modal-body">
+          {statusNotice && (
+            <div className="refit-clean-banner" role="status">
+              {statusNotice}
+            </div>
+          )}
+
+          {actionError && (
+            <div className="blocking-banner" role="alert">
+              <div>{actionError.message}</div>
+              {actionError.output && actionError.output.length > 0 && (
+                <div className="publish-output-wrap">
+                  <pre className="publish-error-output">
+                    {actionError.output.join("\n")}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
+
+          {loadError && (
+            <div className="blocking-banner" role="alert">
+              {loadError}
+            </div>
+          )}
+
+          {loading && !data ? (
+            <p className="refit-muted-note">
+              {getUiText("branches.loading", lang)}
+            </p>
+          ) : data?.blocked ? (
+            <div className="blocking-banner" role="alert">
+              {blockedKey ? getUiText(blockedKey as UiKey, lang) : data.blocked}
+            </div>
+          ) : data && data.branches.length === 0 ? (
+            <p className="refit-muted-note">
+              {getUiText("branches.empty", lang)}
+            </p>
+          ) : data ? (
+            <>
+              <ul className="branches-list">
+                {data.branches.map((row) => {
+                  const statusLine = formatBranchStatusLine(
+                    row,
+                    data.github_url,
+                    lang
+                  );
+                  const visibleCommits = row.commits.slice(0, 3);
+                  const isRowBusy = busyBranch === row.name;
+                  const isConfirmingCleanup = confirmCleanupBranch === row.name;
+                  return (
+                    <li
+                      key={row.name}
+                      className={`branch-row ${row.current ? "is-current" : ""}`}
+                    >
+                      <div className="branch-row-head">
+                        <div className="branch-row-primary">
+                          <span className="branch-row-status">
+                            {statusLine}
+                          </span>
+                          {row.current && (
+                            <span className="branch-current-badge">
+                              {getUiText("branches.markerCurrent", lang)}
+                            </span>
+                          )}
+                          {row.uncommitted && (
+                            <span className="project-git-badge is-dirty">
+                              {getUiText("branches.uncommitted", lang)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="branch-row-name mono-inline">
+                          {row.name}
+                        </span>
+                      </div>
+
+                      {visibleCommits.length > 0 && (
+                        <ul className="branch-commits">
+                          {visibleCommits.map((commit, idx) => (
+                            <li
+                              key={`${row.name}-commit-${idx}`}
+                              className="branch-commit-item"
+                            >
+                              <span className="branch-commit-date mono-inline">
+                                {formatCommitDate(commit.date, lang)}
+                              </span>
+                              <span className="branch-commit-subject">
+                                {commit.subject}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {row.actions.length > 0 && (
+                        <div className="branch-row-actions">
+                          {row.actions.map((action) => (
+                            <button
+                              key={action}
+                              type="button"
+                              className={
+                                action === "merge" || action === "commit"
+                                  ? "btn-primary btn-sm"
+                                  : "btn-secondary btn-sm"
+                              }
+                              disabled={busyBranch !== null}
+                              onClick={() => handleRowAction(row, action)}
+                            >
+                              {getUiText(
+                                getBranchActionLabelKey(action) as UiKey,
+                                lang
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {isConfirmingCleanup && (
+                        <div className="branch-cleanup-confirm" role="region">
+                          <p className="branch-cleanup-confirm-text">
+                            {getUiText("branches.cleanupConfirmText", lang, {
+                              branch: row.name,
+                            })}
+                          </p>
+                          <div className="branch-cleanup-confirm-actions">
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              disabled={isRowBusy}
+                              onClick={() => setConfirmCleanupBranch(null)}
+                            >
+                              {getUiText("merge.cancelBtn", lang)}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              disabled={isRowBusy}
+                              onClick={() => void handleConfirmCleanup(row.name)}
+                            >
+                              {getUiText("branches.cleanupConfirmBtn", lang)}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {data.more > 0 && (
+                <p className="refit-muted-note">
+                  {getUiText("branches.moreNote", lang, { count: data.more })}
+                </p>
+              )}
+            </>
+          ) : null}
+        </div>
+
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={busyBranch !== null}
+            onClick={onClose}
+          >
+            {getUiText("branches.closeBtn", lang)}
+          </button>
         </div>
       </div>
     </div>,

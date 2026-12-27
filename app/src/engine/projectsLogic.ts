@@ -1,6 +1,9 @@
 import { shouldShowDockerUpload } from "./dockerPushLogic.ts";
 import type {
   AppChoice,
+  BranchAction,
+  BranchRow,
+  BranchState,
   CheckProjectResponse,
   CommitChangeItem,
   CommitChangeState,
@@ -977,7 +980,7 @@ export function formatProjectDescription(
 
 export type CardActionId =
   | "create_github"
-  | "merge_into_default"
+  | "branches"
   | "create_pr"
   | "check_project"
   | "compare_template"
@@ -1044,9 +1047,9 @@ export function buildCardActionSections(
       disabledReason: busyReason,
     });
   }
-  if (showMergeIntoDefaultAction(gitStatus ?? null) && caps.allowGitActions) {
+  if (showBranchesAction(gitStatus ?? null) && caps.allowGitActions) {
     section1.push({
-      id: "merge_into_default",
+      id: "branches",
       section: 1,
       disabled: actionsDisabled,
       disabledReason: busyReason,
@@ -1346,6 +1349,12 @@ export function canOfferPrAfterPush(
   return pushPreview.is_default_branch === false;
 }
 
+export function showBranchesAction(
+  git: ProjectGitStatus | null | undefined
+): boolean {
+  return git?.is_repo === true;
+}
+
 export function showMergeIntoDefaultAction(
   git: ProjectGitStatus | null | undefined
 ): boolean {
@@ -1354,6 +1363,109 @@ export function showMergeIntoDefaultAction(
     git.detached !== true &&
     git.is_default_branch === false
   );
+}
+
+// --- Branch overview (Contract 5.24) ---
+
+export const BRANCH_STATES: readonly BranchState[] = [
+  "main",
+  "ahead",
+  "inside",
+  "merged",
+  "diverged",
+  "no_main",
+];
+
+export const BRANCH_ACTIONS: readonly BranchAction[] = [
+  "commit",
+  "merge",
+  "push",
+  "pull_request",
+  "switch",
+  "cleanup",
+];
+
+const BRANCH_STATE_KEY_MAP: Record<BranchState, string> = {
+  main: "branches.state.main",
+  ahead: "branches.state.ahead",
+  inside: "branches.state.inside",
+  merged: "branches.state.merged",
+  diverged: "branches.state.diverged",
+  no_main: "branches.state.no_main",
+};
+
+const BRANCH_ACTION_LABEL_KEY_MAP: Record<BranchAction, string> = {
+  commit: "branches.action.commit",
+  merge: "branches.action.merge",
+  push: "branches.action.push",
+  pull_request: "branches.action.pull_request",
+  switch: "branches.action.switch",
+  cleanup: "branches.action.cleanup",
+};
+
+const BRANCH_ERROR_REASON_KEY_MAP: Record<string, string> = {
+  not_a_repo: "merge.reason.not_a_repo",
+  unknown_branch: "merge.reason.unknown_branch",
+  operation_in_progress: "merge.reason.operation_in_progress",
+  git_unreadable: "merge.reason.git_unreadable",
+  uncommitted_changes: "merge.reason.uncommitted_changes",
+  no_default_branch: "merge.reason.no_default_branch",
+  not_ribs_branch: "branches.reason.not_ribs_branch",
+  not_merged: "branches.reason.not_merged",
+};
+
+export function getBranchStateKey(state: BranchState): string {
+  return BRANCH_STATE_KEY_MAP[state];
+}
+
+export function getBranchActionLabelKey(action: BranchAction): string {
+  return BRANCH_ACTION_LABEL_KEY_MAP[action];
+}
+
+export function getBranchErrorReasonKey(
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null;
+  return BRANCH_ERROR_REASON_KEY_MAP[reason] ?? null;
+}
+
+export function getMainBranchUnpushedKey(
+  unpushed: number | null
+):
+  | "branches.mainUnpushed.localOnly"
+  | "branches.mainUnpushed.none"
+  | "branches.mainUnpushed.count" {
+  if (unpushed === null) return "branches.mainUnpushed.localOnly";
+  if (unpushed <= 0) return "branches.mainUnpushed.none";
+  return "branches.mainUnpushed.count";
+}
+
+export function getDivergedExtraHintKey(
+  row: Pick<BranchRow, "state" | "actions">,
+  githubUrl: string | null | undefined
+): "branches.divergedHint.github" | "branches.divergedHint.terminal" | null {
+  if (row.state !== "diverged") return null;
+  if (row.actions.includes("pull_request")) return null;
+  return isSafeGithubUrl(githubUrl)
+    ? "branches.divergedHint.github"
+    : "branches.divergedHint.terminal";
+}
+
+export function formatCommitDate(isoDate: string, lang: Language): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  const locale = lang === "de" ? "de-DE" : "en-GB";
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(parsed);
+  } catch {
+    return isoDate;
+  }
 }
 
 export function canOfferMergeAfterCommit(

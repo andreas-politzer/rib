@@ -94,6 +94,14 @@ import {
   isValidGithubRepoName,
   isValidPrTitle,
   MERGE_BLOCKED_REASONS,
+  BRANCH_ACTIONS,
+  BRANCH_STATES,
+  formatCommitDate,
+  getBranchActionLabelKey,
+  getBranchErrorReasonKey,
+  getBranchStateKey,
+  getDivergedExtraHintKey,
+  getMainBranchUnpushedKey,
   normalizeProjectPath,
   parsePublishBridgeError,
   partitionProjects,
@@ -103,6 +111,7 @@ import {
   selectActiveProjectPath,
   shouldAutoLoadProjects,
   shouldShowRemoteBranchCleanupNote,
+  showBranchesAction,
   showCreateGithubButton,
   showCreatePullRequestAction,
   showMergeIntoDefaultAction,
@@ -5773,7 +5782,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "Create on GitHub must not appear when a remote already exists"
   );
 
-  // Added Git folder (manifest_state: "none") with no remote gets section 1 with ONLY create_github
+  // Added Git folder (manifest_state: "none") with no remote gets section 1 with create_github and branches
   const addedGitNoRemote = buildCardActionSections(
     {
       manifest_state: "none",
@@ -5787,11 +5796,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(
     addedGitNoRemote.length,
     3,
-    "Added Git folder without remote must have section 1 (create_github only) + sections 2 and 3"
+    "Added Git folder without remote must have section 1 (create_github + branches) + sections 2 and 3"
   );
   assert.deepEqual(
     addedGitNoRemote[0].map((i) => i.id),
-    ["create_github"]
+    ["create_github", "branches"]
   );
   assert.equal(addedGitNoRemote[2][0].id, "delete_project");
   assert.equal(addedGitNoRemote[2][0].disabled, false);
@@ -7075,14 +7084,18 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const hiddenUpload = sectionsHidden[0].find((i) => i.id === "upload_github");
   assert.equal(hiddenUpload?.disabled, false);
 
-  // Non-Rib Git project with remote -> upload_github available in section 1
+  // Non-Rib Git project with remote -> branches and upload_github available in section 1
   const sectionsNonRib = buildCardActionSections(
     { manifest_state: "none", extras: [], removable: true, hidden: false },
     false,
     gitWithRemoteAhead
   );
-  assert.equal(sectionsNonRib[0][0]?.id, "upload_github");
-  assert.equal(sectionsNonRib[0][0]?.disabled, false);
+  assert.deepEqual(
+    sectionsNonRib[0].map((i) => i.id),
+    ["branches", "upload_github"]
+  );
+  const nonRibUpload = sectionsNonRib[0].find((i) => i.id === "upload_github");
+  assert.equal(nonRibUpload?.disabled, false);
 
   // Strings and wiring
   assert.ok(
@@ -7649,9 +7662,9 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     nonDefaultGit
   );
   assert.equal(
-    mergeMenuSections[0].some((i) => i.id === "merge_into_default"),
+    mergeMenuSections[0].some((i) => i.id === "branches"),
     true,
-    "Card menu must contain merge_into_default when is_default_branch is false"
+    "Card menu must contain branches for a Git project on a side branch"
   );
   const defaultMenuSections = buildCardActionSections(
     {
@@ -7664,9 +7677,24 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     { ...nonDefaultGit, is_default_branch: true }
   );
   assert.equal(
-    defaultMenuSections[0].some((i) => i.id === "merge_into_default"),
+    defaultMenuSections[0].some((i) => i.id === "branches"),
+    true,
+    "Card menu must also contain branches on the default branch"
+  );
+  const nonRepoMenuSections = buildCardActionSections(
+    {
+      manifest_state: "ok",
+      extras: ["ci"],
+      removable: false,
+      hidden: false,
+    },
     false,
-    "Card menu must not contain merge_into_default on the default branch"
+    { ...nonDefaultGit, is_repo: false }
+  );
+  assert.equal(
+    nonRepoMenuSections[0].some((i) => i.id === "branches"),
+    false,
+    "Card menu must not contain branches when project is not a Git repo"
   );
 
   // Commit & push entry point visibility
@@ -7711,8 +7739,8 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     false
   );
 
-  // Every MergeBlockedReason has EN and DE text
-  assert.equal(MERGE_BLOCKED_REASONS.length, 9);
+  // Every MergeBlockedReason has EN and DE text (10 including unknown_branch)
+  assert.equal(MERGE_BLOCKED_REASONS.length, 10);
   const enSplit = uiSrc18Switch.slice(
     uiSrc18Switch.indexOf("en: {"),
     uiSrc18Switch.indexOf("de: {")
@@ -7812,6 +7840,121 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       publishSrc523.includes("pushResult.removed_remote_branches") &&
       publishSrc523.includes("pushResult.kept_remote_branches"),
     "PublishModal must wire merge offers after commit & push, keep PR offer, and render remote branch cleanup notes"
+  );
+
+  // =========================================================================
+  // 0.18.0: Contract 5.24 — Branch overview window ("Arbeitsstände")
+  // =========================================================================
+  assert.equal(showBranchesAction({ is_repo: true }), true);
+  assert.equal(showBranchesAction({ is_repo: false }), false);
+  assert.equal(showBranchesAction(null), false);
+
+  assert.equal(BRANCH_STATES.length, 6);
+  for (const state of BRANCH_STATES) {
+    const key = getBranchStateKey(state);
+    assert.ok(
+      enSplit.includes(`"${key}":`) && deSplit.includes(`"${key}":`),
+      `BranchState '${state}' key '${key}' must exist in both EN and DE`
+    );
+  }
+
+  assert.equal(BRANCH_ACTIONS.length, 6);
+  for (const action of BRANCH_ACTIONS) {
+    const key = getBranchActionLabelKey(action);
+    assert.ok(
+      enSplit.includes(`"${key}":`) && deSplit.includes(`"${key}":`),
+      `BranchAction '${action}' key '${key}' must exist in both EN and DE`
+    );
+  }
+
+  // Main unpushed variants
+  for (const unpushed of [null, 0, 3]) {
+    const key = getMainBranchUnpushedKey(unpushed);
+    assert.ok(
+      enSplit.includes(`"${key}":`) && deSplit.includes(`"${key}":`),
+      `Main unpushed key '${key}' must exist in both EN and DE`
+    );
+  }
+
+  // Diverged extra hint logic
+  assert.equal(
+    getDivergedExtraHintKey(
+      { state: "diverged", actions: ["switch"] },
+      "https://github.com/octocat/demo"
+    ),
+    "branches.divergedHint.github"
+  );
+  assert.equal(
+    getDivergedExtraHintKey({ state: "diverged", actions: ["switch"] }, null),
+    "branches.divergedHint.terminal"
+  );
+  assert.equal(
+    getDivergedExtraHintKey(
+      { state: "diverged", actions: ["pull_request"] },
+      "https://github.com/octocat/demo"
+    ),
+    null,
+    "Diverged extra hint must not append when pull_request action is already present"
+  );
+  assert.equal(
+    getDivergedExtraHintKey(
+      { state: "ahead", actions: ["merge"] },
+      "https://github.com/octocat/demo"
+    ),
+    null
+  );
+
+  // All switch_branch & cleanup_branch publish_blocked reasons map to EN/DE texts
+  for (const reason of [
+    "not_a_repo",
+    "unknown_branch",
+    "operation_in_progress",
+    "git_unreadable",
+    "uncommitted_changes",
+    "not_ribs_branch",
+    "no_default_branch",
+    "not_merged",
+  ]) {
+    const key = getBranchErrorReasonKey(reason);
+    assert.ok(key, `Branch error reason '${reason}' must map to a uiStrings key`);
+    assert.ok(
+      enSplit.includes(`"${key}":`) && deSplit.includes(`"${key}":`),
+      `Branch error reason key '${key}' must exist in both EN and DE`
+    );
+  }
+
+  // Plural-safe merge texts
+  assert.ok(
+    deSplit.includes("Danach wird aufgeräumt, was dann überflüssig ist: {branches}.") &&
+      deSplit.includes("Hinweis: Nicht aufgeräumt: {branches}. Das stört nicht."),
+    "German plural-safe merge cleanup texts must match contract"
+  );
+
+  // formatCommitDate handles valid ISO date and invalid fallback
+  assert.ok(
+    formatCommitDate("2026-12-27T14:30:00Z", "de").length > 0 &&
+      formatCommitDate("not-a-date", "de") === "not-a-date"
+  );
+
+  // Component wiring: buttons come strictly from row.actions, merge passes row.name, cleanup confirms
+  assert.ok(
+    toolsSrc523.includes("export function BranchesModal") &&
+      toolsSrc523.includes("row.actions.map((action) =>") &&
+      toolsSrc523.includes("onOpenMerge(project, row.name)") &&
+      toolsSrc523.includes("setConfirmCleanupBranch(row.name)") &&
+      toolsSrc523.includes("data.more > 0") &&
+      toolsSrc523.includes("onFetchPreview(project, branch)") &&
+      toolsSrc523.includes("onConfirm(project, branch)"),
+    "BranchesModal must render buttons strictly from row.actions, pass row.name to merge, confirm cleanup, and handle more > 0"
+  );
+  const myProjectsSrc524 = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjectsSrc524.includes('className="project-git-branch is-clickable mono-inline"') &&
+      myProjectsSrc524.includes("onClick={() => onOpenBranches(project)}"),
+    "MyProjectsView branch pill must be clickable and open the branch overview"
   );
 }
 
