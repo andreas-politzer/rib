@@ -1,6 +1,7 @@
 """The hint for a newer Rib (docs/contract.md, section 5.17)."""
 
 import json
+import ssl
 import urllib.request
 from pathlib import Path
 
@@ -161,17 +162,31 @@ def test_the_real_request_sends_only_the_agent_and_reads_a_limited_answer(
             seen["limit"] = limit
             return b"{}"
 
-    def fake(request, timeout):
+    def fake(request, timeout, context):
         seen["headers"] = dict(request.header_items())
         seen["timeout"] = timeout
+        seen["context"] = context
         return Answer()
 
     monkeypatch.setattr(urllib.request, "urlopen", fake)
     assert update.fetch_release(update.RELEASES_URL, "Rib/0.15.0") == b"{}"
     assert seen["timeout"] == update.TIMEOUT_SECONDS
     assert seen["limit"] == update.MAX_BYTES
+    assert seen["context"].verify_mode == ssl.CERT_REQUIRED
+    assert seen["context"].check_hostname
     assert set(seen["headers"]) == {"User-agent", "Accept"}
     assert seen["headers"]["User-agent"] == "Rib/0.15.0"
+
+
+@pytest.mark.skipif(
+    not any(Path(path).is_file() for path in update.CA_FILES),
+    reason="this system keeps no certificate file",
+)
+def test_certificates_are_found_even_where_openssl_looks_nowhere(monkeypatch):
+    monkeypatch.setenv("SSL_CERT_FILE", "/nowhere/cert.pem")
+    monkeypatch.setenv("SSL_CERT_DIR", "/nowhere")
+
+    assert update.tls_context().get_ca_certs()
 
 
 def test_the_fixture_never_reaches_the_network(engine):

@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 SOURCE = "andreas-politzer/rib"
@@ -21,7 +23,25 @@ TIMEOUT_SECONDS = 5
 MAX_BYTES = 1_000_000
 _VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
+# Where systems keep their certificates. A built engine carries the OpenSSL of the
+# machine that built it, which may look in a folder the user's computer lacks.
+CA_FILES = (
+    "/etc/ssl/cert.pem",  # macOS
+    "/etc/ssl/certs/ca-certificates.crt",  # Debian, Ubuntu
+    "/etc/pki/tls/certs/ca-bundle.crt",  # Fedora
+)
+
 Fetcher = Callable[[str, str], bytes]
+
+
+def tls_context() -> ssl.SSLContext:
+    """The default checks, plus the certificates the system itself keeps."""
+    context = ssl.create_default_context()
+    for path in CA_FILES:
+        if Path(path).is_file():
+            context.load_verify_locations(cafile=path)
+            break
+    return context
 
 
 def parse_version(text: Any) -> tuple[int, int, int] | None:
@@ -47,7 +67,9 @@ def fetch_release(url: str, user_agent: str) -> bytes:
         url,
         headers={"User-Agent": user_agent, "Accept": "application/vnd.github+json"},
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as answer:
+    with urllib.request.urlopen(
+        request, timeout=TIMEOUT_SECONDS, context=tls_context()
+    ) as answer:
         return answer.read(MAX_BYTES)
 
 
