@@ -361,7 +361,7 @@
             "heading": "Einstellungen",
             "paragraphs": [
               "Standard-Projektwurzel (wo Rib nach deinen Projekten sucht), Standard-Editor und Standard-Terminal (automatisch nimmt das erste installierte) und was „Starten“ auf der Projektkarte öffnet. Beim Anlegen eines neuen Projekts wählst du die Programme für dieses Projekt einzeln. Die Sprache stellst du mit dem Umschalter DE/EN um.",
-              "„Beim Start nach einer neuen Rib-Version suchen“ (standardmäßig an): Rib fragt beim Start einmal anonym bei GitHub, ob eine neuere Version erschienen ist, und zeigt dann unter der Kopfzeile einen Hinweis mit „Zur Download-Seite“ und „Diese Version überspringen“. Es wird nichts installiert. „Jetzt prüfen“ fragt sofort."
+              "„Beim Start nach einer neuen Rib-Version suchen“ (standardmäßig an): Rib fragt beim Start einmal anonym bei GitHub, ob eine neuere Version erschienen ist, und markiert dann das Zahnrad mit einem Punkt. In den Einstellungen stehen dann ein blauer Knopf zum direkten Installieren, „Was ist neu? / Manuell laden“ und „Diese Version überspringen“. Der blaue Knopf lädt die neue Version und prüft ihre Signatur; installiert wird erst mit „Rib neu starten“, noch nicht erzeugte Eingaben gehen dabei verloren. Während etwas läuft, sind die Knöpfe gesperrt. Das Linux-Paket .deb kann sich nicht selbst ersetzen, dort gibt es nur den Link. „Jetzt prüfen“ fragt sofort."
             ]
           },
           {
@@ -744,7 +744,7 @@
             "heading": "Settings",
             "paragraphs": [
               "Default project root (where Rib looks for your projects), default editor and default terminal (automatic takes the first installed) and what Start on a project card opens. When creating a project you pick the programs for that project separately. You switch the language with the DE/EN toggle.",
-              "Check for a newer Rib version at start (on by default): once at start Rib asks GitHub anonymously whether a newer release exists and then shows a notice under the header with Open download page and Skip this version. Nothing is installed. Check now asks right away."
+              "Check for a newer Rib version at start (on by default): once at start Rib asks GitHub anonymously whether a newer release exists and then puts a dot on the gear. The settings then offer a blue button to install it directly, What's new? / Download by hand and Skip this version. The blue button downloads the new version and checks its signature; it is installed only when you press Restart Rib, and inputs for a project not generated yet are lost. The buttons are locked while something is running. The Linux .deb cannot replace itself, so it only gets the link. Check now asks right away."
             ]
           },
           {

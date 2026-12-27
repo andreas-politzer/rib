@@ -12,9 +12,9 @@ A local project bootstrapper. Rib combines project scaffolding, a preview before
 
 1. **Draft.** You type into the app, or a chat model leaves a draft in your inbox through Rib's MCP server (tested with Claude Desktop; any MCP client that starts a local stdio server should work).
 2. **Review.** The app shows exactly what will happen: target folder, file tree, packages (extras from outside the catalog are marked yellow), Git, GitHub, which apps open afterwards. Nothing happens until you click **Generate**.
-3. **Generate.** Rib renders the template, runs `uv add`, tests, `ruff` and `ty`, initialises Git, optionally creates a private or public GitHub repository and pushes, optionally builds and uploads a Docker image, then opens your terminal, editor and Finder. A failed run can be resumed from the last finished step.
+3. **Generate.** Rib renders the template, installs the packages, runs the checks of the chosen language (for Python `uv add`, tests, `ruff` and `ty`), initialises Git, optionally creates a private or public GitHub repository and pushes, optionally builds and uploads a Docker image, then opens your terminal, editor and Finder. A failed run can be resumed from the last finished step.
 
-**Add-ons.** Every project starts as a plain Python project with an environment, tests and checks. You tick what you want on top, and Rib generates matching code, not just the same hello-world start:
+**Add-ons.** Every backend starts as a plain project in its language with tests and checks. You tick what you want on top, and Rib generates matching code, not just the same hello-world start:
 
 | Add-on | What it adds |
 |---|---|
@@ -46,7 +46,7 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 | Linux, other distributions | `Rib_0.18.0_amd64.AppImage` |
 | Windows 10 and 11 | `Rib_0.18.0_x64-setup.exe` |
 
-- You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
+- You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer, a Node/TypeScript backend Node.js 22.18 or newer, a Rust backend Rust 1.85 or newer with Clippy and rustfmt, a Go backend Go 1.25 or newer; the review page checks this. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Updates (from 0.18.0):** in the settings, **Update now** downloads the new version, checks its signature and installs it after you press **Restart Rib**. Nothing is installed without your click. The Linux `.deb` cannot replace itself; there you get the download link. If you have 0.17.0 or older, download this version by hand once.
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
 - **Linux:** install the `.deb` with `sudo apt install ./Rib_0.18.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.18.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
@@ -105,6 +105,10 @@ Rib never connects to a model itself. Your chat program starts Rib's MCP server,
 ```
 
 Then ask for a project in plain words, for example: "I want to start a coding project with matplotlib. Set it up with Rib." The draft appears in the app's **Inbox**. You review it and decide.
+
+## Working branches
+
+Rib retrofits on a branch of its own. In "My projects", click the branch name on a card to see all branches with their last commits, switch to one, take it over into the default branch (fast-forward only, no commit gets lost) or tidy up Rib's own leftover branches. Each step shows what will happen first.
 
 ## Docker images
 
