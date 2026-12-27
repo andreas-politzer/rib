@@ -65,6 +65,8 @@ import type {
   RunResult,
   UnlinkDockerHubResponse,
   UnlinkRemoteResponse,
+  MergeIntoDefaultResponse,
+  ProjectMergePreviewResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
 
@@ -2181,6 +2183,24 @@ export async function runMockCreateGithubRepo(
     visibility: payload.visibility,
     repo_url: `https://github.com/Some-Owner/${payload.repo_name}`,
   };
+}
+
+export async function getMockMergePreview(
+  _project: ProjectEntry
+): Promise<ProjectMergePreviewResponse> {
+  await delay(120);
+  return structuredClone(
+    appMocks.project_merge_preview as unknown as ProjectMergePreviewResponse
+  );
+}
+
+export async function mergeMockIntoDefault(
+  _project: ProjectEntry
+): Promise<MergeIntoDefaultResponse> {
+  await delay(180);
+  return structuredClone(
+    appMocks.merge_into_default_result as unknown as MergeIntoDefaultResponse
+  );
 }
 
 export async function unlinkMockRemote(

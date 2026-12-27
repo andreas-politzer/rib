@@ -762,7 +762,7 @@ Grenze: Die Prüfungen finden Syntax-, Stil-, Import- und Typfehler und das, was
 
 ### 5.21 Pull Request (seit 0.17.0)
 
-Nach einem Push auf einen Branch, der nicht der Standard-Branch ist. Rib schlägt vor, die Nutzerin oder der Nutzer bestätigt; nach `main` pusht oder zusammenführt Rib nie.
+Nach einem Push auf einen Branch, der nicht der Standard-Branch ist. Rib schlägt vor, die Nutzerin oder der Nutzer bestätigt; der Pull Request selbst führt nichts zusammen (lokal übernehmen: Abschnitt 5.23).
 
 | Nachricht | Zweck | Felder und Antwort |
 |---|---|---|
@@ -780,6 +780,19 @@ Nach einem Push auf einen Branch, der nicht der Standard-Branch ist. Rib schläg
 | `save_project_as_recipe` | die Ausstattung eines Projekts als Rezept („Setup“) speichern; **ändert nichts im Projekt** | `path` (aus `list_projects`, Manifest `ok`), `name`, `description` (optional). Antwort wie `save_recipe`: `recipe_id`, `revision` |
 
 Das Rezept enthält nur das, was `project_as_draft` (5.6) aus dem Manifest macht und was ein Rezept überhaupt speichert (Abschnitt 1.3): `ecosystems`, `template_options`, `catalog_packages`, `folders`; nie Name, Texte, Pfade oder GitHub-Angaben, auch keine Zusatzpakete. Fehler wie bei `save_recipe` (`recipe_exists`, `invalid_text`) und bei `project_as_draft`.
+
+### 5.23 In den Standard-Branch übernehmen (seit 0.18.0)
+
+Was auf einem eigenen Branch liegt (zum Beispiel `rib-refit`), kommt auf diesem Rechner nach `main`. Nur als Vorspulen (fast-forward): kein Merge-Commit, keine Konflikte. Es wird nichts gelöscht und nichts gepusht.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `project_merge_preview` | Vorschlag und Hindernisse; **schreibt nichts, kein Netz** | `path`. Antwort: `branch`, `detached`, `target` (Standard-Branch als lokaler Branch, sonst `null`), `commits` (Anzahl, die dazukäme), `has_remote`, `blocked` (`null` oder Grund) |
+| `merge_into_default` | `git fetch . <branch>:<target>` (nur Vorspulen), dann `git switch <target>`; an den Dateien im Ordner ändert sich nichts (streamend; Schritte `check_state`, `merge`) | `path`. Antwort: `branch`, `target`, `merged` (Anzahl), `has_remote`. Danach ist `target` der aktuelle Branch |
+
+**`blocked` und `publish_blocked` (`details.reason`), in dieser Reihenfolge:** `not_a_repo`, `detached`, `git_unreadable`, `operation_in_progress`, `no_default_branch`, `default_branch` (schon dort), `uncommitted_changes` (erst committen), `nothing_to_merge`, `diverged` (der lokale Standard-Branch oder der bekannte Stand `origin/<target>` hat Commits, die dem Branch fehlen; dann bleibt der Pull Request). Scheitert Git, kommt `step_failed` und der bisherige Branch bleibt ausgecheckt.
+
+**Für die App:** angeboten, wenn `is_default_branch` (5.6) `false` ist; immer mit ausdrücklicher Bestätigung. Nach Erfolg bietet die App bei `has_remote` das vorhandene Pushen (5.12) an.
 
 ## 6. Schrittliste
 

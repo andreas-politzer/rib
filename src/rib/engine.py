@@ -21,6 +21,7 @@ from .docker_publish import docker_preview, hub_page_urls, push_docker_project
 from .draft import validate_draft
 from .errors import RibError
 from .manifest import rib_version
+from .merge import merge_into_default, merge_preview
 from .messages import text
 from .names import derive_names
 from .projectcheck import check_project
@@ -189,6 +190,7 @@ class Engine:
             "project_push_preview": self._project_push_preview,
             "project_github_preview": self._project_github_preview,
             "project_pr_preview": self._project_pr_preview,
+            "project_merge_preview": self._project_merge_preview,
             "project_docker_preview": self._project_docker_preview,
             "unlink_remote": self._unlink_remote,
             "unlink_docker_hub": self._unlink_docker_hub,
@@ -206,6 +208,7 @@ class Engine:
             "push_docker_project": self._push_docker_project,
             "create_github_repo": self._create_github_repo,
             "create_pull_request": self._create_pull_request,
+            "merge_into_default": self._merge_into_default,
         }
         # These send progress lines while they work.
         self._streaming: dict[
@@ -658,6 +661,16 @@ class Engine:
             message,
             emit=emit,
             request_id=request_id,
+        )
+
+    def _project_merge_preview(self, message: dict[str, Any]) -> dict[str, Any]:
+        return merge_preview(self.tools, self._listed_folder(message))
+
+    def _merge_into_default(
+        self, message: dict[str, Any], emit: Emit, request_id: Any
+    ) -> dict[str, Any]:
+        return merge_into_default(
+            self.tools, self._listed_folder(message), emit=emit, request_id=request_id
         )
 
     def _project_pr_preview(self, message: dict[str, Any]) -> dict[str, Any]:

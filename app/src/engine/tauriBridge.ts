@@ -9,6 +9,8 @@ import type {
   CheckProjectResponse,
   CreatePullRequestPayload,
   CreatePullRequestResponse,
+  MergeIntoDefaultResponse,
+  ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
   SaveProjectAsRecipeResponse,
   ProjectRetrofitPreviewResponse,
@@ -386,6 +388,26 @@ export async function requestCreatePullRequest(
   return sendEngineRequest<CreatePullRequestResponse>(
     "create_pull_request",
     payload as unknown as Record<string, unknown>,
+    onEvent
+  );
+}
+
+export async function requestProjectMergePreview(
+  path: string
+): Promise<ProjectMergePreviewResponse> {
+  return sendEngineRequest<ProjectMergePreviewResponse>(
+    "project_merge_preview",
+    { path }
+  );
+}
+
+export async function requestMergeIntoDefault(
+  path: string,
+  onEvent: (ev: RunEvent) => void
+): Promise<MergeIntoDefaultResponse> {
+  return sendEngineRequest<MergeIntoDefaultResponse>(
+    "merge_into_default",
+    { path },
     onEvent
   );
 }

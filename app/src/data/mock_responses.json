@@ -7158,6 +7158,20 @@
       "ok": true,
       "recipe_id": "wie-shop",
       "revision": "mock-rev"
+    },
+    "project_merge_preview": {
+      "branch": "rib-refit",
+      "detached": false,
+      "target": "main",
+      "commits": 1,
+      "has_remote": true,
+      "blocked": null
+    },
+    "merge_into_default_result": {
+      "branch": "rib-refit",
+      "target": "main",
+      "merged": 1,
+      "has_remote": true
     }
   }
 }

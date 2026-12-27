@@ -924,3 +924,31 @@ export interface DismissUpdateResponse {
   dismissed: true;
   version: string;
 }
+
+/** 5.23: why the current branch cannot be brought into the default branch. */
+export type MergeBlockedReason =
+  | "not_a_repo"
+  | "detached"
+  | "git_unreadable"
+  | "operation_in_progress"
+  | "no_default_branch"
+  | "default_branch"
+  | "uncommitted_changes"
+  | "nothing_to_merge"
+  | "diverged";
+
+export interface ProjectMergePreviewResponse {
+  branch: string | null;
+  detached: boolean | null;
+  target: string | null;
+  commits: number;
+  has_remote: boolean;
+  blocked: MergeBlockedReason | null;
+}
+
+export interface MergeIntoDefaultResponse {
+  branch: string;
+  target: string;
+  merged: number;
+  has_remote: boolean;
+}
