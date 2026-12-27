@@ -1,0 +1,19 @@
+[package]
+name = "{{ crate_name }}"
+version = "0.1.0"
+edition = "2024"
+rust-version = "{{ rust_min }}"
+publish = false
+default-run = "{{ crate_name }}"
+
+[dependencies]
+{% if "axum" in addons %}axum = "0.8"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+{% endif %}
+[dev-dependencies]
+{% if "axum" in addons %}tower = { version = "0.5", features = ["util"] }
+{% endif %}
+# This package is its own workspace; a desktop app in frontend/ is not part of it.
+[workspace]
+exclude = ["frontend"]

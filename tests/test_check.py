@@ -75,6 +75,12 @@ class FakeEnv:
     rustc = "rustc 1.92.0 (abc 2026-01-01)"
     desktop_missing = ()
 
+    def clippy_version(self):
+        return "clippy 0.1.90"
+
+    def rustfmt_version(self):
+        return "rustfmt 1.8.0"
+
     def cargo_version(self):
         return self.cargo
 

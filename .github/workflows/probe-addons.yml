@@ -1,6 +1,6 @@
 name: Probe add-ons
 
-# Creates real projects (plain, each add-on alone, all together, the frontend alone and next to
+# Creates real projects (Python, Node and Rust; plain, each add-on alone, the frontend alone and next to
 # Python; uv, git, npm, PyPI) on all three systems and runs the checks of the new project:
 # pytest, ruff, ty, and for the frontend Biome, Vitest and the build. Playwright projects also run
 # their browser test in Chromium (Linux only; Windows and macOS only list the tests). For the MCP server the test starts

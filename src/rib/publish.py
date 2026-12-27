@@ -40,6 +40,7 @@ MANIFEST = ".rib/manifest.json"
 _PART_NAMES = {
     "python": "Python",
     "node": "Node/TypeScript",
+    "rust": "Rust",
     "frontend": "frontend",
     "desktop": "desktop app",
 }

@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import catalog
-from .backends import NODE
+from .backends import NODE, RUST
 from .branches import BRANCH, contains, merged_branches
 from .draft import validate_draft
 from .errors import RibError
@@ -365,6 +365,11 @@ def planned_checks(answers: Mapping[str, Any]) -> list[tuple[str, list[str], str
         checks += [
             (name, [program(command[0]), *command[1:]], "")
             for name, command in NODE.checks
+        ]
+    if answers.get("rust"):
+        checks += [
+            (name, [program(command[0]), *command[1:]], "")
+            for name, command in RUST.checks
         ]
     if answers.get("frontend"):
         npm = program("npm")

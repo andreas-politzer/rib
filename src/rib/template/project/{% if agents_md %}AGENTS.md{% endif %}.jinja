@@ -20,7 +20,13 @@
 - Lint and format: `npm run lint` and `npm run format` (Biome; do not add ESLint or Prettier)
 - Types: `npm run typecheck`
 - Add a package: `npm install <name>` (development only: `npm install -D <name>`)
-{% endif %}{% if frontend %}{% if python or node %}
+{% endif %}{% if rust %}{% if frontend %}Backend, in the project root:
+
+{% endif %}- Run: `cargo run`{% if "axum" in addons %}; the API with `cargo run --bin api`{% endif %}
+- Test: `cargo test`
+- Lint and format: `cargo clippy --all-targets -- -D warnings` and `cargo fmt`
+- Add a package: `cargo add <name>` (development only: `cargo add --dev <name>`)
+{% endif %}{% if frontend %}{% if python or node or rust %}
 Frontend, in `{{ frontend_dir }}/`:
 
 {% endif %}{% if frontend_dir %}- Go to the folder first: `cd {{ frontend_dir }}`
@@ -37,6 +43,7 @@ Frontend, in `{{ frontend_dir }}/`:
 
 {% if python %}- Source code lives in `src/{{ package }}/`, tests in `tests/`.
 {% endif %}{% if node %}- Backend source code lives in `src/`, tests in `tests/`. Node runs the TypeScript files as they are: import own files with their `.ts` ending and use no syntax that needs a build (enums, parameter properties).
+{% endif %}{% if rust %}- Backend source code lives in `src/`, tests in `tests/` or next to the code in a `tests` module.
 {% endif %}{% if frontend %}- Frontend source code lives in `{{ frontend_dir + "/" if frontend_dir else "" }}src/`, tests sit next to it as `*.test.{{ 'tsx' if frontend_framework == 'react' else 'ts' }}`.
 {% if "react_router" in frontend_addons %}- Pages are routes in `App.tsx` (React Router); add a `<Route>` and a `<Link>` for a new page.
 {% endif %}{% if "vue_router" in frontend_addons %}- Pages are routes in `src/router.ts` (Vue Router) with a component in `src/views/`; add a route and a `<RouterLink>` for a new page.

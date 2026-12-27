@@ -543,15 +543,14 @@ export function MyProjectsView({
     for (const fa of options.frontend_addons ?? []) {
       frontendAddons[fa.id] = resolveLocalized(fa.label, lang);
     }
-    const nodeBackend = options.backends?.find((b) => b.id === "node");
-    const pythonBackend = options.backends?.find((b) => b.id === "python");
+    const backends: Record<string, string> = {};
+    for (const b of options.backends ?? []) {
+      backends[b.id] = resolveLocalized(b.label, lang);
+    }
     return {
-      python: pythonBackend
-        ? resolveLocalized(pythonBackend.label, lang)
-        : getUiText("sec1.partPython", lang),
-      node: nodeBackend
-        ? resolveLocalized(nodeBackend.label, lang)
-        : getUiText("projects.chipNode", lang),
+      python: backends.python || getUiText("sec1.partPython", lang),
+      node: backends.node || getUiText("projects.chipNode", lang),
+      backends,
       frontend: getUiText("sec1.partFrontend", lang),
       desktop: getUiText("projects.chipDesktop", lang),
       frameworks,

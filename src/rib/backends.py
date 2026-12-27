@@ -46,7 +46,20 @@ NODE = Backend(
     manifest_schema=2,
 )
 
-BACKENDS: dict[str, Backend] = {entry.id: entry for entry in (PYTHON, NODE)}
+RUST = Backend(
+    id="rust",
+    addons=("axum",),
+    api_addon="axum",
+    template="rust",
+    checks=(
+        ("cargo fmt", ("cargo", "fmt", "--check")),
+        ("cargo clippy", ("cargo", "clippy", "--all-targets", "--", "-D", "warnings")),
+        ("cargo test", ("cargo", "test")),
+    ),
+    manifest_schema=2,
+)
+
+BACKENDS: dict[str, Backend] = {entry.id: entry for entry in (PYTHON, NODE, RUST)}
 
 
 def backend_of(ecosystems: Sequence[str]) -> Backend | None:

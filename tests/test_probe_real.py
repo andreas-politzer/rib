@@ -192,6 +192,28 @@ FRONTEND_RUNS = [
 ]
 
 
+RUST_RUNS = {
+    "plain": (["rust"], []),
+    "axum+frontend": (["rust", "frontend"], ["axum"]),
+}
+
+
+@pytest.mark.parametrize("run", RUST_RUNS)
+def test_a_real_rust_project_passes_its_checks(run, tmp_path):
+    ecosystems, addons = RUST_RUNS[run]
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": ecosystems,
+            "project_name": "Probe rust " + run.replace("+", " "),
+            "template_options": {"addons": addons, "ci": True, "agents_md": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / "Cargo.lock").exists(), text
+    assert not (project / "pyproject.toml").exists()
+
+
 @pytest.mark.parametrize(
     ("framework", "addons"),
     FRONTEND_RUNS,

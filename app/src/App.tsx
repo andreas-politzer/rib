@@ -38,7 +38,9 @@ import {
   hasNodeEcosystem,
   hasPlaywrightAddon,
   hasPythonEcosystem,
+  hasRustEcosystem,
   isBackendEcosystem,
+  type BackendEcosystem,
   isValidDesktopIdentifier,
   normalizeEcosystems,
   presetFitsEcosystems,
@@ -420,7 +422,8 @@ export function App() {
     | { type: "disable_python"; clearUnfitPreset: boolean }
     | {
         type: "switch_backend";
-        target: "python" | "node";
+        from: BackendEcosystem;
+        target: BackendEcosystem;
         clearUnfitPreset: boolean;
       }
     | { type: "disable_frontend_unfit_preset" }
@@ -4067,6 +4070,7 @@ export function App() {
   const hasSelectedPart = draft.ecosystems.length > 0;
   const pythonEnabled = hasPythonEcosystem(draft);
   const nodeEnabled = hasNodeEcosystem(draft);
+  const rustEnabled = hasRustEcosystem(draft);
   const backendEnabled = hasBackendEcosystem(draft);
   const activeBackend = getActiveBackend(draft);
   const frontendEnabled = hasFrontendEcosystem(draft);
@@ -4093,7 +4097,7 @@ export function App() {
           ],
     [options.backends, lang]
   );
-  const defaultBackendId: "python" | "node" =
+  const defaultBackendId: BackendEcosystem =
     backendOptionsList.find((b) => b.id === "python")?.id ??
     backendOptionsList[0]?.id ??
     "python";
@@ -4196,7 +4200,7 @@ export function App() {
     });
     const leavesPython =
       (part === "python" && pythonEnabled) ||
-      (part === "node" && !nodeEnabled && pythonEnabled);
+      (isBackendEcosystem(part) && part !== "python" && pythonEnabled);
     if (leavesPython) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
@@ -4242,6 +4246,7 @@ export function App() {
       if (check.confirm) {
         setConfirmDialog({
           type: "switch_backend",
+          from: check.from,
           target: check.target,
           clearUnfitPreset: check.clearUnfitPreset,
         });
@@ -4956,7 +4961,7 @@ export function App() {
                                 value={activeBackend}
                                 onChange={(e) =>
                                   handleToggleEcosystem(
-                                    e.target.value as "python" | "node"
+                                    e.target.value as BackendEcosystem
                                   )
                                 }
                               >
@@ -4980,12 +4985,18 @@ export function App() {
                               selectedIds={activeAddonIds}
                               lang={lang}
                               groupAriaLabel={getUiText("sec1.addons", lang)}
-                              hint={getUiText(
-                                activeBackend === "node"
-                                  ? "sec1.nodeAddonsHint"
-                                  : "sec1.addonsHint",
-                                lang
-                              )}
+                              hint={
+                                activeBackend === "python"
+                                  ? getUiText("sec1.addonsHint", lang)
+                                  : getUiText("sec1.backendAddonsHint", lang, {
+                                      backend: activeBackendObj
+                                        ? resolveLocalized(
+                                            activeBackendObj.label,
+                                            lang
+                                          )
+                                        : activeBackend,
+                                    })
+                              }
                               fieldError={addonsFieldError}
                               openInfoKey={openAddonInfoKey}
                               onToggleAddon={handleToggleAddon}
@@ -5573,11 +5584,15 @@ export function App() {
                             ? "sec2.optCiHintBoth"
                             : nodeEnabled && frontendEnabled
                               ? "sec2.optCiHintNodeBoth"
-                              : nodeEnabled
-                                ? "sec2.optCiHintNode"
-                                : frontendEnabled
-                                  ? "sec2.optCiHintFrontend"
-                                  : "sec2.optCiHint",
+                              : rustEnabled && frontendEnabled
+                                ? "sec2.optCiHintRustBoth"
+                                : nodeEnabled
+                                  ? "sec2.optCiHintNode"
+                                  : rustEnabled
+                                    ? "sec2.optCiHintRust"
+                                    : frontendEnabled
+                                      ? "sec2.optCiHintFrontend"
+                                      : "sec2.optCiHint",
                           lang
                         )}
                       </div>
@@ -6418,6 +6433,7 @@ export function App() {
         <SaveRecipeModal
           lang={lang}
           draft={draft}
+          availableBackends={backendOptionsList}
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
           frontendFrameworks={frontendFrameworks}
@@ -6484,40 +6500,47 @@ export function App() {
         />
       )}
 
-      {confirmDialog?.type === "switch_backend" && (
-        <ConfirmModal
-          title={getUiText("modal.switchBackendTitle", lang, {
-            target:
-              confirmDialog.target === "node"
-                ? getUiText("sec1.partNode", lang)
-                : getUiText("sec1.partPython", lang),
-          })}
-          message={getUiText(
-            confirmDialog.target === "node"
-              ? confirmDialog.clearUnfitPreset
-                ? "modal.switchToNodePresetText"
-                : "modal.switchToNodeText"
-              : confirmDialog.clearUnfitPreset
-                ? "modal.switchToPythonPresetText"
-                : "modal.switchToPythonText",
-            lang
-          )}
-          confirmLabel={getUiText("modal.switchBackendConfirm", lang, {
-            target:
-              confirmDialog.target === "node"
-                ? getUiText("sec1.partNode", lang)
-                : getUiText("sec1.partPython", lang),
-          })}
-          cancelLabel={getUiText("modal.cancel", lang)}
-          onConfirm={() => {
-            const target = confirmDialog.target;
-            const clearPreset = confirmDialog.clearUnfitPreset;
-            setConfirmDialog(null);
-            applyEcosystemToggle(target, clearPreset);
-          }}
-          onCancel={() => setConfirmDialog(null)}
-        />
-      )}
+      {confirmDialog?.type === "switch_backend" && (() => {
+        const resolveBackendLabel = (id: BackendEcosystem) => {
+          const found = backendOptionsList.find((b) => b.id === id);
+          if (found) return resolveLocalized(found.label, lang);
+          if (id === "python") return getUiText("sec1.partPython", lang);
+          if (id === "node") return getUiText("sec1.partNode", lang);
+          return id.charAt(0).toUpperCase() + id.slice(1);
+        };
+        const targetLabel = resolveBackendLabel(confirmDialog.target);
+        const fromLabel = resolveBackendLabel(confirmDialog.from);
+        const msgKey =
+          confirmDialog.from === "python"
+            ? confirmDialog.clearUnfitPreset
+              ? "modal.switchFromPythonPresetText"
+              : "modal.switchFromPythonText"
+            : confirmDialog.clearUnfitPreset
+              ? "modal.switchBackendGenericPresetText"
+              : "modal.switchBackendGenericText";
+        return (
+          <ConfirmModal
+            title={getUiText("modal.switchBackendTitle", lang, {
+              target: targetLabel,
+            })}
+            message={getUiText(msgKey, lang, {
+              target: targetLabel,
+              from: fromLabel,
+            })}
+            confirmLabel={getUiText("modal.switchBackendConfirm", lang, {
+              target: targetLabel,
+            })}
+            cancelLabel={getUiText("modal.cancel", lang)}
+            onConfirm={() => {
+              const target = confirmDialog.target;
+              const clearPreset = confirmDialog.clearUnfitPreset;
+              setConfirmDialog(null);
+              applyEcosystemToggle(target, clearPreset);
+            }}
+            onCancel={() => setConfirmDialog(null)}
+          />
+        );
+      })()}
 
       {confirmDialog?.type === "disable_frontend_unfit_preset" && (
         <ConfirmModal

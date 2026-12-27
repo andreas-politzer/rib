@@ -11,7 +11,7 @@
           {
             "heading": "Was Rib macht",
             "paragraphs": [
-              "Du stellst ein Projekt aus Teilen zusammen (Python oder Node/TypeScript, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
+              "Du stellst ein Projekt aus Teilen zusammen (Python, Node/TypeScript oder Rust, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
               "Danach zeigt „Meine Projekte“ deine Projekte mit ihrem Git-Stand, und du kannst Neuerungen der Vorlage übernehmen, Optionen nachrüsten, committen, hochladen und ein GitHub-Repository anlegen."
             ]
           },
@@ -90,7 +90,7 @@
       {
         "id": "project-parts",
         "title": "Projektteile: Backend, Frontend, Desktop-App",
-        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python oder Node/TypeScript. Pakete und Pre-commit gehören zum Python-Teil, jeder Baustein zu seiner Sprache.",
+        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript oder Rust. Pakete und Pre-commit gehören zum Python-Teil, jeder Baustein zu seiner Sprache.",
         "sections": [
           {
             "heading": "Python",
@@ -102,6 +102,12 @@
             "heading": "Node/TypeScript",
             "paragraphs": [
               "Ein Backend in TypeScript auf Node.js, getestet mit Vitest, geprüft mit Biome und tsc. Node führt die Dateien selbst aus, es gibt keinen Build. Als Baustein gibt es den API-Dienst mit Hono. Braucht Node.js ab Version 22.18 und npm."
+            ]
+          },
+          {
+            "heading": "Rust",
+            "paragraphs": [
+              "Ein Backend in Rust mit Cargo, geprüft mit rustfmt und Clippy. Als Baustein gibt es den API-Dienst mit axum. Braucht Rust ab Version 1.85 samt Clippy und rustfmt."
             ]
           },
           {
@@ -214,7 +220,7 @@
             "heading": "Aktionen auf der Karte",
             "paragraphs": [
               "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Nachrüsten, Projekt prüfen, Pull Request erstellen (nur auf einem eigenen Branch), Als Setup speichern, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
-              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
+              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Rust: Format, Clippy, Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
               "„Als Setup speichern“ merkt sich Teile, Optionen und Pakete des Projekts als Setup für künftige Projekte. Name, Texte, Pfade und GitHub-Angaben werden nie gespeichert.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
               "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht hochgeladenen Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
@@ -382,7 +388,7 @@
           {
             "heading": "What Rib does",
             "paragraphs": [
-              "You put a project together from parts (Python or Node/TypeScript, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
+              "You put a project together from parts (Python, Node/TypeScript or Rust, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
               "Afterwards My projects lists your projects with their Git state, and you can take over news from the template, add options later, commit, upload and create a GitHub repository."
             ]
           },
@@ -461,7 +467,7 @@
       {
         "id": "project-parts",
         "title": "Project parts: backend, frontend, desktop app",
-        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python or Node/TypeScript. Packages and pre-commit belong to the Python part, every add-on to its language.",
+        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript or Rust. Packages and pre-commit belong to the Python part, every add-on to its language.",
         "sections": [
           {
             "heading": "Python",
@@ -473,6 +479,12 @@
             "heading": "Node/TypeScript",
             "paragraphs": [
               "A TypeScript backend on Node.js, tested with Vitest, checked with Biome and tsc. Node runs the files as they are, there is no build. The add-on is an API service with Hono. Needs Node.js 22.18 or newer and npm."
+            ]
+          },
+          {
+            "heading": "Rust",
+            "paragraphs": [
+              "A Rust backend with Cargo, checked with rustfmt and Clippy. The add-on is an API service with axum. Needs Rust 1.85 or newer with Clippy and rustfmt."
             ]
           },
           {
@@ -585,7 +597,7 @@
             "heading": "Actions on the card",
             "paragraphs": [
               "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add to project, Check project, Create pull request (only on a branch of its own), Save as setup, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
-              "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
+              "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; Rust: format, Clippy, tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
               "Save as setup remembers the parts, options and packages of the project as a setup for future projects. Name, texts, paths and GitHub details are never saved.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
               "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, commits not uploaded or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",

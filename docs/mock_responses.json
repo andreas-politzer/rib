@@ -748,6 +748,18 @@
             "de": "Ein TypeScript-Backend auf Node.js mit Vitest und Biome"
           },
           "node_min": "22.18.0"
+        },
+        {
+          "id": "rust",
+          "label": {
+            "en": "Rust",
+            "de": "Rust"
+          },
+          "detail": {
+            "en": "A Rust backend with Cargo, rustfmt and Clippy",
+            "de": "Ein Rust-Backend mit Cargo, rustfmt und Clippy"
+          },
+          "node_min": null
         }
       ],
       "addons": [
@@ -806,6 +818,23 @@
           "adds": {
             "en": "Adds app.ts (Hono with a /health route), the packages hono and @hono/node-server, a test, and a README section. With Docker, the image starts the API.",
             "de": "Fügt app.ts (Hono mit einer /health-Route), die Pakete hono und @hono/node-server, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
+          }
+        },
+        {
+          "id": "axum",
+          "ecosystem": "rust",
+          "label": {
+            "en": "API service (axum)",
+            "de": "API-Dienst (axum)"
+          },
+          "detail": {
+            "en": "A small web API with axum",
+            "de": "Eine kleine Web-API mit axum"
+          },
+          "auto_packages": [],
+          "adds": {
+            "en": "Adds a second program in src/bin/api (axum with a /health route and a test), the packages axum, tokio and serde_json, and a README section. With Docker, the image starts the API.",
+            "de": "Fügt ein zweites Programm in src/bin/api hinzu (axum mit einer /health-Route und Test), die Pakete axum, tokio und serde_json und einen README-Abschnitt. Mit Docker startet das Image die API."
           }
         }
       ],
@@ -1214,6 +1243,34 @@
           ]
         },
         {
+          "id": "cargo",
+          "label": {
+            "en": "Cargo project",
+            "de": "Cargo-Projekt"
+          },
+          "detail": {
+            "en": "Packages with Cargo, lock file Cargo.lock, one test.",
+            "de": "Pakete mit Cargo, Sperrdatei Cargo.lock, ein Test."
+          },
+          "parts": [
+            "rust"
+          ]
+        },
+        {
+          "id": "clippy",
+          "label": {
+            "en": "rustfmt and Clippy",
+            "de": "rustfmt und Clippy"
+          },
+          "detail": {
+            "en": "Formats and checks the code.",
+            "de": "Formatiert und prüft den Code."
+          },
+          "parts": [
+            "rust"
+          ]
+        },
+        {
           "id": "gitignore",
           "label": {
             "en": ".gitignore with .env",
@@ -1226,6 +1283,7 @@
           "parts": [
             "python",
             "node",
+            "rust",
             "frontend"
           ]
         },
@@ -1241,7 +1299,8 @@
           },
           "parts": [
             "python",
-            "node"
+            "node",
+            "rust"
           ]
         },
         {
@@ -1257,6 +1316,7 @@
           "parts": [
             "python",
             "node",
+            "rust",
             "frontend"
           ]
         },

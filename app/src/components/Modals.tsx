@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { BACKEND_ECOSYSTEMS, hasBackendEcosystem } from "../engine/ecosystems";
 import {
   buildSavedSettingsPayload,
   classifyManualUpdateResult,
@@ -12,6 +13,7 @@ import type {
   AddOn,
   AppChoice,
   AppSettings,
+  BackendInfo,
   CheckUpdateResponse,
   Draft,
   EditorChoice,
@@ -565,6 +567,7 @@ interface SaveRecipeModalProps {
   lang: Language;
   draft?: Draft | null;
   projectName?: string | null;
+  availableBackends?: BackendInfo[];
   availableAddons?: AddOn[];
   availableFrontendAddons?: FrontendAddon[];
   frontendFrameworks?: FrontendFramework[];
@@ -584,6 +587,7 @@ export function SaveRecipeModal({
   lang,
   draft = null,
   projectName = null,
+  availableBackends = [],
   availableAddons = [],
   availableFrontendAddons = [],
   frontendFrameworks = [],
@@ -606,7 +610,7 @@ export function SaveRecipeModal({
   }, [onClose, saving]);
 
   const hasPy = draft ? draft.ecosystems.includes("python") : false;
-  const hasNode = draft ? draft.ecosystems.includes("node") : false;
+  const hasAnyBackend = draft ? hasBackendEcosystem(draft) : false;
   const hasFe = draft ? draft.ecosystems.includes("frontend") : false;
   const hasDesktop = draft ? draft.ecosystems.includes("desktop") : false;
   const activeAddons =
@@ -635,8 +639,21 @@ export function SaveRecipeModal({
     : draft?.template_options.frontend_framework || "";
 
   const partLabels: string[] = [];
-  if (hasPy) partLabels.push(getUiText("sec1.partPython", lang));
-  if (hasNode) partLabels.push(getUiText("sec1.partNode", lang));
+  if (draft) {
+    for (const backend of BACKEND_ECOSYSTEMS) {
+      if (!draft.ecosystems.includes(backend)) continue;
+      const backendObj = availableBackends.find((b) => b.id === backend);
+      partLabels.push(
+        backendObj
+          ? resolveLocalized(backendObj.label, lang)
+          : backend === "python"
+            ? getUiText("sec1.partPython", lang)
+            : backend === "node"
+              ? getUiText("sec1.partNode", lang)
+              : backend.charAt(0).toUpperCase() + backend.slice(1)
+      );
+    }
+  }
   if (hasFe) partLabels.push(`${getUiText("sec1.partFrontend", lang)} (${fwLabel})`);
   if (hasDesktop) partLabels.push(getUiText("projects.chipDesktop", lang));
 
@@ -644,7 +661,7 @@ export function SaveRecipeModal({
   if (draft && hasPy && draft.template_options.python_version) {
     enabledOptions.push(`Python ${draft.template_options.python_version}`);
   }
-  if ((hasPy || hasNode) && addonLabels.length > 0) {
+  if (hasAnyBackend && addonLabels.length > 0) {
     enabledOptions.push(
       `${getUiText("sec1.addons", lang)}: ${addonLabels.join(", ")}`
     );

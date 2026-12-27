@@ -24,6 +24,7 @@ import hashlib
 import json
 import shutil
 import tempfile
+import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -70,7 +71,7 @@ from .tools import Tools, program
 PARTS = ("frontend", "desktop")
 PATCH_LIMIT = 4000
 SCRIPTS_HEADER = "[project.scripts]"
-LOCK_FILES = ("uv.lock", "package-lock.json")
+LOCK_FILES = ("uv.lock", "package-lock.json", "Cargo.lock")
 STEPS = (
     "check_state",
     "create_branch",
@@ -294,6 +295,42 @@ def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str,
     return data
 
 
+def _cargo_additions(project_text: str, old: str, new: str) -> list[list[str]] | None:
+    """The `cargo add` arguments for the dependencies the template adds between `old`
+    and `new`, for a `Cargo.toml` the user changed. None where that cannot be done
+    safely: another part of the file differs, or a dependency is set differently."""
+    try:
+        have, before, after = (tomllib.loads(part) for part in (project_text, old, new))
+    except tomllib.TOMLDecodeError:
+        return None
+    tables = ("dependencies", "dev-dependencies")
+
+    def rest(data: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in data.items() if k not in tables}
+
+    if rest(before) != rest(after):
+        return None
+    commands: list[list[str]] = []
+    for table in tables:
+        was, now = before.get(table) or {}, after.get(table) or {}
+        mine = have.get(table) or {}
+        if any(name not in now or now[name] != value for name, value in was.items()):
+            return None
+        for name, spec in now.items():
+            if name in was or mine.get(name) == spec:
+                continue
+            if name in mine:
+                return None
+            version = spec if isinstance(spec, str) else spec["version"]
+            argv = ["--dev"] if table == "dev-dependencies" else []
+            argv.append(f"{name}@{version}")
+            features = [] if isinstance(spec, str) else spec.get("features", [])
+            if features:
+                argv += ["--features", ",".join(features)]
+            commands.append(argv)
+    return commands
+
+
 def _new_packages(changes: Changes) -> list[str]:
     """The catalog packages that the new Python add-ons bring."""
     found: list[str] = []
@@ -428,6 +465,7 @@ class Plan:
     skip: list[dict[str, str]] = field(default_factory=list)
     packages: list[str] = field(default_factory=list)
     npm_folders: list[str] = field(default_factory=list)
+    cargo: list[list[str]] = field(default_factory=list)
     folder_of_frontend: str = ""
 
 
@@ -540,6 +578,29 @@ def plan_retrofit(
                     )
                 elif merged != have:
                     plan.merge[relative] = merged
+                continue
+            if (
+                relative == "Cargo.toml"
+                and new_answers.get("rust")
+                and _digest(root, relative) != before[relative]
+            ):
+                have = _read_text(root / relative)
+                additions = (
+                    _cargo_additions(
+                        have,
+                        old_bytes.decode("utf-8", "replace"),
+                        fresh.decode("utf-8", "replace"),
+                    )
+                    if have is not None
+                    else None
+                )
+                if additions is None:
+                    plan.by_hand.append(
+                        {"path": relative, "reason": "differs"}
+                        | _patch(relative, old_bytes, fresh)
+                    )
+                else:
+                    plan.cargo = additions
                 continue
             if relative in NOT_COMPARED:
                 plan.by_hand.append(
@@ -730,8 +791,9 @@ def tool_items(
     status `error` block the run."""
     items: list[dict[str, Any]] = []
     template = _template(manifest)
-    if "node" in _ecosystems(manifest) and changes.addons:
-        items.append(_backend_item("node", env))
+    for language in ("node", "rust"):
+        if language in _ecosystems(manifest) and changes.addons:
+            items.append(_backend_item(language, env))
     if "frontend" in changes.ecosystems or changes.frontend_addons:
         framework = (
             changes.frontend_framework
@@ -894,6 +956,10 @@ def _installs(plan: Plan) -> list[dict[str, Any]]:
     if plan.packages:
         installs.append({"tool": "uv", "packages": list(plan.packages)})
     installs += [{"tool": "npm", "folder": folder} for folder in plan.npm_folders]
+    if plan.cargo or "Cargo.toml" in {*plan.add, *plan.replace}:
+        # Without additions this only brings `Cargo.lock` up to date.
+        packages = [next(a for a in argv if "@" in a) for argv in plan.cargo]
+        installs.append({"tool": "cargo", "packages": packages})
     return installs
 
 
@@ -1078,6 +1144,10 @@ def retrofit_project(
                         (["uv", "add", "--dev", *dev], root) if dev else None,
                         (["uv", "add", *runtime], root) if runtime else None,
                     ]
+                elif install["tool"] == "cargo":
+                    cargo = program("cargo")
+                    commands = [([cargo, "add", *a], root) for a in plan.cargo]
+                    commands.append(([cargo, "fetch"], root))
                 else:
                     commands = [
                         ([program("npm"), "install"], root / install["folder"]),
@@ -1115,6 +1185,8 @@ def retrofit_project(
                     if relative == "package.json"
                     else file_digest(root / relative)
                 )
+            if plan.cargo:
+                data["files"]["Cargo.toml"] = plan.digests["Cargo.toml"]
             if (
                 "pyproject.toml" in data["files"]
                 and (root / "pyproject.toml").is_file()
@@ -1197,7 +1269,8 @@ def retrofit_project(
 
 def _snapshots(root: Path, plan: Plan) -> dict[Path, bytes | None]:
     """The files that `uv` and `npm` rewrite, as they are before any of them runs."""
-    names = ["pyproject.toml", *LOCK_FILES[:1], "package.json", "package-lock.json"]
+    names = ["pyproject.toml", "uv.lock", "package.json", "package-lock.json"]
+    names += ["Cargo.toml", "Cargo.lock"]
     folder = plan.folder_of_frontend
     names += [
         f"{folder}/package.json".lstrip("/"),

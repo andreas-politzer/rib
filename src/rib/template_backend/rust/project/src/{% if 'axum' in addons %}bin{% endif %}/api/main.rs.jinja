@@ -1,0 +1,35 @@
+mod app;
+
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
+    let host = std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
+    let port = std::env::var("PORT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or({{ api_port }});
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    println!("Listening on http://{}", listener.local_addr()?);
+    axum::serve(listener, app::app())
+        .with_graceful_shutdown(shutdown())
+        .await
+}
+
+/// Stop cleanly on Ctrl+C and when a container is stopped.
+async fn shutdown() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut stream) = signal(SignalKind::terminate()) {
+            stream.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        () = ctrl_c => {}
+        () = terminate => {}
+    }
+}

@@ -36,7 +36,7 @@ def draft_schema(
         "properties": {
             "ecosystems": {
                 "description": (
-                    "The parts of the project: 'python' or 'node' (the backend "
+                    "The parts of the project: 'python', 'node' or 'rust' (the backend "
                     "language, at most one; 'node' is TypeScript on Node.js), "
                     "'frontend' (React and "
                     "TypeScript), 'desktop' (a Tauri desktop app around the "
@@ -86,6 +86,8 @@ def draft_schema(
                             "service with /health, started with <slug>-api. "
                             "'hono' (only with 'node'): small Hono API with /health, "
                             "started with npm start. "
+                            "'axum' (only with 'rust'): small axum API with /health, "
+                            "started with cargo run --bin api. "
                             "Omit for a plain backend."
                         ),
                         "type": "array",

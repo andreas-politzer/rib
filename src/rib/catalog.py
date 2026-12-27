@@ -191,6 +191,12 @@ def project_node_min(
     return front if at_least(front, backend) else backend
 
 
+def backend_rust_min() -> str:
+    """The oldest Rust the Rust backend builds with (edition 2024)."""
+    entry = next(e for e in _data()["backends"] if e["id"] == "rust")
+    return str(entry["rust_min"])
+
+
 def rust_min() -> str:
     """The oldest Rust that the desktop part (Tauri) builds with."""
     return str(_data()["desktop"]["rust_min"])

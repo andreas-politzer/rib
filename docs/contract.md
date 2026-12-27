@@ -19,7 +19,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 
 | Feld | Typ | Pflicht | Standard | Regeln |
 |---|---|---|---|---|
-| `ecosystems` | Liste von Texten | ja | `["python"]` | Werte `python`, `node` (seit 0.18.0, Abschnitt 1.9), `frontend` und `desktop`, mindestens einer, keine Doppelten, höchstens eine Backend-Sprache. Die Engine liefert sie in der Reihenfolge `python`, `node`, `frontend`, `desktop`. `frontend` ist die Oberfläche (React, Vue oder Svelte mit TypeScript); bei Python und Frontend liegt Python im Hauptordner und das Frontend in `frontend/`, sonst liegt der jeweils einzige Teil im Hauptordner (`frontend_dir`, abgeleitet). `desktop` (seit 0.14.0, Abschnitt 1.8) ist die Desktop-Hülle (Tauri) um das Frontend und verlangt `frontend` |
+| `ecosystems` | Liste von Texten | ja | `["python"]` | Werte `python`, `node`, `rust` (beide seit 0.18.0, Abschnitt 1.9), `frontend` und `desktop`, mindestens einer, keine Doppelten, höchstens eine Backend-Sprache. Die Engine liefert sie in der Reihenfolge `python`, `node`, `frontend`, `desktop`. `frontend` ist die Oberfläche (React, Vue oder Svelte mit TypeScript); bei Python und Frontend liegt Python im Hauptordner und das Frontend in `frontend/`, sonst liegt der jeweils einzige Teil im Hauptordner (`frontend_dir`, abgeleitet). `desktop` (seit 0.14.0, Abschnitt 1.8) ist die Desktop-Hülle (Tauri) um das Frontend und verlangt `frontend` |
 | `based_on_preset` | Text oder null | nein | null | ID eines Rezepts; Felder im Entwurf überschreiben das Rezept |
 | `project_name` | Text | ja | | 2 bis 50 Zeichen, Ableitung der Namen siehe Abschnitt 4 |
 | `readme_intro` | Text | nein | `""` | bis 2000 Zeichen, reiner Text |
@@ -152,7 +152,7 @@ Regeln:
 Rib schreibt in jedes neue Projekt die Datei `.rib/manifest.json` (im Projektordner, auch bei Projekten mit Frontend-Unterordner) und nimmt sie in den ersten Commit auf. Sie ist die Grundlage für die spätere Projektübersicht und das Nachrüsten: Ein Rib-Projekt ist ein Ordner mit einem lesbaren Manifest. Ältere Projekte haben keines und werden nicht erkannt.
 
 Felder:
-- `schema_version` (Zahl: `1`, mit dem Teil `node` `2`). Rib liest bis `2` und schreibt immer die älteste Version, die das Projekt fasst, damit ein älteres Rib Python- und Frontend-Projekte weiter versteht. Spätere Versionen müssen ältere Manifeste lesen.
+- `schema_version` (Zahl: `1`, mit dem Teil `node` oder `rust` `2`). Rib liest bis `2` und schreibt immer die älteste Version, die das Projekt fasst, damit ein älteres Rib Python- und Frontend-Projekte weiter versteht. Spätere Versionen müssen ältere Manifeste lesen.
 - `rib_version` (Text oder `null`, wenn die Paketdaten fehlen) und `template_revision` (die Revision der Vorlage beim Erzeugen).
 - `render`: Eingaben des Renderns, die nicht im Entwurf stehen (`year`, `uv_build_range`).
 - `options`: nur das, was das Projekt beschreibt: `ecosystems`, `project_name`, `readme_intro`, `template_options`, `catalog_packages`, `extra_packages`, `folders`; seit 0.12.0 bei neuen Projekten auch `description` (Kurzbeschreibung) und `license` (Lizenz-ID oder `null`, Abschnitt 5.10). Nicht darin: Repository-Name, Sichtbarkeit, Inhabername, Docker-Hub-Name, `docker_build`/`docker_push`, zu öffnende Programme, Preset.
@@ -180,7 +180,7 @@ Der dritte Teil neben `python` und `frontend`: Ribs erzeugte Projekte bekommen e
 
 ### 1.9 Backend-Sprachen (seit 0.18.0)
 
-Ein Projekt hat höchstens **eine** Backend-Sprache: `python` oder `node` (TypeScript auf Node.js). Verstoß: `invalid_draft`, `details.field = "ecosystems"`, `details.reason_key = "draft.one_backend"`. Was für „Python neben einem Frontend“ gilt, gilt für jede Backend-Sprache: Backend im Hauptordner, Frontend in `frontend/`, CI je Teil ein Auftrag, zwei Docker-Images (`<slug>`, `<slug>-frontend`), API auf Port 8000, mit API-Baustein leitet der Dev-Server `/api` dorthin.
+Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScript auf Node.js) oder `rust`. Verstoß: `invalid_draft`, `details.field = "ecosystems"`, `details.reason_key = "draft.one_backend"`. Was für „Python neben einem Frontend“ gilt, gilt für jede Backend-Sprache: Backend im Hauptordner, Frontend in `frontend/`, CI je Teil ein Auftrag, zwei Docker-Images (`<slug>`, `<slug>-frontend`), API auf Port 8000, mit API-Baustein leitet der Dev-Server `/api` dorthin.
 
 - `get_options` liefert `backends`: Liste von `{ id, label, detail, node_min }` in fester Reihenfolge. Die Oberfläche zeigt sie als Gruppe „Backend“, aus der höchstens eine gewählt ist.
 - **Bausteine** stehen weiter in `template_options.addons`; `ecosystem` sagt, zu welcher Sprache sie gehören. Ohne diese Sprache: `invalid_draft` mit `details.reason_key` = `draft.option_needs_<sprache>`.
@@ -191,6 +191,11 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python` oder `node` (TypeS
 - **Bestätigungsseite:** eigener Eintrag `backend` mit den Meldungen `backend.ok`, `backend.node_missing`, `backend.node_too_old`, `backend.npm_missing` (wie `frontend.*`).
 - **Prüfungen** (5.18 bis 5.20) heißen `node lint`, `node typecheck`, `node test`.
 - **Nachrüsten:** `hono` in ein Node-Projekt; Frontend und Desktop auf ein Node-Projekt wie bei Python. Ein Backend auf ein reines Frontend bleibt `needs_move`. Neuer Grund: `addon_needs_node`. Eine vom Nutzer geänderte `package.json` wird im Hauptordner ergänzt (nur neue Einträge in `engines`, `scripts`, `dependencies`, `devDependencies`); ginge dabei etwas Eigenes verloren, steht sie unter `by_hand`.
+- **`rust`:** `Cargo.toml` (Edition 2024, eigener Workspace, `frontend/` ausgenommen), `src/lib.rs`, `src/main.rs`, `tests/`. Verlangt Rust 1.85 oder neuer samt Clippy und rustfmt. Wäre der Name für Cargo unbrauchbar (Schlüsselwort, `test`, `core`, `std`, `api` …), heißt das Paket `app_<name>`.
+- **Baustein `axum`:** zweites Programm `src/bin/api/` (`/health`, Test ohne offenen Port), Start mit `cargo run --bin api`. Er fügt nur Dateien und Pakete hinzu. Mit `dockerfile` startet das Image die API.
+- **Schritte bei `rust`:** `install_packages` führt `cargo fetch` aus, `verify_project` `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; dieselben Namen (`cargo fmt`, `cargo clippy`, `cargo test`) tragen die Prüfungen in 5.18 bis 5.20.
+- **Bestätigungsseite bei `rust`:** Eintrag `backend` mit `backend.rust_ok` (`rust`), `backend.rust_missing` (`required`), `backend.rust_too_old` (`found`, `required`), `backend.rust_components_missing`.
+- **Nachrüsten bei `rust`:** `axum` in ein Rust-Projekt, Grund `addon_needs_rust`. Eine vom Nutzer geänderte `Cargo.toml` wird mit `cargo add` ergänzt; setzt sie ein Paket anders, steht sie unter `by_hand`. `installs` enthält `{ "tool": "cargo", "packages": [...] }`; leere `packages` heißt: nur `cargo fetch`.
 
 ## 2. Statusobjekte
 

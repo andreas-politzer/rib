@@ -14,6 +14,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+{% endif %}{% if rust %}  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
 {% endif %}{% if frontend %}  - package-ecosystem: npm
     directory: /{{ frontend_dir }}
     schedule:
@@ -22,7 +26,7 @@ updates:
     directory: /{{ frontend_dir + "/" if frontend_dir else "" }}src-tauri
     schedule:
       interval: weekly
-{% endif %}{% if dockerfile and (python or node) %}  - package-ecosystem: docker
+{% endif %}{% if dockerfile and (python or node or rust) %}  - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly

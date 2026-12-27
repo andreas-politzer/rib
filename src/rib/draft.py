@@ -81,6 +81,7 @@ ADDON_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
     "mcp_server": ("mcp",),
     "api": ("fastapi", "uvicorn", "httpx2"),
     "hono": (),
+    "axum": (),
 }
 LEGACY_KINDS: dict[str, tuple[str, ...]] = {
     "app": (),

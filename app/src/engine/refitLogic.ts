@@ -1,3 +1,4 @@
+import { BACKEND_ECOSYSTEMS } from "./ecosystems.ts";
 import type {
   ProjectAdditionPreviewResponse,
   ProjectEntry,
@@ -146,6 +147,7 @@ export const REFIT_EXTRA_ORDER: readonly RetrofitOption[] = [
 export interface ProjectChipLabels {
   python: string;
   node?: string;
+  backends?: Record<string, string>;
   frontend: string;
   desktop?: string;
   frameworks: Record<string, string>;
@@ -168,11 +170,16 @@ export function buildProjectCardChips(
 ): string[] {
   if (project.manifest_state !== "ok") return [];
   const chips: string[] = [];
-  if (project.ecosystems.includes("python")) {
-    chips.push(labels.python);
-  }
-  if (project.ecosystems.includes("node")) {
-    chips.push(labels.node || "Node/TypeScript");
+  for (const backend of BACKEND_ECOSYSTEMS) {
+    if (!project.ecosystems.includes(backend)) continue;
+    const label =
+      labels.backends?.[backend] ||
+      (backend === "python"
+        ? labels.python
+        : backend === "node"
+          ? labels.node || "Node/TypeScript"
+          : backend.charAt(0).toUpperCase() + backend.slice(1));
+    chips.push(label);
   }
   if (project.ecosystems.includes("frontend")) {
     const fwLabel =
@@ -315,6 +322,7 @@ const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
   desktop_needs_frontend: "retrofit.reason.desktop_needs_frontend",
   addon_needs_python: "retrofit.reason.addon_needs_python",
   addon_needs_node: "retrofit.reason.addon_needs_node",
+  addon_needs_rust: "retrofit.reason.addon_needs_rust",
   addon_needs_frontend: "retrofit.reason.addon_needs_frontend",
   option_needs_python: "retrofit.reason.option_needs_python",
   in_the_way: "retrofit.reason.in_the_way",

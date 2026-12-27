@@ -52,6 +52,12 @@ python:
 node:
   type: bool
   default: false
+rust:
+  type: bool
+  default: false
+rust_min:
+  type: str
+  default: "1.85"
 frontend:
   type: bool
   default: false

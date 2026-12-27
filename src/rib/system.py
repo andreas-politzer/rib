@@ -285,6 +285,12 @@ class SystemEnvironment:
     def rustc_version(self) -> str | None:
         return self._tool_version(["rustc", "--version"])
 
+    def clippy_version(self) -> str | None:
+        return self._tool_version(["cargo", "clippy", "--version"])
+
+    def rustfmt_version(self) -> str | None:
+        return self._tool_version(["cargo", "fmt", "--version"])
+
     def desktop_system_missing(self) -> list[str] | None:
         """What the desktop part needs and this machine lacks (see `check.Environment`).
         The libraries are asked from `pkg-config`; nothing is installed or changed."""

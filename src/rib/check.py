@@ -59,6 +59,8 @@ class Environment(Protocol):
     def cargo_version(self) -> str | None: ...  # None: Rust is not installed
 
     def rustc_version(self) -> str | None: ...
+    def clippy_version(self) -> str | None: ...
+    def rustfmt_version(self) -> str | None: ...
 
     # What the desktop part needs from the system and the machine lacks: "xcode-select"
     # (macOS), "pkg-config" or library names (Linux). [] nothing; None cannot be told
@@ -190,8 +192,10 @@ def _addons_item(draft: dict[str, Any]) -> dict[str, Any]:
     the English fallback `detail` is written from the English labels."""
     options = draft["template_options"]
     addons = options["addons"]
-    if "node" in draft["ecosystems"]:
-        key = "addons.list_docker_node" if options["dockerfile"] else "addons.list_node"
+    language = next((n for n in ("node", "rust") if n in draft["ecosystems"]), None)
+    if language:
+        docker = "docker_" if options["dockerfile"] else ""
+        key = f"addons.list_{docker}{language}"
     elif options["dockerfile"] and "api" in addons:
         key = (
             "addons.list_docker_api_mcp"
@@ -351,7 +355,9 @@ def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
 
 
 def _backend_item(language: str, env: Environment) -> dict[str, Any]:
-    """Node and npm for a Node backend. An unreadable version never blocks."""
+    """The tools of a Node or Rust backend. An unreadable version never blocks."""
+    if language == "rust":
+        return _rust_backend_item(env)
     required = catalog.backend_node_min(language)
     node = env.node_version()
     if node is None:
@@ -377,6 +383,24 @@ def _backend_item(language: str, env: Environment) -> dict[str, Any]:
     return _item(
         "backend", "ok", "backend.ok", node=node.lstrip("v"), npm=npm.lstrip("v")
     )
+
+
+def _rust_backend_item(env: Environment) -> dict[str, Any]:
+    required = catalog.backend_rust_min()
+    cargo, rustc = env.cargo_version(), env.rustc_version()
+    if cargo is None or rustc is None:
+        return _item("backend", "error", "backend.rust_missing", required=required)
+    if at_least(rustc, required) is False:
+        return _item(
+            "backend",
+            "error",
+            "backend.rust_too_old",
+            found=_version_number(rustc),
+            required=required,
+        )
+    if env.clippy_version() is None or env.rustfmt_version() is None:
+        return _item("backend", "error", "backend.rust_components_missing")
+    return _item("backend", "ok", "backend.rust_ok", rust=_version_number(rustc))
 
 
 def _desktop_item(env: Environment) -> dict[str, Any]:
@@ -558,7 +582,11 @@ def check_draft(
         *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),
         *([_packages_item(draft, env)] if "python" in draft["ecosystems"] else []),
-        *([_backend_item("node", env)] if "node" in draft["ecosystems"] else []),
+        *(
+            _backend_item(language, env)
+            for language in ("node", "rust")
+            if language in draft["ecosystems"]
+        ),
         *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),
         *(
             [_frontend_addons_item(draft)]

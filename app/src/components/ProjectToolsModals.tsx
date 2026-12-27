@@ -929,7 +929,6 @@ function parseBranchBridgeError(err: unknown, lang: Language): BranchActionError
 
 function formatBranchStatusLine(
   row: BranchRow,
-  githubUrl: string | null,
   lang: Language
 ): string {
   if (row.state === "main") {
@@ -946,12 +945,18 @@ function formatBranchStatusLine(
       inside: row.inside ?? "",
     });
   }
-  if (row.state === "diverged") {
-    const base = getUiText("branches.state.diverged", lang);
-    const hintKey = getDivergedExtraHintKey(row, githubUrl);
-    return hintKey ? `${base} ${getUiText(hintKey, lang)}` : base;
-  }
   return getUiText(getBranchStateKey(row.state) as UiKey, lang);
+}
+
+function formatBranchDetailLine(
+  row: BranchRow,
+  githubUrl: string | null,
+  lang: Language
+): string | null {
+  if (row.state !== "diverged") return null;
+  const base = getUiText("branches.state.divergedDetail", lang);
+  const hintKey = getDivergedExtraHintKey(row, githubUrl);
+  return hintKey ? `${base} ${getUiText(hintKey, lang)}` : base;
 }
 
 interface BranchesModalProps {
@@ -1203,7 +1208,8 @@ export function BranchesModal({
             <>
               <ul className="branches-list">
                 {data.branches.map((row) => {
-                  const statusLine = formatBranchStatusLine(
+                  const statusLine = formatBranchStatusLine(row, lang);
+                  const detailLine = formatBranchDetailLine(
                     row,
                     data.github_url,
                     lang
@@ -1236,6 +1242,10 @@ export function BranchesModal({
                           {row.name}
                         </span>
                       </div>
+
+                      {detailLine && (
+                        <p className="branch-row-detail">{detailLine}</p>
+                      )}
 
                       {visibleCommits.length > 0 && (
                         <ul className="branch-commits">

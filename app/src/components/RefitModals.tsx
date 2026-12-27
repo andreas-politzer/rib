@@ -1288,9 +1288,18 @@ export function AddToProjectModal({
                                   ? getUiText("retrofit.installUv", lang, {
                                       packages: inst.packages.join(", "),
                                     })
-                                  : getUiText("retrofit.installNpm", lang, {
-                                      folder: inst.folder,
-                                    })}
+                                  : inst.tool === "cargo"
+                                    ? inst.packages.length > 0
+                                      ? getUiText("retrofit.installCargo", lang, {
+                                          packages: inst.packages.join(", "),
+                                        })
+                                      : getUiText(
+                                          "retrofit.installCargoFetch",
+                                          lang
+                                        )
+                                    : getUiText("retrofit.installNpm", lang, {
+                                        folder: inst.folder,
+                                      })}
                               </li>
                             ))}
                           </ul>

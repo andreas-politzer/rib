@@ -2975,6 +2975,13 @@ body,
   color: var(--text-secondary);
 }
 
+.branch-row-detail {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .branch-commits {
   list-style: none;
   margin: 0;

@@ -128,6 +128,8 @@ RUST_RESERVED = frozenset(
         "deps",
         "examples",
         "incremental",
+        # Not keywords, but Cargo refuses them or they clash with the API program.
+        "api",
     }
 )
 DESKTOP_IDENTIFIER_PREFIX = "com.example"

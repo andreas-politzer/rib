@@ -1,0 +1,36 @@
+# Rib template of the Rust backend (Copier). Like the other templates it only
+# renders files: no tasks, no migrations, no Jinja extensions.
+_min_copier_version: "9.17.2"
+_subdirectory: project
+_templates_suffix: .jinja
+_exclude:
+  - ".DS_Store"
+  - "target"
+
+project_name:
+  type: str
+slug:
+  type: str
+description:
+  type: str
+  default: ""
+addons:
+  type: yaml
+  default: []
+dockerfile:
+  type: bool
+  default: false
+frontend:
+  type: bool
+  default: false
+frontend_dir:
+  type: str
+  default: ""
+crate_name:
+  type: str
+rust_min:
+  type: str
+  default: "1.85"
+api_port:
+  type: str
+  default: "8000"

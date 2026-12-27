@@ -449,6 +449,11 @@ class Runner:
                 "install_packages", [program("npm"), "install"], target, timeout=900
             )
             return
+        if "rust" in draft["ecosystems"]:
+            self._must(
+                "install_packages", [program("cargo"), "fetch"], target, timeout=900
+            )
+            return
         kinds = self.env.catalog
         chosen = draft["catalog_packages"]
         always = (
@@ -470,8 +475,9 @@ class Runner:
         backend = backend_of(draft["ecosystems"])
         assert backend is not None  # the step is only planned with a backend
         for _name, command in backend.checks:
-            argv = [program("npm") if command[0] == "npm" else command[0], *command[1:]]
-            self._must("verify_project", argv, target, timeout=900)
+            name = command[0]
+            argv = [program(name) if name != "uv" else name, *command[1:]]
+            self._must("verify_project", argv, target, timeout=CARGO_TIMEOUT)
 
     def _frontend_folder(self, draft: dict[str, Any], target: Path) -> Path:
         return target / frontend_dir_of(draft["ecosystems"])

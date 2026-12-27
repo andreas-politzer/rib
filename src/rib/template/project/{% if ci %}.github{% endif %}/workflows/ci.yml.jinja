@@ -28,6 +28,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+{% endif %}{% if rust %}  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
 {% endif %}{% if frontend %}  frontend:
     runs-on: ubuntu-latest
     defaults:

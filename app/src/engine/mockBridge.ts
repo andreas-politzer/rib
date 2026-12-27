@@ -380,29 +380,40 @@ export function getMockCheckDraft(
       };
     };
 
-    if (hasNodeEcosystem(draft)) {
+    const rustOn = draft.ecosystems.includes("rust");
+    if (hasNodeEcosystem(draft) || rustOn) {
       const addons = draft.template_options.addons ?? [];
       const nodeItems: ReviewResponse["items"] = [
-        {
-          id: "backend",
-          label: "Node.js",
-          status: "ok",
-          key: "backend.ok",
-          params: { node: "24.12.0", npm: "11.6.2" },
-          detail: "Node 24.12.0 and npm 11.6.2 are installed.",
-        },
+        rustOn
+          ? {
+              id: "backend",
+              label: "Rust",
+              status: "ok",
+              key: "backend.rust_ok",
+              params: { rust: "1.90.0" },
+              detail: "Rust 1.90.0 is installed.",
+            }
+          : {
+              id: "backend",
+              label: "Node.js",
+              status: "ok",
+              key: "backend.ok",
+              params: { node: "24.12.0", npm: "11.6.2" },
+              detail: "Node 24.12.0 and npm 11.6.2 are installed.",
+            },
       ];
       if (addons.length > 0) {
+        const language = rustOn ? "rust" : "node";
         const key = draft.template_options.dockerfile
-          ? "addons.list_docker_node"
-          : "addons.list_node";
+          ? `addons.list_docker_${language}`
+          : `addons.list_${language}`;
         nodeItems.push({
           id: "addons",
           label: "Add-ons",
           status: "ok",
           key,
           params: { addons },
-          detail: `On top of plain Node/TypeScript: ${addons.join(", ")}`,
+          detail: `On top of plain ${rustOn ? "Rust" : "Node/TypeScript"}: ${addons.join(", ")}`,
         });
       }
       if (feOn) {

@@ -1487,33 +1487,44 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     items.filter((it) => it.parts.some((p) => eco.includes(p)));
   const pyOnlyAlways = filterAlways(alwaysItems, ["python"]);
   const nodeOnlyAlways = filterAlways(alwaysItems, ["node"]);
+  const rustOnlyAlways = filterAlways(alwaysItems, ["rust"]);
   const feOnlyAlways = filterAlways(alwaysItems, ["frontend"]);
   const bothAlways = filterAlways(alwaysItems, ["python", "frontend"]);
-  const nodeOnlyItems = alwaysItems.filter(
-    (it) => it.parts.length === 1 && it.parts[0] === "node"
+  const otherBackendOnlyItems = alwaysItems.filter((it) =>
+    it.parts.every((p) => p !== "python" && p !== "frontend")
   );
   assert.ok(
     pyOnlyAlways.some((i) => i.id === "uv") &&
       !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend") &&
-      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node"),
-    "python-only always_included must include python items and exclude frontend-only and node-only items"
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust"),
+    "python-only always_included must include python items and exclude frontend/node/rust-only items"
   );
   assert.ok(
     nodeOnlyAlways.length > 0 &&
       !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
+      !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust") &&
       !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
-    "node-only always_included must be non-empty and exclude python-only and frontend-only items"
+    "node-only always_included must be non-empty and exclude python/rust/frontend-only items"
+  );
+  assert.ok(
+    rustOnlyAlways.length > 0 &&
+      !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
+      !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
+      !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
+    "rust-only always_included must be non-empty and exclude python/node/frontend-only items"
   );
   assert.ok(
     feOnlyAlways.length > 0 &&
       !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
-      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node"),
-    "frontend-only always_included must include frontend/shared items and exclude python-only and node-only items"
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust"),
+    "frontend-only always_included must include frontend/shared items and exclude backend-only items"
   );
   assert.equal(
     bothAlways.length,
-    alwaysItems.length - nodeOnlyItems.length,
-    "python+frontend always_included must include everything except node-only items"
+    alwaysItems.length - otherBackendOnlyItems.length,
+    "python+frontend always_included must include everything except other-backend-only items (node/rust)"
   );
 
   assert.ok(
@@ -7130,7 +7141,13 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
 // =========================================================================
 {
   // 1. Order and normalization
-  assert.deepEqual(ECOSYSTEM_ORDER, ["python", "node", "frontend", "desktop"]);
+  assert.deepEqual(ECOSYSTEM_ORDER, [
+    "python",
+    "node",
+    "rust",
+    "frontend",
+    "desktop",
+  ]);
   assert.deepEqual(
     normalizeEcosystems(["desktop", "frontend", "node"]),
     ["node", "frontend", "desktop"],
@@ -7457,10 +7474,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     getBackendSwitchConfirmation(pyDraftWithExtras, "node", null),
     {
       confirm: true,
+      from: "python",
       target: "node",
       clearUnfitPreset: false,
       losesPythonSelection: true,
       losesNodeSelection: false,
+      losesBackendAddons: false,
     },
     "Switching Python -> Node with picked packages/addons/precommit must require confirmation"
   );
@@ -7469,10 +7488,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     getBackendSwitchConfirmation(cleanPyDraft, "node", pyPreset),
     {
       confirm: true,
+      from: "python",
       target: "node",
       clearUnfitPreset: true,
       losesPythonSelection: false,
       losesNodeSelection: false,
+      losesBackendAddons: false,
     },
     "Switching Python -> Node with unfit preset must require confirmation"
   );
@@ -7487,10 +7508,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     getBackendSwitchConfirmation(cleanNodeDraft, "python", nodePreset),
     {
       confirm: true,
+      from: "node",
       target: "python",
       clearUnfitPreset: true,
       losesPythonSelection: false,
       losesNodeSelection: false,
+      losesBackendAddons: false,
     },
     "Switching Node -> Python with unfit preset must require confirmation"
   );
@@ -7506,10 +7529,12 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     ),
     {
       confirm: true,
+      from: "node",
       target: "python",
       clearUnfitPreset: false,
       losesPythonSelection: false,
       losesNodeSelection: true,
+      losesBackendAddons: true,
     },
     "Switching Node -> Python with hono addon must require confirmation"
   );
@@ -8047,6 +8072,207 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       `English UI string "${key}" must use upload instead of push: ${val}`
     );
   }
+
+  // =========================================================================
+  // 0.18.0 Etappe 2: Rust backend (axum) & hand-test fixes
+  // =========================================================================
+  assert.deepEqual(normalizeEcosystems(["rust"]), ["rust"]);
+  assert.deepEqual(normalizeEcosystems(["python", "rust"]), ["python"]);
+  assert.deepEqual(normalizeEcosystems(["rust", "node", "frontend"]), [
+    "node",
+    "frontend",
+  ]);
+  assert.deepEqual(normalizeEcosystems(["rust", "frontend", "desktop"]), [
+    "rust",
+    "frontend",
+    "desktop",
+  ]);
+  assert.equal(getActiveBackend(["rust", "frontend"]), "rust");
+
+  const rustAddons = filterAddonsForBackend(
+    mocks.app.get_options.addons,
+    "rust"
+  );
+  assert.ok(
+    rustAddons.some((a) => a.id === "axum") &&
+      !rustAddons.some((a) => a.id === "api" || a.id === "hono"),
+    "Rust add-ons must include axum and exclude python/node add-ons"
+  );
+  const pyAddonsCheck = filterAddonsForBackend(
+    mocks.app.get_options.addons,
+    "python"
+  );
+  assert.ok(
+    !pyAddonsCheck.some((a) => a.id === "axum"),
+    "Python add-ons must never include axum"
+  );
+
+  // Switching Python (with selections) -> Rust clears Python-only fields and triggers confirmation
+  const pyDraftWithData = {
+    ecosystems: ["python", "frontend"],
+    based_on_preset: null,
+    project_name: "demo-rust",
+    readme_intro: "",
+    catalog_packages: ["httpx"],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    extra_folders: [],
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+    github: {
+      create: false,
+      visibility: "private",
+      repo_name: "",
+      description: "",
+      push_initial_commit: false,
+    },
+    template_options: {
+      python_version: "3.13",
+      addons: ["api"],
+      frontend_framework: "react",
+      frontend_addons: [],
+      desktop_identifier: null,
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      dependabot: false,
+      precommit: true,
+    },
+  };
+  const switchPyToRustConfirm = getBackendSwitchConfirmation(
+    pyDraftWithData,
+    "rust",
+    null
+  );
+  assert.equal(switchPyToRustConfirm.confirm, true);
+  if (switchPyToRustConfirm.confirm) {
+    assert.equal(switchPyToRustConfirm.from, "python");
+    assert.equal(switchPyToRustConfirm.target, "rust");
+    assert.equal(switchPyToRustConfirm.losesPythonSelection, true);
+  }
+  const toggledToRust = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(pyDraftWithData, "rust", "3.13", "react")
+  );
+  assert.deepEqual(toggledToRust.ecosystems, ["rust", "frontend"]);
+  assert.equal(toggledToRust.template_options.python_version, null);
+  assert.deepEqual(toggledToRust.template_options.addons, []);
+  assert.equal(toggledToRust.template_options.precommit, false);
+  assert.deepEqual(toggledToRust.catalog_packages, []);
+
+  // Switching Rust (with axum) -> Node triggers confirmation and clears axum
+  const rustDraftWithAxum = sanitizeDraftForEngine({
+    ...toggledToRust,
+    template_options: {
+      ...toggledToRust.template_options,
+      addons: ["axum"],
+    },
+  });
+  assert.deepEqual(
+    rustDraftWithAxum.template_options.addons,
+    ["axum"],
+    "sanitizeDraftForEngine must preserve axum for rust backend"
+  );
+  const switchRustToNodeConfirm = getBackendSwitchConfirmation(
+    rustDraftWithAxum,
+    "node",
+    null
+  );
+  assert.equal(switchRustToNodeConfirm.confirm, true);
+  if (switchRustToNodeConfirm.confirm) {
+    assert.equal(switchRustToNodeConfirm.from, "rust");
+    assert.equal(switchRustToNodeConfirm.target, "node");
+    assert.equal(switchRustToNodeConfirm.losesBackendAddons, true);
+  }
+
+  // Project card chips for Rust + axum
+  const rustChips = buildProjectCardChips(
+    {
+      manifest_state: "ok",
+      ecosystems: ["rust", "frontend"],
+      frontend_framework: "react",
+      addons: ["axum"],
+      frontend_addons: [],
+      extras: ["ci"],
+    },
+    {
+      python: "Python",
+      backends: { python: "Python", node: "Node/TypeScript", rust: "Rust" },
+      frontend: "Frontend",
+      frameworks: { react: "React" },
+      addons: { axum: "API-Dienst (Axum)" },
+      frontendAddons: {},
+      extras: {
+        ci: "CI",
+        dockerfile: "Dockerfile",
+        agents_md: "AGENTS.md",
+        dependabot: "Dependabot",
+        precommit: "Pre-commit",
+      },
+    }
+  );
+  assert.deepEqual(rustChips, ["Rust", "React", "API-Dienst (Axum)", "CI"]);
+
+  // Auto-recheck on review page for Rust backend errors
+  for (const rustKey of [
+    "backend.rust_missing",
+    "backend.rust_too_old",
+    "backend.rust_components_missing",
+  ]) {
+    assert.equal(
+      realIsBlockedByOutsideFix({
+        can_generate: false,
+        items: [{ id: "backend", status: "error", key: rustKey, params: {} }],
+      }),
+      true,
+      `realIsBlockedByOutsideFix must return true for ${rustKey}`
+    );
+  }
+
+  // Retrofit addon_needs_rust & cargo installs
+  assert.equal(
+    getRetrofitReasonKey("addon_needs_rust"),
+    "retrofit.reason.addon_needs_rust"
+  );
+  assert.ok(
+    uiStrings.de["retrofit.reason.addon_needs_rust"] &&
+      uiStrings.en["retrofit.reason.addon_needs_rust"] &&
+      uiStrings.de["retrofit.installCargo"] &&
+      uiStrings.en["retrofit.installCargo"] &&
+      uiStrings.de["retrofit.installCargoFetch"] &&
+      uiStrings.en["retrofit.installCargoFetch"],
+    "Rust retrofit reason and cargo install strings must exist in DE and EN"
+  );
+  const refitModalsSrc18 = readFileSync(
+    resolve(appRoot, "src/components/RefitModals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    refitModalsSrc18.includes('inst.tool === "cargo"') &&
+      refitModalsSrc18.includes("retrofit.installCargo") &&
+      refitModalsSrc18.includes("retrofit.installCargoFetch"),
+    "RefitModals must render both cargo add and cargo fetch install variants"
+  );
+
+  // Task 2: consistent "Speichern (Commit)" / "Save (commit)" & diverged short heading + detail
+  assert.equal(uiStrings.de["branches.action.commit"], "Speichern (Commit)");
+  assert.equal(uiStrings.de["publish.commitBtn"], "Speichern (Commit)");
+  assert.ok(
+    uiStrings.de["publish.commitTitle"].startsWith("Speichern (Commit)")
+  );
+  assert.equal(uiStrings.en["branches.action.commit"], "Save (commit)");
+  assert.equal(uiStrings.en["publish.commitBtn"], "Save (commit)");
+  assert.ok(uiStrings.en["publish.commitTitle"].startsWith("Save (commit)"));
+  assert.ok(
+    uiStrings.de["branches.state.diverged"].length < 40 &&
+      uiStrings.de["branches.state.divergedDetail"].length > 40 &&
+      uiStrings.en["branches.state.diverged"].length < 40 &&
+      uiStrings.en["branches.state.divergedDetail"].length > 40 &&
+      toolsSrc523.includes("branch-row-detail") &&
+      toolsSrc523.includes("branches.state.divergedDetail"),
+    "Diverged branch row must use a short heading and render the explanation below it"
+  );
 }
 
 // =========================================================================

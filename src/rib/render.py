@@ -18,7 +18,7 @@ from typing import Any
 from copier import run_copy
 
 from rib.backends import BACKENDS, backend_of
-from rib.catalog import DEFAULT_PYTHON, project_node_min
+from rib.catalog import DEFAULT_PYTHON, backend_rust_min, project_node_min
 from rib.draft import addons_of
 from rib.errors import RibError
 from rib.names import Names, crate_name, default_desktop_identifier, derive_names
@@ -100,6 +100,8 @@ def copier_answers(
         "dependabot": bool(options.get("dependabot")),
         "python": "python" in ecosystems,
         "node": "node" in ecosystems,
+        "rust": "rust" in ecosystems,
+        "rust_min": backend_rust_min(),
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),
         "frontend_framework": options.get("frontend_framework") or "react",
