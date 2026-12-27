@@ -1012,3 +1012,16 @@ export interface SwitchBranchResponse {
 export interface CleanupBranchResponse {
   removed: string;
 }
+
+// Self-update (contract 11.8). These come from the bridge, not from the engine.
+export interface UpdateProgress {
+  downloaded: number;
+  total: number | null;
+}
+
+export type AppUpdateErrorCode =
+  | "update_unsupported"
+  | "update_check_failed"
+  | "update_not_found"
+  | "update_download_failed"
+  | "update_install_failed";

@@ -56,7 +56,17 @@ jobs:
 
       - name: Build engine and app
         working-directory: app
-        run: npm run build:app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          # A release must be signed, otherwise installed apps could not update to it.
+          if [ -n "${{ inputs.tag }}" ] && [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The signing key secret is missing."; exit 1
+          fi
+          EXTRA=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EXTRA=(--config src-tauri/tauri.updater.conf.json); fi
+          npm run build:app -- "${EXTRA[@]}"
 
       - name: Smoke test the bundled engine
         run: |
@@ -88,6 +98,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ inputs.tag }}" app/src-tauri/target/release/bundle/dmg/*.dmg --clobber
+          cd app/src-tauri/target/release/bundle/macos
+          # Both Mac builds call the file Rib.app.tar.gz, a release needs two names.
+          mv Rib.app.tar.gz Rib_x64.app.tar.gz
+          mv Rib.app.tar.gz.sig Rib_x64.app.tar.gz.sig
+          gh release upload "${{ inputs.tag }}" Rib_x64.app.tar.gz Rib_x64.app.tar.gz.sig --clobber
 
   macos-arm:
     name: macOS Apple Silicon (arm64)
@@ -124,7 +139,17 @@ jobs:
 
       - name: Build engine and app
         working-directory: app
-        run: npm run build:app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          # A release must be signed, otherwise installed apps could not update to it.
+          if [ -n "${{ inputs.tag }}" ] && [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The signing key secret is missing."; exit 1
+          fi
+          EXTRA=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EXTRA=(--config src-tauri/tauri.updater.conf.json); fi
+          npm run build:app -- "${EXTRA[@]}"
 
       - name: Smoke test the bundled engine
         run: |
@@ -156,6 +181,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ inputs.tag }}" app/src-tauri/target/release/bundle/dmg/*.dmg --clobber
+          cd app/src-tauri/target/release/bundle/macos
+          # Both Mac builds call the file Rib.app.tar.gz, a release needs two names.
+          mv Rib.app.tar.gz Rib_aarch64.app.tar.gz
+          mv Rib.app.tar.gz.sig Rib_aarch64.app.tar.gz.sig
+          gh release upload "${{ inputs.tag }}" Rib_aarch64.app.tar.gz Rib_aarch64.app.tar.gz.sig --clobber
 
   linux:
     name: Linux (x86_64)
@@ -200,9 +230,18 @@ jobs:
 
       - name: Build engine and app
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          # A release must be signed, otherwise installed apps could not update to it.
+          if [ -n "${{ inputs.tag }}" ] && [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The signing key secret is missing."; exit 1
+          fi
+          EXTRA=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EXTRA=(--config src-tauri/tauri.updater.conf.json); fi
           bash ../packaging/build_engine.sh
-          npx tauri build --config src-tauri/tauri.bundle.linux.conf.json
+          npx tauri build --config src-tauri/tauri.bundle.linux.conf.json "${EXTRA[@]}"
 
       - name: Smoke test the bundled engine
         run: |
@@ -237,7 +276,8 @@ jobs:
         run: |
           gh release upload "${{ inputs.tag }}" \
             app/src-tauri/target/release/bundle/deb/*.deb \
-            app/src-tauri/target/release/bundle/appimage/*.AppImage --clobber
+            app/src-tauri/target/release/bundle/appimage/*.AppImage \
+            app/src-tauri/target/release/bundle/appimage/*.AppImage.sig --clobber
 
   windows:
     name: Windows (x64)
@@ -277,9 +317,18 @@ jobs:
 
       - name: Build engine and app
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          # A release must be signed, otherwise installed apps could not update to it.
+          if [ -n "${{ inputs.tag }}" ] && [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The signing key secret is missing."; exit 1
+          fi
+          EXTRA=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EXTRA=(--config src-tauri/tauri.updater.conf.json); fi
           bash ../packaging/build_engine.sh
-          npx tauri build --config src-tauri/tauri.bundle.windows.conf.json
+          npx tauri build --config src-tauri/tauri.bundle.windows.conf.json "${EXTRA[@]}"
 
       - name: Smoke test the bundled engine
         run: |
@@ -310,4 +359,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ inputs.tag }}" app/src-tauri/target/release/bundle/nsis/*.exe --clobber
+          gh release upload "${{ inputs.tag }}" app/src-tauri/target/release/bundle/nsis/*.exe \
+            app/src-tauri/target/release/bundle/nsis/*.exe.sig --clobber
+
+  # Only after all four builds: installed apps read this file to update themselves.
+  update-list:
+    name: latest.json
+    needs: [macos-intel, macos-arm, linux, windows]
+    if: ${{ inputs.tag != '' && inputs.platform == 'all' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and attach latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern '*.sig' --dir sigs
+          python3 packaging/make_latest_json.py "$TAG" "$GITHUB_REPOSITORY" sigs > latest.json
+          gh release upload "$TAG" latest.json --clobber

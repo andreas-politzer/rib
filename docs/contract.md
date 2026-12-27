@@ -981,7 +981,7 @@ Das MCP legt Entwürfe als Dateien ab, die Engine sendet kein Ereignis dazu. Das
 
 ### 11.7 Sicherheit
 
-- Die Rechte der App (Tauri-Capabilities) erlauben genau: die Befehle `engine_request` und `engine_restart` sowie den Ordnerdialog. Kein allgemeiner Shell-Zugriff, kein Dateizugriff aus dem Frontend, kein Netzwerk.
+- Die Rechte der App (Tauri-Capabilities) erlauben genau: die Befehle `engine_request` und `engine_restart`, die drei Befehle des Selbst-Updates (11.8) sowie den Ordnerdialog. Kein allgemeiner Shell-Zugriff, kein Dateizugriff aus dem Frontend, kein Netzwerk.
 - Die Oberfläche lädt keine Inhalte von außen (keine Schriften, Bilder oder Skripte aus dem Netz) und zeigt Texte nie als HTML.
 - Zugangsdaten gehen nie durch die Brücke. Maskierte Ausgabe (`[hidden]`) wird nicht verändert und nicht zusätzlich gefiltert.
 
@@ -992,3 +992,17 @@ Das MCP legt Entwürfe als Dateien ab, die Engine sendet kein Ereignis dazu. Das
 - Linux öffnet Terminal, Editor und Dateimanager ohne zu warten (eigener Prozess). Das Terminal wird aus einer festen Liste gewählt (Warp, GNOME Terminal, Konsole, Xfce, Kitty, Alacritty, `x-terminal-emulator`), der Editor über seinen Befehl (`codium`, `code`, `cursor`), der Dateimanager über `xdg-open`. Docker Desktop gibt es unter Linux nicht: `docker` in `apps_to_open` wird dort stillschweigend übersprungen.
 - Der Datenordner liegt auf Linux unter `$XDG_DATA_HOME/project-generator` (sonst `~/.local/share/project-generator`), auf macOS unverändert unter `~/Library/Application Support/project-generator`.
 - Windows öffnet den Explorer (`explorer`), den Editor (Befehl `codium`, `code` oder `cursor`) und ein Terminal (`auto`: Windows Terminal `wt -d <Ordner>`, sonst PowerShell, sonst `cmd`; die beiden letzten bekommen ein eigenes Konsolenfenster im Projektordner). Alle werden ohne Warten gestartet, ohne dass ein Konsolenfenster aufblitzt (außer dem gewünschten Terminal). Docker Desktop wird unter Windows noch nicht geöffnet (`docker` in `apps_to_open` wird übersprungen). Datenordner: `%APPDATA%\project-generator`.
+
+### 11.8 Selbst-Update (seit 0.18.0)
+
+Der Hinweis auf eine neue Version kommt weiter von der Engine (5.17). Installieren kann nur die Brücke. Nichts wird ohne Klick installiert oder neu gestartet.
+
+| Befehl | Wirkung |
+|---|---|
+| `app_update_supported` | `true`, wenn sich diese Installation selbst ersetzen kann: nicht in Entwicklungs-Builds, unter Linux nur als AppImage. Bei `false` zeigt die Oberfläche nur den Link. |
+| `app_update_download` | liest `latest.json` des neuesten Releases, lädt die Datei des Systems, prüft ihre Signatur. Ereignisse `update-progress` `{ downloaded, total }` (`total` kann `null` sein). Ergebnis: die Versionsnummer. Installiert nichts. |
+| `app_update_apply` | beendet die Engine, installiert das Geladene und startet Rib neu. Unter Windows beendet der Installer die App selbst. Kehrt nur bei einem Fehler zurück, die Engine läuft dann wieder. |
+
+Fehler sind feste Texte (Texte für Menschen pflegt das Frontend): `update_unsupported`, `update_check_failed`, `update_not_found`, `update_download_failed`, `update_install_failed`. Die Oberfläche sperrt beide Knöpfe, solange ein Projekt erzeugt oder nachgerüstet wird.
+
+**Release:** Signiert wird mit den GitHub-Geheimnissen `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; der öffentliche Teil steht in `tauri.conf.json`. Der Workflow „Build app“ lädt die signierten Dateien hoch und schreibt `latest.json` erst, wenn alle vier Systeme gebaut sind (nur Lauf mit `tag` und `platform: all`). Bis dahin meldet das Aktualisieren `update_check_failed`. Lokale Builds brauchen keinen Schlüssel.

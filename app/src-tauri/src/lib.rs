@@ -1,3 +1,5 @@
+mod update;
+
 use serde_json::{json, Value};
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -354,6 +356,25 @@ fn spawn_engine(app: &AppHandle) -> Result<(), (String, String)> {
     Ok(())
 }
 
+/// Starts the engine and remembers why if that does not work.
+fn start_engine(app: &AppHandle) {
+    if let Err((_code, path)) = spawn_engine(app) {
+        let state = app.state::<EngineState>();
+        let mut guard = state.inner.lock().unwrap();
+        *guard = EngineStatus::NotFound { path };
+    }
+}
+
+/// Ends the engine on purpose: no "engine-exited" event follows.
+fn stop_engine(app: &AppHandle) {
+    let state = app.state::<EngineState>();
+    let mut guard = state.inner.lock().unwrap();
+    if let EngineStatus::Running(ref mut proc_handle) = *guard {
+        stop_existing_process(proc_handle);
+        *guard = EngineStatus::NotReady;
+    }
+}
+
 #[tauri::command]
 fn engine_request(
     app: AppHandle,
@@ -474,15 +495,18 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(EngineState::new())
-        .invoke_handler(tauri::generate_handler![engine_request, engine_restart])
+        .manage(update::PendingUpdate::default())
+        .invoke_handler(tauri::generate_handler![
+            engine_request,
+            engine_restart,
+            update::app_update_supported,
+            update::app_update_download,
+            update::app_update_apply
+        ])
         .setup(|app| {
-            let handle = app.handle().clone();
-            if let Err((_code, path)) = spawn_engine(&handle) {
-                let state = handle.state::<EngineState>();
-                let mut guard = state.inner.lock().unwrap();
-                *guard = EngineStatus::NotFound { path };
-            }
+            start_engine(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -490,11 +514,7 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         if let RunEvent::Exit = event {
-            let state = app_handle.state::<EngineState>();
-            let mut guard = state.inner.lock().unwrap();
-            if let EngineStatus::Running(ref mut proc_handle) = *guard {
-                stop_existing_process(proc_handle);
-            }
+            stop_engine(app_handle);
         }
     });
 }

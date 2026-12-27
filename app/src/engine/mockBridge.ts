@@ -2636,3 +2636,17 @@ export async function runMockSaveProjectAsRecipe(
   if (!saved.ok) return { error: { code: saved.error.code } };
   return { recipe_id: saved.recipe_id, revision: saved.revision };
 }
+
+/** Self-update in the browser (contract 11.8): no install, only the steps. */
+export async function mockDownloadAppUpdate(
+  onProgress: (progress: { downloaded: number; total: number | null }) => void,
+  fail = false
+): Promise<string> {
+  const total = 40_000_000;
+  for (let step = 1; step <= 4; step += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    onProgress({ downloaded: (total / 4) * step, total });
+  }
+  if (fail) throw "update_download_failed";
+  return "0.18.0";
+}

@@ -42,6 +42,7 @@ import type {
   UnlinkDockerHubResponse,
   UnlinkRemoteResponse,
   UpdateFromTemplateResponse,
+  UpdateProgress,
 } from "../types/contract";
 
 export interface BridgeError {
@@ -600,4 +601,36 @@ export async function attachWindowFocusListener(
   } catch {
     return () => {};
   }
+}
+
+/** Can this installation replace itself? False in the browser, in development
+ * builds and for the Linux .deb package (contract 11.8). */
+export async function isAppUpdateSupported(): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  try {
+    return await invoke<boolean>("app_update_supported");
+  } catch {
+    return false;
+  }
+}
+
+/** Downloads and verifies the update; nothing is installed yet. Resolves with the
+ * version, rejects with an AppUpdateErrorCode string. */
+export async function downloadAppUpdate(
+  onProgress: (progress: UpdateProgress) => void
+): Promise<string> {
+  const unlisten = await listen<UpdateProgress>("update-progress", (event) =>
+    onProgress(event.payload)
+  );
+  try {
+    return await invoke<string>("app_update_download");
+  } finally {
+    unlisten();
+  }
+}
+
+/** Installs the downloaded update and restarts Rib. Only returns if that failed,
+ * by rejecting with an AppUpdateErrorCode string. */
+export async function applyAppUpdate(): Promise<void> {
+  await invoke("app_update_apply");
 }
