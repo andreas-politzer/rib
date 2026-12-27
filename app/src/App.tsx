@@ -86,6 +86,7 @@ import {
   parsePublishBridgeError,
   shouldAutoLoadProjects,
   shouldResetOnNewProjectTab,
+  shouldSwitchToNewAfterInboxLoad,
   upsertProjectInList,
   type ProjectsLoadState,
   type ProjectsLoadTracker,
@@ -95,7 +96,12 @@ import {
   selectConsoleSource,
   type RefitRunKind,
 } from "./engine/refitLogic";
-import { shouldShowUpdateNotice } from "./engine/updateLogic";
+import {
+  isSelfUpdateLocked,
+  shouldShowUpdateBanner,
+  shouldShowUpdateNotice,
+  type AppUpdateFlowState,
+} from "./engine/updateLogic";
 import {
   ConfirmModal,
   RecipesModal,
@@ -154,6 +160,7 @@ import {
   getMockSettings,
   hideMockProject,
   mergeMockIntoDefault,
+  mockDownloadAppUpdate,
   normalizeDraftDockerFields,
   openMockProject,
   removeMockProject,
@@ -178,9 +185,12 @@ import {
   updateMockDraft,
 } from "./engine/mockBridge";
 import {
+  applyAppUpdate,
   attachCloseGuard,
   attachWindowFocusListener,
+  downloadAppUpdate,
   initTauriBridge,
+  isAppUpdateSupported,
   isLiveTauriMode,
   isTauriRuntime,
   openExternalLink,
@@ -413,6 +423,10 @@ export function App() {
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<CheckUpdateResponse | null>(null);
   const [dismissingUpdate, setDismissingUpdate] = useState(false);
+  const [appUpdateSupported, setAppUpdateSupported] = useState(false);
+  const [appUpdateState, setAppUpdateState] = useState<AppUpdateFlowState>({
+    status: "idle",
+  });
   const startupUpdateCheckedRef = useRef(false);
   const [recipesModalOpen, setRecipesModalOpen] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
@@ -1286,7 +1300,7 @@ export function App() {
   }
 
   async function handleLoadInboxDraft(draftId: string) {
-    if (isRunning) {
+    if (isRunning || refitRunning) {
       showToast(tError("draft_locked", lang));
       return;
     }
@@ -1388,6 +1402,15 @@ export function App() {
       setReadmeOpen(Boolean(loaded.changed_fields?.includes("readme_intro")));
       setInboxOpen(false);
       setReviewRefreshNonce((n) => n + 1);
+      if (
+        shouldSwitchToNewAfterInboxLoad({
+          loaded: true,
+          isRunning,
+          refitRunning,
+        })
+      ) {
+        setActiveView("new");
+      }
     } catch (err) {
       showToast(translateBridgeOrEngineError(err as BridgeError, lang));
     }
@@ -3065,12 +3088,94 @@ export function App() {
     }
   }, [updateInfo, dismissingUpdate, liveTauri]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!liveTauri) {
+      setAppUpdateSupported(true);
+      return;
+    }
+    void isAppUpdateSupported().then((ok) => {
+      if (!cancelled) setAppUpdateSupported(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [liveTauri]);
+
+  const selfUpdateLocked = isSelfUpdateLocked({
+    isRunning,
+    refitRunning,
+    addOptionsRunning: Boolean(addOptionsModal?.running),
+    updateFromTemplateRunning: Boolean(updateModal?.running),
+    publishRunning: Boolean(publishModal?.running),
+    githubRepoRunning: Boolean(githubRepoModal?.running),
+    dockerUploadRunning: Boolean(dockerUploadModal?.running),
+    pullRequestRunning: Boolean(pullRequestModal?.running),
+    mergeRunning: Boolean(mergeModal?.running),
+    checkProjectRunning: Boolean(checkProjectModal?.running),
+  });
+
+  const handleDownloadAppUpdate = useCallback(async () => {
+    if (selfUpdateLocked) return;
+    if (
+      appUpdateState.status === "downloading" ||
+      appUpdateState.status === "applying"
+    ) {
+      return;
+    }
+    setAppUpdateState({ status: "downloading", progress: null });
+    try {
+      const version = liveTauri
+        ? await downloadAppUpdate((progress) =>
+            setAppUpdateState({ status: "downloading", progress })
+          )
+        : await mockDownloadAppUpdate(
+            (progress) => setAppUpdateState({ status: "downloading", progress }),
+            typeof window !== "undefined" &&
+              new URLSearchParams(window.location.search).get(
+                "mock_update_fail"
+              ) === "1"
+          );
+      setAppUpdateState({ status: "ready", version });
+    } catch (err) {
+      const code =
+        typeof err === "string"
+          ? err
+          : err instanceof Error
+            ? err.message
+            : "unknown";
+      setAppUpdateState({ status: "error", code });
+    }
+  }, [selfUpdateLocked, appUpdateState.status, liveTauri]);
+
+  const handleApplyAppUpdate = useCallback(async () => {
+    if (selfUpdateLocked) return;
+    if (appUpdateState.status !== "ready") return;
+    const readyVersion = appUpdateState.version;
+    if (!liveTauri) {
+      setAppUpdateState({ status: "mock_restarted", version: readyVersion });
+      return;
+    }
+    setAppUpdateState({ status: "applying", version: readyVersion });
+    try {
+      await applyAppUpdate();
+    } catch (err) {
+      const code =
+        typeof err === "string"
+          ? err
+          : err instanceof Error
+            ? err.message
+            : "unknown";
+      setAppUpdateState({ status: "error", code });
+    }
+  }, [selfUpdateLocked, appUpdateState, liveTauri]);
+
   const handleManualCheckUpdate = useCallback(async (): Promise<CheckUpdateResponse> => {
     const res = liveTauri
       ? await requestCheckUpdate(true)
       : await getMockCheckUpdate(true);
-    if (shouldShowUpdateNotice(res)) {
-      setUpdateInfo(res);
+    if (shouldShowUpdateBanner(res, true)) {
+      setUpdateInfo({ ...res, dismissed: false });
     }
     return res;
   }, [liveTauri]);
@@ -6412,6 +6517,11 @@ export function App() {
           onPickFolder={(curr) => pickFolderNative(curr)}
           updateInfo={updateInfo}
           dismissingUpdate={dismissingUpdate}
+          appUpdateSupported={appUpdateSupported}
+          appUpdateState={appUpdateState}
+          selfUpdateLocked={selfUpdateLocked}
+          onDownloadAppUpdate={() => void handleDownloadAppUpdate()}
+          onApplyAppUpdate={() => void handleApplyAppUpdate()}
           onCheckUpdateNow={handleManualCheckUpdate}
           onOpenUpdateUrl={handleOpenUpdateUrl}
           onDismissUpdate={() => void handleDismissUpdate()}

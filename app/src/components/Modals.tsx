@@ -4,7 +4,11 @@ import { BACKEND_ECOSYSTEMS, hasBackendEcosystem } from "../engine/ecosystems";
 import {
   buildSavedSettingsPayload,
   classifyManualUpdateResult,
+  computeUpdateProgressPercent,
+  getAppUpdateErrorKey,
+  shouldShowSelfUpdateButton,
   shouldShowUpdateNotice,
+  type AppUpdateFlowState,
   type ManualUpdateOutcome,
 } from "../engine/updateLogic";
 import { resolveLocalized, tError } from "../i18n/translate";
@@ -33,6 +37,11 @@ interface SettingsModalProps {
   onPickFolder: (currentPath: string) => Promise<string | null>;
   updateInfo?: CheckUpdateResponse | null;
   dismissingUpdate?: boolean;
+  appUpdateSupported?: boolean;
+  appUpdateState?: AppUpdateFlowState;
+  selfUpdateLocked?: boolean;
+  onDownloadAppUpdate?: () => void;
+  onApplyAppUpdate?: () => void;
   onCheckUpdateNow?: () => Promise<CheckUpdateResponse>;
   onOpenUpdateUrl?: (url: string) => void;
   onDismissUpdate?: () => void;
@@ -66,6 +75,11 @@ export function SettingsModal({
   onPickFolder,
   updateInfo = null,
   dismissingUpdate = false,
+  appUpdateSupported = false,
+  appUpdateState = { status: "idle" },
+  selfUpdateLocked = false,
+  onDownloadAppUpdate,
+  onApplyAppUpdate,
   onCheckUpdateNow,
   onOpenUpdateUrl,
   onDismissUpdate,
@@ -113,36 +127,138 @@ export function SettingsModal({
         </div>
 
         <div className="modal-body">
-          {shouldShowUpdateNotice(updateInfo) && (
-            <div className="settings-update-banner" role="status">
-              <div className="settings-update-banner-text">
-                {getUiText("update.noticeText", lang, {
-                  latest: updateInfo.latest,
-                })}
-              </div>
-              <div className="settings-update-banner-actions">
-                {onOpenUpdateUrl && (
-                  <button
-                    type="button"
-                    className="btn-primary btn-sm"
-                    onClick={() => onOpenUpdateUrl(updateInfo.url)}
-                  >
-                    {getUiText("update.openDownloadBtn", lang)}
-                  </button>
+          {shouldShowUpdateNotice(updateInfo) && (() => {
+            const showSelfUpdate = shouldShowSelfUpdateButton(
+              appUpdateSupported
+            );
+            const isDownloading = appUpdateState.status === "downloading";
+            const isReady = appUpdateState.status === "ready";
+            const isApplying = appUpdateState.status === "applying";
+            const isMockRestarted = appUpdateState.status === "mock_restarted";
+            const progressPct =
+              appUpdateState.status === "downloading"
+                ? computeUpdateProgressPercent(appUpdateState.progress)
+                : null;
+            return (
+              <div className="settings-update-banner" role="status">
+                <div className="settings-update-banner-text">
+                  {getUiText("update.noticeText", lang, {
+                    latest: updateInfo.latest,
+                  })}
+                </div>
+
+                {isDownloading && (
+                  <div className="settings-update-progress">
+                    <span>
+                      {progressPct !== null
+                        ? getUiText("update.downloadingProgress", lang, {
+                            percent: progressPct,
+                          })
+                        : getUiText("update.downloadingIndeterminate", lang)}
+                    </span>
+                    <progress
+                      className="settings-update-progress-bar"
+                      max={100}
+                      value={progressPct ?? undefined}
+                    />
+                  </div>
                 )}
-                {onDismissUpdate && (
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    disabled={dismissingUpdate}
-                    onClick={onDismissUpdate}
-                  >
-                    {getUiText("update.skipVersionBtn", lang)}
-                  </button>
+
+                {appUpdateState.status === "error" && (
+                  <p className="settings-update-error" role="alert">
+                    {getUiText(
+                      getAppUpdateErrorKey(appUpdateState.code, platform),
+                      lang
+                    )}
+                  </p>
+                )}
+
+                {isMockRestarted && (
+                  <p className="settings-update-note">
+                    {getUiText("update.mockRestartedNote", lang, {
+                      version: appUpdateState.version,
+                    })}
+                  </p>
+                )}
+
+                <div className="settings-update-banner-actions">
+                  {showSelfUpdate && (isReady || isApplying) && onApplyAppUpdate && (
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      disabled={selfUpdateLocked || isApplying}
+                      onClick={onApplyAppUpdate}
+                    >
+                      {getUiText(
+                        isApplying ? "update.applyingBtn" : "update.restartBtn",
+                        lang
+                      )}
+                    </button>
+                  )}
+
+                  {showSelfUpdate &&
+                    !isReady &&
+                    !isApplying &&
+                    !isMockRestarted &&
+                    onDownloadAppUpdate && (
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        disabled={selfUpdateLocked || isDownloading}
+                        onClick={onDownloadAppUpdate}
+                      >
+                        {getUiText(
+                          isDownloading
+                            ? "update.downloadingBtn"
+                            : "update.updateNowBtn",
+                          lang
+                        )}
+                      </button>
+                    )}
+
+                  {onOpenUpdateUrl && (
+                    <button
+                      type="button"
+                      className={
+                        showSelfUpdate
+                          ? "btn-secondary btn-sm"
+                          : "btn-primary btn-sm"
+                      }
+                      onClick={() => onOpenUpdateUrl(updateInfo.url)}
+                    >
+                      {getUiText("update.openDownloadBtn", lang)}
+                    </button>
+                  )}
+
+                  {onDismissUpdate && (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      disabled={dismissingUpdate || isDownloading || isApplying}
+                      onClick={onDismissUpdate}
+                    >
+                      {getUiText("update.skipVersionBtn", lang)}
+                    </button>
+                  )}
+                </div>
+
+                {showSelfUpdate && selfUpdateLocked && !isMockRestarted && (
+                  <p className="settings-update-note">
+                    {getUiText("update.lockedWhileRunning", lang)}
+                  </p>
+                )}
+
+                {showSelfUpdate && (isReady || isApplying) && (
+                  <p className="settings-update-note">
+                    {getUiText("update.restartInputsLostNote", lang)}
+                    {platform === "windows"
+                      ? ` ${getUiText("update.restartWindowsNote", lang)}`
+                      : ""}
+                  </p>
                 )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <div className="field">
             <span className="field-label">

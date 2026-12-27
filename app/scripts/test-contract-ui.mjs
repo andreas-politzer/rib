@@ -115,6 +115,7 @@ import {
   selectActiveProjectPath,
   shouldAutoLoadProjects,
   shouldResetOnNewProjectTab,
+  shouldSwitchToNewAfterInboxLoad,
   shouldShowRemoteBranchCleanupNote,
   showBranchesAction,
   showCreateGithubButton,
@@ -127,8 +128,14 @@ import {
   upsertProjectInList,
 } from "../src/engine/projectsLogic.ts";
 import {
+  APP_UPDATE_ERROR_CODES,
   buildSavedSettingsPayload,
   classifyManualUpdateResult,
+  computeUpdateProgressPercent,
+  getAppUpdateErrorKey,
+  isSelfUpdateLocked,
+  shouldShowSelfUpdateButton,
+  shouldShowUpdateBanner,
   shouldShowUpdateNotice,
 } from "../src/engine/updateLogic.ts";
 import { getUiText, uiStrings } from "../src/i18n/uiStrings.ts";
@@ -8582,6 +8589,234 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(
     uiStrings.en["projects.backToResultBtn"],
     "Back to the result page"
+  );
+
+  // =========================================================================
+  // 0.18.0: Contract 11.8 — App self-update UI & Task 2 (inbox view switch)
+  // =========================================================================
+  assert.equal(shouldShowSelfUpdateButton(true), true);
+  assert.equal(shouldShowSelfUpdateButton(false), false);
+
+  const idleBusyFlags = {
+    isRunning: false,
+    refitRunning: false,
+    addOptionsRunning: false,
+    updateFromTemplateRunning: false,
+    publishRunning: false,
+    githubRepoRunning: false,
+    dockerUploadRunning: false,
+    pullRequestRunning: false,
+    mergeRunning: false,
+    checkProjectRunning: false,
+  };
+  assert.equal(isSelfUpdateLocked(idleBusyFlags), false);
+  for (const key of Object.keys(idleBusyFlags)) {
+    assert.equal(
+      isSelfUpdateLocked({ ...idleBusyFlags, [key]: true }),
+      true,
+      `isSelfUpdateLocked must be true when ${key} is true`
+    );
+  }
+
+  assert.equal(
+    computeUpdateProgressPercent({ downloaded: 10_000_000, total: 40_000_000 }),
+    25
+  );
+  assert.equal(
+    computeUpdateProgressPercent({ downloaded: 5_000_000, total: null }),
+    null
+  );
+  assert.equal(
+    computeUpdateProgressPercent({ downloaded: 50_000_000, total: 40_000_000 }),
+    100
+  );
+
+  assert.equal(APP_UPDATE_ERROR_CODES.length, 5);
+  for (const code of APP_UPDATE_ERROR_CODES) {
+    for (const plat of ["macos", "linux", "windows"]) {
+      const key = getAppUpdateErrorKey(code, plat);
+      assert.ok(
+        uiStrings.de[key] && uiStrings.en[key],
+        `AppUpdateErrorCode '${code}' (${plat}) must map to DE and EN strings`
+      );
+    }
+  }
+  assert.equal(
+    getAppUpdateErrorKey("update_install_failed", "macos"),
+    "update.error.installFailedMac"
+  );
+  assert.ok(
+    uiStrings.de["update.error.installFailedMac"].includes("Programme-Ordner") &&
+      uiStrings.en["update.error.installFailedMac"].includes("Applications")
+  );
+  assert.equal(
+    getAppUpdateErrorKey("update_install_failed", "linux"),
+    "update.error.installFailed"
+  );
+  assert.equal(
+    getAppUpdateErrorKey("something_unexpected", "macos"),
+    "update.error.generic"
+  );
+  assert.equal(getAppUpdateErrorKey(null, "macos"), "update.error.generic");
+
+  assert.equal(
+    uiStrings.de["update.openDownloadBtn"],
+    "Was ist neu? / Manuell laden"
+  );
+  assert.equal(
+    uiStrings.en["update.openDownloadBtn"],
+    "What's new? / Download by hand"
+  );
+  assert.ok(
+    uiStrings.de["settings.checkUpdatesHint"].includes(
+      "nichts automatisch installiert"
+    ) &&
+      uiStrings.en["settings.checkUpdatesHint"].includes(
+        "nothing is installed automatically"
+      )
+  );
+
+  const modalsSrcUpdate = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrcUpdate.includes("shouldShowSelfUpdateButton") &&
+      modalsSrcUpdate.includes("update.updateNowBtn") &&
+      modalsSrcUpdate.includes("update.restartBtn") &&
+      modalsSrcUpdate.includes("update.restartInputsLostNote") &&
+      modalsSrcUpdate.includes("update.restartWindowsNote") &&
+      modalsSrcUpdate.includes("update.lockedWhileRunning") &&
+      modalsSrcUpdate.includes('showSelfUpdate\n                          ? "btn-secondary btn-sm"\n                          : "btn-primary btn-sm"'),
+    "SettingsModal must wire self-update button visibility, progress, restart notes, locking, and link button styling"
+  );
+  assert.ok(
+    appSrcNewTab.includes("isAppUpdateSupported()") &&
+      appSrcNewTab.includes("downloadAppUpdate(") &&
+      appSrcNewTab.includes("applyAppUpdate()") &&
+      appSrcNewTab.includes("mockDownloadAppUpdate(") &&
+      appSrcNewTab.includes("mock_update_fail") &&
+      appSrcNewTab.includes('status: "mock_restarted"'),
+    "App.tsx must wire self-update bridge, mock flow, and safe mock restart"
+  );
+
+  // Follow-up 1: manual "Check now" shows update banner even when dismissed === true; startup still respects dismissed
+  const skippedNewerUpdate = {
+    checked: true,
+    current: "0.17.0",
+    latest: "0.18.0",
+    newer: true,
+    url: "https://github.com/andypol/rib/releases/tag/v0.18.0",
+    dismissed: true,
+  };
+  assert.equal(
+    shouldShowUpdateBanner(skippedNewerUpdate, false),
+    false,
+    "Startup check (manual=false) must respect dismissed: true"
+  );
+  assert.equal(
+    shouldShowUpdateNotice(skippedNewerUpdate),
+    false,
+    "shouldShowUpdateNotice must still respect dismissed: true"
+  );
+  assert.equal(
+    shouldShowUpdateBanner(skippedNewerUpdate, true),
+    true,
+    "Manual check (manual=true) must show update banner even when dismissed: true"
+  );
+  assert.equal(
+    shouldShowUpdateBanner({ ...skippedNewerUpdate, newer: false }, true),
+    false,
+    "Manual check must not show banner when newer is false"
+  );
+  assert.equal(
+    shouldShowUpdateBanner({ ...skippedNewerUpdate, checked: false }, true),
+    false,
+    "Manual check must not show banner when checked is false"
+  );
+  assert.ok(
+    appSrcNewTab.includes("if (shouldShowUpdateBanner(res, true))") &&
+      appSrcNewTab.includes("setUpdateInfo({ ...res, dismissed: false });"),
+    "handleManualCheckUpdate must use shouldShowUpdateBanner(res, true) and clear dismissed for the banner"
+  );
+
+  // Follow-up 2: every single one of the 10 isSelfUpdateLocked flags in App.tsx must be wired to its real state
+  const lockedCallStart = appSrcNewTab.indexOf(
+    "const selfUpdateLocked = isSelfUpdateLocked({"
+  );
+  const lockedCallEnd = appSrcNewTab.indexOf("});", lockedCallStart);
+  assert.ok(
+    lockedCallStart > 0 && lockedCallEnd > lockedCallStart,
+    "App.tsx must compute selfUpdateLocked via isSelfUpdateLocked({...})"
+  );
+  const lockedCallBlock = appSrcNewTab.slice(lockedCallStart, lockedCallEnd);
+  for (const expectedBinding of [
+    /\bisRunning\b\s*,/,
+    /\brefitRunning\b\s*,/,
+    /addOptionsRunning:\s*Boolean\(addOptionsModal\?\.running\)/,
+    /updateFromTemplateRunning:\s*Boolean\(updateModal\?\.running\)/,
+    /publishRunning:\s*Boolean\(publishModal\?\.running\)/,
+    /githubRepoRunning:\s*Boolean\(githubRepoModal\?\.running\)/,
+    /dockerUploadRunning:\s*Boolean\(dockerUploadModal\?\.running\)/,
+    /pullRequestRunning:\s*Boolean\(pullRequestModal\?\.running\)/,
+    /mergeRunning:\s*Boolean\(mergeModal\?\.running\)/,
+    /checkProjectRunning:\s*Boolean\(checkProjectModal\?\.running\)/,
+  ]) {
+    assert.match(
+      lockedCallBlock,
+      expectedBinding,
+      `App.tsx isSelfUpdateLocked call must wire real state matching ${expectedBinding}`
+    );
+  }
+
+  // Task 2: handleLoadInboxDraft switches to "new" only on successful load when not running
+  assert.equal(
+    shouldSwitchToNewAfterInboxLoad({
+      loaded: true,
+      isRunning: false,
+      refitRunning: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldSwitchToNewAfterInboxLoad({
+      loaded: false,
+      isRunning: false,
+      refitRunning: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldSwitchToNewAfterInboxLoad({
+      loaded: true,
+      isRunning: true,
+      refitRunning: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldSwitchToNewAfterInboxLoad({
+      loaded: true,
+      isRunning: false,
+      refitRunning: true,
+    }),
+    false
+  );
+  const inboxLoadStart = appSrcNewTab.indexOf(
+    "async function handleLoadInboxDraft("
+  );
+  const inboxLoadEnd = appSrcNewTab.indexOf(
+    "async function handleDiscardInboxDraft(",
+    inboxLoadStart
+  );
+  const inboxLoadBody = appSrcNewTab.slice(inboxLoadStart, inboxLoadEnd);
+  const catchIdx = inboxLoadBody.indexOf("} catch (err) {");
+  const switchIdx = inboxLoadBody.indexOf('setActiveView("new")');
+  assert.ok(
+    inboxLoadBody.includes("if (isRunning || refitRunning)") &&
+      switchIdx > 0 &&
+      switchIdx < catchIdx,
+    "handleLoadInboxDraft must block while running/refitRunning and switch to 'new' only on success"
   );
 }
 

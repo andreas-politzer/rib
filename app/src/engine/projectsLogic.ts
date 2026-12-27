@@ -134,6 +134,14 @@ export function canReturnToResultPage(input: {
   return !input.isRunning && input.runResult?.ok === true;
 }
 
+export function shouldSwitchToNewAfterInboxLoad(input: {
+  loaded: boolean;
+  isRunning: boolean;
+  refitRunning: boolean;
+}): boolean {
+  return input.loaded && !input.isRunning && !input.refitRunning;
+}
+
 export function selectActiveProjectPath(
   currentActivePath: string | null,
   nextPath: string | null
