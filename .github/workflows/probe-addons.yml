@@ -10,9 +10,11 @@ on:
   push:
     paths:
       - "src/rib/template/**"
+      - "src/rib/template_backend/**"
       - "src/rib/template_frontend/**"
       - "src/rib/catalog.json"
       - "src/rib/draft.py"
+      - "src/rib/backends.py"
       - "src/rib/render.py"
       - ".gitattributes"
       - "tests/test_probe_real.py"

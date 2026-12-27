@@ -10,7 +10,7 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
 {% endif %}{% if api_proxy %}    proxy: {
-      // Requests to /api/... go to the API of this project (uv run <name>-api).
+      // Requests to /api/... go to the API of this project ({% if node %}npm run api{% else %}uv run <name>-api{% endif %}).
       "/api": {
         target: "http://127.0.0.1:{{ api_port }}",
         rewrite: (path) => path.replace(/^\/api/, ""),

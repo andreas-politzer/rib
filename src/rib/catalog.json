@@ -455,6 +455,32 @@
       ]
     }
   ],
+  "backends": [
+    {
+      "id": "python",
+      "label": {
+        "en": "Python",
+        "de": "Python"
+      },
+      "detail": {
+        "en": "A Python project with uv, pytest, Ruff and ty",
+        "de": "Ein Python-Projekt mit uv, pytest, Ruff und ty"
+      },
+      "node_min": null
+    },
+    {
+      "id": "node",
+      "label": {
+        "en": "Node/TypeScript",
+        "de": "Node/TypeScript"
+      },
+      "detail": {
+        "en": "A TypeScript backend on Node.js with Vitest and Biome",
+        "de": "Ein TypeScript-Backend auf Node.js mit Vitest und Biome"
+      },
+      "node_min": "22.18.0"
+    }
+  ],
   "addons": [
     {
       "id": "mcp_server",
@@ -494,6 +520,23 @@
       "adds": {
         "en": "Adds api.py (FastAPI with a /health route), the packages fastapi and uvicorn, httpx2 for the test, the start command <project>-api, a test, and a README section. With Docker, the image starts the API.",
         "de": "Fügt api.py (FastAPI mit einer /health-Route), die Pakete fastapi und uvicorn, dazu httpx2 für den Test, den Startbefehl <projekt>-api, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
+      }
+    },
+    {
+      "id": "hono",
+      "ecosystem": "node",
+      "label": {
+        "en": "API service (Hono)",
+        "de": "API-Dienst (Hono)"
+      },
+      "detail": {
+        "en": "A small web API with Hono",
+        "de": "Eine kleine Web-API mit Hono"
+      },
+      "auto_packages": [],
+      "adds": {
+        "en": "Adds app.ts (Hono with a /health route), the packages hono and @hono/node-server, a test, and a README section. With Docker, the image starts the API.",
+        "de": "Fügt app.ts (Hono mit einer /health-Route), die Pakete hono und @hono/node-server, einen Test und einen README-Abschnitt hinzu. Mit Docker startet das Image die API."
       }
     }
   ],

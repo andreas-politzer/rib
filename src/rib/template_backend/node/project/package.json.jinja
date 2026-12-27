@@ -1,0 +1,28 @@
+{
+  "name": "{{ slug }}",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "{% if frontend %}>={{ node_min }}{% else %}^22.18.0 || ^24.12.0 || >=26{% endif %}"
+  },
+  "scripts": {
+    "start": "node src/main.ts",{% if "hono" in addons %}
+    "api": "node src/server.ts",
+    "dev": "node --watch src/server.ts",{% endif %}
+    "test": "vitest run --dir tests",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write ."
+  },{% if "hono" in addons %}
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.5"
+  },{% endif %}
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "^26.6.12",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

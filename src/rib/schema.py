@@ -36,7 +36,9 @@ def draft_schema(
         "properties": {
             "ecosystems": {
                 "description": (
-                    "The parts of the project: 'python', 'frontend' (React and "
+                    "The parts of the project: 'python' or 'node' (the backend "
+                    "language, at most one; 'node' is TypeScript on Node.js), "
+                    "'frontend' (React and "
                     "TypeScript), 'desktop' (a Tauri desktop app around the "
                     "frontend, needs 'frontend'). At least one."
                 ),
@@ -77,12 +79,14 @@ def draft_schema(
                     },
                     "addons": {
                         "description": (
-                            "Optional add-ons on top of plain Python; each one brings "
+                            "Optional add-ons on top of the plain backend; each one brings "
                             "its own code, tests and the packages it needs. "
                             "'mcp_server': MCP server with an example tool and a start "
                             "test, started with <slug>-mcp. 'api': small FastAPI "
                             "service with /health, started with <slug>-api. "
-                            "Omit for plain Python."
+                            "'hono' (only with 'node'): small Hono API with /health, "
+                            "started with npm start. "
+                            "Omit for a plain backend."
                         ),
                         "type": "array",
                         "items": {"enum": list(rules.ADDONS)},

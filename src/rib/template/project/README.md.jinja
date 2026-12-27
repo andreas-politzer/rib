@@ -1,6 +1,6 @@
 # {{ project_name }}
 
-{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif python and frontend %}A new project with a Python backend and a {{ frontend_framework | capitalize }} frontend.{% elif frontend %}A new {{ frontend_framework | capitalize }} and TypeScript project.{% else %}A new Python project.{% endif %}
+{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif node and frontend %}A new project with a Node/TypeScript backend and a {{ frontend_framework | capitalize }} frontend.{% elif node %}A new Node.js and TypeScript project.{% elif python and frontend %}A new project with a Python backend and a {{ frontend_framework | capitalize }} frontend.{% elif frontend %}A new {{ frontend_framework | capitalize }} and TypeScript project.{% else %}A new Python project.{% endif %}
 {% set frontend_commands %}Needs Node.js {{ node_min }} or newer.
 
 ```bash
@@ -27,9 +27,9 @@ Desktop app (Tauri): install Rust (https://rustup.rs) and the system tools from 
 npm run tauri dev
 ```
 
-The first start compiles the Rust part and takes a while. The result lives in `src-tauri/target/` and can take gigabytes; `cargo clean` in `src-tauri/` deletes it. Rib checks the Rust part in a temporary folder, so this first start compiles it again. The CI does not check the Rust part. In development the window loads the page from port 1420; to change it, edit `port` in `vite.config.ts` and `devUrl` in `src-tauri/tauri.conf.json` to the same number.{% if python %} The window shows only the frontend; the API from `uv run {{ slug }}-api` is not started for it.{% endif %}
+The first start compiles the Rust part and takes a while. The result lives in `src-tauri/target/` and can take gigabytes; `cargo clean` in `src-tauri/` deletes it. Rib checks the Rust part in a temporary folder, so this first start compiles it again. The CI does not check the Rust part. In development the window loads the page from port 1420; to change it, edit `port` in `vite.config.ts` and `devUrl` in `src-tauri/tauri.conf.json` to the same number.{% if python %} The window shows only the frontend; the API from `uv run {{ slug }}-api` is not started for it.{% elif node %} The window shows only the frontend; the backend is not started for it.{% endif %}
 {% endif %}{% if api_proxy %}
-While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `uv run {{ slug }}-api` in the project root.
+While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `{% if node %}npm run api{% else %}uv run {{ slug }}-api{% endif %}` in the project root.
 {% endif %}{% endset %}
 ## Getting started
 {% if python %}
@@ -40,7 +40,20 @@ uv run ruff check .
 uv run ty check
 {% if addons | length == 0 %}uv run {{ slug }}
 {% endif %}```
-{% endif %}{% if frontend and not python %}
+{% endif %}{% if node %}
+Needs Node.js {{ node_min }} or newer. In the project root:
+
+```bash
+npm install
+npm start
+npm test
+npm run lint
+npm run typecheck
+```
+
+Node runs the TypeScript files as they are; there is no build step. Import your own
+files with their `.ts` ending.
+{% endif %}{% if frontend and not python and not node %}
 {{ frontend_commands }}{% endif %}{% if precommit %}
 Pre-commit hooks run Ruff on every commit and the tests before every push. Rib
 installed them in this repository. In a fresh clone, install them once:
@@ -48,7 +61,7 @@ installed them in this repository. In a fresh clone, install them once:
 ```bash
 uv run pre-commit install --hook-type pre-commit --hook-type pre-push
 ```
-{% endif %}{% if addons | length > 1 %}
+{% endif %}{% if python and addons | length > 1 %}
 This project has more than one program: `uv run {{ slug }}-mcp` starts the MCP
 server and `uv run {{ slug }}-api` starts the API. `uv run {{ slug }}` lists them.
 {% endif %}{% if "mcp_server" in addons %}
@@ -86,7 +99,17 @@ uv run {{ slug }}-api
 
 Then open http://127.0.0.1:8000/docs. The route `/health` answers `{"status": "ok"}`.
 Set `HOST` and `PORT` to change the address.
-{% endif %}{% if frontend and python %}
+{% endif %}{% if "hono" in addons %}
+## Run the API
+
+```bash
+npm run api
+```
+
+The route http://127.0.0.1:8000/health answers `{"status": "ok"}`. `npm run dev`
+starts the same server and restarts it when a file changes. Set `HOST` and `PORT` to
+change the address.
+{% endif %}{% if frontend and (python or node) %}
 ## Frontend
 
 In the folder `{{ frontend_dir }}/`.

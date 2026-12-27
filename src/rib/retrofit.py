@@ -10,6 +10,7 @@ treated by one rule:
 - `.gitignore` gets the lines that B adds and the project lacks;
 - `pyproject.toml` gets the new entries of `[project.scripts]` (and the packages come
   from `uv add`);
+- the `package.json` of a Node backend gets what B adds, next to what the user added;
 - every other file is left alone and named in `by_hand`, with the change as a patch.
 
 Nothing is deleted. A failed run is taken back completely, lock files included.
@@ -20,6 +21,7 @@ from __future__ import annotations
 import copy
 import difflib
 import hashlib
+import json
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -29,10 +31,16 @@ from pathlib import Path
 from typing import Any
 
 from . import catalog
-from .check import _desktop_item, _frontend_item
+from .backends import BACKENDS, addon_backend, backend_of
+from .check import _backend_item, _desktop_item, _frontend_item
 from .draft import ADDONS, ECOSYSTEMS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
 from .errors import RibError
-from .manifest import MANIFEST_PATH, file_digest, project_files
+from .manifest import (
+    MANIFEST_PATH,
+    file_digest,
+    project_files,
+    schema_version_for,
+)
 from .messages import text
 from .names import default_desktop_identifier, derive_names
 from .projects import RETROFIT_OPTIONS
@@ -130,6 +138,7 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
     template = _template(manifest)
     ecosystems = _ecosystems(manifest)
     has_python = "python" in ecosystems
+    backend = backend_of(ecosystems)
     has_frontend = "frontend" in ecosystems
     framework = template.get("frontend_framework") or "react"
     chosen_addons = template.get("addons") or []
@@ -141,7 +150,11 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
             if template.get(name) is not True and (has_python or name != "precommit")
         ],
         "ecosystems": [name for name in PARTS if name not in ecosystems],
-        "addons": [name for name in ADDONS if has_python and name not in chosen_addons],
+        "addons": [
+            name
+            for name in (backend.addons if backend else ())
+            if name not in chosen_addons
+        ],
         "frontend_addons": [
             name
             for name, frameworks in FRONTEND_ADDONS.items()
@@ -193,7 +206,7 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
         raise _invalid("nothing is chosen", "changes")
 
     ecosystems = _ecosystems(manifest)
-    if "python" in changes.ecosystems:
+    if any(name in BACKENDS for name in changes.ecosystems):
         raise _blocked("needs_move")  # the frontend would have to move into a folder
     present = [name for name in changes.ecosystems if name in ecosystems]
     if present:
@@ -205,12 +218,14 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
     if "precommit" in changes.options and "python" not in ecosystems:
         raise _blocked("option_needs_python")
     state = available(manifest)
+    for addon in changes.addons:
+        language = addon_backend(addon).id
+        if language not in ecosystems:
+            raise _blocked(f"addon_needs_{language}")
     for key, chosen in (("options", changes.options), ("addons", changes.addons)):
         taken = [name for name in chosen if name not in state[key]]
-        if taken and not (key == "addons" and "python" not in ecosystems):
+        if taken:
             raise _blocked("already_enabled", **{key: taken})
-    if changes.addons and "python" not in ecosystems:
-        raise _blocked("addon_needs_python")
     if changes.frontend_framework and "frontend" not in changes.ecosystems:
         raise _invalid(
             "frontend_framework only applies to a new frontend part",
@@ -246,6 +261,10 @@ def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str,
     data = copy.deepcopy(dict(manifest))
     options = data["options"]
     options["ecosystems"] = [*_ecosystems(manifest), *changes.ecosystems]
+    data["schema_version"] = max(
+        int(data.get("schema_version") or 1),
+        schema_version_for(options["ecosystems"]),
+    )
     template = options.setdefault("template_options", {})
     for name in changes.options:
         template[name] = True
@@ -337,6 +356,49 @@ def _with_scripts(project_text: str, lines: Sequence[str]) -> str | None:
     return "".join([*rows[:last], *fresh, *rows[last:]])
 
 
+PACKAGE_SECTIONS = ("engines", "scripts", "dependencies", "devDependencies")
+
+
+def _with_package_entries(project_text: str, old: str, new: str) -> str | None:
+    """The text of a `package.json` with what the template adds or changes between
+    `old` and `new`. None where that cannot be done safely: a file that is not a JSON
+    object, a change outside the four sections, or an entry the user set differently."""
+    try:
+        have, before, after = (json.loads(part) for part in (project_text, old, new))
+    except ValueError:
+        return None
+    if not all(isinstance(data, dict) for data in (have, before, after)):
+        return None
+
+    def rest(data: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in data.items() if k not in PACKAGE_SECTIONS}
+
+    if rest(before) != rest(after):
+        return None
+    changed = False
+    for section in PACKAGE_SECTIONS:
+        was, will = before.get(section, {}), after.get(section, {})
+        mine = have.get(section, {})
+        if not all(isinstance(part, dict) for part in (was, will, mine)):
+            return None
+        if set(was) - set(will):
+            return None
+        for key, value in will.items():
+            if was.get(key) == value or mine.get(key) == value:
+                continue
+            if mine.get(key) != was.get(key):
+                return None
+            mine[key] = value
+            have[section] = mine
+            changed = True
+        if changed and section.lower().endswith("dependencies") and section in have:
+            have[section] = dict(sorted(have[section].items()))
+    if not changed:
+        return project_text
+    body = json.dumps(have, indent=2, ensure_ascii=False) + "\n"
+    return body.replace("\n", "\r\n") if "\r\n" in project_text else body
+
+
 def _with_lines(project_text: str, lines: Sequence[str]) -> str | None:
     """The text of an ignore file with the lines that are not there yet appended."""
     have = {line.strip() for line in project_text.splitlines()}
@@ -364,7 +426,7 @@ class Plan:
     by_hand: list[dict[str, Any]] = field(default_factory=list)
     skip: list[dict[str, str]] = field(default_factory=list)
     packages: list[str] = field(default_factory=list)
-    npm_folder: str | None = None
+    npm_folders: list[str] = field(default_factory=list)
     folder_of_frontend: str = ""
 
 
@@ -455,6 +517,29 @@ def plan_retrofit(
                     plan.scripts = lines
                     plan.merge[relative] = merged
                 continue
+            if (
+                relative == "package.json"
+                and new_answers.get("node")
+                and _digest(root, relative) != before[relative]
+            ):
+                have = _read_text(root / relative)
+                merged = (
+                    _with_package_entries(
+                        have,
+                        old_bytes.decode("utf-8", "replace"),
+                        fresh.decode("utf-8", "replace"),
+                    )
+                    if have is not None
+                    else None
+                )
+                if merged is None:
+                    plan.by_hand.append(
+                        {"path": relative, "reason": "differs"}
+                        | _patch(relative, old_bytes, fresh)
+                    )
+                elif merged != have:
+                    plan.merge[relative] = merged
+                continue
             if relative in NOT_COMPARED:
                 plan.by_hand.append(
                     {"path": relative, "reason": "never_taken"}
@@ -475,9 +560,15 @@ def plan_retrofit(
             *_new_packages(changes),
             *(["pre-commit"] if "precommit" in changes.options else []),
         ]
-        manifest_path = f"{plan.folder_of_frontend}/package.json".lstrip("/")
-        if manifest_path in plan.add or manifest_path in plan.replace:
-            plan.npm_folder = plan.folder_of_frontend
+        written = {*plan.add, *plan.replace, *plan.merge}
+        folders = [plan.folder_of_frontend]
+        if new_answers.get("node"):
+            folders = ["", *folders]
+        plan.npm_folders = [
+            folder
+            for folder in dict.fromkeys(folders)
+            if f"{folder}/package.json".lstrip("/") in written
+        ]
         yield plan
 
 
@@ -638,6 +729,8 @@ def tool_items(
     status `error` block the run."""
     items: list[dict[str, Any]] = []
     template = _template(manifest)
+    if "node" in _ecosystems(manifest) and changes.addons:
+        items.append(_backend_item("node", env))
     if "frontend" in changes.ecosystems or changes.frontend_addons:
         framework = (
             changes.frontend_framework
@@ -797,8 +890,7 @@ def _installs(plan: Plan) -> list[dict[str, Any]]:
     installs: list[dict[str, Any]] = []
     if plan.packages:
         installs.append({"tool": "uv", "packages": list(plan.packages)})
-    if plan.npm_folder is not None:
-        installs.append({"tool": "npm", "folder": plan.npm_folder})
+    installs += [{"tool": "npm", "folder": folder} for folder in plan.npm_folders]
     return installs
 
 
@@ -1012,7 +1104,13 @@ def retrofit_project(
             for relative in [*plan.add, *plan.replace]:
                 data["files"][relative] = plan.digests[relative]
             for relative in plan.merge:
-                data["files"][relative] = file_digest(root / relative)
+                # A merged package.json stays "changed by you" for later updates,
+                # so an update never replaces what the user added to it.
+                data["files"][relative] = (
+                    plan.digests[relative]
+                    if relative == "package.json"
+                    else file_digest(root / relative)
+                )
             if (
                 "pyproject.toml" in data["files"]
                 and (root / "pyproject.toml").is_file()
@@ -1036,7 +1134,7 @@ def retrofit_project(
                 "scripts": list(plan.scripts),
                 "by_hand": list(plan.by_hand),
                 "skipped": list(plan.skip),
-                "installed": [install["tool"] for install in installs],
+                "installed": list(dict.fromkeys(i["tool"] for i in installs)),
             }
             hooks = hooks_state
     except RibError as error:
@@ -1095,7 +1193,7 @@ def retrofit_project(
 
 def _snapshots(root: Path, plan: Plan) -> dict[Path, bytes | None]:
     """The files that `uv` and `npm` rewrite, as they are before any of them runs."""
-    names = ["pyproject.toml", *LOCK_FILES[:1]]
+    names = ["pyproject.toml", *LOCK_FILES[:1], "package.json", "package-lock.json"]
     folder = plan.folder_of_frontend
     names += [
         f"{folder}/package.json".lstrip("/"),

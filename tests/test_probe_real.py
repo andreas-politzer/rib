@@ -19,7 +19,8 @@ import sys
 import pytest
 
 from rib import catalog, manifest
-from rib.draft import ADDONS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
+from rib.backends import NODE, PYTHON
+from rib.draft import FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
 from rib.engine import Engine
 from rib.newcmd import run_new
 from rib.recipes import RecipeBook
@@ -30,7 +31,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-RUNS = [[], *([addon] for addon in ADDONS), list(ADDONS)]
+RUNS = [[], *([addon] for addon in PYTHON.addons), list(PYTHON.addons)]
+NODE_RUNS = {
+    "plain": (["node"], []),
+    "hono": (["node"], list(NODE.addons)),
+    "hono+frontend": (["node", "frontend"], list(NODE.addons)),
+}
 
 
 def _run(tmp_path, draft):
@@ -98,6 +104,25 @@ def test_a_real_project_is_created_and_passes_its_checks(addons, tmp_path):
     assert (hooks / "pre-commit").exists(), text
     assert (hooks / "pre-push").exists(), text
     assert "Warning" not in text or "pre-commit" not in text
+
+
+@pytest.mark.parametrize("run", NODE_RUNS)
+def test_a_real_node_project_passes_its_checks(run, tmp_path):
+    ecosystems, addons = NODE_RUNS[run]
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": ecosystems,
+            "project_name": "Probe node " + run.replace("+", " "),
+            "template_options": {"addons": addons, "ci": True, "agents_md": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / "package-lock.json").exists(), text
+    assert not (project / "pyproject.toml").exists()
+    assert (project / "frontend" / "package-lock.json").exists() == (
+        "frontend" in ecosystems
+    )
 
 
 def test_a_real_frontend_only_project_passes_its_checks(tmp_path):

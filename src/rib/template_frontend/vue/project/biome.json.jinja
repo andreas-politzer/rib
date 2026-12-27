@@ -5,12 +5,22 @@
       "!dist",
       "!node_modules",
       "!.rib",
+      "!.github",
       "!playwright-report",
       "!test-results"{% if desktop %},
       "!src-tauri"{% endif %}
     ]
+  },{% elif desktop %}  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!.rib",
+      "!.github",
+      "!src-tauri"
+    ]
   },{% else %}  "files": {
-    "includes": ["**", "!dist", "!node_modules", "!.rib"{% if desktop %}, "!src-tauri"{% endif %}]
+    "includes": ["**", "!dist", "!node_modules", "!.rib", "!.github"]
   },{% endif %}
   "formatter": {
     "indentStyle": "space"

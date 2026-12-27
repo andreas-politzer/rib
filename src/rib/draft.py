@@ -10,6 +10,7 @@ import re
 from collections.abc import Collection
 from typing import Any, NoReturn
 
+from .backends import BACKENDS, PYTHON, addon_backend, backend_of
 from .errors import RibError
 from .names import default_desktop_identifier, derive_names
 
@@ -22,7 +23,7 @@ MAX_ACTIVE_EXTRA = 20
 MAX_FOLDERS = 20
 MAX_FOLDER_DEPTH = 3
 
-ECOSYSTEMS = ("python", "frontend", "desktop")
+ECOSYSTEMS = (*BACKENDS, "frontend", "desktop")
 FRONTEND_FRAMEWORKS = ("react", "vue", "svelte")
 DEFAULT_FRONTEND_FRAMEWORK = "react"
 # Add-ons of the frontend part (docs/contract.md, section 1.5): id -> the frameworks
@@ -72,13 +73,14 @@ TEMPLATE_FIELDS = frozenset(
 )
 # Drafts and recipes from Rib 0.4.0 still carry `kind`. It is translated, never rejected.
 LEGACY_TEMPLATE_FIELDS = frozenset({"kind"})
-# Add-ons on top of plain Python (docs/contract.md, section 1.4). The texts live in
+# Add-ons on top of a plain backend (docs/contract.md, section 1.4). The texts live in
 # catalog.json; a test keeps both in step. An add-on may bring catalog packages that
-# are always installed.
-ADDONS = ("mcp_server", "api")
+# are always installed (npm packages come with the template instead).
+ADDONS = tuple(addon for entry in BACKENDS.values() for addon in entry.addons)
 ADDON_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
     "mcp_server": ("mcp",),
     "api": ("fastapi", "uvicorn", "httpx2"),
+    "hono": (),
 }
 LEGACY_KINDS: dict[str, tuple[str, ...]] = {
     "app": (),
@@ -365,6 +367,13 @@ def _ecosystems(draft: dict[str, Any]) -> list[str]:
     for item in items:
         if item not in ECOSYSTEMS:
             _fail("invalid_draft", "ecosystems", f"'{item}' is not supported")
+    if len([item for item in items if item in BACKENDS]) > 1:
+        _fail(
+            "invalid_draft",
+            "ecosystems",
+            "a project has one backend language",
+            "draft.one_backend",
+        )
     if "desktop" in items and "frontend" not in items:
         _fail(
             "invalid_draft",
@@ -381,7 +390,9 @@ def _python_fields_unused(
     """Without the python part, its options must be empty (contract 2)."""
     fields = {
         "template_options.python_version": template_options["python_version"],
-        "template_options.addons": template_options["addons"],
+        "template_options.addons": [
+            addon for addon in template_options["addons"] if addon in PYTHON.addons
+        ],
         "template_options.precommit": template_options["precommit"],
         **other,
     }
@@ -392,6 +403,19 @@ def _python_fields_unused(
                 field,
                 "only applies to the python part",
                 "draft.option_needs_python",
+            )
+
+
+def _addons_match(addons: list[str], ecosystems: list[str]) -> None:
+    """Every add-on belongs to the backend language of the project."""
+    for addon in addons:
+        language = addon_backend(addon).id
+        if language not in ecosystems:
+            _fail(
+                "invalid_draft",
+                "template_options.addons",
+                f"'{addon}' only applies to the {language} part",
+                f"draft.option_needs_{language}",
             )
 
 
@@ -602,13 +626,16 @@ def validate_draft(
                 "extra_packages": extra,
             },
         )
-    elif "frontend" in ecosystems and any(
-        item.split("/")[0] == FRONTEND_DIR for item in folders
+    _addons_match(template_options["addons"], ecosystems)
+    if (
+        backend_of(ecosystems) is not None
+        and "frontend" in ecosystems
+        and any(item.split("/")[0] == FRONTEND_DIR for item in folders)
     ):
         _fail("invalid_draft", "folders", f"'{FRONTEND_DIR}' is reserved")
     if (
         "desktop" in ecosystems
-        and "python" not in ecosystems
+        and backend_of(ecosystems) is None
         and any(item.split("/")[0] == "src-tauri" for item in folders)
     ):
         _fail("invalid_draft", "folders", "'src-tauri' is reserved")

@@ -27,6 +27,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import catalog
+from .backends import NODE
 from .draft import validate_draft
 from .errors import RibError
 from .manifest import (
@@ -359,6 +360,11 @@ def planned_checks(answers: Mapping[str, Any]) -> list[tuple[str, list[str], str
             ("pytest", ["uv", "run", "pytest", "-q"], ""),
             ("ruff", ["uv", "run", "ruff", "check", "."], ""),
             ("ty", ["uv", "run", "ty", "check"], ""),
+        ]
+    if answers.get("node"):
+        checks += [
+            (name, [program(command[0]), *command[1:]], "")
+            for name, command in NODE.checks
         ]
     if answers.get("frontend"):
         npm = program("npm")
@@ -709,7 +715,6 @@ def _undo(
 
 # --- taking over template files (docs/contract.md, section 5.9) ------------------------
 
-FRONTEND_CHECKS = frozenset({"lint", "test", "build"})
 PACKAGE_FILE = "package.json"
 
 
@@ -816,6 +821,16 @@ def _needs_install(selection: Sequence[Mapping[str, str]]) -> bool:
     return any(PurePosixPath(item["path"]).name == PACKAGE_FILE for item in selection)
 
 
+def _waits_for_install(
+    argv: Sequence[str], sub: str, selection: Sequence[Mapping[str, str]]
+) -> bool:
+    """An npm check in a folder whose `package.json` is taken over cannot run yet."""
+    package = f"{sub}/{PACKAGE_FILE}".lstrip("/")
+    return PurePosixPath(argv[0]).stem == "npm" and any(
+        item["path"] == package for item in selection
+    )
+
+
 def update_preview(
     tools: Tools,
     template_dir: Path,
@@ -830,8 +845,8 @@ def update_preview(
         needs_install = _needs_install(selection)
         checks = [
             name
-            for name, _, _ in planned_checks(plan.answers)
-            if not (needs_install and name in FRONTEND_CHECKS)
+            for name, argv, sub in planned_checks(plan.answers)
+            if not _waits_for_install(argv, sub, selection)
         ]
         result: dict[str, Any] = {
             "update": selection,
@@ -1006,7 +1021,7 @@ def update_from_template(
     if run_checks:
         progress(step="run_checks", status="started")
         for name, argv, sub in planned_checks(answers):
-            if needs_install and name in FRONTEND_CHECKS:
+            if _waits_for_install(argv, sub, selection):
                 checks.append({"name": name, "skipped": "needs_install"})
                 continue
             line("run_checks")("stdout", "$ " + " ".join(argv))

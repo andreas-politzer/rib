@@ -11,7 +11,7 @@
           {
             "heading": "Was Rib macht",
             "paragraphs": [
-              "Du stellst ein Projekt aus Teilen zusammen (Python, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
+              "Du stellst ein Projekt aus Teilen zusammen (Python oder Node/TypeScript, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
               "Danach zeigt „Meine Projekte“ deine Projekte mit ihrem Git-Stand, und du kannst Neuerungen der Vorlage übernehmen, Optionen nachrüsten, committen, pushen und ein GitHub-Repository anlegen."
             ]
           },
@@ -45,7 +45,7 @@
           {
             "heading": "Reiter 1: Projekt",
             "paragraphs": [
-              "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und die Python-Version. Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
+              "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und bei Python die Python-Version. Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
               "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional passt du den README-Text an (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
               "Liegt der gewählte Ordner außerhalb deiner Projektwurzel, fragt Rib, ob er die neue Projektwurzel werden soll."
             ]
@@ -89,8 +89,8 @@
       },
       {
         "id": "project-parts",
-        "title": "Projektteile: Python, Frontend, Desktop-App",
-        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Bausteine, Pakete und Pre-commit gehören zum Python-Teil.",
+        "title": "Projektteile: Backend, Frontend, Desktop-App",
+        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python oder Node/TypeScript. Pakete und Pre-commit gehören zum Python-Teil, jeder Baustein zu seiner Sprache.",
         "sections": [
           {
             "heading": "Python",
@@ -99,18 +99,24 @@
             ]
           },
           {
+            "heading": "Node/TypeScript",
+            "paragraphs": [
+              "Ein Backend in TypeScript auf Node.js, getestet mit Vitest, geprüft mit Biome und tsc. Node führt die Dateien selbst aus, es gibt keinen Build. Als Baustein gibt es den API-Dienst mit Hono. Braucht Node.js ab Version 22.18 und npm."
+            ]
+          },
+          {
             "heading": "Frontend",
             "paragraphs": [
               "Eine Oberfläche für den Browser mit React, Vue oder Svelte (TypeScript), gebaut mit Vite, getestet mit Vitest, geprüft mit Biome. Braucht Node.js ab Version 22.22.2 und npm; die Bestätigungsseite prüft das vorher.",
-              "Mit beiden Teilen bleibt Python im Projektordner und das Frontend liegt in frontend/. Frontend-Bausteine wählst du getrennt von den Python-Bausteinen."
+              "Mit Backend und Frontend bleibt das Backend im Projektordner und das Frontend liegt in frontend/. Frontend-Bausteine wählst du getrennt von den Backend-Bausteinen."
             ]
           },
           {
             "heading": "Desktop-App (Tauri)",
             "paragraphs": [
-              "Braucht den Teil Frontend. Rib legt den Ordner src-tauri/ an (bei Python plus Frontend in frontend/) mit einem kleinen Rust-Programm, das das Frontend in einem eigenen Fenster zeigt, dazu neutrale Platzhalter-Symbole. Gestartet wird mit npm run tauri dev; Rib zeigt dir den fertigen Befehl für das Terminal.",
+              "Braucht den Teil Frontend. Rib legt den Ordner src-tauri/ an (bei Backend plus Frontend in frontend/) mit einem kleinen Rust-Programm, das das Frontend in einem eigenen Fenster zeigt, dazu neutrale Platzhalter-Symbole. Gestartet wird mit npm run tauri dev; Rib zeigt dir den fertigen Befehl für das Terminal.",
               "Braucht Rust ab Version 1.90 und die Systemwerkzeuge von Tauri; die Bestätigungsseite prüft beides. Die App-Kennung (zum Beispiel com.example.meintool) leitet Rib aus dem Namen ab, du kannst sie ändern.",
-              "Gut zu wissen: Das Fenster zeigt nur das Frontend, eine Python-API startet darin nicht von selbst. Die erste Prüfung und der erste Start bauen Rust und dauern länger; der erste Start belegt rund 2 GB in src-tauri/target/. Die erzeugte CI prüft den Rust-Teil nicht, und die App ist nicht signiert."
+              "Gut zu wissen: Das Fenster zeigt nur das Frontend, ein Backend startet darin nicht von selbst. Die erste Prüfung und der erste Start bauen Rust und dauern länger; der erste Start belegt rund 2 GB in src-tauri/target/. Die erzeugte CI prüft den Rust-Teil nicht, und die App ist nicht signiert."
             ]
           }
         ],
@@ -153,7 +159,7 @@
             "heading": "Die vier Stufen",
             "paragraphs": [
               "Aus: keine Docker-Dateien. Nur Dockerfile: du bekommst die Bauanleitung (und .dockerignore, bei Frontend nginx.conf), aber kein Image. Lokal bauen: Rib baut das Image auf diesem Rechner, nichts wird hochgeladen. Bauen & pushen: Rib baut und lädt das Image hoch.",
-              "Mit Python und Frontend entstehen zwei Images: eines für Python, eines mit dem Zusatz -frontend."
+              "Mit Backend und Frontend entstehen zwei Images: eines für das Backend, eines mit dem Zusatz -frontend."
             ]
           },
           {
@@ -173,7 +179,7 @@
             "heading": "Nachträglich hochladen",
             "paragraphs": [
               "Bei einem vorhandenen Projekt mit Dockerfile gibt es auf der Karte „Zu Docker Hub hochladen“ (nur bei Rib-Projekten, die ein Dockerfile haben). Es lädt zu Docker Hub, nicht zu ghcr.io.",
-              "Der Dialog zeigt die Images, die entstehen (bei Python plus Frontend zwei), und schlägt den Benutzernamen vor, mit dem Docker bei Docker Hub angemeldet ist. Du kannst ihn ändern; Rib speichert ihn nicht als Einstellung. Darunter stehen die vollständigen Namen, die hochgeladen würden.",
+              "Der Dialog zeigt die Images, die entstehen (bei Backend plus Frontend zwei), und schlägt den Benutzernamen vor, mit dem Docker bei Docker Hub angemeldet ist. Du kannst ihn ändern; Rib speichert ihn nicht als Einstellung. Darunter stehen die vollständigen Namen, die hochgeladen würden.",
               "Rib baut den aktuellen Stand des Ordners, auch nicht committete Dateien, soweit sie nicht in .dockerignore stehen, nicht den letzten Commit. Erst wenn alle Images gebaut sind, beginnt das Hochladen. Fehlt das Dockerfile im Ordner oder läuft Docker nicht, ist der Knopf gesperrt und sagt warum.",
               "Ist Docker Hub schon aktuell (gleiche Ebenen, gleiche Einstellungen, gleiche Plattform), baut Rib kurz mit Cache, lädt aber nichts hoch und meldet „Nichts Neues“. Nach dem Hochladen kopiert der Knopf neben dem Image den Befehl docker pull, mit dem du es auf einem anderen Rechner holst.",
               "Nach einem erfolgreichen Hochladen merkt sich Rib auf diesem Rechner die öffentliche Adresse der Images (sie enthält deinen Docker-Hub-Namen) und zeigt auf der Karte einen Link „Docker Hub“. Die Adresse steht weder im Projektordner noch im Manifest, Git bleibt sauber. Passwörter und Token speichert Rib nie. Im Menü „Aktionen“ entfernt „Docker-Hub-Link entfernen…“ nur diese Merkzeile; auf Docker Hub ändert sich nichts."
@@ -208,7 +214,7 @@
             "heading": "Aktionen auf der Karte",
             "paragraphs": [
               "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Nachrüsten, Projekt prüfen, Pull Request erstellen (nur auf einem eigenen Branch), Als Setup speichern, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
-              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
+              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
               "„Als Setup speichern“ merkt sich Teile, Optionen und Pakete des Projekts als Setup für künftige Projekte. Name, Texte, Pfade und GitHub-Angaben werden nie gespeichert.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
               "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht gepushten Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
@@ -244,7 +250,7 @@
           {
             "heading": "Nachrüsten",
             "paragraphs": [
-              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Python-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot und Pre-commit. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
+              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot und Pre-commit. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
               "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Push). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
               "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (Node, Rust), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen, Pushen und Zusammenführen bleiben deine Aufgabe."
@@ -368,7 +374,7 @@
           {
             "heading": "What Rib does",
             "paragraphs": [
-              "You put a project together from parts (Python, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
+              "You put a project together from parts (Python or Node/TypeScript, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
               "Afterwards My projects lists your projects with their Git state, and you can take over news from the template, add options later, commit, push and create a GitHub repository."
             ]
           },
@@ -402,7 +408,7 @@
           {
             "heading": "Tab 1: Project",
             "paragraphs": [
-              "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder and the Python version. Rib derives the folder and package name from the name and shows both.",
+              "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder and, for Python, the Python version. Rib derives the folder and package name from the name and shows both.",
               "The short description becomes the GitHub description and the default for the README. Optionally you adjust the README text (up to 2000 characters) and add empty extra folders with .gitkeep.",
               "If the chosen folder lies outside your project root, Rib asks whether it should become the new project root."
             ]
@@ -446,8 +452,8 @@
       },
       {
         "id": "project-parts",
-        "title": "Project parts: Python, frontend, desktop app",
-        "summary": "A project consists of one or more parts. Add-ons, packages and pre-commit belong to the Python part.",
+        "title": "Project parts: backend, frontend, desktop app",
+        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python or Node/TypeScript. Packages and pre-commit belong to the Python part, every add-on to its language.",
         "sections": [
           {
             "heading": "Python",
@@ -456,18 +462,24 @@
             ]
           },
           {
+            "heading": "Node/TypeScript",
+            "paragraphs": [
+              "A TypeScript backend on Node.js, tested with Vitest, checked with Biome and tsc. Node runs the files as they are, there is no build. The add-on is an API service with Hono. Needs Node.js 22.18 or newer and npm."
+            ]
+          },
+          {
             "heading": "Frontend",
             "paragraphs": [
               "A browser interface with React, Vue or Svelte (TypeScript), built with Vite, tested with Vitest, checked with Biome. Needs Node.js 22.22.2 or newer and npm; the review page checks this first.",
-              "With both parts, Python stays in the project folder and the frontend lives in frontend/. You choose frontend add-ons separately from Python add-ons."
+              "With a backend and a frontend, the backend stays in the project folder and the frontend lives in frontend/. You choose frontend add-ons separately from backend add-ons."
             ]
           },
           {
             "heading": "Desktop app (Tauri)",
             "paragraphs": [
-              "Needs the frontend part. Rib creates the folder src-tauri/ (in frontend/ when Python is there too) with a small Rust program that shows the frontend in its own window, plus neutral placeholder icons. You start it with npm run tauri dev; Rib shows you the ready-made command for the terminal.",
+              "Needs the frontend part. Rib creates the folder src-tauri/ (in frontend/ when there is a backend too) with a small Rust program that shows the frontend in its own window, plus neutral placeholder icons. You start it with npm run tauri dev; Rib shows you the ready-made command for the terminal.",
               "Needs Rust 1.90 or newer and the Tauri system tools; the review page checks both. Rib derives the app identifier (for example com.example.mytool) from the name, and you can change it.",
-              "Good to know: the window shows only the frontend, a Python API does not start in it by itself. The first check and the first start build Rust and take longer; the first start uses about 2 GB in src-tauri/target/. The generated CI does not check the Rust part, and the app is not signed."
+              "Good to know: the window shows only the frontend, a backend does not start in it by itself. The first check and the first start build Rust and take longer; the first start uses about 2 GB in src-tauri/target/. The generated CI does not check the Rust part, and the app is not signed."
             ]
           }
         ],
@@ -510,7 +522,7 @@
             "heading": "The four steps",
             "paragraphs": [
               "Off: no Docker files. Dockerfile only: you get the recipe (and .dockerignore, for a frontend nginx.conf) but no image. Build locally: Rib builds the image on this computer, nothing is uploaded. Build & push: Rib builds and uploads the image.",
-              "With Python and frontend two images are made: one for Python and one with the suffix -frontend."
+              "With a backend and a frontend two images are made: one for the backend and one with the suffix -frontend."
             ]
           },
           {
@@ -530,7 +542,7 @@
             "heading": "Uploading later",
             "paragraphs": [
               "For an existing project with a Dockerfile, the card has Upload to Docker Hub (only Rib projects that have a Dockerfile). It uploads to Docker Hub, not to ghcr.io.",
-              "The dialog shows the images that would be made (two for Python plus frontend) and suggests the user name Docker is signed in with at Docker Hub. You can change it; Rib does not keep it as a setting. Below it are the full names that would be uploaded.",
+              "The dialog shows the images that would be made (two for backend plus frontend) and suggests the user name Docker is signed in with at Docker Hub. You can change it; Rib does not keep it as a setting. Below it are the full names that would be uploaded.",
               "Rib builds the current state of the folder, including uncommitted files unless they are in .dockerignore, not the last commit. Uploading starts only after all images are built. If the Dockerfile is missing in the folder or Docker is not running, the button is locked and says why.",
               "If Docker Hub is already up to date (same layers, same settings, same platform), Rib builds briefly with cache, uploads nothing and says Nothing new. After the upload, the button next to the image copies the docker pull command that fetches it on another computer.",
               "After a successful upload Rib remembers the public address of the images on this computer (it contains your Docker Hub name) and shows a Docker Hub link on the card. The address is stored neither in the project folder nor in the manifest, so Git stays clean. Rib never stores passwords or tokens. In the Actions menu, Remove Docker Hub link… deletes only that remembered line; nothing changes on Docker Hub."
@@ -565,7 +577,7 @@
             "heading": "Actions on the card",
             "paragraphs": [
               "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add to project, Check project, Create pull request (only on a branch of its own), Save as setup, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
-              "Check project runs the checks of the project (Python: tests, Ruff, ty; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
+              "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
               "Save as setup remembers the parts, options and packages of the project as a setup for future projects. Name, texts, paths and GitHub details are never saved.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
               "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, unpushed commits or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",
@@ -601,7 +613,7 @@
           {
             "heading": "Add to project",
             "paragraphs": [
-              "Adds to an existing project: a frontend or desktop app as a new part, Python add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot and Pre-commit. The preview first shows every file, every package and the checks that run afterwards.",
+              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot and Pre-commit. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
               "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every push). If only the hook setup fails, Rib shows the command to run yourself.",
               "A clean Git state (everything committed) in a Git repository is required. If a tool (Node, Rust) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. Committing, pushing and merging stay your job."

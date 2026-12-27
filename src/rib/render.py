@@ -17,7 +17,8 @@ from typing import Any
 
 from copier import run_copy
 
-from rib.catalog import DEFAULT_PYTHON, node_min
+from rib.backends import BACKENDS, backend_of
+from rib.catalog import DEFAULT_PYTHON, project_node_min
 from rib.draft import addons_of
 from rib.errors import RibError
 from rib.names import Names, crate_name, default_desktop_identifier, derive_names
@@ -51,9 +52,17 @@ def frontend_desktop_template_dir(template_dir: Path) -> Path:
     return frontend_templates_root(template_dir) / "_desktop"
 
 
+def backend_template_dir(template_dir: Path, language: str) -> Path:
+    """The Copier template of a backend language other than Python, which is part of
+    the main template (`template_backend/<language>`)."""
+    return template_dir.with_name(f"{template_dir.name}_backend") / language
+
+
 def frontend_dir_of(ecosystems: list[str]) -> str:
-    """Where the frontend files go: the project root, or `frontend/` next to Python."""
-    return FRONTEND_DIR if "python" in ecosystems and "frontend" in ecosystems else ""
+    """Where the frontend files go: the project root, or `frontend/` next to a
+    backend."""
+    both = backend_of(ecosystems) is not None and "frontend" in ecosystems
+    return FRONTEND_DIR if both else ""
 
 
 # Licenses whose text the template itself carries. The others are written by
@@ -75,6 +84,7 @@ def copier_answers(
     options = draft["template_options"]
     github = draft["github"]
     ecosystems = draft.get("ecosystems") or ["python"]
+    backend = backend_of(ecosystems)
     answers: dict[str, Any] = {
         "project_name": draft["project_name"],
         "slug": names.slug,
@@ -89,17 +99,19 @@ def copier_answers(
         "precommit": bool(options.get("precommit")),
         "dependabot": bool(options.get("dependabot")),
         "python": "python" in ecosystems,
+        "node": "node" in ecosystems,
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),
         "frontend_framework": options.get("frontend_framework") or "react",
         "frontend_addons": list(options.get("frontend_addons") or []),
-        "node_min": node_min(
+        "node_min": project_node_min(
+            ecosystems,
             options.get("frontend_framework") or "react",
             options.get("frontend_addons") or [],
         ),
-        "api_proxy": "python" in ecosystems
+        "api_proxy": backend is not None
         and "frontend" in ecosystems
-        and "api" in addons_of(options),
+        and backend.api_addon in addons_of(options),
         "api_port": API_PORT,
         "desktop": "desktop" in ecosystems,
         "desktop_identifier": options.get("desktop_identifier")
@@ -152,6 +164,10 @@ def render_project(template_dir: Path, root: Path, answers: Mapping[str, Any]) -
     """Render the whole project into `root` (which must not exist yet): the main
     template, then the frontend template into the project root or `frontend/`."""
     render_template(template_dir, root, answers)
+    for language, backend in BACKENDS.items():
+        if backend.template is not None and answers.get(language):
+            folder = backend_template_dir(template_dir, backend.template)
+            render_template(folder, root, answers)
     if answers.get("frontend"):
         folder = root / str(answers.get("frontend_dir") or "")
         render_template(

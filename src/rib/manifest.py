@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 1
+from .backends import backend_of
+
+# The newest manifest version Rib reads. A project is written with the oldest version
+# that holds it, so that an older Rib can still use it (docs/contract.md, 5.10).
+SCHEMA_VERSION = 2
 MANIFEST_PATH = Path(".rib") / "manifest.json"
 # Folders whose content Rib or the user's tools create later, never the template.
 SKIPPED_FOLDERS = frozenset(
@@ -62,6 +66,11 @@ def project_files(root: Path) -> dict[str, str]:
     return files
 
 
+def schema_version_for(ecosystems: Sequence[str]) -> int:
+    backend = backend_of(ecosystems)
+    return backend.manifest_schema if backend else 1
+
+
 def build_manifest(
     root: Path,
     draft: Mapping[str, Any],
@@ -75,7 +84,7 @@ def build_manifest(
     # The license only with a chosen one; never the holder's name (docs/contract.md, 5.10)
     options["license"] = github.get("license")
     return {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": schema_version_for(draft.get("ecosystems") or ["python"]),
         "rib_version": rib_version(),
         "template_revision": template_revision,
         "render": dict(render),

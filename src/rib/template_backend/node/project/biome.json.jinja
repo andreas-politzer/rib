@@ -1,0 +1,32 @@
+{
+  "files": {
+{% if frontend and frontend_dir %}    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!.rib",
+      "!.github",
+      "!!{{ frontend_dir }}"
+    ]{% else %}    "includes": ["**", "!dist", "!node_modules", "!.rib", "!.github"]{% endif %}
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

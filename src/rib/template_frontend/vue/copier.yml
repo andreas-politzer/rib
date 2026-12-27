@@ -25,6 +25,9 @@ node_min:
 frontend_addons:
   type: yaml
   default: []
+node:
+  type: bool
+  default: false
 api_proxy:
   type: bool
   default: false

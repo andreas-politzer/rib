@@ -339,10 +339,15 @@ def test_get_options_lists_the_addons_with_their_packages(engine):
     assert reply["defaults"]["addons"] == []
     assert "kinds" not in reply and "kind" not in reply["defaults"]
     addons = {addon["id"]: addon for addon in reply["addons"]}
-    assert set(addons) == {"mcp_server", "api"}
+    assert set(addons) == {"mcp_server", "api", "hono"}
     assert addons["mcp_server"]["auto_packages"] == ["mcp"]
     assert addons["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx2"]
-    assert {addon["ecosystem"] for addon in addons.values()} == {"python"}
+    assert {name: addon["ecosystem"] for name, addon in addons.items()} == {
+        "mcp_server": "python",
+        "api": "python",
+        "hono": "node",
+    }
+    assert [entry["id"] for entry in reply["backends"]] == ["python", "node"]
     assert set(addons["mcp_server"]["label"]) == {"en", "de"}
     for addon in addons.values():
         assert set(addon["adds"]) == {"en", "de"}

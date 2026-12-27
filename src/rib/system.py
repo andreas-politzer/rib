@@ -139,7 +139,8 @@ def template_revision(template_dir: Path) -> str:
     files = 0
     # The frontend template is part of the same revision. A folder that is missing
     # adds nothing, so a template without it keeps its old revision.
-    for base in (template_dir, frontend_templates_root(template_dir)):
+    backends = template_dir.with_name(f"{template_dir.name}_backend")
+    for base in (template_dir, frontend_templates_root(template_dir), backends):
         for path in sorted(p for p in base.rglob("*") if p.is_file()):
             files += 1
             digest.update(path.relative_to(base).as_posix().encode())

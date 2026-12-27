@@ -1,0 +1,10 @@
+FROM node:{{ node_min.split('.')[0] }}-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY src ./src
+USER node
+{% if "hono" in addons %}ENV HOST=0.0.0.0
+EXPOSE {{ api_port }}
+{% endif %}CMD ["node", "src/{{ "server" if "hono" in addons else "main" }}.ts"]

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import manifest, osenv
+from .backends import backend_of
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
 from .errors import RibError
@@ -112,8 +113,8 @@ def planned_steps(draft: Mapping[str, Any], default_apps: list[str]) -> list[str
     apps = draft.get("apps_to_open")
     ecosystems = draft.get("ecosystems") or ["python"]
     wanted = {
-        "install_packages": "python" in ecosystems,
-        "verify_project": "python" in ecosystems,
+        "install_packages": backend_of(ecosystems) is not None,
+        "verify_project": backend_of(ecosystems) is not None,
         "install_frontend": "frontend" in ecosystems,
         "verify_frontend": "frontend" in ecosystems,
         "verify_desktop": "desktop" in ecosystems,
@@ -138,10 +139,10 @@ def image_reference(repo_url: str, slug: str, suffix: str = "") -> str | None:
 
 def docker_images(draft: Mapping[str, Any], names: Names) -> list[tuple[str, str, str]]:
     """The images of a project as (image name, build folder, name suffix). One image
-    for one part; with both parts the Python image comes first, then `<slug>-frontend`
+    for one part; with both parts the backend image comes first, then `<slug>-frontend`
     built from `frontend/`."""
     ecosystems = draft.get("ecosystems") or ["python"]
-    if "python" in ecosystems and "frontend" in ecosystems:
+    if backend_of(ecosystems) is not None and "frontend" in ecosystems:
         return [
             (names.slug, ".", ""),
             (f"{names.slug}-frontend", FRONTEND_DIR, "-frontend"),
@@ -443,6 +444,11 @@ class Runner:
     def _step_install_packages(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
+        if "node" in draft["ecosystems"]:
+            self._must(
+                "install_packages", [program("npm"), "install"], target, timeout=900
+            )
+            return
         kinds = self.env.catalog
         chosen = draft["catalog_packages"]
         always = (
@@ -461,12 +467,11 @@ class Runner:
     def _step_verify_project(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
-        for argv in (
-            ["uv", "run", "pytest", "-q"],
-            ["uv", "run", "ruff", "check", "."],
-            ["uv", "run", "ty", "check"],
-        ):
-            self._must("verify_project", argv, target)
+        backend = backend_of(draft["ecosystems"])
+        assert backend is not None  # the step is only planned with a backend
+        for _name, command in backend.checks:
+            argv = [program("npm") if command[0] == "npm" else command[0], *command[1:]]
+            self._must("verify_project", argv, target, timeout=900)
 
     def _frontend_folder(self, draft: dict[str, Any], target: Path) -> Path:
         return target / frontend_dir_of(draft["ecosystems"])

@@ -401,6 +401,10 @@ def test_the_frontend_template_is_part_of_the_revision(tmp_path):
         DEFAULT_TEMPLATE_DIR.with_name("template_frontend"),
         tmp_path / "template_frontend",
     )
+    shutil.copytree(
+        DEFAULT_TEMPLATE_DIR.with_name("template_backend"),
+        tmp_path / "template_backend",
+    )
     assert template_revision(copy) == before
     (
         tmp_path / "template_frontend" / "react" / "project" / "src" / "index.css.jinja"

@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import catalog, osenv
+from .backends import addon_backend
 from .check import display_path
 from .draft import (
     ADDONS,
@@ -595,7 +596,7 @@ def project_status(
     budget: float = GIT_BUDGET_SECONDS,
     clock: Clock = time.monotonic,
 ) -> dict[str, Any]:
-    """The `git` object of `get_project_status`: four `git` calls at most, all together
+    """The `git` object of `get_project_status`: five `git` calls at most, all together
     within `budget` seconds. What is missing when time runs out is `None`."""
     git: dict[str, Any] = {
         "is_repo": (folder / ".git").exists(),
@@ -605,6 +606,7 @@ def project_status(
         "github_url": None,
         "has_remote": None,
         "ahead": None,
+        "is_default_branch": None,
     }
     if not git["is_repo"]:
         return {"git": git}
@@ -636,6 +638,12 @@ def project_status(
             if count is not None and count.returncode == 0:
                 text_count = count.stdout.strip()
                 git["ahead"] = int(text_count) if text_count.isdigit() else None
+            default = ask("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")
+            if default is not None and default.returncode in (0, 1):
+                name = default.stdout.strip().removeprefix("origin/")
+                # A repository that was not cloned has no origin/HEAD.
+                usual = (name,) if default.returncode == 0 else ("main", "master")
+                git["is_default_branch"] = git["branch"] in usual
     # A project may carry its own git settings; never let `status` start a helper.
     changes = ask("-c", "core.fsmonitor=false", "status", "--porcelain")
     if changes is not None and changes.returncode == 0:
@@ -860,9 +868,14 @@ def project_draft(
                 drop(field, value)
                 framework = None
         elif key == "addons":
-            template[key] = [item for item in value if item in ADDONS]
+            fitting = [
+                item
+                for item in value
+                if item in ADDONS and addon_backend(item).id in ecosystems
+            ]
+            template[key] = fitting
             for item in value:
-                if item not in ADDONS:
+                if item not in fitting:
                     drop(field, item)
         elif key == "frontend_addons":
             continue  # after the framework is known

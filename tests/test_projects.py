@@ -206,7 +206,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
 
 
 def test_a_newer_schema_is_shown_but_not_read(engine, root):
-    make_project(root / "future", "Future", schema=2)
+    make_project(root / "future", "Future", schema=3)
     (entry,) = listed(engine)
     assert entry["manifest_state"] == "newer_schema"
     assert entry["name"] == "future" and entry["ecosystems"] == []
@@ -337,7 +337,7 @@ def test_add_project_resolves_a_leading_tilde(engine, tmp_path, monkeypatch):
 
 
 def test_add_project_accepts_a_newer_schema(engine, tmp_path):
-    folder = make_project(tmp_path / "x" / "p", "Future", schema=2)
+    folder = make_project(tmp_path / "x" / "p", "Future", schema=3)
     reply = call(engine, "add_project", path=str(folder))
     assert reply["ok"] is True and reply["manifest_state"] == "newer_schema"
 
@@ -487,7 +487,30 @@ def test_status_of_a_clean_repository(engine, root, tools):
         "github_url": "https://github.com/Some-Owner/alpha",
         "has_remote": True,
         "ahead": None,
+        "is_default_branch": True,
     }
+
+
+@pytest.mark.parametrize(
+    ("branch", "origin_head", "expected"),
+    [
+        ("feature", "origin/main\n", False),
+        ("develop", "origin/develop\n", True),
+        ("main", None, True),
+        ("feature", None, False),
+    ],
+)
+def test_status_says_whether_this_is_the_default_branch(
+    engine, root, tools, branch, origin_head, expected
+):
+    path = git_project(engine, root)
+    head = (*GIT, "symbolic-ref", "-q", "--short")
+    tools.captures[(*head, "HEAD")] = f"{branch}\n"
+    if origin_head is not None:  # without it, git answers with exit code 1
+        tools.captures[(*head, "refs/remotes/origin/HEAD")] = origin_head
+    tools.captures[(*GIT, "remote")] = "git@github.com:Some-Owner/alpha.git\n"
+    git = call(engine, "get_project_status", path=path)["git"]
+    assert git["is_default_branch"] is expected
 
 
 def test_untracked_files_count_as_dirty(engine, root, tools):
@@ -519,6 +542,7 @@ def test_a_folder_without_git_is_not_a_repository_and_runs_nothing(engine, root,
         "github_url": None,
         "has_remote": None,
         "ahead": None,
+        "is_default_branch": None,
     }
 
 
@@ -884,7 +908,7 @@ def test_only_a_readable_manifest_gives_a_draft(engine, root):
     broken = root / "broken"
     (broken / ".rib").mkdir(parents=True)
     (broken / ".rib" / "manifest.json").write_text("{", "utf-8")
-    make_project(root / "future", "Future", schema=2)
+    make_project(root / "future", "Future", schema=3)
     for folder in (broken, root / "future"):
         reply = restart_draft(engine, folder)
         assert reply["code"] == "not_a_rib_project"

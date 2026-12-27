@@ -97,7 +97,7 @@ def test_ecosystems_are_ordered_and_checked():
     both = check({"project_name": "Mein Tool", "ecosystems": ["frontend", "python"]})
     assert both["ecosystems"] == ["python", "frontend"]
     assert both["template_options"]["frontend_framework"] == "react"
-    for bad in ([], ["node"], ["python", "python"], "python"):
+    for bad in ([], ["ruby"], ["python", "python"], "python"):
         assert code_of({"project_name": "Mein Tool", "ecosystems": bad}) == (
             "invalid_draft"
         )

@@ -101,6 +101,7 @@ def options_for_app(
             "ecosystems": [],
             "frontend_framework": draft_rules.DEFAULT_FRONTEND_FRAMEWORK,
         },
+        "backends": data["backends"],
         "addons": data["addons"],
         "frontend_addons": data["frontend_addons"],
         "frontend_frameworks": data["frontend_frameworks"],
@@ -131,6 +132,7 @@ def options_for_model(
     return {
         "python_versions": list(settings["python_versions"]),
         "python_default": data["defaults"]["python_version"],
+        "backends": data["backends"],
         "addons": data["addons"],
         "frontend_addons": data["frontend_addons"],
         "frontend_frameworks": data["frontend_frameworks"],
@@ -160,6 +162,28 @@ def node_min(framework: str, frontend_addons: Sequence[str] = ()) -> str:
         if at_least(candidate, highest):
             highest = candidate
     return highest
+
+
+def backend_node_min(language: str) -> str | None:
+    """The oldest Node a backend language runs on, or None if it needs none."""
+    for entry in _data()["backends"]:
+        if entry["id"] == language:
+            return entry["node_min"]
+    return None
+
+
+def project_node_min(
+    ecosystems: Sequence[str], framework: str, frontend_addons: Sequence[str] = ()
+) -> str:
+    """The oldest Node the whole project runs on: the higher of what the backend and
+    the frontend need. Without either, the frontend's value (nothing uses it)."""
+    backend = next(filter(None, map(backend_node_min, ecosystems)), None)
+    if backend is None:
+        return node_min(framework, frontend_addons)
+    if "frontend" not in ecosystems:
+        return backend
+    front = node_min(framework, frontend_addons)
+    return front if at_least(front, backend) else backend
 
 
 def rust_min() -> str:

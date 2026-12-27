@@ -190,7 +190,9 @@ def _addons_item(draft: dict[str, Any]) -> dict[str, Any]:
     the English fallback `detail` is written from the English labels."""
     options = draft["template_options"]
     addons = options["addons"]
-    if options["dockerfile"] and "api" in addons:
+    if "node" in draft["ecosystems"]:
+        key = "addons.list_docker_node" if options["dockerfile"] else "addons.list_node"
+    elif options["dockerfile"] and "api" in addons:
         key = (
             "addons.list_docker_api_mcp"
             if "mcp_server" in addons
@@ -345,6 +347,35 @@ def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
         return _item("frontend", "error", "frontend.npm_missing", _node_command(env))
     return _item(
         "frontend", "ok", "frontend.ok", node=node.lstrip("v"), npm=npm.lstrip("v")
+    )
+
+
+def _backend_item(language: str, env: Environment) -> dict[str, Any]:
+    """Node and npm for a Node backend. An unreadable version never blocks."""
+    required = catalog.backend_node_min(language)
+    node = env.node_version()
+    if node is None:
+        return _item(
+            "backend",
+            "error",
+            "backend.node_missing",
+            _node_command(env),
+            required=required,
+        )
+    if at_least(node, required) is False:
+        return _item(
+            "backend",
+            "error",
+            "backend.node_too_old",
+            _node_command(env, upgrade=True),
+            found=node.lstrip("v"),
+            required=required,
+        )
+    npm = env.npm_version()
+    if npm is None:
+        return _item("backend", "error", "backend.npm_missing", _node_command(env))
+    return _item(
+        "backend", "ok", "backend.ok", node=node.lstrip("v"), npm=npm.lstrip("v")
     )
 
 
@@ -527,6 +558,7 @@ def check_draft(
         *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),
         *([_packages_item(draft, env)] if "python" in draft["ecosystems"] else []),
+        *([_backend_item("node", env)] if "node" in draft["ecosystems"] else []),
         *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),
         *(
             [_frontend_addons_item(draft)]

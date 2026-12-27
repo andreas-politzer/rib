@@ -49,6 +49,9 @@ dependabot:
 python:
   type: bool
   default: true
+node:
+  type: bool
+  default: false
 frontend:
   type: bool
   default: false

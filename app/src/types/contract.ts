@@ -10,7 +10,15 @@ export type EditorChoice = "auto" | "codium" | "code" | "cursor";
 
 export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
-export type Ecosystem = "python" | "frontend" | "desktop";
+export type Ecosystem = "python" | "node" | "frontend" | "desktop";
+
+// A backend language (contract 1.9): a project has at most one of them.
+export interface BackendInfo {
+  id: "python" | "node";
+  label: LocalizedText;
+  detail: LocalizedText;
+  node_min: string | null;
+}
 
 export interface DesktopOptionInfo {
   label: LocalizedText;
@@ -132,6 +140,7 @@ export interface OptionsResponse {
   presets: Preset[];
   always_included: AlwaysIncludedItem[];
   template_revision: string;
+  backends?: BackendInfo[];
   addons: AddOn[];
   frontend_frameworks?: FrontendFramework[];
   frontend_addons?: FrontendAddon[];
@@ -354,6 +363,7 @@ export interface ProjectGitStatus {
   github_url: string | null;
   has_remote?: boolean | null;
   ahead?: number | null;
+  is_default_branch?: boolean | null;
 }
 
 export interface GetProjectStatusResponse {
@@ -520,6 +530,7 @@ export type RetrofitBlockedReason =
   | "needs_move"
   | "desktop_needs_frontend"
   | "addon_needs_python"
+  | "addon_needs_node"
   | "addon_needs_frontend"
   | "option_needs_python"
   | "in_the_way"
