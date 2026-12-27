@@ -467,7 +467,13 @@ fn engine_restart(app: AppHandle) -> Result<(), String> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // Every external link in the app opens through its own handler; the
+        // plugin's injected click listener would be a second way to open it.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .manage(EngineState::new())
         .invoke_handler(tauri::generate_handler![engine_request, engine_restart])
         .setup(|app| {

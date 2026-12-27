@@ -679,7 +679,7 @@ export const uiStrings = {
     "modal.close": "Close",
 
     "modal.recipesTitle": "Saved setups",
-    "modal.recipesHint": "Saved setups store your usual configuration: Python version, packages, CI, Dockerfile, AGENTS.md and Pre-commit hooks. Project name and description are not saved. Your own setups can be renamed or deleted, built-in ones cannot.",
+    "modal.recipesHint": "Saved setups store your usual configuration: parts and backend language (with its add-ons), Python version and packages, CI, Dockerfile, AGENTS.md, Dependabot and Pre-commit hooks. Project name and description are not saved. Your own setups can be renamed or deleted, built-in ones cannot.",
     "modal.recipesLockedHint": "Finish the active or completed run (or go back to inputs) to load a setup.",
     "modal.recipesNoCustomHint": "Your own setups appear here. Save one from a finished project with 'Save as setup'.",
     "modal.recipesNoneMatching": "No saved setups match the selected project parts.",
@@ -1482,7 +1482,7 @@ export const uiStrings = {
     "modal.close": "Schließen",
 
     "modal.recipesTitle": "Gespeicherte Setups",
-    "modal.recipesHint": "Gespeicherte Setups halten dein übliches Grundgerüst fest: Python-Version, Pakete, CI, Dockerfile, AGENTS.md und Pre-commit-Hooks. Projektname und Beschreibung werden nicht gespeichert. Eigene Setups kannst du umbenennen oder löschen, eingebaute nicht.",
+    "modal.recipesHint": "Gespeicherte Setups halten dein übliches Grundgerüst fest: Projektteile und Backend-Sprache (mit ihren Bausteinen), Python-Version und Pakete, CI, Dockerfile, AGENTS.md, Dependabot und Pre-commit-Hooks. Projektname und Beschreibung werden nicht gespeichert. Eigene Setups kannst du umbenennen oder löschen, eingebaute nicht.",
     "modal.recipesLockedHint": "Schließe den laufenden oder fertigen Vorgang ab (oder geh zurück zu den Eingaben), um ein Setup zu laden.",
     "modal.recipesNoCustomHint": "Deine eigenen Setups erscheinen hier. Speichere eines nach einem fertigen Projekt über 'Als Setup speichern'.",
     "modal.recipesNoneMatching": "Keine gespeicherten Setups passen zu den gewählten Projektteilen.",
