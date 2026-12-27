@@ -10,6 +10,7 @@ import {
   ECOSYSTEM_ORDER,
   filterAddonsForBackend,
   getActiveBackend,
+  getBackendSwitchConfirmation,
   hasBackendEcosystem,
   hasDesktopEcosystem,
   hasNodeEcosystem,
@@ -7362,6 +7363,194 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       ribCssSrc18.includes("overflow-y: auto;") &&
       myProjectsSrc18.includes("actionsMenuRef.current.contains(e.target)"),
     "Card actions menu must stay scrollable and not close on internal scroll at 1280x800"
+  );
+
+  // Backend switch confirmation (Python <-> Node)
+  const cleanPyDraft = {
+    ...pyDraftWithExtras,
+    template_options: {
+      ...pyDraftWithExtras.template_options,
+      addons: [],
+      precommit: false,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+  };
+  const cleanNodeDraft = {
+    ...cleanPyDraft,
+    ecosystems: ["node", "frontend"],
+    template_options: {
+      ...cleanPyDraft.template_options,
+      python_version: null,
+    },
+  };
+  const pyPreset = {
+    id: "fastapi-preset",
+    name: "FastAPI",
+    description: "",
+    revision: "rev1",
+    settings: {
+      ecosystems: ["python"],
+      template_options: pyDraftWithExtras.template_options,
+      catalog_packages: [],
+      folders: [],
+    },
+  };
+  const nodePreset = {
+    id: "hono-preset",
+    name: "Hono",
+    description: "",
+    revision: "rev1",
+    settings: {
+      ecosystems: ["node"],
+      template_options: cleanNodeDraft.template_options,
+      catalog_packages: [],
+      folders: [],
+    },
+  };
+
+  // Python -> Node with Python selections -> confirm
+  assert.deepEqual(
+    getBackendSwitchConfirmation(pyDraftWithExtras, "node", null),
+    {
+      confirm: true,
+      target: "node",
+      clearUnfitPreset: false,
+      losesPythonSelection: true,
+      losesNodeSelection: false,
+    },
+    "Switching Python -> Node with picked packages/addons/precommit must require confirmation"
+  );
+  // Python -> Node with unfit preset -> confirm
+  assert.deepEqual(
+    getBackendSwitchConfirmation(cleanPyDraft, "node", pyPreset),
+    {
+      confirm: true,
+      target: "node",
+      clearUnfitPreset: true,
+      losesPythonSelection: false,
+      losesNodeSelection: false,
+    },
+    "Switching Python -> Node with unfit preset must require confirmation"
+  );
+  // Clean Python -> Node -> immediate switch (no confirm)
+  assert.deepEqual(
+    getBackendSwitchConfirmation(cleanPyDraft, "node", null),
+    { confirm: false },
+    "Switching clean Python -> Node must switch immediately without confirmation"
+  );
+  // Node -> Python with unfit preset -> confirm
+  assert.deepEqual(
+    getBackendSwitchConfirmation(cleanNodeDraft, "python", nodePreset),
+    {
+      confirm: true,
+      target: "python",
+      clearUnfitPreset: true,
+      losesPythonSelection: false,
+      losesNodeSelection: false,
+    },
+    "Switching Node -> Python with unfit preset must require confirmation"
+  );
+  // Node -> Python with hono addon -> confirm
+  assert.deepEqual(
+    getBackendSwitchConfirmation(
+      {
+        ...cleanNodeDraft,
+        template_options: { ...cleanNodeDraft.template_options, addons: ["hono"] },
+      },
+      "python",
+      null
+    ),
+    {
+      confirm: true,
+      target: "python",
+      clearUnfitPreset: false,
+      losesPythonSelection: false,
+      losesNodeSelection: true,
+    },
+    "Switching Node -> Python with hono addon must require confirmation"
+  );
+  // Clean Node -> Python -> immediate switch
+  assert.deepEqual(
+    getBackendSwitchConfirmation(cleanNodeDraft, "python", null),
+    { confirm: false },
+    "Switching clean Node -> Python must switch immediately without confirmation"
+  );
+
+  // Wiring check in App.tsx & EN/DE wording
+  const appSrc18Switch = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrc18Switch.includes("getBackendSwitchConfirmation(draft, part, activePreset)") &&
+      appSrc18Switch.includes('confirmDialog?.type === "switch_backend"') &&
+      appSrc18Switch.includes("applyEcosystemToggle(target, clearPreset);"),
+    "App.tsx must gate backend switching via getBackendSwitchConfirmation and switch to target on confirm"
+  );
+  const uiSrc18Switch = readFileSync(
+    resolve(appRoot, "src/i18n/uiStrings.ts"),
+    "utf8"
+  );
+  assert.ok(
+    uiSrc18Switch.includes('"modal.switchBackendTitle": "Backend auf {target} wechseln?"') &&
+      uiSrc18Switch.includes('"modal.switchBackendTitle": "Switch backend to {target}?"'),
+    "Switch backend dialog title must exist in DE and EN"
+  );
+
+  // Dependabot option on Tab 2: default off, preserved in sanitize/reset/unsaved-check, shown in SaveRecipeModal
+  const sanitizedNoDep = sanitizeDraftForEngine({
+    ...cleanPyDraft,
+    template_options: {
+      ...cleanPyDraft.template_options,
+      dependabot: undefined,
+    },
+  });
+  assert.equal(
+    sanitizedNoDep.template_options.dependabot,
+    false,
+    "dependabot must default to false when omitted"
+  );
+  const sanitizedWithDep = sanitizeDraftForEngine({
+    ...cleanNodeDraft,
+    template_options: {
+      ...cleanNodeDraft.template_options,
+      dependabot: true,
+    },
+  });
+  assert.equal(
+    sanitizedWithDep.template_options.dependabot,
+    true,
+    "dependabot must survive sanitizeDraftForEngine on Node drafts"
+  );
+  assert.equal(
+    resetDraftForNextProject(sanitizedWithDep).template_options.dependabot,
+    true,
+    "dependabot must survive resetDraftForNextProject"
+  );
+  assert.equal(
+    hasUnsavedFormChanges(sanitizedWithDep, sanitizedNoDep, null, false),
+    true,
+    "Toggling dependabot must count as unsaved form change"
+  );
+  assert.ok(
+    appSrc18Switch.includes('getUiText("sec2.optDependabot", lang)') &&
+      appSrc18Switch.includes('getUiText("sec2.optDependabotHint", lang)') &&
+      appSrc18Switch.includes("dependabot: e.target.checked"),
+    "App.tsx must render Dependabot checkbox on Tab 2"
+  );
+  const modalsSrc18Dep = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrc18Dep.includes("draft?.template_options.dependabot") &&
+      modalsSrc18Dep.includes('getUiText("sec2.optDependabot", lang)'),
+    "SaveRecipeModal must list Dependabot in the setup summary"
+  );
+  assert.ok(
+    uiSrc18Switch.includes('"sec2.optDependabot": "Dependabot"') &&
+      uiSrc18Switch.includes("Wirkt erst auf GitHub.") &&
+      uiSrc18Switch.includes("Only takes effect on GitHub."),
+    "Dependabot EN/DE labels and GitHub hints must be present in uiStrings.ts"
   );
 }
 

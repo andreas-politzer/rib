@@ -657,6 +657,9 @@ export function SaveRecipeModal({
   if (draft?.template_options.ci) enabledOptions.push("ci.yml");
   if (draft?.template_options.dockerfile) enabledOptions.push("Dockerfile");
   if (draft?.template_options.agents_md) enabledOptions.push("AGENTS.md");
+  if (draft?.template_options.dependabot) {
+    enabledOptions.push(getUiText("sec2.optDependabot", lang));
+  }
   if (draft && hasPy && draft.template_options.precommit) {
     enabledOptions.push(getUiText("sec2.optPrecommit", lang));
   }

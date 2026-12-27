@@ -281,6 +281,8 @@ export const uiStrings = {
     "sec2.optCiHintNoDesktop": "The Rust/Tauri desktop part is not checked by the CI.",
     "sec2.optAgents": "AI context (AGENTS.md)",
     "sec2.optAgentsHint": "Concise project rules and commands for coding models.",
+    "sec2.optDependabot": "Dependabot",
+    "sec2.optDependabotHint": "Adds .github/dependabot.yml: GitHub opens a pull request each week when a package has a new version. Only takes effect on GitHub.",
     "sec2.optPrecommit": "Pre-commit hooks",
     "sec2.optPrecommitHint": "Runs Ruff on every commit and the tests before every push. Installed automatically in the new Git repository.",
 
@@ -707,6 +709,12 @@ export const uiStrings = {
     "modal.disablePythonTitle": "Switch Python off?",
     "modal.disablePythonText": "Python packages, add-ons and Pre-commit hooks will be reset. Frontend, GitHub, Docker and project name stay.",
     "modal.disablePythonConfirm": "Switch off",
+    "modal.switchBackendTitle": "Switch backend to {target}?",
+    "modal.switchToNodeText": "You are switching the backend to Node/TypeScript. Python packages, add-ons and Pre-commit hooks will be reset. Frontend, GitHub, Docker and project name stay.",
+    "modal.switchToNodePresetText": "You are switching the backend to Node/TypeScript. The active setup no longer fits and will be removed; Python packages, add-ons and Pre-commit hooks will be reset. Frontend, GitHub, Docker and project name stay.",
+    "modal.switchToPythonText": "You are switching the backend to Python. Node/TypeScript add-ons will be reset. Frontend, GitHub, Docker and project name stay.",
+    "modal.switchToPythonPresetText": "You are switching the backend to Python. The active setup no longer fits and will be removed; Node/TypeScript add-ons will be reset. Frontend, GitHub, Docker and project name stay.",
+    "modal.switchBackendConfirm": "Switch to {target}",
 
     "changed.badge": "Updated by chat",
 
@@ -1074,6 +1082,8 @@ export const uiStrings = {
     "sec2.optCiHintNoDesktop": "Den Rust-/Tauri-Desktop-Teil prüft die CI nicht.",
     "sec2.optAgents": "KI-Kontext (AGENTS.md)",
     "sec2.optAgentsHint": "Knappe Projektregeln und Befehle für Coding-Modelle.",
+    "sec2.optDependabot": "Dependabot",
+    "sec2.optDependabotHint": "Legt .github/dependabot.yml an: GitHub öffnet jede Woche einen Pull Request, wenn ein Paket eine neue Version hat. Wirkt erst auf GitHub.",
     "sec2.optPrecommit": "Pre-commit-Hooks",
     "sec2.optPrecommitHint": "Führt bei jedem Commit Ruff aus und vor jedem Push die Tests. Wird im neuen Git-Repository automatisch eingerichtet.",
 
@@ -1500,6 +1510,12 @@ export const uiStrings = {
     "modal.disablePythonTitle": "Python abschalten?",
     "modal.disablePythonText": "Python-Pakete, Bausteine und Pre-commit-Hooks werden zurückgesetzt. Frontend, GitHub, Docker und Projektname bleiben.",
     "modal.disablePythonConfirm": "Abschalten",
+    "modal.switchBackendTitle": "Backend auf {target} wechseln?",
+    "modal.switchToNodeText": "Du wechselst das Backend auf Node/TypeScript. Python-Pakete, Bausteine und Pre-commit-Hooks werden zurückgesetzt. Frontend, GitHub, Docker und Projektname bleiben.",
+    "modal.switchToNodePresetText": "Du wechselst das Backend auf Node/TypeScript. Das aktive Setup passt dazu nicht mehr und wird entfernt; Python-Pakete, Bausteine und Pre-commit-Hooks werden zurückgesetzt. Frontend, GitHub, Docker und Projektname bleiben.",
+    "modal.switchToPythonText": "Du wechselst das Backend auf Python. Node/TypeScript-Bausteine werden zurückgesetzt. Frontend, GitHub, Docker und Projektname bleiben.",
+    "modal.switchToPythonPresetText": "Du wechselst das Backend auf Python. Das aktive Setup passt dazu nicht mehr und wird entfernt; Node/TypeScript-Bausteine werden zurückgesetzt. Frontend, GitHub, Docker und Projektname bleiben.",
+    "modal.switchBackendConfirm": "Auf {target} wechseln",
 
     "changed.badge": "Vom Chat geändert",
 

@@ -27,6 +27,7 @@ import {
   filterValidFrontendAddonIds,
   formatNodeMinDisplay,
   getActiveBackend,
+  getBackendSwitchConfirmation,
   getDefaultFrontendFramework,
   getEffectiveNodeMin,
   getPresetEcosystems,
@@ -399,6 +400,11 @@ export function App() {
     | { type: "remove_preset" }
     | { type: "reset_options" }
     | { type: "disable_python"; clearUnfitPreset: boolean }
+    | {
+        type: "switch_backend";
+        target: "python" | "node";
+        clearUnfitPreset: boolean;
+      }
     | { type: "disable_frontend_unfit_preset" }
     | { type: "restart_like_project"; project: ProjectEntry }
     | { type: "remove_project"; project: ProjectEntry }
@@ -4014,12 +4020,21 @@ export function App() {
       applyEcosystemToggle(part, false);
       return;
     }
-    // Switching directly between backends (e.g. Python <-> Node) deselects the other immediately
-    const switchingFromOtherBackend =
-      isBackendEcosystem(part) && backendEnabled;
-    const nextEcoPreview = switchingFromOtherBackend
-      ? [...draft.ecosystems.filter((e) => !isBackendEcosystem(e)), part]
-      : [...draft.ecosystems, part];
+    // Switching directly between backends (e.g. Python <-> Node): confirm if selections or preset would be lost
+    if (isBackendEcosystem(part) && backendEnabled) {
+      const check = getBackendSwitchConfirmation(draft, part, activePreset);
+      if (check.confirm) {
+        setConfirmDialog({
+          type: "switch_backend",
+          target: check.target,
+          clearUnfitPreset: check.clearUnfitPreset,
+        });
+        return;
+      }
+      applyEcosystemToggle(part, false);
+      return;
+    }
+    const nextEcoPreview = [...draft.ecosystems, part];
     const presetBecomesUnfit = Boolean(
       activePreset && !presetFitsEcosystems(activePreset, nextEcoPreview)
     );
@@ -5294,7 +5309,7 @@ export function App() {
 
                 <div
                   className={
-                    pythonEnabled ? "option-cards-row" : "option-cards-2"
+                    pythonEnabled ? "option-cards-2" : "option-cards-row"
                   }
                 >
                   <label className="toggle-card compact-card">
@@ -5365,6 +5380,32 @@ export function App() {
                       </div>
                     </div>
                   </label>
+
+                  {hasSelectedPart && (
+                    <label className="toggle-card compact-card">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.template_options.dependabot)}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            template_options: {
+                              ...prev.template_options,
+                              dependabot: e.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      <div>
+                        <div className="toggle-title">
+                          {getUiText("sec2.optDependabot", lang)}
+                        </div>
+                        <div className="toggle-hint">
+                          {getUiText("sec2.optDependabotHint", lang)}
+                        </div>
+                      </div>
+                    </label>
+                  )}
 
                   {pythonEnabled && (
                     <label className="toggle-card compact-card">
@@ -6199,6 +6240,41 @@ export function App() {
             const clearPreset = confirmDialog.clearUnfitPreset;
             setConfirmDialog(null);
             applyEcosystemToggle("python", clearPreset);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "switch_backend" && (
+        <ConfirmModal
+          title={getUiText("modal.switchBackendTitle", lang, {
+            target:
+              confirmDialog.target === "node"
+                ? getUiText("sec1.partNode", lang)
+                : getUiText("sec1.partPython", lang),
+          })}
+          message={getUiText(
+            confirmDialog.target === "node"
+              ? confirmDialog.clearUnfitPreset
+                ? "modal.switchToNodePresetText"
+                : "modal.switchToNodeText"
+              : confirmDialog.clearUnfitPreset
+                ? "modal.switchToPythonPresetText"
+                : "modal.switchToPythonText",
+            lang
+          )}
+          confirmLabel={getUiText("modal.switchBackendConfirm", lang, {
+            target:
+              confirmDialog.target === "node"
+                ? getUiText("sec1.partNode", lang)
+                : getUiText("sec1.partPython", lang),
+          })}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const target = confirmDialog.target;
+            const clearPreset = confirmDialog.clearUnfitPreset;
+            setConfirmDialog(null);
+            applyEcosystemToggle(target, clearPreset);
           }}
           onCancel={() => setConfirmDialog(null)}
         />

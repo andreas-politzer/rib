@@ -918,6 +918,8 @@ export function hasUnsavedFormChanges(
       emptyDefaults.template_options.dockerfile ||
     draft.template_options.agents_md !==
       emptyDefaults.template_options.agents_md ||
+    Boolean(draft.template_options.dependabot) !==
+      Boolean(emptyDefaults.template_options.dependabot) ||
     draft.template_options.precommit !==
       emptyDefaults.template_options.precommit
   ) {

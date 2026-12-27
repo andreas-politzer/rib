@@ -221,6 +221,49 @@ export function hasAnyPythonOnlySelection(draft: Draft): boolean {
   return false;
 }
 
+export type BackendSwitchConfirmation =
+  | { confirm: false }
+  | {
+      confirm: true;
+      target: "python" | "node";
+      clearUnfitPreset: boolean;
+      losesPythonSelection: boolean;
+      losesNodeSelection: boolean;
+    };
+
+export function getBackendSwitchConfirmation(
+  draft: Draft,
+  targetBackend: "python" | "node",
+  activePreset: Preset | null | undefined
+): BackendSwitchConfirmation {
+  const current = normalizeEcosystems(draft.ecosystems);
+  if (current.includes(targetBackend)) return { confirm: false };
+  const currentBackend = getActiveBackend(current);
+  if (!currentBackend) return { confirm: false };
+
+  const nextEcosystems = ECOSYSTEM_ORDER.filter(
+    (e) => e === targetBackend || (!isBackendEcosystem(e) && current.includes(e))
+  );
+  const clearUnfitPreset = Boolean(
+    activePreset && !presetFitsEcosystems(activePreset, nextEcosystems)
+  );
+  const losesPythonSelection =
+    currentBackend === "python" && hasAnyPythonOnlySelection(draft);
+  const losesNodeSelection =
+    currentBackend === "node" && (draft.template_options.addons?.length ?? 0) > 0;
+
+  if (clearUnfitPreset || losesPythonSelection || losesNodeSelection) {
+    return {
+      confirm: true,
+      target: targetBackend,
+      clearUnfitPreset,
+      losesPythonSelection,
+      losesNodeSelection,
+    };
+  }
+  return { confirm: false };
+}
+
 export function clearPythonOnlyFields(
   draft: Draft,
   clearAddons = true
@@ -544,6 +587,7 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
     apps_to_open: draft.apps_to_open.filter((a) => a !== "docker"),
     template_options: {
       ...draft.template_options,
+      dependabot: Boolean(draft.template_options.dependabot),
       frontend_framework: feOn
         ? draft.template_options.frontend_framework || "react"
         : null,

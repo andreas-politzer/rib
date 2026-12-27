@@ -4,6 +4,7 @@ import {
   getDefaultFrontendFramework,
   hasDesktopEcosystem,
   hasFrontendEcosystem,
+  hasNodeEcosystem,
   hasPythonEcosystem,
   normalizeEcosystems,
 } from "./ecosystems";
@@ -374,6 +375,51 @@ export function getMockCheckDraft(
       };
     };
 
+    if (hasNodeEcosystem(draft)) {
+      const addons = draft.template_options.addons ?? [];
+      const nodeItems: ReviewResponse["items"] = [
+        {
+          id: "backend",
+          label: "Node.js",
+          status: "ok",
+          key: "backend.ok",
+          params: { node: "24.12.0", npm: "11.6.2" },
+          detail: "Node 24.12.0 and npm 11.6.2 are installed.",
+        },
+      ];
+      if (addons.length > 0) {
+        const key = draft.template_options.dockerfile
+          ? "addons.list_docker_node"
+          : "addons.list_node";
+        nodeItems.push({
+          id: "addons",
+          label: "Add-ons",
+          status: "ok",
+          key,
+          params: { addons },
+          detail: `On top of plain Node/TypeScript: ${addons.join(", ")}`,
+        });
+      }
+      if (feOn) {
+        const feItem = (
+          appMocks.check_draft_frontend as unknown as ReviewResponse
+        ).items.find((i) => i.id === "frontend");
+        if (feItem) nodeItems.push(structuredClone(feItem));
+        const feAddonItem = buildFrontendAddonsItem();
+        if (feAddonItem) nodeItems.push(feAddonItem);
+      }
+      if (desktopOn) {
+        const desktopItem = (
+          appMocks.check_draft_desktop as unknown as ReviewResponse
+        ).items.find((i) => i.id === "desktop");
+        if (desktopItem) nodeItems.push(structuredClone(desktopItem));
+      }
+      // The Node part has no Python package list.
+      okResp.items = okResp.items.filter((i) => i.id !== "packages");
+      const templateIdx = okResp.items.findIndex((i) => i.id === "template");
+      okResp.items.splice(templateIdx + 1, 0, ...nodeItems);
+      return okResp;
+    }
     if (!pyOn && feOn) {
       const feOnlyResp = structuredClone(
         appMocks.check_draft_frontend as unknown as ReviewResponse
@@ -629,6 +675,7 @@ export function createEmptyDraft(
       ci: false,
       dockerfile: false,
       agents_md: false,
+      dependabot: false,
       precommit: false,
       frontend_framework: feOn ? getDefaultFrontendFramework(options) : null,
       frontend_addons: feOn ? [...(options.defaults.frontend_addons ?? [])] : [],
