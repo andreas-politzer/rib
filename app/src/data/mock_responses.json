@@ -3857,7 +3857,7 @@
     "check_draft_frontend_node_too_old": {
       "_mock": true,
       "can_generate": false,
-      "blocking_message": "Node.js 20.19.0 is too old. The frontend needs version 22.22.2 or newer. Update it from nodejs.org; this page checks again by itself.",
+      "blocking_message": "Node.js 20.19.0 is too old. The frontend needs version 22.22.2 or newer. Update it with the command shown or from nodejs.org; this page checks again by itself.",
       "blocking_item": "frontend",
       "items": [
         {
@@ -3980,7 +3980,7 @@
             "found": "20.19.0",
             "required": "22.22.2"
           },
-          "detail": "Node.js 20.19.0 is too old. The frontend needs version 22.22.2 or newer. Update it from nodejs.org; this page checks again by itself."
+          "detail": "Node.js 20.19.0 is too old. The frontend needs version 22.22.2 or newer. Update it with the command shown or from nodejs.org; this page checks again by itself."
         },
         {
           "id": "folders",
@@ -4216,7 +4216,7 @@
     "check_draft_frontend_addons_node_too_old": {
       "_mock": true,
       "can_generate": false,
-      "blocking_message": "Node.js 22.14.0 is too old. The frontend needs version 22.22.2 or newer. Update it from nodejs.org; this page checks again by itself.",
+      "blocking_message": "Node.js 22.14.0 is too old. The frontend needs version 22.22.2 or newer. Update it with the command shown or from nodejs.org; this page checks again by itself.",
       "blocking_item": "frontend",
       "items": [
         {
@@ -4339,7 +4339,7 @@
             "found": "22.14.0",
             "required": "22.22.2"
           },
-          "detail": "Node.js 22.14.0 is too old. The frontend needs version 22.22.2 or newer. Update it from nodejs.org; this page checks again by itself."
+          "detail": "Node.js 22.14.0 is too old. The frontend needs version 22.22.2 or newer. Update it with the command shown or from nodejs.org; this page checks again by itself."
         },
         {
           "id": "frontend_addons",
