@@ -20,19 +20,24 @@ import {
   canSendDraftToEngine,
   changeFrontendFrameworkInDraft,
   deriveDesktopIdentifier,
+  filterAddonsForBackend,
   filterAlwaysIncludedForEcosystems,
   filterFrontendAddonsForFramework,
   filterPresetsForEcosystems,
   filterValidFrontendAddonIds,
   formatNodeMinDisplay,
+  getActiveBackend,
   getDefaultFrontendFramework,
   getEffectiveNodeMin,
   getPresetEcosystems,
   hasAnyPythonOnlySelection,
+  hasBackendEcosystem,
   hasDesktopEcosystem,
   hasFrontendEcosystem,
+  hasNodeEcosystem,
   hasPlaywrightAddon,
   hasPythonEcosystem,
+  isBackendEcosystem,
   isValidDesktopIdentifier,
   normalizeEcosystems,
   presetFitsEcosystems,
@@ -206,6 +211,7 @@ import { getUiText, type UiKey } from "./i18n/uiStrings";
 import type {
   AppChoice,
   AppSettings,
+  BackendInfo,
   CatalogPackage,
   CheckProjectResponse,
   CheckTargetResponse,
@@ -1269,11 +1275,12 @@ export function App() {
         (loaded.draft as unknown as { ecosystem?: unknown }).ecosystem
       );
       const loadedPyOn = loadedEco.includes("python");
+      const loadedBackendOn = hasBackendEcosystem(loadedEco);
       const loadedFeOn = loadedEco.includes("frontend");
       const loadedPy = loaded.draft.template_options?.python_version;
       const loadedFw = loaded.draft.template_options?.frontend_framework;
       const loadedAddons =
-        loadedPyOn && Array.isArray(loaded.draft.template_options?.addons)
+        loadedBackendOn && Array.isArray(loaded.draft.template_options?.addons)
           ? loaded.draft.template_options.addons
           : [];
       const loadedUserPicked = loadedPyOn
@@ -1594,8 +1601,12 @@ export function App() {
     setUserPickedPackages(nextUserPicked);
     setDraft((prev) => {
       const nextEcosystems =
-        prev.ecosystems.length === 0 ? presetEcosystems : prev.ecosystems;
+        prev.ecosystems.length === 0 ||
+        !presetFitsEcosystems(recipe, prev.ecosystems)
+          ? presetEcosystems
+          : prev.ecosystems;
       const pyOn = nextEcosystems.includes("python");
+      const backendOn = hasBackendEcosystem(nextEcosystems);
       const feOn = nextEcosystems.includes("frontend");
       const recipeTpl = structuredClone(recipe.settings.template_options);
       const resolvedFw = feOn
@@ -1612,7 +1623,7 @@ export function App() {
           python_version: pyOn
             ? recipeTpl.python_version || options.defaults.python_version
             : null,
-          addons: pyOn ? recipeAddons : [],
+          addons: backendOn ? recipeAddons : [],
           frontend_framework: resolvedFw,
           frontend_addons: feOn
             ? filterValidFrontendAddonIds(
@@ -2042,11 +2053,13 @@ export function App() {
         (reopened.draft as unknown as { ecosystem?: unknown }).ecosystem
       );
       const reopenedPyOn = reopenedEco.includes("python");
+      const reopenedBackendOn = hasBackendEcosystem(reopenedEco);
       const reopenedFeOn = reopenedEco.includes("frontend");
       const loadedPy = reopened.draft.template_options?.python_version;
       const loadedFw = reopened.draft.template_options?.frontend_framework;
       const reopenedAddons =
-        reopenedPyOn && Array.isArray(reopened.draft.template_options?.addons)
+        reopenedBackendOn &&
+        Array.isArray(reopened.draft.template_options?.addons)
           ? reopened.draft.template_options.addons
           : [];
       const reopenedUserPicked = reopenedPyOn
@@ -3845,8 +3858,37 @@ export function App() {
 
   const hasSelectedPart = draft.ecosystems.length > 0;
   const pythonEnabled = hasPythonEcosystem(draft);
+  const nodeEnabled = hasNodeEcosystem(draft);
+  const backendEnabled = hasBackendEcosystem(draft);
+  const activeBackend = getActiveBackend(draft);
   const frontendEnabled = hasFrontendEcosystem(draft);
   const desktopEnabled = hasDesktopEcosystem(draft);
+  const backendOptionsList: BackendInfo[] = useMemo(
+    () =>
+      options.backends && options.backends.length > 0
+        ? options.backends
+        : [
+            {
+              id: "python",
+              label: getUiText("sec1.partPython", lang),
+              detail: getUiText("sec1.partPythonDesc", lang),
+              node_min: null,
+            },
+            {
+              id: "node",
+              label: getUiText("sec1.partNode", lang),
+              detail: getUiText("sec1.partNodeDesc", lang, {
+                node_min: "22.18",
+              }),
+              node_min: "22.18.0",
+            },
+          ],
+    [options.backends, lang]
+  );
+  const matchingBackendAddons = useMemo(
+    () => filterAddonsForBackend(availableAddons, activeBackend),
+    [availableAddons, activeBackend]
+  );
   const canSelectDesktop = canSelectDesktopEcosystem(draft);
   const desktopIdentifierValue =
     draft.template_options.desktop_identifier ?? "";
@@ -3930,13 +3972,16 @@ export function App() {
       }
       return sanitizeDraftForEngine(next);
     });
-    if (part === "python" && pythonEnabled) {
+    const leavesPython =
+      (part === "python" && pythonEnabled) ||
+      (part === "node" && !nodeEnabled && pythonEnabled);
+    if (leavesPython) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
       setExtraPkgInput("");
       setExtraPkgError(null);
       setDockerFieldErrors({});
-    } else if (clearUnfitPreset) {
+    } else if (clearUnfitPreset || isBackendEcosystem(part)) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
     }
@@ -3966,8 +4011,19 @@ export function App() {
         setConfirmDialog({ type: "disable_frontend_unfit_preset" });
         return;
       }
+      applyEcosystemToggle(part, false);
+      return;
     }
-    applyEcosystemToggle(part, false);
+    // Switching directly between backends (e.g. Python <-> Node) deselects the other immediately
+    const switchingFromOtherBackend =
+      isBackendEcosystem(part) && backendEnabled;
+    const nextEcoPreview = switchingFromOtherBackend
+      ? [...draft.ecosystems.filter((e) => !isBackendEcosystem(e)), part]
+      : [...draft.ecosystems, part];
+    const presetBecomesUnfit = Boolean(
+      activePreset && !presetFitsEcosystems(activePreset, nextEcoPreview)
+    );
+    applyEcosystemToggle(part, presetBecomesUnfit);
   }
 
   function executeRemovePreset() {
@@ -4623,13 +4679,72 @@ export function App() {
                     {getUiText("sec1.projectParts", lang)}
                   </div>
                   <div
+                    className="ecosystem-backend-group"
+                    role="group"
+                    aria-label={getUiText("sec1.backendGroup", lang)}
+                  >
+                    <div className="ecosystem-group-caption">
+                      {getUiText("sec1.backendGroup", lang)}
+                    </div>
+                    <div className="ecosystem-cards-grid">
+                      {backendOptionsList.map((backend) => {
+                        const partId = backend.id;
+                        const isOn = draft.ecosystems.includes(partId);
+                        const cardTitle = resolveLocalized(backend.label, lang);
+                        const cardDesc = resolveLocalized(backend.detail, lang);
+                        const backendAddons = filterAddonsForBackend(
+                          availableAddons,
+                          partId
+                        );
+                        return (
+                          <div
+                            key={partId}
+                            className={`toggle-card ecosystem-part-card ${
+                              isOn ? "is-active" : ""
+                            }`}
+                          >
+                            <label className="ecosystem-part-toggle-row">
+                              <input
+                                type="checkbox"
+                                checked={isOn}
+                                onChange={() => handleToggleEcosystem(partId)}
+                              />
+                              <div className="ecosystem-part-body">
+                                <div className="toggle-title">{cardTitle}</div>
+                                <div className="toggle-hint">{cardDesc}</div>
+                              </div>
+                            </label>
+                            {isOn && backendAddons.length > 0 && (
+                              <AddonChipList
+                                namespace={partId}
+                                items={matchingBackendAddons}
+                                selectedIds={activeAddonIds}
+                                lang={lang}
+                                groupAriaLabel={getUiText("sec1.addons", lang)}
+                                hint={getUiText(
+                                  partId === "node"
+                                    ? "sec1.nodeAddonsHint"
+                                    : "sec1.addonsHint",
+                                  lang
+                                )}
+                                fieldError={addonsFieldError}
+                                openInfoKey={openAddonInfoKey}
+                                onToggleAddon={handleToggleAddon}
+                                onToggleInfo={setOpenAddonInfoKey}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div
                     className="ecosystem-cards-grid"
                     role="group"
                     aria-label={getUiText("sec1.projectParts", lang)}
                   >
                     {(
                       [
-                        ["python", "sec1.partPython", "sec1.partPythonDesc"],
                         [
                           "frontend",
                           "sec1.partFrontend",
@@ -4656,17 +4771,15 @@ export function App() {
                               framework: frontendFrameworkSummary,
                               node_min: frontendNodeMinDisplay,
                             })
-                          : partId === "desktop"
-                            ? isDesktopDisabled
-                              ? getUiText("sec1.partDesktopNeedsFrontend", lang)
-                              : desktopOpt
-                                ? `${resolveLocalized(desktopOpt.detail, lang)} ${getUiText(
-                                    "sec1.partDesktopRustMin",
-                                    lang,
-                                    { rust_min: desktopOpt.rust_min }
-                                  )}`
-                                : getUiText("sec1.partDesktopNeedsFrontend", lang)
-                            : getUiText(descKey, lang);
+                          : isDesktopDisabled
+                            ? getUiText("sec1.partDesktopNeedsFrontend", lang)
+                            : desktopOpt
+                              ? `${resolveLocalized(desktopOpt.detail, lang)} ${getUiText(
+                                  "sec1.partDesktopRustMin",
+                                  lang,
+                                  { rust_min: desktopOpt.rust_min }
+                                )}`
+                              : getUiText("sec1.partDesktopNeedsFrontend", lang);
                       return (
                         <div
                           key={partId}
@@ -4742,26 +4855,17 @@ export function App() {
                                   )}
                                 </div>
                               )}
-                              {pythonEnabled && (
+                              {backendEnabled && (
                                 <div className="toggle-hint">
-                                  {getUiText("sec1.desktopPythonNote", lang)}
+                                  {getUiText(
+                                    nodeEnabled
+                                      ? "sec1.desktopNodeNote"
+                                      : "sec1.desktopPythonNote",
+                                    lang
+                                  )}
                                 </div>
                               )}
                             </div>
-                          )}
-                          {partId === "python" && isOn && (
-                            <AddonChipList
-                              namespace="python"
-                              items={availableAddons}
-                              selectedIds={activeAddonIds}
-                              lang={lang}
-                              groupAriaLabel={getUiText("sec1.addons", lang)}
-                              hint={getUiText("sec1.addonsHint", lang)}
-                              fieldError={addonsFieldError}
-                              openInfoKey={openAddonInfoKey}
-                              onToggleAddon={handleToggleAddon}
-                              onToggleInfo={setOpenAddonInfoKey}
-                            />
                           )}
                           {partId === "frontend" &&
                             isOn &&
@@ -5215,9 +5319,13 @@ export function App() {
                         {getUiText(
                           pythonEnabled && frontendEnabled
                             ? "sec2.optCiHintBoth"
-                            : frontendEnabled
-                              ? "sec2.optCiHintFrontend"
-                              : "sec2.optCiHint",
+                            : nodeEnabled && frontendEnabled
+                              ? "sec2.optCiHintNodeBoth"
+                              : nodeEnabled
+                                ? "sec2.optCiHintNode"
+                                : frontendEnabled
+                                  ? "sec2.optCiHintFrontend"
+                                  : "sec2.optCiHint",
                           lang
                         )}
                       </div>
@@ -5959,7 +6067,7 @@ export function App() {
             desktopStartHint={
               showRefitConsole || !desktopEnabled
                 ? null
-                : { inFrontendSubdir: pythonEnabled }
+                : { inFrontendSubdir: backendEnabled }
             }
             idleText={
               showRefitConsole

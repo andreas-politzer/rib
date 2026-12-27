@@ -11,6 +11,12 @@ const OUTSIDE_FIX_FRONTEND_KEYS = new Set([
   "frontend.npm_missing",
 ]);
 
+const OUTSIDE_FIX_BACKEND_KEYS = new Set([
+  "backend.node_missing",
+  "backend.node_too_old",
+  "backend.npm_missing",
+]);
+
 const OUTSIDE_FIX_DESKTOP_KEYS = new Set([
   "desktop.rust_missing",
   "desktop.rust_too_old",
@@ -29,6 +35,9 @@ export function isBlockedByOutsideFix(
     }
     if (item.id === "frontend") {
       return OUTSIDE_FIX_FRONTEND_KEYS.has(item.key);
+    }
+    if (item.id === "backend") {
+      return OUTSIDE_FIX_BACKEND_KEYS.has(item.key);
     }
     if (item.id === "desktop") {
       return OUTSIDE_FIX_DESKTOP_KEYS.has(item.key);

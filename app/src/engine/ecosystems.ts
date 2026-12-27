@@ -1,4 +1,5 @@
 import type {
+  AddOn,
   AlwaysIncludedItem,
   Draft,
   Ecosystem,
@@ -7,7 +8,23 @@ import type {
   Preset,
 } from "../types/contract";
 
-const ECOSYSTEM_ORDER: Ecosystem[] = ["python", "frontend", "desktop"];
+export const ECOSYSTEM_ORDER: readonly Ecosystem[] = [
+  "python",
+  "node",
+  "frontend",
+  "desktop",
+];
+
+export const BACKEND_ECOSYSTEMS: readonly ("python" | "node")[] = [
+  "python",
+  "node",
+];
+
+export function isBackendEcosystem(
+  part: Ecosystem
+): part is "python" | "node" {
+  return part === "python" || part === "node";
+}
 
 export function normalizeEcosystems(
   raw: unknown,
@@ -16,16 +33,28 @@ export function normalizeEcosystems(
   const found = new Set<Ecosystem>();
   if (Array.isArray(raw)) {
     for (const item of raw) {
-      if (item === "python" || item === "frontend" || item === "desktop") {
+      if (
+        item === "python" ||
+        item === "node" ||
+        item === "frontend" ||
+        item === "desktop"
+      ) {
         found.add(item);
       }
+    }
+    if (found.has("python") && found.has("node")) {
+      found.delete("node");
     }
     if (!found.has("frontend")) {
       found.delete("desktop");
     }
     return ECOSYSTEM_ORDER.filter((e) => found.has(e));
   }
-  if (legacyEcosystem === "python" || legacyEcosystem === "frontend") {
+  if (
+    legacyEcosystem === "python" ||
+    legacyEcosystem === "node" ||
+    legacyEcosystem === "frontend"
+  ) {
     return [legacyEcosystem];
   }
   return [];
@@ -118,6 +147,53 @@ export function hasPythonEcosystem(
   return list.includes("python");
 }
 
+export function hasNodeEcosystem(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  const list = Array.isArray(draftOrEcosystems)
+    ? draftOrEcosystems
+    : draftOrEcosystems.ecosystems;
+  return list.includes("node");
+}
+
+export function hasBackendEcosystem(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  return (
+    hasPythonEcosystem(draftOrEcosystems) || hasNodeEcosystem(draftOrEcosystems)
+  );
+}
+
+export function getActiveBackend(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): "python" | "node" | null {
+  if (hasPythonEcosystem(draftOrEcosystems)) return "python";
+  if (hasNodeEcosystem(draftOrEcosystems)) return "node";
+  return null;
+}
+
+export function filterAddonsForBackend(
+  addons: readonly AddOn[],
+  backend: "python" | "node" | null
+): AddOn[] {
+  if (!backend) return [];
+  return addons.filter((a) => a.ecosystem === backend);
+}
+
+export function filterValidBackendAddonIds(
+  addonIds: string[] | null | undefined,
+  backend: "python" | "node" | null,
+  availableAddons: readonly AddOn[]
+): string[] {
+  if (!backend || !Array.isArray(addonIds) || addonIds.length === 0) {
+    return [];
+  }
+  const allowed = new Set(
+    filterAddonsForBackend(availableAddons, backend).map((a) => a.id)
+  );
+  return Array.from(new Set(addonIds)).filter((id) => allowed.has(id));
+}
+
 export function hasFrontendEcosystem(
   draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
 ): boolean {
@@ -145,13 +221,16 @@ export function hasAnyPythonOnlySelection(draft: Draft): boolean {
   return false;
 }
 
-export function clearPythonOnlyFields(draft: Draft): Draft {
+export function clearPythonOnlyFields(
+  draft: Draft,
+  clearAddons = true
+): Draft {
   return {
     ...draft,
     template_options: {
       ...draft.template_options,
       python_version: null,
-      addons: [],
+      addons: clearAddons ? [] : draft.template_options.addons,
       precommit: false,
     },
     catalog_packages: [],
@@ -305,10 +384,22 @@ export function toggleEcosystemInDraft(
         : current.filter((e) => e !== part);
     let nextDraft: Draft;
     if (part === "python") {
-      nextDraft = clearPythonOnlyFields({
+      nextDraft = clearPythonOnlyFields(
+        {
+          ...draft,
+          ecosystems: nextEcosystems,
+        },
+        true
+      );
+    } else if (part === "node") {
+      nextDraft = {
         ...draft,
         ecosystems: nextEcosystems,
-      });
+        template_options: {
+          ...draft.template_options,
+          addons: [],
+        },
+      };
     } else if (part === "frontend") {
       nextDraft = {
         ...draft,
@@ -338,8 +429,13 @@ export function toggleEcosystemInDraft(
     return draft;
   }
 
+  const baseCurrent = isBackendEcosystem(part)
+    ? current.filter((e) => !isBackendEcosystem(e))
+    : current;
+  const switchingBackend =
+    isBackendEcosystem(part) && current.some((e) => isBackendEcosystem(e));
   const nextEcosystems = ECOSYSTEM_ORDER.filter(
-    (e) => current.includes(e) || e === part
+    (e) => baseCurrent.includes(e) || e === part
   );
   if (part === "python") {
     return {
@@ -347,12 +443,22 @@ export function toggleEcosystemInDraft(
       ecosystems: nextEcosystems,
       template_options: {
         ...draft.template_options,
+        addons: switchingBackend ? [] : draft.template_options.addons,
         python_version:
           (typeof draft.template_options.python_version === "string" &&
             draft.template_options.python_version.trim()) ||
           defaultPythonVersion,
       },
     };
+  }
+  if (part === "node") {
+    return clearPythonOnlyFields(
+      {
+        ...draft,
+        ecosystems: nextEcosystems,
+      },
+      true
+    );
   }
   if (part === "desktop") {
     return {
@@ -424,6 +530,7 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
   delete rawRecord.ecosystem;
   const ecosystems = normalizeEcosystems(draft.ecosystems);
   const pyOn = ecosystems.includes("python");
+  const nodeOn = ecosystems.includes("node");
   const feOn = ecosystems.includes("frontend");
   const desktopOn = feOn && ecosystems.includes("desktop");
 
@@ -449,7 +556,7 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
     },
   };
 
-  const afterPython = pyOn ? base : clearPythonOnlyFields(base);
+  const afterPython = pyOn ? base : clearPythonOnlyFields(base, !nodeOn);
   return ecosystems.length === 0 ? clearDockerFields(afterPython) : afterPython;
 }
 
@@ -468,10 +575,10 @@ export function quoteShellPath(rawPath: string): string {
 
 export function buildDesktopStartCommand(
   projectPath: string,
-  hasPython: boolean
+  hasBackend: boolean
 ): string {
   const clean = projectPath.replace(/\/+$/, "");
-  const folder = hasPython ? `${clean}/frontend` : clean;
+  const folder = hasBackend ? `${clean}/frontend` : clean;
   return `cd ${quoteShellPath(folder)} && npm run tauri dev`;
 }
 

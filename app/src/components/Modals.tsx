@@ -606,7 +606,9 @@ export function SaveRecipeModal({
   }, [onClose, saving]);
 
   const hasPy = draft ? draft.ecosystems.includes("python") : false;
+  const hasNode = draft ? draft.ecosystems.includes("node") : false;
   const hasFe = draft ? draft.ecosystems.includes("frontend") : false;
+  const hasDesktop = draft ? draft.ecosystems.includes("desktop") : false;
   const activeAddons =
     draft && Array.isArray(draft.template_options.addons)
       ? draft.template_options.addons
@@ -634,13 +636,15 @@ export function SaveRecipeModal({
 
   const partLabels: string[] = [];
   if (hasPy) partLabels.push(getUiText("sec1.partPython", lang));
+  if (hasNode) partLabels.push(getUiText("sec1.partNode", lang));
   if (hasFe) partLabels.push(`${getUiText("sec1.partFrontend", lang)} (${fwLabel})`);
+  if (hasDesktop) partLabels.push(getUiText("projects.chipDesktop", lang));
 
   const enabledOptions: string[] = [];
   if (draft && hasPy && draft.template_options.python_version) {
     enabledOptions.push(`Python ${draft.template_options.python_version}`);
   }
-  if (hasPy && addonLabels.length > 0) {
+  if ((hasPy || hasNode) && addonLabels.length > 0) {
     enabledOptions.push(
       `${getUiText("sec1.addons", lang)}: ${addonLabels.join(", ")}`
     );

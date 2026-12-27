@@ -7,7 +7,12 @@ import {
   canSelectDesktopEcosystem,
   canSendDraftToEngine,
   deriveDesktopIdentifier,
+  ECOSYSTEM_ORDER,
+  filterAddonsForBackend,
+  getActiveBackend,
+  hasBackendEcosystem,
   hasDesktopEcosystem,
+  hasNodeEcosystem,
   isValidDesktopIdentifier,
   normalizeDesktopIdentifierForEngine,
   normalizeEcosystems,
@@ -1793,9 +1798,9 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // Verify shared AddonChipList component used for both Python and Frontend cards, with info popover and no inline adds list
   const appSrc = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   assert.ok(
-    appSrc.includes('namespace="python"') &&
+    appSrc.includes("namespace={partId}") &&
       appSrc.includes('namespace="frontend"'),
-    "App.tsx must render AddonChipList for both Python and Frontend cards"
+    "App.tsx must render AddonChipList for both Backend and Frontend cards"
   );
   assert.ok(
     !appSrc.includes("addons-adds-list"),
@@ -3787,7 +3792,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "The push shortcut must only run behind isConfirmShortcutEvent and pushReady (default mode, canPush, no result)"
   );
   assert.ok(
-    /onClick=\{\(\)\s*=>\s*void onConfirmPush\(project\)\}\s*>\s*\{getUiText\(\s*running\s*\?\s*"publish\.pushingBtn"\s*:\s*getPushPrimaryLabelKey\(pushError !== null\)/.test(
+    /onClick=\{\(\)\s*=>\s*void onConfirmPush\(project\)\}\s*>\s*(?:<span>\s*)?\{getUiText\(\s*running\s*\?\s*"publish\.pushingBtn"\s*:\s*getPushPrimaryLabelKey\(pushError !== null\)/.test(
       publishModalBody
     ),
     "The single onConfirmPush( call in PublishModal must be inside the onClick of the push/retry button"
@@ -7074,6 +7079,289 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       myProjectsSrc17.includes("getUploadGithubTarget(") &&
       myProjectsSrc17.includes("projects.actionDisabled.alreadyOnGithub"),
     "MyProjectsView must wire upload_github to getUploadGithubTarget and alreadyOnGithub reason"
+  );
+}
+
+// =========================================================================
+// 0.18.0 Etappe 1: Node/TypeScript backend + small items (11-14)
+// =========================================================================
+{
+  // 1. Order and normalization
+  assert.deepEqual(ECOSYSTEM_ORDER, ["python", "node", "frontend", "desktop"]);
+  assert.deepEqual(
+    normalizeEcosystems(["desktop", "frontend", "node"]),
+    ["node", "frontend", "desktop"],
+    "normalizeEcosystems must preserve node in canonical order"
+  );
+  assert.deepEqual(
+    normalizeEcosystems(["python", "node", "frontend"]),
+    ["python", "frontend"],
+    "normalizeEcosystems must keep at most one backend"
+  );
+
+  // 2-4. Backend switching, clearing other language's add-ons & Python-only fields
+  const pyDraftWithExtras = {
+    ecosystems: ["python", "frontend"],
+    based_on_preset: null,
+    project_name: "demo",
+    readme_intro: "",
+    template_options: {
+      python_version: "3.13",
+      addons: ["api"],
+      ci: true,
+      dockerfile: true,
+      agents_md: true,
+      precommit: true,
+      dependabot: true,
+      frontend_framework: "react",
+      frontend_addons: ["tailwind"],
+      desktop_identifier: null,
+    },
+    catalog_packages: ["fastapi", "httpx"],
+    extra_packages: ["rich"],
+    suggested_extra_packages: ["typer"],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "",
+      visibility: "private",
+      license: null,
+      description: "",
+      push: false,
+    },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+
+  const switchedToNode = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(pyDraftWithExtras, "node", "3.13", "react")
+  );
+  assert.deepEqual(switchedToNode.ecosystems, ["node", "frontend"]);
+  assert.equal(hasNodeEcosystem(switchedToNode), true);
+  assert.equal(hasBackendEcosystem(switchedToNode), true);
+  assert.equal(getActiveBackend(switchedToNode), "node");
+  assert.deepEqual(switchedToNode.template_options.addons, []);
+  assert.equal(switchedToNode.template_options.python_version, null);
+  assert.equal(switchedToNode.template_options.precommit, false);
+  assert.deepEqual(switchedToNode.catalog_packages, []);
+  assert.deepEqual(switchedToNode.extra_packages, []);
+  assert.deepEqual(switchedToNode.suggested_extra_packages, []);
+  // CI, Dockerfile, AGENTS.md, Dependabot preserved for Node
+  assert.equal(switchedToNode.template_options.ci, true);
+  assert.equal(switchedToNode.template_options.dockerfile, true);
+  assert.equal(switchedToNode.template_options.agents_md, true);
+  assert.equal(switchedToNode.template_options.dependabot, true);
+
+  // Keeping hono through sanitizeDraftForEngine
+  const nodeWithHono = sanitizeDraftForEngine({
+    ...switchedToNode,
+    template_options: {
+      ...switchedToNode.template_options,
+      addons: ["hono"],
+    },
+  });
+  assert.deepEqual(
+    nodeWithHono.template_options.addons,
+    ["hono"],
+    "sanitizeDraftForEngine must keep hono when node is active"
+  );
+
+  // Switching back from node+hono to python clears hono
+  const switchedToPython = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(nodeWithHono, "python", "3.13", "react")
+  );
+  assert.deepEqual(switchedToPython.ecosystems, ["python", "frontend"]);
+  assert.deepEqual(switchedToPython.template_options.addons, []);
+  assert.equal(switchedToPython.template_options.python_version, "3.13");
+
+  // 3. Backend add-on filtering: hono never appears under python
+  const sampleAddons = [
+    { id: "api", ecosystem: "python", label: "API", detail: "", adds: "", auto_packages: [] },
+    { id: "mcp_server", ecosystem: "python", label: "MCP", detail: "", adds: "", auto_packages: [] },
+    { id: "hono", ecosystem: "node", label: "Hono", detail: "", adds: "", auto_packages: [] },
+  ];
+  assert.deepEqual(
+    filterAddonsForBackend(sampleAddons, "python").map((a) => a.id),
+    ["api", "mcp_server"],
+    "hono must never appear under python"
+  );
+  assert.deepEqual(
+    filterAddonsForBackend(sampleAddons, "node").map((a) => a.id),
+    ["hono"],
+    "python addons must never appear under node"
+  );
+
+  // 6-7. Desktop start command & applyProjectEquipmentToDraft with node+hono
+  assert.equal(
+    buildDesktopStartCommand("~/Developer/my-node-app", true),
+    "cd ~/Developer/my-node-app/frontend && npm run tauri dev"
+  );
+  const nodeDraftFromProject = applyProjectEquipmentToDraft(
+    {
+      ecosystems: ["node", "frontend"],
+      template_options: {
+        python_version: null,
+        addons: ["hono"],
+        ci: true,
+        dockerfile: true,
+        agents_md: true,
+        dependabot: true,
+        frontend_framework: "react",
+        frontend_addons: [],
+      },
+      catalog_packages: [],
+      extra_packages: [],
+      folders: [],
+    },
+    pyDraftWithExtras,
+    {
+      defaults: { python_version: "3.13", frontend_framework: "react" },
+      frontend_addons: [],
+    }
+  );
+  assert.deepEqual(nodeDraftFromProject.ecosystems, ["node", "frontend"]);
+  assert.deepEqual(nodeDraftFromProject.template_options.addons, ["hono"]);
+  assert.equal(nodeDraftFromProject.template_options.dependabot, true);
+
+  // 8. Review auto-recheck covers "backend" item
+  for (const key of [
+    "backend.node_missing",
+    "backend.node_too_old",
+    "backend.npm_missing",
+  ]) {
+    assert.equal(
+      realIsBlockedByOutsideFix({
+        can_generate: false,
+        items: [{ id: "backend", status: "error", key }],
+      }),
+      true,
+      `dockerPoll must trigger auto-recheck for ${key}`
+    );
+  }
+  assert.equal(
+    realIsBlockedByOutsideFix({
+      can_generate: false,
+      items: [{ id: "backend", status: "ok", key: "backend.ok" }],
+    }),
+    false
+  );
+
+  // 9-10. addon_needs_node & My projects chip for Node/TypeScript
+  assert.equal(
+    getRetrofitReasonKey("addon_needs_node"),
+    "retrofit.reason.addon_needs_node"
+  );
+  assert.deepEqual(
+    buildProjectCardChips(
+      {
+        manifest_state: "ok",
+        ecosystems: ["node", "frontend"],
+        frontend_framework: "react",
+        addons: ["hono"],
+        frontend_addons: [],
+        extras: ["ci"],
+      },
+      {
+        python: "Python",
+        node: "Node/TypeScript",
+        frontend: "Frontend",
+        desktop: "Desktop",
+        frameworks: { react: "React" },
+        addons: { hono: "API-Dienst (Hono)" },
+        frontendAddons: {},
+        extras: {
+          ci: "CI",
+          dockerfile: "Dockerfile",
+          agents_md: "AGENTS.md",
+          dependabot: "Dependabot",
+          precommit: "Pre-commit",
+        },
+      }
+    ),
+    ["Node/TypeScript", "React", "API-Dienst (Hono)", "CI"]
+  );
+
+  // 11. Pull Request uses git.is_default_branch with main/master fallback
+  assert.equal(
+    showCreatePullRequestAction({
+      is_repo: true,
+      branch: "develop",
+      detached: false,
+      dirty: false,
+      github_url: "https://github.com/a/b",
+      has_remote: true,
+      is_default_branch: true,
+    }),
+    false,
+    "PR must be hidden when is_default_branch is true even if branch is not main/master"
+  );
+  assert.equal(
+    showCreatePullRequestAction({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      github_url: "https://github.com/a/b",
+      has_remote: true,
+      is_default_branch: false,
+    }),
+    true,
+    "PR must be shown when is_default_branch is explicitly false"
+  );
+  assert.equal(
+    showCreatePullRequestAction({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: false,
+      github_url: "https://github.com/a/b",
+      has_remote: true,
+      is_default_branch: null,
+    }),
+    false,
+    "PR must fall back to main/master check when is_default_branch is null"
+  );
+
+  // 12. Upload to GitHub hidden when has_remote is true and github_url is null (non-GitHub remote)
+  assert.equal(
+    showUploadGithubAction({
+      is_repo: true,
+      branch: "main",
+      detached: false,
+      dirty: true,
+      ahead: 1,
+      github_url: null,
+      has_remote: true,
+    }),
+    false,
+    "Upload to GitHub must be hidden for non-GitHub remotes (github_url: null)"
+  );
+
+  // 13-14. Push button shortcut hint & card-actions-menu scroll/height safety at 1280x800
+  const publishSrc18 = readFileSync(
+    resolve(appRoot, "src/components/PublishModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    publishSrc18.includes('!running && pushActionMode === "default"') &&
+      publishSrc18.includes("getPushPrimaryLabelKey(pushError !== null)"),
+    "PublishModal push button must display shortcut hint when push shortcut is active"
+  );
+  const ribCssSrc18 = readFileSync(
+    resolve(appRoot, "src/styles/rib.css"),
+    "utf8"
+  );
+  const myProjectsSrc18 = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    ribCssSrc18.includes("max-height: calc(100vh - 16px);") &&
+      ribCssSrc18.includes("overflow-y: auto;") &&
+      myProjectsSrc18.includes("actionsMenuRef.current.contains(e.target)"),
+    "Card actions menu must stay scrollable and not close on internal scroll at 1280x800"
   );
 }
 

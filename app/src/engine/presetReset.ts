@@ -1,11 +1,15 @@
 import type { Draft } from "../types/contract";
-import { hasFrontendEcosystem, hasPythonEcosystem } from "./ecosystems";
+import {
+  hasBackendEcosystem,
+  hasFrontendEcosystem,
+  hasPythonEcosystem,
+} from "./ecosystems";
 import { deriveNamesFromRule } from "./mockBridge";
 
 export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft {
   const pyOn = hasPythonEcosystem(draft);
   const feOn = hasFrontendEcosystem(draft);
-  const hasAnyPart = pyOn || feOn;
+  const hasAnyPart = hasBackendEcosystem(draft) || feOn;
   const hasDockerIntention =
     hasAnyPart &&
     (draft.docker_build ||

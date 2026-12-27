@@ -145,6 +145,7 @@ export const REFIT_EXTRA_ORDER: readonly RetrofitOption[] = [
 
 export interface ProjectChipLabels {
   python: string;
+  node?: string;
   frontend: string;
   desktop?: string;
   frameworks: Record<string, string>;
@@ -169,6 +170,9 @@ export function buildProjectCardChips(
   const chips: string[] = [];
   if (project.ecosystems.includes("python")) {
     chips.push(labels.python);
+  }
+  if (project.ecosystems.includes("node")) {
+    chips.push(labels.node || "Node/TypeScript");
   }
   if (project.ecosystems.includes("frontend")) {
     const fwLabel =
@@ -310,6 +314,7 @@ const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
   needs_move: "retrofit.reason.needs_move",
   desktop_needs_frontend: "retrofit.reason.desktop_needs_frontend",
   addon_needs_python: "retrofit.reason.addon_needs_python",
+  addon_needs_node: "retrofit.reason.addon_needs_node",
   addon_needs_frontend: "retrofit.reason.addon_needs_frontend",
   option_needs_python: "retrofit.reason.option_needs_python",
   in_the_way: "retrofit.reason.in_the_way",

@@ -25,6 +25,7 @@ import type {
 import {
   filterValidFrontendAddonIds,
   getDefaultFrontendFramework,
+  hasBackendEcosystem,
   normalizeEcosystems,
   sanitizeDraftForEngine,
 } from "./ecosystems.ts";
@@ -667,6 +668,7 @@ export function applyProjectEquipmentToDraft(
 ): Draft {
   const ecosystems = normalizeEcosystems(equipment.ecosystems);
   const pyOn = ecosystems.includes("python");
+  const backendOn = hasBackendEcosystem(ecosystems);
   const feOn = ecosystems.includes("frontend");
   const defaultFw = getDefaultFrontendFramework(options);
   const eqTpl = equipment.template_options;
@@ -697,11 +699,13 @@ export function applyProjectEquipmentToDraft(
           ? eqTpl.python_version
           : options.defaults.python_version
         : null,
-      addons: pyOn && Array.isArray(eqTpl?.addons) ? [...eqTpl.addons] : [],
+      addons:
+        backendOn && Array.isArray(eqTpl?.addons) ? [...eqTpl.addons] : [],
       ci: Boolean(eqTpl?.ci),
       dockerfile: Boolean(eqTpl?.dockerfile),
       agents_md: Boolean(eqTpl?.agents_md),
       precommit: pyOn ? Boolean(eqTpl?.precommit) : false,
+      dependabot: Boolean(eqTpl?.dependabot),
       frontend_framework: resolvedFw,
       frontend_addons: validFeAddons,
       desktop_identifier: null,
@@ -1281,6 +1285,8 @@ export function showCreatePullRequestAction(
   if (typeof git.branch !== "string" || git.branch.trim().length === 0) {
     return false;
   }
+  if (git.is_default_branch === true) return false;
+  if (git.is_default_branch === false) return true;
   const branch = git.branch.trim();
   if (branch === "main" || branch === "master") return false;
   return true;
@@ -1289,7 +1295,11 @@ export function showCreatePullRequestAction(
 export function showUploadGithubAction(
   git: ProjectGitStatus | null | undefined
 ): boolean {
-  return git?.is_repo === true && git.has_remote === true;
+  return (
+    git?.is_repo === true &&
+    git.has_remote === true &&
+    isSafeGithubUrl(git.github_url)
+  );
 }
 
 export function getUploadGithubTarget(

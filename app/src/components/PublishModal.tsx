@@ -889,11 +889,18 @@ export function PublishModal({
                   disabled={!canPush}
                   onClick={() => void onConfirmPush(project)}
                 >
-                  {getUiText(
-                    running
-                      ? "publish.pushingBtn"
-                      : getPushPrimaryLabelKey(pushError !== null),
-                    lang
+                  <span>
+                    {getUiText(
+                      running
+                        ? "publish.pushingBtn"
+                        : getPushPrimaryLabelKey(pushError !== null),
+                      lang
+                    )}
+                  </span>
+                  {!running && pushActionMode === "default" && (
+                    <span className="btn-shortcut-hint" aria-hidden="true">
+                      {shortcutLabel}
+                    </span>
                   )}
                 </button>
               )}

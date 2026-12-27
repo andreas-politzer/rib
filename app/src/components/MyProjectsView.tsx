@@ -392,7 +392,7 @@ export function MyProjectsView({
     const next = computeCardMenuPosition(
       triggerRect,
       { width: window.innerWidth, height: window.innerHeight },
-      { width: menuRect.width || 260, height: menuRect.height || 320 }
+      { width: menuRect.width || 260, height: menuRect.height || 380 }
     );
     if (
       Math.abs(next.top - actionsMenu.top) > 1 ||
@@ -447,7 +447,15 @@ export function MyProjectsView({
       if (trigger?.contains(target)) return;
       closeActionsMenu(false);
     }
-    function onScrollOrResize() {
+    function onScrollOrResize(e: Event) {
+      if (
+        e.type === "scroll" &&
+        actionsMenuRef.current &&
+        e.target instanceof Node &&
+        actionsMenuRef.current.contains(e.target)
+      ) {
+        return;
+      }
       closeActionsMenu(false);
     }
 
@@ -530,8 +538,15 @@ export function MyProjectsView({
     for (const fa of options.frontend_addons ?? []) {
       frontendAddons[fa.id] = resolveLocalized(fa.label, lang);
     }
+    const nodeBackend = options.backends?.find((b) => b.id === "node");
+    const pythonBackend = options.backends?.find((b) => b.id === "python");
     return {
-      python: getUiText("sec1.partPython", lang),
+      python: pythonBackend
+        ? resolveLocalized(pythonBackend.label, lang)
+        : getUiText("sec1.partPython", lang),
+      node: nodeBackend
+        ? resolveLocalized(nodeBackend.label, lang)
+        : getUiText("projects.chipNode", lang),
       frontend: getUiText("sec1.partFrontend", lang),
       desktop: getUiText("projects.chipDesktop", lang),
       frameworks,
@@ -545,7 +560,13 @@ export function MyProjectsView({
         precommit: getUiText("projects.extraChip.precommit", lang),
       },
     };
-  }, [options.frontend_frameworks, options.addons, options.frontend_addons, lang]);
+  }, [
+    options.backends,
+    options.frontend_frameworks,
+    options.addons,
+    options.frontend_addons,
+    lang,
+  ]);
 
   function buildChips(project: ProjectEntry): string[] {
     return buildProjectCardChips(project, chipLabels);
@@ -687,7 +708,7 @@ export function MyProjectsView({
     const pos = computeCardMenuPosition(
       rect,
       { width: window.innerWidth, height: window.innerHeight },
-      { width: 260, height: 320 }
+      { width: 260, height: 380 }
     );
     setActionsMenu({ path, ...pos });
   }
