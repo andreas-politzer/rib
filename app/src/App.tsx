@@ -6801,6 +6801,9 @@ export function App() {
           lang={lang}
           platform={options.platform}
           project={addOptionsModal.project}
+          availableAddons={availableAddons}
+          availableFrontendAddons={availableFrontendAddons}
+          desktopOption={options.desktop}
           running={addOptionsModal.running}
           result={addOptionsModal.result}
           runError={addOptionsModal.error}

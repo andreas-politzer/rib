@@ -1,5 +1,10 @@
 import { BACKEND_ECOSYSTEMS } from "./ecosystems.ts";
 import type {
+  AddOn,
+  FrontendAddon,
+  Language,
+  LocalizedText,
+  OptionsResponse,
   ProjectAdditionPreviewResponse,
   ProjectEntry,
   ProjectRetrofitPreviewResponse,
@@ -328,6 +333,60 @@ const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
   in_the_way: "retrofit.reason.in_the_way",
   tools_missing: "retrofit.reason.tools_missing",
 };
+
+function pickLocalizedText(
+  value: LocalizedText | string | null | undefined,
+  lang: Language
+): string {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  return value[lang] ?? value.en ?? value.de ?? "";
+}
+
+export function resolveRetrofitItemText(
+  kind: "part" | "addon" | "frontend_addon",
+  id: string,
+  lang: Language,
+  catalog: {
+    addons?: readonly AddOn[];
+    frontendAddons?: readonly FrontendAddon[];
+    desktop?: OptionsResponse["desktop"];
+  },
+  lookupUiText?: (key: string) => string | null
+): { label: string; hint: string } {
+  if (kind === "addon") {
+    const found = catalog.addons?.find((a) => a.id === id);
+    if (found) {
+      return {
+        label: pickLocalizedText(found.label, lang) || id,
+        hint: pickLocalizedText(found.detail, lang) || "",
+      };
+    }
+    return { label: id, hint: "" };
+  }
+  if (kind === "frontend_addon") {
+    const found = catalog.frontendAddons?.find((a) => a.id === id);
+    if (found) {
+      return {
+        label: pickLocalizedText(found.label, lang) || id,
+        hint: pickLocalizedText(found.detail, lang) || "",
+      };
+    }
+    return { label: id, hint: "" };
+  }
+  if (id === "desktop" && catalog.desktop) {
+    return {
+      label: pickLocalizedText(catalog.desktop.label, lang) || id,
+      hint: pickLocalizedText(catalog.desktop.detail, lang) || "",
+    };
+  }
+  const label = lookupUiText?.(`retrofit.item.${id}.label`) ?? null;
+  const hint = lookupUiText?.(`retrofit.item.${id}.hint`) ?? null;
+  return {
+    label: label && label.length > 0 ? label : id,
+    hint: hint ?? "",
+  };
+}
 
 export function getRetrofitReasonKey(
   reason: string | null | undefined

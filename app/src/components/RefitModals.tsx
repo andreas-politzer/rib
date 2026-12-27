@@ -27,14 +27,18 @@ import {
   hasTakeableDiffFiles,
   isDiffClean,
   PRECOMMIT_HOOKS_INSTALL_CMD,
+  resolveRetrofitItemText,
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
 } from "../engine/refitLogic";
 import { tEngine, tLabel } from "../i18n/translate";
-import { getUiText, type UiKey } from "../i18n/uiStrings";
+import { getUiText, hasUiKey, type UiKey } from "../i18n/uiStrings";
 import { ToolInstallCommand } from "./ToolInstallCommand";
 import type {
+  AddOn,
+  FrontendAddon,
   Language,
+  OptionsResponse,
   ProjectEntry,
   ProjectRetrofitPreviewResponse,
   ProjectTemplateDiffResponse,
@@ -239,6 +243,9 @@ interface AddToProjectModalProps {
   lang: Language;
   platform?: string | null;
   project: ProjectEntry;
+  availableAddons?: AddOn[];
+  availableFrontendAddons?: FrontendAddon[];
+  desktopOption?: OptionsResponse["desktop"];
   running: boolean;
   result: RetrofitProjectResponse | null;
   runError: string | null;
@@ -385,6 +392,9 @@ export function AddToProjectModal({
   lang,
   platform = null,
   project,
+  availableAddons = [],
+  availableFrontendAddons = [],
+  desktopOption,
   running,
   result,
   runError,
@@ -669,23 +679,33 @@ export function AddToProjectModal({
     existingFrontendFramework === null;
   const showDesktopIdInput = selectedEcosystems.includes("desktop");
 
-  function itemLabel(id: string): string {
-    const key = `retrofit.item.${id}.label` as UiKey;
-    return getUiText(key, lang);
-  }
-
-  function itemHint(id: string): string {
-    const key = `retrofit.item.${id}.hint` as UiKey;
-    return getUiText(key, lang);
+  function resolveItem(
+    kind: "part" | "addon" | "frontend_addon",
+    id: string
+  ): { label: string; hint: string } {
+    return resolveRetrofitItemText(
+      kind,
+      id,
+      lang,
+      {
+        addons: availableAddons,
+        frontendAddons: availableFrontendAddons,
+        desktop: desktopOption,
+      },
+      (key) => (hasUiKey(key) ? getUiText(key, lang) : null)
+    );
   }
 
   const selectedLabels = useMemo(() => {
     const out: string[] = [];
-    for (const eco of selectedEcosystems) out.push(itemLabel(eco));
-    for (const addon of selectedAddons) out.push(itemLabel(addon));
-    for (const feAddon of selectedFrontendAddons) out.push(itemLabel(feAddon));
+    for (const eco of selectedEcosystems) out.push(resolveItem("part", eco).label);
+    for (const addon of selectedAddons) out.push(resolveItem("addon", addon).label);
+    for (const feAddon of selectedFrontendAddons) {
+      out.push(resolveItem("frontend_addon", feAddon).label);
+    }
     for (const opt of selectedOptions) {
-      out.push(getUiText(`refit.opt.${opt}.label` as UiKey, lang));
+      const optKey = `refit.opt.${opt}.label`;
+      out.push(hasUiKey(optKey) ? getUiText(optKey, lang) : opt);
     }
     return out;
   }, [
@@ -693,6 +713,9 @@ export function AddToProjectModal({
     selectedAddons,
     selectedFrontendAddons,
     selectedOptions,
+    availableAddons,
+    availableFrontendAddons,
+    desktopOption,
     lang,
   ]);
   const resultHeadline =
@@ -943,7 +966,7 @@ export function AddToProjectModal({
                       <div className="refit-options-list">
                         {preview.available.ecosystems.map((eco) => {
                           const checked = selectedEcosystems.includes(eco);
-                          const label = itemLabel(eco);
+                          const { label, hint } = resolveItem("part", eco);
                           return (
                             <div
                               key={eco}
@@ -962,9 +985,9 @@ export function AddToProjectModal({
                                 />
                                 <div>
                                   <div className="toggle-title">{label}</div>
-                                  <div className="toggle-hint">
-                                    {itemHint(eco)}
-                                  </div>
+                                  {hint && (
+                                    <div className="toggle-hint">{hint}</div>
+                                  )}
                                 </div>
                               </label>
                               {renderChoicePreview("part", eco, label, checked)}
@@ -1037,7 +1060,7 @@ export function AddToProjectModal({
                       <div className="refit-options-list">
                         {preview.available.addons.map((addon) => {
                           const checked = selectedAddons.includes(addon);
-                          const label = itemLabel(addon);
+                          const { label, hint } = resolveItem("addon", addon);
                           return (
                             <div
                               key={addon}
@@ -1056,9 +1079,9 @@ export function AddToProjectModal({
                                 />
                                 <div>
                                   <div className="toggle-title">{label}</div>
-                                  <div className="toggle-hint">
-                                    {itemHint(addon)}
-                                  </div>
+                                  {hint && (
+                                    <div className="toggle-hint">{hint}</div>
+                                  )}
                                 </div>
                               </label>
                               {renderChoicePreview(
@@ -1083,7 +1106,10 @@ export function AddToProjectModal({
                         {preview.available.frontend_addons.map((feAddon) => {
                           const checked =
                             selectedFrontendAddons.includes(feAddon);
-                          const label = itemLabel(feAddon);
+                          const { label, hint } = resolveItem(
+                            "frontend_addon",
+                            feAddon
+                          );
                           return (
                             <div
                               key={feAddon}
@@ -1105,9 +1131,9 @@ export function AddToProjectModal({
                                 />
                                 <div>
                                   <div className="toggle-title">{label}</div>
-                                  <div className="toggle-hint">
-                                    {itemHint(feAddon)}
-                                  </div>
+                                  {hint && (
+                                    <div className="toggle-hint">{hint}</div>
+                                  )}
                                 </div>
                               </label>
                               {renderChoicePreview(

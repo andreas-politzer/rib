@@ -503,22 +503,6 @@ export const uiStrings = {
     "retrofit.item.frontend.hint": "Browser interface with Vite, Vitest and Biome",
     "retrofit.item.desktop.label": "Desktop app (Tauri)",
     "retrofit.item.desktop.hint": "Own desktop window for the frontend (src-tauri/)",
-    "retrofit.item.api.label": "API service (FastAPI)",
-    "retrofit.item.api.hint": "HTTP API entry point with FastAPI and Uvicorn",
-    "retrofit.item.hono.label": "API service (Hono)",
-    "retrofit.item.hono.hint": "HTTP API entry point with Hono on Node.js",
-    "retrofit.item.mcp_server.label": "MCP server",
-    "retrofit.item.mcp_server.hint": "Model Context Protocol server for AI chats",
-    "retrofit.item.react_router.label": "React Router",
-    "retrofit.item.react_router.hint": "Client-side pages and navigation for React",
-    "retrofit.item.vue_router.label": "Vue Router",
-    "retrofit.item.vue_router.hint": "Client-side pages and navigation for Vue",
-    "retrofit.item.tailwind.label": "Tailwind CSS",
-    "retrofit.item.tailwind.hint": "Utility-first CSS styling",
-    "retrofit.item.tanstack_query.label": "TanStack Query",
-    "retrofit.item.tanstack_query.hint": "Data fetching and caching for the frontend",
-    "retrofit.item.playwright.label": "Playwright",
-    "retrofit.item.playwright.hint": "Browser end-to-end tests",
     "retrofit.frameworkLabel": "Frontend framework",
     "retrofit.desktopIdLabel": "Desktop app identifier",
     "retrofit.desktopIdHint": "Reverse-domain identifier, e.g. com.example.myapp",
@@ -1384,22 +1368,6 @@ export const uiStrings = {
     "retrofit.item.frontend.hint": "Browser-Oberfläche mit Vite, Vitest und Biome",
     "retrofit.item.desktop.label": "Desktop-App (Tauri)",
     "retrofit.item.desktop.hint": "Eigenes Desktop-Fenster für das Frontend (src-tauri/)",
-    "retrofit.item.api.label": "API-Dienst (FastAPI)",
-    "retrofit.item.api.hint": "HTTP-API-Einstieg mit FastAPI und Uvicorn",
-    "retrofit.item.hono.label": "API-Dienst (Hono)",
-    "retrofit.item.hono.hint": "HTTP-API-Einstieg mit Hono auf Node.js",
-    "retrofit.item.mcp_server.label": "MCP-Server",
-    "retrofit.item.mcp_server.hint": "Model-Context-Protocol-Server für KI-Chats",
-    "retrofit.item.react_router.label": "React Router",
-    "retrofit.item.react_router.hint": "Seiten und Navigation im Browser für React",
-    "retrofit.item.vue_router.label": "Vue Router",
-    "retrofit.item.vue_router.hint": "Seiten und Navigation im Browser für Vue",
-    "retrofit.item.tailwind.label": "Tailwind CSS",
-    "retrofit.item.tailwind.hint": "Utility-first-CSS-Styling",
-    "retrofit.item.tanstack_query.label": "TanStack Query",
-    "retrofit.item.tanstack_query.hint": "Datenabruf und Caching für das Frontend",
-    "retrofit.item.playwright.label": "Playwright",
-    "retrofit.item.playwright.hint": "Browser-End-to-End-Tests",
     "retrofit.frameworkLabel": "Frontend-Rahmenwerk",
     "retrofit.desktopIdLabel": "App-Kennung (Desktop)",
     "retrofit.desktopIdHint": "Umgekehrte Domain-Kennung, z. B. com.example.meintool",
@@ -1766,6 +1734,10 @@ export const uiStrings = {
 } as const;
 
 export type UiKey = keyof typeof uiStrings.en;
+
+export function hasUiKey(key: string): key is UiKey {
+  return Object.prototype.hasOwnProperty.call(uiStrings.en, key);
+}
 
 export function getUiText(
   key: UiKey,

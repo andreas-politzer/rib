@@ -173,6 +173,7 @@ import {
   hasTakeableDiffFiles,
   isDiffClean,
   PRECOMMIT_HOOKS_INSTALL_CMD,
+  resolveRetrofitItemText,
   selectConsoleSource,
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
@@ -8272,6 +8273,73 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       toolsSrc523.includes("branch-row-detail") &&
       toolsSrc523.includes("branches.state.divergedDetail"),
     "Diverged branch row must use a short heading and render the explanation below it"
+  );
+
+  // Every add-on and frontend add-on from get_options mock must resolve to a real label/hint (never a raw UI key)
+  const mockOptsForRetrofit = mocks.app.get_options;
+  const retrofitCatalog = {
+    addons: mockOptsForRetrofit.addons,
+    frontendAddons: mockOptsForRetrofit.frontend_addons,
+    desktop: mockOptsForRetrofit.desktop,
+  };
+  for (const lang of ["de", "en"]) {
+    for (const addon of mockOptsForRetrofit.addons) {
+      const resolved = resolveRetrofitItemText(
+        "addon",
+        addon.id,
+        lang,
+        retrofitCatalog
+      );
+      assert.ok(
+        resolved.label.length > 0 &&
+          resolved.label !== addon.id &&
+          !resolved.label.startsWith("retrofit."),
+        `Add-on '${addon.id}' (${lang}) must resolve to a real label, got '${resolved.label}'`
+      );
+      assert.ok(
+        resolved.hint.length > 0 && !resolved.hint.startsWith("retrofit."),
+        `Add-on '${addon.id}' (${lang}) must resolve to a real hint, got '${resolved.hint}'`
+      );
+    }
+    for (const feAddon of mockOptsForRetrofit.frontend_addons) {
+      const resolved = resolveRetrofitItemText(
+        "frontend_addon",
+        feAddon.id,
+        lang,
+        retrofitCatalog
+      );
+      assert.ok(
+        resolved.label.length > 0 &&
+          resolved.label !== feAddon.id &&
+          !resolved.label.startsWith("retrofit."),
+        `Frontend add-on '${feAddon.id}' (${lang}) must resolve to a real label, got '${resolved.label}'`
+      );
+      assert.ok(
+        resolved.hint.length > 0 && !resolved.hint.startsWith("retrofit."),
+        `Frontend add-on '${feAddon.id}' (${lang}) must resolve to a real hint, got '${resolved.hint}'`
+      );
+    }
+    const unknownFallback = resolveRetrofitItemText(
+      "addon",
+      "future_unlisted_addon",
+      lang,
+      retrofitCatalog
+    );
+    assert.deepEqual(
+      unknownFallback,
+      { label: "future_unlisted_addon", hint: "" },
+      "Unknown add-on id must fall back to its id and empty hint, never a raw UI key"
+    );
+  }
+  assert.ok(
+    !refitModalsSrc18.includes("retrofit.item.${id}"),
+    "RefitModals.tsx must not construct raw retrofit.item.${id} keys directly"
+  );
+  assert.ok(
+    !Object.prototype.hasOwnProperty.call(uiStrings.de, "retrofit.item.api.label") &&
+      !Object.prototype.hasOwnProperty.call(uiStrings.de, "retrofit.item.hono.label") &&
+      !Object.prototype.hasOwnProperty.call(uiStrings.en, "retrofit.item.api.label"),
+    "Unused per-add-on retrofit.item.* keys must be removed from uiStrings.ts"
   );
 }
 
