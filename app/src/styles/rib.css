@@ -702,7 +702,7 @@ body,
   color: var(--error);
 }
 
-/* Packages & Options Tab */
+/* Options & Packages Tab */
 .always-box {
   padding: 8px 11px;
   border-radius: var(--radius-md);

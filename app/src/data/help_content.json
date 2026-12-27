@@ -51,7 +51,7 @@
             ]
           },
           {
-            "heading": "Reiter 2: Pakete & Optionen",
+            "heading": "Reiter 2: Optionen & Pakete",
             "paragraphs": [
               "Hier stehen Python-Pakete aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (PyPI-Name, höchstens 20) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Python-Teil heißt der Reiter „2. Optionen“.",
               "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
@@ -414,7 +414,7 @@
             ]
           },
           {
-            "heading": "Tab 2: Packages & Options",
+            "heading": "Tab 2: Options & Packages",
             "paragraphs": [
               "Here you find Python packages from the catalogue (with a filter), your own packages via Add package (PyPI name, at most 20) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a Python part the tab is called 2. Options.",
               "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."

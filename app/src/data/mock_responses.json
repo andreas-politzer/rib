@@ -430,11 +430,40 @@
           ]
         },
         {
+          "id": "npm",
+          "label": {
+            "en": "npm project",
+            "de": "npm-Projekt"
+          },
+          "detail": {
+            "en": "Packages with npm, lock file package-lock.json.",
+            "de": "Pakete mit npm, Sperrdatei package-lock.json."
+          },
+          "parts": [
+            "node"
+          ]
+        },
+        {
+          "id": "tsc",
+          "label": {
+            "en": "TypeScript",
+            "de": "TypeScript"
+          },
+          "detail": {
+            "en": "Node runs the .ts files directly; tsc checks the types.",
+            "de": "Node führt die .ts-Dateien direkt aus; tsc prüft die Typen."
+          },
+          "parts": [
+            "node"
+          ]
+        },
+        {
           "id": "gitignore",
           "label": ".gitignore with .env",
           "detail": "Secrets and caches stay out of Git.",
           "parts": [
             "python",
+            "node",
             "frontend"
           ]
         },
@@ -443,7 +472,8 @@
           "label": ".env.example",
           "detail": "Template with placeholders for secrets; the real .env stays out of Git.",
           "parts": [
-            "python"
+            "python",
+            "node"
           ]
         },
         {
@@ -452,13 +482,17 @@
           "detail": "With your intro.",
           "parts": [
             "python",
+            "node",
             "frontend"
           ]
         },
         {
           "id": "vite",
-          "label": "Vite + React + TypeScript",
-          "detail": "Dev server and build with a typed React starter.",
+          "label": {
+            "en": "Vite + TypeScript",
+            "de": "Vite + TypeScript"
+          },
+          "detail": "Dev server and build with a typed starter.",
           "parts": [
             "frontend"
           ]
@@ -466,8 +500,9 @@
         {
           "id": "vitest",
           "label": "Vitest with one test",
-          "detail": "An example component test is included.",
+          "detail": "An example test is included.",
           "parts": [
+            "node",
             "frontend"
           ]
         },
@@ -476,6 +511,7 @@
           "label": "Biome",
           "detail": "Checks and formats the code (npm run lint).",
           "parts": [
+            "node",
             "frontend"
           ]
         }
@@ -1150,6 +1186,34 @@
           ]
         },
         {
+          "id": "npm",
+          "label": {
+            "en": "npm project",
+            "de": "npm-Projekt"
+          },
+          "detail": {
+            "en": "Packages with npm, lock file package-lock.json.",
+            "de": "Pakete mit npm, Sperrdatei package-lock.json."
+          },
+          "parts": [
+            "node"
+          ]
+        },
+        {
+          "id": "tsc",
+          "label": {
+            "en": "TypeScript",
+            "de": "TypeScript"
+          },
+          "detail": {
+            "en": "Node runs the .ts files directly; tsc checks the types.",
+            "de": "Node führt die .ts-Dateien direkt aus; tsc prüft die Typen."
+          },
+          "parts": [
+            "node"
+          ]
+        },
+        {
           "id": "gitignore",
           "label": {
             "en": ".gitignore with .env",
@@ -1161,6 +1225,7 @@
           },
           "parts": [
             "python",
+            "node",
             "frontend"
           ]
         },
@@ -1175,7 +1240,8 @@
             "de": "Vorlage mit Platzhaltern für Geheimnisse; die echte .env bleibt aus Git."
           },
           "parts": [
-            "python"
+            "python",
+            "node"
           ]
         },
         {
@@ -1190,18 +1256,19 @@
           },
           "parts": [
             "python",
+            "node",
             "frontend"
           ]
         },
         {
           "id": "vite",
           "label": {
-            "en": "Vite + React + TypeScript",
-            "de": "Vite + React + TypeScript"
+            "en": "Vite + TypeScript",
+            "de": "Vite + TypeScript"
           },
           "detail": {
-            "en": "Dev server and build with a typed React starter.",
-            "de": "Entwicklungsserver und Build mit typisiertem React-Start."
+            "en": "Dev server and build with a typed starter.",
+            "de": "Entwicklungsserver und Build mit typisiertem Start."
           },
           "parts": [
             "frontend"
@@ -1214,10 +1281,11 @@
             "de": "Vitest mit einem Test"
           },
           "detail": {
-            "en": "An example component test is included.",
-            "de": "Ein Beispieltest für eine Komponente ist dabei."
+            "en": "An example test is included.",
+            "de": "Ein Beispieltest ist dabei."
           },
           "parts": [
+            "node",
             "frontend"
           ]
         },
@@ -1232,6 +1300,7 @@
             "de": "Prüft und formatiert den Code (npm run lint)."
           },
           "parts": [
+            "node",
             "frontend"
           ]
         }

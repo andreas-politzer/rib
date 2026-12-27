@@ -1466,22 +1466,40 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const filterAlways = (items, eco) =>
     items.filter((it) => it.parts.some((p) => eco.includes(p)));
   const pyOnlyAlways = filterAlways(alwaysItems, ["python"]);
+  const nodeOnlyAlways = filterAlways(alwaysItems, ["node"]);
   const feOnlyAlways = filterAlways(alwaysItems, ["frontend"]);
   const bothAlways = filterAlways(alwaysItems, ["python", "frontend"]);
+  const nodeOnlyItems = alwaysItems.filter(
+    (it) => it.parts.length === 1 && it.parts[0] === "node"
+  );
   assert.ok(
     pyOnlyAlways.some((i) => i.id === "uv") &&
-      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
-    "python-only always_included must include python items and exclude frontend-only items"
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend") &&
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node"),
+    "python-only always_included must include python items and exclude frontend-only and node-only items"
+  );
+  assert.ok(
+    nodeOnlyAlways.length > 0 &&
+      !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
+      !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
+    "node-only always_included must be non-empty and exclude python-only and frontend-only items"
   );
   assert.ok(
     feOnlyAlways.length > 0 &&
-      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python"),
-    "frontend-only always_included must include frontend/shared items and exclude python-only items"
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node"),
+    "frontend-only always_included must include frontend/shared items and exclude python-only and node-only items"
   );
   assert.equal(
     bothAlways.length,
-    alwaysItems.length,
-    "python+frontend always_included must include all items"
+    alwaysItems.length - nodeOnlyItems.length,
+    "python+frontend always_included must include everything except node-only items"
+  );
+
+  assert.ok(
+    uiStringsSrc.includes('"tab.blocks": "2. Options & Packages"') &&
+      uiStringsSrc.includes('"tab.blocks": "2. Optionen & Pakete"'),
+    "uiStrings.ts must define EN/DE tab.blocks as Options & Packages / Optionen & Pakete"
   );
 
   // Verify tab.publish uses Open/Öffnen, tab.publishNoDocker is removed, and tab.optionsNoPackages exists

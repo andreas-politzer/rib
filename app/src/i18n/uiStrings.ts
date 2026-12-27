@@ -65,7 +65,7 @@ export const uiStrings = {
     "header.completedNotice": "Project created. 'New project with these settings' keeps these settings for the next project, 'New project, empty' starts empty.",
 
     "tab.project": "1. Project",
-    "tab.blocks": "2. Packages & Options",
+    "tab.blocks": "2. Options & Packages",
     "tab.optionsNoPackages": "2. Options",
     "tab.publish": "3. GitHub, Docker & Open",
 
@@ -868,7 +868,7 @@ export const uiStrings = {
     "header.completedNotice": "Projekt erzeugt. 'Neues Projekt mit diesen Einstellungen' behält diese Einstellungen für das nächste Projekt, 'Neues Projekt, leer' beginnt leer.",
 
     "tab.project": "1. Projekt",
-    "tab.blocks": "2. Pakete & Optionen",
+    "tab.blocks": "2. Optionen & Pakete",
     "tab.optionsNoPackages": "2. Optionen",
     "tab.publish": "3. GitHub, Docker & Öffnen",
 
