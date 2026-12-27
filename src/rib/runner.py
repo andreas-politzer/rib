@@ -530,6 +530,7 @@ class Runner:
                     "run",
                     "pre-commit",
                     "install",
+                    "--allow-missing-config",
                     "--hook-type",
                     "pre-commit",
                     "--hook-type",
@@ -543,7 +544,7 @@ class Runner:
             else:
                 self.warnings.append(
                     "The pre-commit hooks could not be installed. Run "
-                    "`uv run pre-commit install --hook-type pre-commit "
+                    "`uv run pre-commit install --allow-missing-config --hook-type pre-commit "
                     "--hook-type pre-push` in the project folder."
                 )
 

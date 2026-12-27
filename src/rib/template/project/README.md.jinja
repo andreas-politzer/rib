@@ -59,7 +59,7 @@ Pre-commit hooks run Ruff on every commit and the tests before every push. Rib
 installed them in this repository. In a fresh clone, install them once:
 
 ```bash
-uv run pre-commit install --hook-type pre-commit --hook-type pre-push
+uv run pre-commit install --allow-missing-config --hook-type pre-commit --hook-type pre-push
 ```
 {% endif %}{% if python and addons | length > 1 %}
 This project has more than one program: `uv run {{ slug }}-mcp` starts the MCP

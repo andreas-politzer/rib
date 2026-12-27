@@ -799,6 +799,7 @@ def test_pre_commit_hooks_are_installed_after_the_first_commit(engine, tools, ro
         "run",
         "pre-commit",
         "install",
+        "--allow-missing-config",
         "--hook-type",
         "pre-commit",
         "--hook-type",

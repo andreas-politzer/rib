@@ -597,6 +597,7 @@ def test_precommit_adds_its_file_its_package_and_its_hooks(engine, root):
         "run",
         "pre-commit",
         "install",
+        "--allow-missing-config",
         "--hook-type",
         "pre-commit",
         "--hook-type",

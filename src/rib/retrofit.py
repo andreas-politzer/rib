@@ -870,7 +870,9 @@ def _install_hooks(
     later failure takes them back as well."""
     folder = root / ".git" / "hooks"
     existing = {name for name in HOOK_NAMES if (folder / name).exists()}
-    argv = ["uv", "run", "pre-commit", "install"]
+    # The hooks are shared by all branches, the configuration is not: a branch
+    # without one (main before the merge) must still take commits.
+    argv = ["uv", "run", "pre-commit", "install", "--allow-missing-config"]
     for name in HOOK_NAMES:
         argv += ["--hook-type", name]
     on_line("stdout", "$ " + " ".join(argv))

@@ -74,3 +74,9 @@ def test_command_environment_puts_nvm_node_on_the_path(tmp_path, monkeypatch):
 
     assert bin_dir in command_environment()["PATH"].split(":")
     assert which("ribfakenode") == str(node)
+
+
+def test_hooks_let_branches_without_a_config_commit():
+    from rib.tools import command_environment
+
+    assert command_environment()["PRE_COMMIT_ALLOW_NO_CONFIG"] == "1"

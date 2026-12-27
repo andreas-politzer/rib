@@ -148,6 +148,9 @@ def command_environment() -> dict[str, str]:
         NO_COLOR="1",
         UV_NO_PROGRESS="1",
         TERM="dumb",
+        # The pre-commit hooks are shared by all branches. On a branch without the
+        # configuration they would refuse every commit and push; let those pass.
+        PRE_COMMIT_ALLOW_NO_CONFIG="1",
     )
     return env
 
