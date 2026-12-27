@@ -7,9 +7,10 @@ import pytest
 from rib.errors import RibError
 from rib.merge import merge_into_default, merge_preview
 from rib.projects import project_status
-from rib.publish import push_preview, push_project
+from rib.publish import commit_preview, push_preview, push_project
 from rib.refit import _free_branch
 from rib.tools import CommandResult, SubprocessTools
+from rib.workstates import cleanup_branch, list_branches, switch_branch
 
 
 def git(folder, *args):
@@ -289,3 +290,97 @@ def test_a_default_branch_of_ribs_own_is_replaced_and_then_removed(folder, tmp_p
     assert tools.edits == ["main"]
     assert result["removed_remote_branches"] == ["rib-refit"]
     assert branches(bare) == ["main"]
+
+
+def overview(folder):
+    result = list_branches(SubprocessTools(), folder)
+    return result, {row["name"]: row for row in result["branches"]}
+
+
+@pytest.fixture
+def chain(folder):
+    """main < rib-refit < rib-refit-2, standing on rib-refit-2."""
+    git(folder, "switch", "-q", "-c", "rib-refit-2")
+    commit(folder, "three")
+    return folder
+
+
+def test_the_overview_says_what_each_branch_holds(chain):
+    result, rows = overview(chain)
+    assert result["main"] == "main"
+    assert [r["name"] for r in result["branches"]] == [
+        "main",
+        "rib-refit-2",
+        "rib-refit",
+    ]
+    assert rows["main"]["actions"] == ["switch"]
+    assert rows["rib-refit-2"]["state"] == "ahead"
+    assert rows["rib-refit-2"]["ahead"] == 2
+    assert [c["subject"] for c in rows["rib-refit-2"]["commits"]] == ["three", "two"]
+    assert rows["rib-refit-2"]["actions"] == ["merge"]
+    assert rows["rib-refit"]["state"] == "inside"
+    assert rows["rib-refit"]["inside"] == "rib-refit-2"
+    assert rows["rib-refit"]["actions"] == ["switch"]
+
+
+def test_open_changes_leave_only_commit(chain):
+    (chain / "new").write_text("x")
+    _, rows = overview(chain)
+    assert rows["rib-refit-2"]["actions"] == ["commit"]
+    assert rows["main"]["actions"] == []
+    with pytest.raises(RibError) as error:
+        switch_branch(SubprocessTools(), chain, "main")
+    assert error.value.details["reason"] == "uncommitted_changes"
+
+
+def test_merged_diverged_and_cleanup(folder):
+    git(folder, "branch", "rib-refit-5", "main")
+    git(folder, "switch", "-q", "main")
+    commit(folder, "other")
+    _, rows = overview(folder)
+    assert rows["rib-refit"]["state"] == "diverged"
+    assert rows["rib-refit-5"]["state"] == "merged"
+    assert rows["rib-refit-5"]["actions"] == ["switch", "cleanup"]
+    for name, reason in (("rib-refit", "not_merged"), ("main", "not_ribs_branch")):
+        with pytest.raises(RibError) as error:
+            cleanup_branch(SubprocessTools(), folder, name)
+        assert error.value.details["reason"] == reason
+    assert cleanup_branch(SubprocessTools(), folder, "rib-refit-5") == {
+        "removed": "rib-refit-5"
+    }
+
+
+def test_switching_and_an_unknown_name(folder):
+    assert switch_branch(SubprocessTools(), folder, "main") == {"branch": "main"}
+    for name in ("nope", "--detach", None):
+        with pytest.raises(RibError) as error:
+            switch_branch(SubprocessTools(), folder, name)
+        assert error.value.details["reason"] == "unknown_branch"
+
+
+@pytest.mark.parametrize("stand_on", ["main", "rib-refit"])
+def test_a_named_branch_is_merged_from_anywhere(chain, stand_on):
+    git(chain, "switch", "-q", stand_on)
+    tip = git(chain, "rev-parse", "rib-refit-2")
+    result = merge_into_default(
+        SubprocessTools(), chain, "rib-refit-2", emit=lambda e: None, request_id="r"
+    )
+    assert result["removed_branches"] == ["rib-refit", "rib-refit-2"]
+    assert git(chain, "rev-parse", "main") == tip
+    assert (chain / "three").exists()
+    assert branches(chain) == ["main"]
+
+
+def test_the_commit_suggestion_says_what_was_added(folder):
+    manifest = folder / ".rib" / "manifest.json"
+    manifest.parent.mkdir()
+    text = (
+        '{"options": {"ecosystems": ["node"], '
+        '"template_options": {"addons": [%s], "dockerfile": %s}}}'
+    )
+    manifest.write_text(text % ("", "false"))
+    git(folder, "add", "-A")
+    git(folder, "commit", "-q", "-m", "manifest")
+    manifest.write_text(text % ('"hono"', "true"))
+    preview_ = commit_preview(SubprocessTools(), folder)
+    assert preview_["suggested_message"] == "Add API service (Hono), Dockerfile"

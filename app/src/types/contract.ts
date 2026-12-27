@@ -938,6 +938,7 @@ export type MergeBlockedReason =
   | "no_default_branch"
   | "default_branch"
   | "uncommitted_changes"
+  | "unknown_branch"
   | "nothing_to_merge"
   | "diverged";
 
@@ -958,4 +959,55 @@ export interface MergeIntoDefaultResponse {
   target: string;
   merged: number;
   has_remote: boolean;
+}
+
+/** 5.24: the overview of a project's branches. */
+export type BranchState =
+  | "main"
+  | "ahead"
+  | "inside"
+  | "merged"
+  | "diverged"
+  | "no_main";
+
+export type BranchAction =
+  | "commit"
+  | "merge"
+  | "push"
+  | "pull_request"
+  | "switch"
+  | "cleanup";
+
+export interface BranchRow {
+  name: string;
+  current: boolean;
+  is_main: boolean;
+  by_rib: boolean;
+  state: BranchState;
+  inside: string | null;
+  ahead: number;
+  commits: { date: string; subject: string }[];
+  uncommitted: boolean;
+  unpushed: number | null;
+  actions: BranchAction[];
+}
+
+export interface ListBranchesResponse {
+  current: string | null;
+  detached: boolean | null;
+  main: string | null;
+  dirty: boolean;
+  has_remote: boolean;
+  github_url: string | null;
+  more: number;
+  blocked: "not_a_repo" | "git_unreadable" | null;
+  branches: BranchRow[];
+}
+
+export interface SwitchBranchResponse {
+  branch: string;
+}
+
+export interface CleanupBranchResponse {
+  removed: string;
 }

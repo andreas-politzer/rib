@@ -66,6 +66,9 @@ import type {
   UnlinkDockerHubResponse,
   UnlinkRemoteResponse,
   MergeIntoDefaultResponse,
+  ListBranchesResponse,
+  SwitchBranchResponse,
+  CleanupBranchResponse,
   ProjectMergePreviewResponse,
   UpdateFromTemplateResponse,
 } from "../types/contract";
@@ -2201,6 +2204,31 @@ export async function mergeMockIntoDefault(
   return structuredClone(
     appMocks.merge_into_default_result as unknown as MergeIntoDefaultResponse
   );
+}
+
+export async function getMockBranches(
+  _project: ProjectEntry
+): Promise<ListBranchesResponse> {
+  await delay(120);
+  return structuredClone(
+    appMocks.list_branches as unknown as ListBranchesResponse
+  );
+}
+
+export async function switchMockBranch(
+  _project: ProjectEntry,
+  branch: string
+): Promise<SwitchBranchResponse> {
+  await delay(120);
+  return { branch };
+}
+
+export async function cleanupMockBranch(
+  _project: ProjectEntry,
+  branch: string
+): Promise<CleanupBranchResponse> {
+  await delay(120);
+  return { removed: branch };
 }
 
 export async function unlinkMockRemote(

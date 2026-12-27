@@ -35,6 +35,11 @@ def addons() -> list[dict[str, Any]]:
     return _data()["addons"]
 
 
+def frontend_addons() -> list[dict[str, Any]]:
+    """The frontend add-ons of the catalog file."""
+    return _data()["frontend_addons"]
+
+
 def preset_ids() -> set[str]:
     return {preset["id"] for preset in _data()["presets"]}
 

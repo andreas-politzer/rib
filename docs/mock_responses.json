@@ -7183,6 +7183,88 @@
         "rib-refit"
       ],
       "kept_branches": []
+    },
+    "list_branches": {
+      "current": "rib-refit-2",
+      "detached": false,
+      "main": "main",
+      "dirty": false,
+      "has_remote": true,
+      "github_url": "https://github.com/Some-Owner/shop",
+      "more": 0,
+      "blocked": null,
+      "branches": [
+        {
+          "name": "main",
+          "current": false,
+          "is_main": true,
+          "by_rib": false,
+          "state": "main",
+          "inside": null,
+          "ahead": 0,
+          "commits": [
+            {
+              "date": "2026-12-27T10:00:00+01:00",
+              "subject": "Initial commit"
+            }
+          ],
+          "uncommitted": false,
+          "unpushed": 1,
+          "actions": [
+            "switch"
+          ]
+        },
+        {
+          "name": "rib-refit-2",
+          "current": true,
+          "is_main": false,
+          "by_rib": true,
+          "state": "ahead",
+          "inside": null,
+          "ahead": 2,
+          "commits": [
+            {
+              "date": "2026-12-27T12:00:00+01:00",
+              "subject": "Add API service (Hono)"
+            },
+            {
+              "date": "2026-12-27T11:00:00+01:00",
+              "subject": "Add Dockerfile"
+            }
+          ],
+          "uncommitted": false,
+          "unpushed": 0,
+          "actions": [
+            "merge"
+          ]
+        },
+        {
+          "name": "rib-refit",
+          "current": false,
+          "is_main": false,
+          "by_rib": true,
+          "state": "inside",
+          "inside": "rib-refit-2",
+          "ahead": 1,
+          "commits": [
+            {
+              "date": "2026-12-27T11:00:00+01:00",
+              "subject": "Add Dockerfile"
+            }
+          ],
+          "uncommitted": false,
+          "unpushed": 0,
+          "actions": [
+            "switch"
+          ]
+        }
+      ]
+    },
+    "switch_branch_result": {
+      "branch": "main"
+    },
+    "cleanup_branch_result": {
+      "removed": "rib-refit"
     }
   }
 }

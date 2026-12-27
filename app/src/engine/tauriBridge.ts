@@ -10,6 +10,9 @@ import type {
   CreatePullRequestPayload,
   CreatePullRequestResponse,
   MergeIntoDefaultResponse,
+  ListBranchesResponse,
+  SwitchBranchResponse,
+  CleanupBranchResponse,
   ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
   SaveProjectAsRecipeResponse,
@@ -393,23 +396,51 @@ export async function requestCreatePullRequest(
 }
 
 export async function requestProjectMergePreview(
-  path: string
+  path: string,
+  branch?: string
 ): Promise<ProjectMergePreviewResponse> {
   return sendEngineRequest<ProjectMergePreviewResponse>(
     "project_merge_preview",
-    { path }
+    branch ? { path, branch } : { path }
   );
 }
 
 export async function requestMergeIntoDefault(
   path: string,
-  onEvent: (ev: RunEvent) => void
+  onEvent: (ev: RunEvent) => void,
+  branch?: string
 ): Promise<MergeIntoDefaultResponse> {
   return sendEngineRequest<MergeIntoDefaultResponse>(
     "merge_into_default",
-    { path },
+    branch ? { path, branch } : { path },
     onEvent
   );
+}
+
+export async function requestListBranches(
+  path: string
+): Promise<ListBranchesResponse> {
+  return sendEngineRequest<ListBranchesResponse>("list_branches", { path });
+}
+
+export async function requestSwitchBranch(
+  path: string,
+  branch: string
+): Promise<SwitchBranchResponse> {
+  return sendEngineRequest<SwitchBranchResponse>("switch_branch", {
+    path,
+    branch,
+  });
+}
+
+export async function requestCleanupBranch(
+  path: string,
+  branch: string
+): Promise<CleanupBranchResponse> {
+  return sendEngineRequest<CleanupBranchResponse>("cleanup_branch", {
+    path,
+    branch,
+  });
 }
 
 export async function requestSaveProjectAsRecipe(

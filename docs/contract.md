@@ -802,6 +802,40 @@ Was auf einem eigenen Branch liegt (zum Beispiel `rib-refit`), kommt auf diesem 
 
 **Für die App:** angeboten, wenn `is_default_branch` (5.6) `false` ist; immer mit ausdrücklicher Bestätigung. Nach Erfolg bietet die App bei `has_remote` das vorhandene Pushen (5.12) an.
 
+### 5.24 Arbeitsstände (seit 0.18.0)
+
+Die Übersicht über die lokalen Branches eines Projekts. Die Engine sagt je Zeile, welche Knöpfe es gibt (`actions`); die App zeigt genau diese.
+
+| Nachricht | Zweck | Felder und Antwort |
+|---|---|---|
+| `list_branches` | Übersicht; **schreibt nichts, kein Netz** | `path`. Antwort: `current`, `detached`, `main` (lokaler Standard-Branch oder `null`), `dirty`, `has_remote`, `github_url`, `more` (nicht gezeigte Branches über 30), `blocked` (`null`, `not_a_repo`, `git_unreadable`), `branches` |
+| `switch_branch` | `git switch`; nur ohne offene Änderungen | `path`, `branch`. Antwort: `branch`. `publish_blocked`: `not_a_repo`, `unknown_branch`, `operation_in_progress`, `git_unreadable`, `uncommitted_changes` |
+| `cleanup_branch` | entfernt einen Branch von Rib, der schon ganz im Standard-Branch liegt und nicht ausgecheckt ist | `path`, `branch`. Antwort: `removed`. `publish_blocked`: `not_a_repo`, `unknown_branch`, `not_ribs_branch`, `no_default_branch`, `not_merged` |
+
+`project_merge_preview` und `merge_into_default` nehmen dazu optional `branch` (sonst der aktuelle); neuer Grund `unknown_branch`.
+
+**Je Branch:** `name`, `current`, `is_main`, `by_rib`, `state`, `inside`, `ahead` (Commits, die dem Standard-Branch fehlen), `commits` (höchstens 3, neueste zuerst, `date` ISO 8601 und `subject`; beim Standard-Branch seine letzten), `uncommitted`, `unpushed` (`null` ohne Remote), `actions`. Reihenfolge: Standard-Branch, aktueller, übrige nach Name.
+
+| `state` | Bedeutung |
+|---|---|
+| `main` | der Standard-Branch |
+| `ahead` | hat Neues und lässt sich übernehmen |
+| `inside` | steckt in dem Branch `inside` mit drin; dort übernehmen |
+| `merged` | alles liegt schon im Standard-Branch |
+| `diverged` | der Standard-Branch hat Commits, die hier fehlen |
+| `no_main` | es gibt keinen Standard-Branch |
+
+| `actions` | wann | die App ruft |
+|---|---|---|
+| `commit` | aktueller Branch mit offenen Änderungen | 5.11 |
+| `merge` | `ahead`, nichts offen | 5.23 mit `branch` |
+| `push` | aktueller Branch, etwas nicht hochgeladen (auf GitHub wird nicht nachgefragt) | 5.12 |
+| `pull_request` | aktueller Branch, `diverged`, GitHub, alles hochgeladen | 5.21 |
+| `switch` | anderer Branch, nichts offen | `switch_branch` |
+| `cleanup` | anderer Branch von Rib, `merged` | `cleanup_branch` |
+
+**Commit-Vorschlag (5.11):** Ist `.rib/manifest.json` unter den Änderungen, nennt `suggested_message`, was dazugekommen ist (zum Beispiel `Add API service (Hono)`), sonst wie bisher.
+
 ## 6. Schrittliste
 
 Zu Beginn eines Laufs schickt die Engine ein `progress`-Ereignis mit der Liste `steps`: die Namen der Schritte, die in diesem Lauf wirklich laufen (übersprungene optionale Schritte stehen mit `skipped`). Die Schrittanzeige im Frontend baut daraus ihre Stufen.

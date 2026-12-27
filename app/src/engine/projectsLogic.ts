@@ -1384,6 +1384,7 @@ export const MERGE_BLOCKED_REASONS: readonly MergeBlockedReason[] = [
   "no_default_branch",
   "default_branch",
   "uncommitted_changes",
+  "unknown_branch",
   "nothing_to_merge",
   "diverged",
 ];
@@ -1396,6 +1397,7 @@ const MERGE_BLOCKED_REASON_KEY_MAP: Record<MergeBlockedReason, string> = {
   no_default_branch: "merge.reason.no_default_branch",
   default_branch: "merge.reason.default_branch",
   uncommitted_changes: "merge.reason.uncommitted_changes",
+  unknown_branch: "merge.reason.unknown_branch",
   nothing_to_merge: "merge.reason.nothing_to_merge",
   diverged: "merge.reason.diverged",
 };

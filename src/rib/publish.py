@@ -10,12 +10,14 @@ project run as they would in a terminal and their output is passed on.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .branches import contains, merged_branches
+from .catalog import addons, frontend_addons
 from .errors import RibError
 from .messages import text
 from .projects import github_url
@@ -34,6 +36,20 @@ MAX_LEFT_OUT = 50
 MAX_MESSAGE_CHARS = 5000
 MAX_DESCRIPTION_CHARS = 350
 SUGGESTED_MESSAGE = "Update project files"
+MANIFEST = ".rib/manifest.json"
+_PART_NAMES = {
+    "python": "Python",
+    "node": "Node/TypeScript",
+    "frontend": "frontend",
+    "desktop": "desktop app",
+}
+_FLAG_NAMES = {
+    "dockerfile": "Dockerfile",
+    "ci": "CI",
+    "precommit": "pre-commit",
+    "dependabot": "Dependabot",
+    "agents_md": "AGENTS.md",
+}
 
 COMMIT_STEPS = ("check_state", "stage_files", "commit")
 PUSH_STEPS = ("check_state", "push")
@@ -261,6 +277,38 @@ class _Stream:
 # --- commit (5.11) ---------------------------------------------------------------------
 
 
+def _what_was_added(tools: Tools, folder: Path) -> str:
+    """A commit message that says what Rib added, read from the difference between the
+    committed manifest and the one in the folder. Nothing has to be remembered."""
+    before = _git(tools, folder, "show", f"HEAD:{MANIFEST}")
+    try:
+        old = json.loads(before.stdout)["options"]
+        new = json.loads((folder / MANIFEST).read_text("utf-8"))["options"]
+        was, now = old["template_options"], new["template_options"]
+        added = [
+            _PART_NAMES[part]
+            for part in new["ecosystems"]
+            if part not in old["ecosystems"]
+        ]
+        for key, names in (
+            ("addons", addons()),
+            ("frontend_addons", frontend_addons()),
+        ):
+            labels = {entry["id"]: entry["label"]["en"] for entry in names}
+            have = was.get(key) or []
+            added += [labels[i] for i in now.get(key) or [] if i not in have]
+        added += [
+            label
+            for key, label in _FLAG_NAMES.items()
+            if now.get(key) and not was.get(key)
+        ]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return SUGGESTED_MESSAGE
+    if before.returncode != 0 or not added:
+        return SUGGESTED_MESSAGE
+    return f"Add {', '.join(added)}"[:MAX_MESSAGE_CHARS]
+
+
 def commit_preview(tools: Tools, folder: Path) -> dict[str, Any]:
     """The answer to `project_commit_preview`. Nothing is written."""
     base = _basics(tools, folder)
@@ -299,6 +347,8 @@ def commit_preview(tools: Tools, folder: Path) -> dict[str, Any]:
         result["blocked"] = "too_many_changes"
     elif not changes:
         result["blocked"] = "nothing_to_commit"
+    if any(item["path"] == MANIFEST for item in changes):
+        result["suggested_message"] = _what_was_added(tools, folder)
     return result
 
 
@@ -444,6 +494,20 @@ def _default_branch(tools: Tools, folder: Path) -> str | None:
     return None
 
 
+def _unpushed(tools: Tools, folder: Path, branch: str, revision: str) -> int | None:
+    """What the branch of the same name on `origin` lacks, also when another branch
+    there holds those commits already (after 5.23). A branch that was never pushed has
+    none: then the commits that no ref of `origin` holds, and everything for a main
+    branch that is not there yet."""
+    known = f"refs/remotes/origin/{branch}"
+    count = _git(tools, folder, "rev-list", "--count", f"{known}..{revision}")
+    if count.returncode != 0:
+        rest = [] if branch in _MAIN else ["--not", "--remotes=origin"]
+        count = _git(tools, folder, "rev-list", "--count", revision, *rest)
+    text = count.stdout.strip()
+    return int(text) if count.returncode == 0 and text.isdigit() else None
+
+
 def push_preview(tools: Tools, folder: Path) -> dict[str, Any]:
     """The answer to `project_push_preview`. Nothing is written, nothing is fetched."""
     base = _basics(tools, folder)
@@ -479,17 +543,9 @@ def push_preview(tools: Tools, folder: Path) -> dict[str, Any]:
         tools, folder, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"
     )
     result["upstream"] = upstream.returncode == 0 and bool(upstream.stdout.strip())
-    # What the branch of the same name on `origin` lacks, also when another branch there
-    # holds those commits already (after 5.23). A branch that was never pushed has none:
-    # then the commits that no ref of `origin` holds.
-    known = f"refs/remotes/origin/{base['branch']}"
-    count = _git(tools, folder, "rev-list", "--count", f"{known}..HEAD")
-    if count.returncode != 0:
-        # A main branch that is not there yet lacks everything.
-        rest = [] if base["branch"] in _MAIN else ["--not", "--remotes=origin"]
-        count = _git(tools, folder, "rev-list", "--count", "HEAD", *rest)
-    if count.returncode == 0 and count.stdout.strip().isdigit():
-        result["ahead"] = int(count.stdout.strip())
+    count = _unpushed(tools, folder, base["branch"], "HEAD")
+    if count is not None:
+        result["ahead"] = count
     changes = _git(tools, folder, "-c", "core.fsmonitor=false", "status", "--porcelain")
     result["dirty"] = changes.returncode == 0 and bool(changes.stdout.strip())
     default = _default_branch(tools, folder)

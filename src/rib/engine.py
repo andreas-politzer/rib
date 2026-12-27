@@ -75,6 +75,7 @@ from .system import SystemEnvironment, template_revision
 from .tools import SubprocessTools, Tools
 from .trash import Trasher, delete_preview, system_trash, trash_project
 from .update import Fetcher, check_update, fetch_release, normalized
+from .workstates import cleanup_branch, list_branches, switch_branch
 
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 1_000_000
@@ -117,6 +118,11 @@ def _invalid(reason: str, **details: Any) -> RibError:
     return RibError(
         "invalid_request", text("error.invalid_request"), {"reason": reason, **details}
     )
+
+
+def _branch_of(message: dict[str, Any]) -> str | None:
+    branch = message.get("branch")
+    return branch if isinstance(branch, str) and branch else None
 
 
 class Engine:
@@ -191,6 +197,9 @@ class Engine:
             "project_github_preview": self._project_github_preview,
             "project_pr_preview": self._project_pr_preview,
             "project_merge_preview": self._project_merge_preview,
+            "list_branches": self._list_branches,
+            "switch_branch": self._switch_branch,
+            "cleanup_branch": self._cleanup_branch,
             "project_docker_preview": self._project_docker_preview,
             "unlink_remote": self._unlink_remote,
             "unlink_docker_hub": self._unlink_docker_hub,
@@ -664,14 +673,31 @@ class Engine:
         )
 
     def _project_merge_preview(self, message: dict[str, Any]) -> dict[str, Any]:
-        return merge_preview(self.tools, self._listed_folder(message))
+        return merge_preview(
+            self.tools, self._listed_folder(message), _branch_of(message)
+        )
 
     def _merge_into_default(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
         return merge_into_default(
-            self.tools, self._listed_folder(message), emit=emit, request_id=request_id
+            self.tools,
+            self._listed_folder(message),
+            _branch_of(message),
+            emit=emit,
+            request_id=request_id,
         )
+
+    def _list_branches(self, message: dict[str, Any]) -> dict[str, Any]:
+        return list_branches(self.tools, self._listed_folder(message))
+
+    def _switch_branch(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder = self._listed_folder(message)
+        return switch_branch(self.tools, folder, message.get("branch"))
+
+    def _cleanup_branch(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder = self._listed_folder(message)
+        return cleanup_branch(self.tools, folder, message.get("branch"))
 
     def _project_pr_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         return pr_preview(self.tools, self._listed_folder(message))
