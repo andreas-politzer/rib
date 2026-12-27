@@ -75,6 +75,9 @@ class FakeEnv:
     rustc = "rustc 1.92.0 (abc 2026-01-01)"
     desktop_missing = ()
 
+    def go_version(self):
+        return "go version go1.26.0 darwin/arm64"
+
     def clippy_version(self):
         return "clippy 0.1.90"
 

@@ -152,7 +152,7 @@ Regeln:
 Rib schreibt in jedes neue Projekt die Datei `.rib/manifest.json` (im Projektordner, auch bei Projekten mit Frontend-Unterordner) und nimmt sie in den ersten Commit auf. Sie ist die Grundlage für die spätere Projektübersicht und das Nachrüsten: Ein Rib-Projekt ist ein Ordner mit einem lesbaren Manifest. Ältere Projekte haben keines und werden nicht erkannt.
 
 Felder:
-- `schema_version` (Zahl: `1`, mit dem Teil `node` oder `rust` `2`). Rib liest bis `2` und schreibt immer die älteste Version, die das Projekt fasst, damit ein älteres Rib Python- und Frontend-Projekte weiter versteht. Spätere Versionen müssen ältere Manifeste lesen.
+- `schema_version` (Zahl: `1`, mit dem Teil `node`, `rust` oder `go` `2`). Rib liest bis `2` und schreibt immer die älteste Version, die das Projekt fasst, damit ein älteres Rib Python- und Frontend-Projekte weiter versteht. Spätere Versionen müssen ältere Manifeste lesen.
 - `rib_version` (Text oder `null`, wenn die Paketdaten fehlen) und `template_revision` (die Revision der Vorlage beim Erzeugen).
 - `render`: Eingaben des Renderns, die nicht im Entwurf stehen (`year`, `uv_build_range`).
 - `options`: nur das, was das Projekt beschreibt: `ecosystems`, `project_name`, `readme_intro`, `template_options`, `catalog_packages`, `extra_packages`, `folders`; seit 0.12.0 bei neuen Projekten auch `description` (Kurzbeschreibung) und `license` (Lizenz-ID oder `null`, Abschnitt 5.10). Nicht darin: Repository-Name, Sichtbarkeit, Inhabername, Docker-Hub-Name, `docker_build`/`docker_push`, zu öffnende Programme, Preset.
@@ -180,7 +180,7 @@ Der dritte Teil neben `python` und `frontend`: Ribs erzeugte Projekte bekommen e
 
 ### 1.9 Backend-Sprachen (seit 0.18.0)
 
-Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScript auf Node.js) oder `rust`. Verstoß: `invalid_draft`, `details.field = "ecosystems"`, `details.reason_key = "draft.one_backend"`. Was für „Python neben einem Frontend“ gilt, gilt für jede Backend-Sprache: Backend im Hauptordner, Frontend in `frontend/`, CI je Teil ein Auftrag, zwei Docker-Images (`<slug>`, `<slug>-frontend`), API auf Port 8000, mit API-Baustein leitet der Dev-Server `/api` dorthin.
+Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScript auf Node.js), `rust` oder `go`. Verstoß: `invalid_draft`, `details.field = "ecosystems"`, `details.reason_key = "draft.one_backend"`. Was für „Python neben einem Frontend“ gilt, gilt für jede Backend-Sprache: Backend im Hauptordner, Frontend in `frontend/`, CI je Teil ein Auftrag, zwei Docker-Images (`<slug>`, `<slug>-frontend`), API auf Port 8000, mit API-Baustein leitet der Dev-Server `/api` dorthin.
 
 - `get_options` liefert `backends`: Liste von `{ id, label, detail, node_min }` in fester Reihenfolge. Die Oberfläche zeigt sie als Gruppe „Backend“, aus der höchstens eine gewählt ist.
 - **Bausteine** stehen weiter in `template_options.addons`; `ecosystem` sagt, zu welcher Sprache sie gehören. Ohne diese Sprache: `invalid_draft` mit `details.reason_key` = `draft.option_needs_<sprache>`.
@@ -196,6 +196,11 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Schritte bei `rust`:** `install_packages` führt `cargo fetch` aus, `verify_project` `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; dieselben Namen (`cargo fmt`, `cargo clippy`, `cargo test`) tragen die Prüfungen in 5.18 bis 5.20.
 - **Bestätigungsseite bei `rust`:** Eintrag `backend` mit `backend.rust_ok` (`rust`), `backend.rust_missing` (`required`), `backend.rust_too_old` (`found`, `required`), `backend.rust_components_missing`.
 - **Nachrüsten bei `rust`:** `axum` in ein Rust-Projekt, Grund `addon_needs_rust`. Eine vom Nutzer geänderte `Cargo.toml` wird mit `cargo add` ergänzt; setzt sie ein Paket anders, steht sie unter `by_hand`. `installs` enthält `{ "tool": "cargo", "packages": [...] }`; leere `packages` heißt: nur `cargo fetch`.
+- **`go`:** `go.mod` (mit `ignore ./frontend`), `main.go`, `greeting.go`, `greeting_test.go` im Hauptordner. Nur die Standardbibliothek. Verlangt Go 1.25 oder neuer. Der Modulname ist der Slug; wäre er für Go unbrauchbar (`api`, `cmd`, `std` …), heißt er `app-<slug>`.
+- **Baustein `nethttp`:** zweites Programm `cmd/api/` (`/health`, Test ohne offenen Port), Start mit `go run ./cmd/api`. Er fügt nur Dateien hinzu. Mit `dockerfile` startet das Image die API.
+- **Schritte bei `go`:** `install_packages` führt `go mod download` aus, `verify_project` `gofmt -d`, `go vet ./...`, `go test ./...`; die Prüfungen in 5.18 bis 5.20 heißen `go fmt`, `go vet`, `go test`. `gofmt` bekommt die Go-Dateien und -Ordner des Backends einzeln, damit es `frontend/` nicht durchsucht.
+- **Bestätigungsseite bei `go`:** Eintrag `backend` mit `backend.go_ok` (`go`), `backend.go_missing` (`required`), `backend.go_too_old` (`found`, `required`).
+- **Nachrüsten bei `go`:** `nethttp` in ein Go-Projekt, Grund `addon_needs_go`. `go.mod` wird dabei nicht angefasst.
 
 ## 2. Statusobjekte
 
@@ -727,6 +732,7 @@ Das Frontend liegt in `frontend/`, wenn das Projekt auch Python hat, sonst im Pr
 | `desktop_needs_frontend` | `desktop` setzt ein Frontend voraus (vorhanden oder in derselben Anfrage) |
 | `addon_needs_python` | ein Python-Add-on braucht den Teil Python |
 | `option_needs_python` | `precommit` braucht den Teil Python (Pre-commit deckt nur Python ab) |
+| `addon_needs_node`, `addon_needs_rust`, `addon_needs_go` | ein Baustein braucht diese Backend-Sprache |
 | `addon_needs_frontend` | ein Frontend-Add-on braucht ein Frontend (oder passt nicht zum Framework) |
 | `in_the_way` | bei einem neuen Teil liegt eine Datei oder ein Ordner im Weg (`blocked_details`: Pfade) |
 | `tools_missing` | ein nötiges Werkzeug fehlt: Node für Frontend und Frontend-Add-ons, Rust und Systemwerkzeuge für `desktop`; `blocked_details` nennt die Einträge aus `tools` mit `status` `error` |

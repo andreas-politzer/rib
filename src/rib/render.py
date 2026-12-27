@@ -18,10 +18,21 @@ from typing import Any
 from copier import run_copy
 
 from rib.backends import BACKENDS, backend_of
-from rib.catalog import DEFAULT_PYTHON, backend_rust_min, project_node_min
+from rib.catalog import (
+    DEFAULT_PYTHON,
+    backend_go_min,
+    backend_rust_min,
+    project_node_min,
+)
 from rib.draft import addons_of
 from rib.errors import RibError
-from rib.names import Names, crate_name, default_desktop_identifier, derive_names
+from rib.names import (
+    Names,
+    crate_name,
+    default_desktop_identifier,
+    derive_names,
+    go_module,
+)
 
 # The template lives next to the source tree. Packaging (Tauri sidecar) will
 # need another lookup; until then `Engine` takes the directory as a parameter.
@@ -102,6 +113,9 @@ def copier_answers(
         "node": "node" in ecosystems,
         "rust": "rust" in ecosystems,
         "rust_min": backend_rust_min(),
+        "go": "go" in ecosystems,
+        "go_min": backend_go_min(),
+        "go_module": go_module(names.slug),
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),
         "frontend_framework": options.get("frontend_framework") or "react",

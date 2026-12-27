@@ -61,6 +61,7 @@ class Environment(Protocol):
     def rustc_version(self) -> str | None: ...
     def clippy_version(self) -> str | None: ...
     def rustfmt_version(self) -> str | None: ...
+    def go_version(self) -> str | None: ...
 
     # What the desktop part needs from the system and the machine lacks: "xcode-select"
     # (macOS), "pkg-config" or library names (Linux). [] nothing; None cannot be told
@@ -192,7 +193,9 @@ def _addons_item(draft: dict[str, Any]) -> dict[str, Any]:
     the English fallback `detail` is written from the English labels."""
     options = draft["template_options"]
     addons = options["addons"]
-    language = next((n for n in ("node", "rust") if n in draft["ecosystems"]), None)
+    language = next(
+        (n for n in ("node", "rust", "go") if n in draft["ecosystems"]), None
+    )
     if language:
         docker = "docker_" if options["dockerfile"] else ""
         key = f"addons.list_{docker}{language}"
@@ -358,6 +361,8 @@ def _backend_item(language: str, env: Environment) -> dict[str, Any]:
     """The tools of a Node or Rust backend. An unreadable version never blocks."""
     if language == "rust":
         return _rust_backend_item(env)
+    if language == "go":
+        return _go_backend_item(env)
     required = catalog.backend_node_min(language)
     node = env.node_version()
     if node is None:
@@ -383,6 +388,41 @@ def _backend_item(language: str, env: Environment) -> dict[str, Any]:
     return _item(
         "backend", "ok", "backend.ok", node=node.lstrip("v"), npm=npm.lstrip("v")
     )
+
+
+def _go_backend_item(env: Environment) -> dict[str, Any]:
+    required = catalog.backend_go_min()
+    found = env.go_version()
+    if found is None:
+        return _item(
+            "backend",
+            "error",
+            "backend.go_missing",
+            _go_command(env),
+            required=required,
+        )
+    if at_least(found, required) is False:
+        return _item(
+            "backend",
+            "error",
+            "backend.go_too_old",
+            _go_command(env, upgrade=True),
+            found=_version_number(found),
+            required=required,
+        )
+    return _item("backend", "ok", "backend.go_ok", go=_version_number(found))
+
+
+def _go_command(env: Environment, *, upgrade: bool = False) -> dict[str, Any] | None:
+    os_name = getattr(env, "os_name", None)
+    has = getattr(env, "has_package_manager", lambda name: True)
+    if os_name == MACOS and has("brew"):
+        command = "brew upgrade go" if upgrade else "brew install go"
+    elif os_name == WINDOWS and has("winget"):
+        command = "winget upgrade GoLang.Go" if upgrade else "winget install GoLang.Go"
+    else:
+        return None
+    return {"install_command": command}
 
 
 def _rust_backend_item(env: Environment) -> dict[str, Any]:
@@ -584,7 +624,7 @@ def check_draft(
         *([_packages_item(draft, env)] if "python" in draft["ecosystems"] else []),
         *(
             _backend_item(language, env)
-            for language in ("node", "rust")
+            for language in ("node", "rust", "go")
             if language in draft["ecosystems"]
         ),
         *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),

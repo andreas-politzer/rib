@@ -1,0 +1,6 @@
+module {{ go_module }}
+
+go {{ go_min }}.0
+
+// A frontend next to the backend has Go files of its packages that are not ours.
+ignore ./frontend

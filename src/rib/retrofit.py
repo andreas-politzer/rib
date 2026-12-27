@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from . import catalog
-from .backends import BACKENDS, addon_backend, backend_of
+from .backends import BACKENDS, addon_backend, backend_of, expand_check
 from .check import _backend_item, _desktop_item, _frontend_item
 from .draft import ADDONS, ECOSYSTEMS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
 from .errors import RibError
@@ -791,7 +791,7 @@ def tool_items(
     status `error` block the run."""
     items: list[dict[str, Any]] = []
     template = _template(manifest)
-    for language in ("node", "rust"):
+    for language in ("node", "rust", "go"):
         if language in _ecosystems(manifest) and changes.addons:
             items.append(_backend_item(language, env))
     if "frontend" in changes.ecosystems or changes.frontend_addons:
@@ -1238,6 +1238,7 @@ def retrofit_project(
                 if frontend_check and package_by_hand:
                     checks.append({"name": name, "skipped": "by_hand"})
                     continue
+                argv = expand_check(argv, root / sub if sub else root)
                 line("run_checks")("stdout", "$ " + " ".join(argv))
                 try:
                     outcome = tools.run(

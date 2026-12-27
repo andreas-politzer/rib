@@ -27,6 +27,7 @@ from .draft import mask_secrets
 EXTRA_PATH = (
     "/opt/homebrew/bin",
     "/usr/local/bin",
+    "/usr/local/go/bin",
     "/Applications/Docker.app/Contents/Resources/bin",
 )
 USER_PATH = (".local/bin", ".cargo/bin", ".volta/bin", ".asdf/shims", ".docker/bin")

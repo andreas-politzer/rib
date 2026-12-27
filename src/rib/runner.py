@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import manifest, osenv
-from .backends import backend_of
+from .backends import backend_of, expand_check
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
 from .errors import RibError
@@ -454,6 +454,14 @@ class Runner:
                 "install_packages", [program("cargo"), "fetch"], target, timeout=900
             )
             return
+        if "go" in draft["ecosystems"]:
+            self._must(
+                "install_packages",
+                [program("go"), "mod", "download"],
+                target,
+                timeout=900,
+            )
+            return
         kinds = self.env.catalog
         chosen = draft["catalog_packages"]
         always = (
@@ -477,6 +485,7 @@ class Runner:
         for _name, command in backend.checks:
             name = command[0]
             argv = [program(name) if name != "uv" else name, *command[1:]]
+            argv = expand_check(argv, target)
             self._must("verify_project", argv, target, timeout=CARGO_TIMEOUT)
 
     def _frontend_folder(self, draft: dict[str, Any], target: Path) -> Path:

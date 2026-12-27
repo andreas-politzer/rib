@@ -1,6 +1,6 @@
 name: Probe add-ons
 
-# Creates real projects (Python, Node and Rust; plain, each add-on alone, the frontend alone and next to
+# Creates real projects (Python, Node, Rust and Go; plain, each add-on alone, the frontend alone and next to
 # Python; uv, git, npm, PyPI) on all three systems and runs the checks of the new project:
 # pytest, ruff, ty, and for the frontend Biome, Vitest and the build. Playwright projects also run
 # their browser test in Chromium (Linux only; Windows and macOS only list the tests). For the MCP server the test starts
@@ -38,6 +38,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
 
       - name: Git identity for the first commit
         run: |

@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from .backends import expand_check
 from .refit import CHECK_TIMEOUT, Emit, _answers
 from .retrofit import _run_checks_for
 from .tools import Tools
@@ -57,6 +58,7 @@ def check_project(
     checks: list[dict[str, Any]] = []
     progress(step="run_checks", status="started")
     for name, argv, sub in planned:
+        argv = expand_check(argv, root / sub if sub else root)
         line("run_checks")("stdout", "$ " + " ".join(argv))
         try:
             outcome = tools.run(

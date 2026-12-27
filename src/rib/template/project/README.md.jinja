@@ -1,6 +1,6 @@
 # {{ project_name }}
 
-{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif node and frontend %}A new project with a Node/TypeScript backend and a {{ frontend_framework | capitalize }} frontend.{% elif node %}A new Node.js and TypeScript project.{% elif rust and frontend %}A new project with a Rust backend and a {{ frontend_framework | capitalize }} frontend.{% elif rust %}A new Rust project.{% elif python and frontend %}A new project with a Python backend and a {{ frontend_framework | capitalize }} frontend.{% elif frontend %}A new {{ frontend_framework | capitalize }} and TypeScript project.{% else %}A new Python project.{% endif %}
+{% if readme_intro %}{{ readme_intro }}{% elif description %}{{ description }}{% elif node and frontend %}A new project with a Node/TypeScript backend and a {{ frontend_framework | capitalize }} frontend.{% elif node %}A new Node.js and TypeScript project.{% elif rust and frontend %}A new project with a Rust backend and a {{ frontend_framework | capitalize }} frontend.{% elif rust %}A new Rust project.{% elif go and frontend %}A new project with a Go backend and a {{ frontend_framework | capitalize }} frontend.{% elif go %}A new Go project.{% elif python and frontend %}A new project with a Python backend and a {{ frontend_framework | capitalize }} frontend.{% elif frontend %}A new {{ frontend_framework | capitalize }} and TypeScript project.{% else %}A new Python project.{% endif %}
 {% set frontend_commands %}Needs Node.js {{ node_min }} or newer.
 
 ```bash
@@ -27,9 +27,9 @@ Desktop app (Tauri): install Rust (https://rustup.rs) and the system tools from 
 npm run tauri dev
 ```
 
-The first start compiles the Rust part and takes a while. The result lives in `src-tauri/target/` and can take gigabytes; `cargo clean` in `src-tauri/` deletes it. Rib checks the Rust part in a temporary folder, so this first start compiles it again. The CI does not check the Rust part. In development the window loads the page from port 1420; to change it, edit `port` in `vite.config.ts` and `devUrl` in `src-tauri/tauri.conf.json` to the same number.{% if python %} The window shows only the frontend; the API from `uv run {{ slug }}-api` is not started for it.{% elif node or rust %} The window shows only the frontend; the backend is not started for it.{% endif %}
+The first start compiles the Rust part and takes a while. The result lives in `src-tauri/target/` and can take gigabytes; `cargo clean` in `src-tauri/` deletes it. Rib checks the Rust part in a temporary folder, so this first start compiles it again. The CI does not check the Rust part. In development the window loads the page from port 1420; to change it, edit `port` in `vite.config.ts` and `devUrl` in `src-tauri/tauri.conf.json` to the same number.{% if python %} The window shows only the frontend; the API from `uv run {{ slug }}-api` is not started for it.{% elif node or rust or go %} The window shows only the frontend; the backend is not started for it.{% endif %}
 {% endif %}{% if api_proxy %}
-While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `{% if node %}npm run api{% elif rust %}cargo run --bin api{% else %}uv run {{ slug }}-api{% endif %}` in the project root.
+While `npm run dev` runs, requests to `/api/...` go to the API on port 8000. Start the API with `{% if node %}npm run api{% elif rust %}cargo run --bin api{% elif go %}go run ./cmd/api{% else %}uv run {{ slug }}-api{% endif %}` in the project root.
 {% endif %}{% endset %}
 ## Getting started
 {% if python %}
@@ -64,7 +64,16 @@ cargo fmt
 ```
 
 The build results live in `target/` and can grow large; `cargo clean` deletes them.
-{% endif %}{% if frontend and not python and not node and not rust %}
+{% endif %}{% if go %}
+Needs Go {{ go_min }} or newer (https://go.dev/dl). In the project root:
+
+```bash
+go run .
+go test ./...
+go vet ./...
+go fmt ./...
+```
+{% endif %}{% if frontend and not python and not node and not rust and not go %}
 {{ frontend_commands }}{% endif %}{% if precommit %}
 Pre-commit hooks run Ruff on every commit and the tests before every push. Rib
 installed them in this repository. In a fresh clone, install them once:
@@ -129,7 +138,16 @@ cargo run --bin api
 
 The route http://127.0.0.1:8000/health answers `{"status": "ok"}`. Set `HOST` and `PORT`
 to change the address.
-{% endif %}{% if frontend and (python or node or rust) %}
+{% endif %}{% if "nethttp" in addons %}
+## Run the API
+
+```bash
+go run ./cmd/api
+```
+
+The route http://127.0.0.1:8000/health answers `{"status": "ok"}`. Set `HOST` and `PORT`
+to change the address.
+{% endif %}{% if frontend and (python or node or rust or go) %}
 ## Frontend
 
 In the folder `{{ frontend_dir }}/`.

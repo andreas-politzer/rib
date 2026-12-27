@@ -381,10 +381,20 @@ export function getMockCheckDraft(
     };
 
     const rustOn = draft.ecosystems.includes("rust");
-    if (hasNodeEcosystem(draft) || rustOn) {
+    const goOn = draft.ecosystems.includes("go");
+    if (hasNodeEcosystem(draft) || rustOn || goOn) {
       const addons = draft.template_options.addons ?? [];
       const nodeItems: ReviewResponse["items"] = [
-        rustOn
+        goOn
+          ? {
+              id: "backend",
+              label: "Go",
+              status: "ok",
+              key: "backend.go_ok",
+              params: { go: "1.27.0" },
+              detail: "Go 1.27.0 is installed.",
+            }
+          : rustOn
           ? {
               id: "backend",
               label: "Rust",
@@ -403,7 +413,7 @@ export function getMockCheckDraft(
             },
       ];
       if (addons.length > 0) {
-        const language = rustOn ? "rust" : "node";
+        const language = goOn ? "go" : rustOn ? "rust" : "node";
         const key = draft.template_options.dockerfile
           ? `addons.list_docker_${language}`
           : `addons.list_${language}`;
@@ -413,7 +423,7 @@ export function getMockCheckDraft(
           status: "ok",
           key,
           params: { addons },
-          detail: `On top of plain ${rustOn ? "Rust" : "Node/TypeScript"}: ${addons.join(", ")}`,
+          detail: `On top of plain ${goOn ? "Go" : rustOn ? "Rust" : "Node/TypeScript"}: ${addons.join(", ")}`,
         });
       }
       if (feOn) {

@@ -8,12 +8,13 @@ import type {
   Preset,
 } from "../types/contract";
 
-export type BackendEcosystem = "python" | "node" | "rust";
+export type BackendEcosystem = "python" | "node" | "rust" | "go";
 
 export const ECOSYSTEM_ORDER: readonly Ecosystem[] = [
   "python",
   "node",
   "rust",
+  "go",
   "frontend",
   "desktop",
 ];
@@ -22,6 +23,7 @@ export const BACKEND_ECOSYSTEMS: readonly BackendEcosystem[] = [
   "python",
   "node",
   "rust",
+  "go",
 ];
 
 export function isBackendEcosystem(
@@ -41,6 +43,7 @@ export function normalizeEcosystems(
         item === "python" ||
         item === "node" ||
         item === "rust" ||
+        item === "go" ||
         item === "frontend" ||
         item === "desktop"
       ) {
@@ -66,6 +69,7 @@ export function normalizeEcosystems(
     legacyEcosystem === "python" ||
     legacyEcosystem === "node" ||
     legacyEcosystem === "rust" ||
+    legacyEcosystem === "go" ||
     legacyEcosystem === "frontend"
   ) {
     return [legacyEcosystem];
@@ -176,6 +180,57 @@ export function hasRustEcosystem(
     ? draftOrEcosystems
     : draftOrEcosystems.ecosystems;
   return list.includes("rust");
+}
+
+export function hasGoEcosystem(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  const list = Array.isArray(draftOrEcosystems)
+    ? draftOrEcosystems
+    : draftOrEcosystems.ecosystems;
+  return list.includes("go");
+}
+
+export type CiHintSpec =
+  | {
+      kind: "both";
+      templateKey: "sec2.optCiHintBackendAndFrontend";
+      checksKey: `sec2.optCiChecks.${BackendEcosystem}`;
+    }
+  | {
+      kind: "backend";
+      templateKey: "sec2.optCiHintBackend";
+      checksKey: `sec2.optCiChecks.${BackendEcosystem}`;
+    }
+  | {
+      kind: "frontend";
+      templateKey: "sec2.optCiHintFrontend";
+      checksKey: null;
+    };
+
+export function getCiHintSpec(
+  activeBackend: BackendEcosystem | null,
+  frontendEnabled: boolean
+): CiHintSpec {
+  if (activeBackend && frontendEnabled) {
+    return {
+      kind: "both",
+      templateKey: "sec2.optCiHintBackendAndFrontend",
+      checksKey: `sec2.optCiChecks.${activeBackend}`,
+    };
+  }
+  if (activeBackend) {
+    return {
+      kind: "backend",
+      templateKey: "sec2.optCiHintBackend",
+      checksKey: `sec2.optCiChecks.${activeBackend}`,
+    };
+  }
+  return {
+    kind: "frontend",
+    templateKey: "sec2.optCiHintFrontend",
+    checksKey: null,
+  };
 }
 
 export function hasBackendEcosystem(

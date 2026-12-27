@@ -1,0 +1,44 @@
+// Command api serves the HTTP API.
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+func env(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func main() {
+	server := &http.Server{
+		Addr:              net.JoinHostPort(env("HOST", "127.0.0.1"), env("PORT", "{{ api_port }}")),
+		Handler:           handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	// Stop cleanly on Ctrl+C and when a container is stopped.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		if err := server.Shutdown(context.Background()); err != nil {
+			log.Print(err)
+		}
+	}()
+
+	log.Printf("Listening on http://%s", server.Addr)
+	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}

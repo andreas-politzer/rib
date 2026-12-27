@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,41 @@ RUST = Backend(
     manifest_schema=2,
 )
 
-BACKENDS: dict[str, Backend] = {entry.id: entry for entry in (PYTHON, NODE, RUST)}
+GO = Backend(
+    id="go",
+    addons=("nethttp",),
+    api_addon="nethttp",
+    template="go",
+    checks=(
+        ("go fmt", ("gofmt", "-d", ".")),
+        ("go vet", ("go", "vet", "./...")),
+        ("go test", ("go", "test", "./...")),
+    ),
+    manifest_schema=2,
+)
+
+BACKENDS: dict[str, Backend] = {entry.id: entry for entry in (PYTHON, NODE, RUST, GO)}
+
+# Folders next to a Go backend whose Go files are not the project's.
+_NOT_GO_FOLDERS = frozenset({"frontend", "node_modules", "vendor"})
+
+
+def expand_check(argv: Sequence[str], folder: Path) -> list[str]:
+    """`gofmt` walks every folder it is given, also the frontend's packages. So "."
+    becomes the Go files and folders of the backend, read when the check starts."""
+    command = list(argv)
+    if command[-2:] != ["-d", "."] or Path(command[0]).stem != "gofmt":
+        return command
+    targets = sorted(
+        entry.name
+        for entry in folder.iterdir()
+        if not entry.name.startswith(".")
+        and (
+            entry.suffix == ".go"
+            or (entry.is_dir() and entry.name not in _NOT_GO_FOLDERS)
+        )
+    )
+    return [*command[:-1], *targets] if targets else command
 
 
 def backend_of(ecosystems: Sequence[str]) -> Backend | None:

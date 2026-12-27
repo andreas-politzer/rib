@@ -28,6 +28,7 @@ import {
   formatNodeMinDisplay,
   getActiveBackend,
   getBackendSwitchConfirmation,
+  getCiHintSpec,
   getDefaultFrontendFramework,
   getEffectiveNodeMin,
   getPresetEcosystems,
@@ -35,10 +36,8 @@ import {
   hasBackendEcosystem,
   hasDesktopEcosystem,
   hasFrontendEcosystem,
-  hasNodeEcosystem,
   hasPlaywrightAddon,
   hasPythonEcosystem,
-  hasRustEcosystem,
   isBackendEcosystem,
   type BackendEcosystem,
   isValidDesktopIdentifier,
@@ -4069,8 +4068,6 @@ export function App() {
 
   const hasSelectedPart = draft.ecosystems.length > 0;
   const pythonEnabled = hasPythonEcosystem(draft);
-  const nodeEnabled = hasNodeEcosystem(draft);
-  const rustEnabled = hasRustEcosystem(draft);
   const backendEnabled = hasBackendEcosystem(draft);
   const activeBackend = getActiveBackend(draft);
   const frontendEnabled = hasFrontendEcosystem(draft);
@@ -5118,14 +5115,16 @@ export function App() {
                                   )}
                                 </div>
                               )}
-                              {backendEnabled && (
+                              {backendEnabled && activeBackend && (
                                 <div className="toggle-hint">
-                                  {getUiText(
-                                    nodeEnabled
-                                      ? "sec1.desktopNodeNote"
-                                      : "sec1.desktopPythonNote",
-                                    lang
-                                  )}
+                                  {getUiText("sec1.desktopBackendNote", lang, {
+                                    backend: activeBackendObj
+                                      ? resolveLocalized(
+                                          activeBackendObj.label,
+                                          lang
+                                        )
+                                      : activeBackend,
+                                  })}
                                 </div>
                               )}
                             </div>
@@ -5579,22 +5578,23 @@ export function App() {
                         {getUiText("sec2.optCi", lang)}
                       </div>
                       <div className="toggle-hint">
-                        {getUiText(
-                          pythonEnabled && frontendEnabled
-                            ? "sec2.optCiHintBoth"
-                            : nodeEnabled && frontendEnabled
-                              ? "sec2.optCiHintNodeBoth"
-                              : rustEnabled && frontendEnabled
-                                ? "sec2.optCiHintRustBoth"
-                                : nodeEnabled
-                                  ? "sec2.optCiHintNode"
-                                  : rustEnabled
-                                    ? "sec2.optCiHintRust"
-                                    : frontendEnabled
-                                      ? "sec2.optCiHintFrontend"
-                                      : "sec2.optCiHint",
-                          lang
-                        )}
+                        {(() => {
+                          const ciSpec = getCiHintSpec(
+                            activeBackend,
+                            frontendEnabled
+                          );
+                          if (ciSpec.kind === "frontend") {
+                            return getUiText(ciSpec.templateKey, lang);
+                          }
+                          const checks = getUiText(ciSpec.checksKey, lang);
+                          const backendLabel = activeBackendObj
+                            ? resolveLocalized(activeBackendObj.label, lang)
+                            : activeBackend ?? "";
+                          return getUiText(ciSpec.templateKey, lang, {
+                            checks,
+                            backend: backendLabel,
+                          });
+                        })()}
                       </div>
                       {hasPlaywrightAddon(draft) && (
                         <div className="toggle-hint">

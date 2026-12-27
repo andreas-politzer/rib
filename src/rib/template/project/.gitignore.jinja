@@ -10,6 +10,12 @@ build/
 *.egg-info/
 {% if frontend or node %}node_modules/
 {% endif %}{% if rust %}target/
+{% endif %}{% if go %}# Programs that `go build` writes; folders of the same name stay in Git.
+/{{ go_module }}
+!/{{ go_module }}/
+/api
+!/api/
+*.test
 {% endif %}{% if frontend and desktop %}**/src-tauri/target/
 **/src-tauri/gen/
 {% endif %}{% if frontend and 'playwright' in frontend_addons %}playwright-report/

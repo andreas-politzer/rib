@@ -10,11 +10,11 @@ export type EditorChoice = "auto" | "codium" | "code" | "cursor";
 
 export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
-export type Ecosystem = "python" | "node" | "rust" | "frontend" | "desktop";
+export type Ecosystem = "python" | "node" | "rust" | "go" | "frontend" | "desktop";
 
 // A backend language (contract 1.9): a project has at most one of them.
 export interface BackendInfo {
-  id: "python" | "node" | "rust";
+  id: "python" | "node" | "rust" | "go";
   label: LocalizedText;
   detail: LocalizedText;
   node_min: string | null;

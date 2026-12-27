@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import catalog
-from .backends import NODE, RUST
+from .backends import GO, NODE, RUST, expand_check
 from .branches import BRANCH, contains, merged_branches
 from .draft import validate_draft
 from .errors import RibError
@@ -371,6 +371,11 @@ def planned_checks(answers: Mapping[str, Any]) -> list[tuple[str, list[str], str
             (name, [program(command[0]), *command[1:]], "")
             for name, command in RUST.checks
         ]
+    if answers.get("go"):
+        checks += [
+            (name, [program(command[0]), *command[1:]], "")
+            for name, command in GO.checks
+        ]
     if answers.get("frontend"):
         npm = program("npm")
         folder = str(answers.get("frontend_dir") or "")
@@ -686,6 +691,7 @@ def add_to_project(
     if run_checks:
         progress(step="run_checks", status="started")
         for name, argv, sub in planned_checks(answers):
+            argv = expand_check(argv, root / sub if sub else root)
             line("run_checks")("stdout", "$ " + " ".join(argv))
             try:
                 outcome = tools.run(
@@ -1043,6 +1049,7 @@ def update_from_template(
             if _waits_for_install(argv, sub, selection):
                 checks.append({"name": name, "skipped": "needs_install"})
                 continue
+            argv = expand_check(argv, root / sub if sub else root)
             line("run_checks")("stdout", "$ " + " ".join(argv))
             try:
                 outcome = tools.run(

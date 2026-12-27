@@ -1,0 +1,11 @@
+FROM golang:1-alpine AS build
+WORKDIR /app
+COPY . .
+RUN CGO_ENABLED=0 go build -o /out/app {{ "./cmd/api" if "nethttp" in addons else "." }}
+
+FROM alpine:3
+COPY --from=build /out/app /usr/local/bin/app
+USER nobody
+{% if "nethttp" in addons %}ENV HOST=0.0.0.0
+EXPOSE {{ api_port }}
+{% endif %}CMD ["app"]

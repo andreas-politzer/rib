@@ -197,6 +197,12 @@ def backend_rust_min() -> str:
     return str(entry["rust_min"])
 
 
+def backend_go_min() -> str:
+    """The oldest Go the Go backend builds with (the `ignore` directive)."""
+    entry = next(e for e in _data()["backends"] if e["id"] == "go")
+    return str(entry["go_min"])
+
+
 def rust_min() -> str:
     """The oldest Rust that the desktop part (Tauri) builds with."""
     return str(_data()["desktop"]["rust_min"])

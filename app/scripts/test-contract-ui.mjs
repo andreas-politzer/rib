@@ -12,8 +12,10 @@ import {
   getActiveBackend,
   getBackendSwitchConfirmation,
   hasBackendEcosystem,
+  getCiHintSpec,
   hasDesktopEcosystem,
   hasNodeEcosystem,
+  BACKEND_ECOSYSTEMS,
   isValidDesktopIdentifier,
   normalizeDesktopIdentifierForEngine,
   normalizeEcosystems,
@@ -127,7 +129,7 @@ import {
   classifyManualUpdateResult,
   shouldShowUpdateNotice,
 } from "../src/engine/updateLogic.ts";
-import { uiStrings } from "../src/i18n/uiStrings.ts";
+import { getUiText, uiStrings } from "../src/i18n/uiStrings.ts";
 import {
   createInitialOpenHelpBlocks,
   openHelpBlock,
@@ -1489,6 +1491,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const pyOnlyAlways = filterAlways(alwaysItems, ["python"]);
   const nodeOnlyAlways = filterAlways(alwaysItems, ["node"]);
   const rustOnlyAlways = filterAlways(alwaysItems, ["rust"]);
+  const goOnlyAlways = filterAlways(alwaysItems, ["go"]);
   const feOnlyAlways = filterAlways(alwaysItems, ["frontend"]);
   const bothAlways = filterAlways(alwaysItems, ["python", "frontend"]);
   const otherBackendOnlyItems = alwaysItems.filter((it) =>
@@ -1498,28 +1501,40 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     pyOnlyAlways.some((i) => i.id === "uv") &&
       !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend") &&
       !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
-      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust"),
-    "python-only always_included must include python items and exclude frontend/node/rust-only items"
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust") &&
+      !pyOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "go"),
+    "python-only always_included must include python items and exclude frontend/node/rust/go-only items"
   );
   assert.ok(
     nodeOnlyAlways.length > 0 &&
       !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
       !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust") &&
+      !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "go") &&
       !nodeOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
-    "node-only always_included must be non-empty and exclude python/rust/frontend-only items"
+    "node-only always_included must be non-empty and exclude python/rust/go/frontend-only items"
   );
   assert.ok(
     rustOnlyAlways.length > 0 &&
       !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
       !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
+      !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "go") &&
       !rustOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
-    "rust-only always_included must be non-empty and exclude python/node/frontend-only items"
+    "rust-only always_included must be non-empty and exclude python/node/go/frontend-only items"
+  );
+  assert.ok(
+    goOnlyAlways.length > 0 &&
+      !goOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
+      !goOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
+      !goOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust") &&
+      !goOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "frontend"),
+    "go-only always_included must be non-empty and exclude python/node/rust/frontend-only items"
   );
   assert.ok(
     feOnlyAlways.length > 0 &&
       !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "python") &&
       !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "node") &&
-      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust"),
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "rust") &&
+      !feOnlyAlways.some((i) => i.parts.length === 1 && i.parts[0] === "go"),
     "frontend-only always_included must include frontend/shared items and exclude backend-only items"
   );
   assert.equal(
@@ -7146,6 +7161,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "python",
     "node",
     "rust",
+    "go",
     "frontend",
     "desktop",
   ]);
@@ -8341,6 +8357,172 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       !Object.prototype.hasOwnProperty.call(uiStrings.en, "retrofit.item.api.label"),
     "Unused per-add-on retrofit.item.* keys must be removed from uiStrings.ts"
   );
+
+  // =========================================================================
+  // 0.18.0 Etappe 3: Go backend (nethttp), templated CI hint, refit reminder, unused keys
+  // =========================================================================
+  assert.deepEqual(normalizeEcosystems(["go"]), ["go"]);
+  assert.deepEqual(normalizeEcosystems(["go", "python"]), ["python"]);
+  assert.deepEqual(normalizeEcosystems(["go", "node"]), ["node"]);
+  assert.deepEqual(normalizeEcosystems(["go", "rust"]), ["rust"]);
+  assert.deepEqual(normalizeEcosystems(["go", "frontend", "desktop"]), [
+    "go",
+    "frontend",
+    "desktop",
+  ]);
+  assert.equal(getActiveBackend(["go", "frontend"]), "go");
+
+  const goAddons = filterAddonsForBackend(mocks.app.get_options.addons, "go");
+  assert.ok(
+    goAddons.some((a) => a.id === "nethttp") &&
+      !goAddons.some((a) => a.id === "api" || a.id === "hono" || a.id === "axum"),
+    "Go add-ons must include nethttp and exclude python/node/rust add-ons"
+  );
+  for (const other of ["python", "node", "rust"]) {
+    assert.ok(
+      !filterAddonsForBackend(mocks.app.get_options.addons, other).some(
+        (a) => a.id === "nethttp"
+      ),
+      `nethttp must never appear under ${other}`
+    );
+  }
+
+  // Switching from Go with nethttp to another backend clears nethttp and asks for confirmation
+  const goDraftWithNethttp = sanitizeDraftForEngine({
+    ...toggleEcosystemInDraft(pyDraftWithData, "go", "3.13", "react"),
+    template_options: {
+      ...toggleEcosystemInDraft(pyDraftWithData, "go", "3.13", "react")
+        .template_options,
+      addons: ["nethttp"],
+    },
+  });
+  assert.deepEqual(goDraftWithNethttp.ecosystems, ["go", "frontend"]);
+  assert.deepEqual(goDraftWithNethttp.template_options.addons, ["nethttp"]);
+  for (const target of ["python", "node", "rust"]) {
+    const switchConfirm = getBackendSwitchConfirmation(
+      goDraftWithNethttp,
+      target,
+      null
+    );
+    assert.equal(
+      switchConfirm.confirm,
+      true,
+      `Switching go (with nethttp) -> ${target} must require confirmation`
+    );
+    if (switchConfirm.confirm) {
+      assert.equal(switchConfirm.from, "go");
+      assert.equal(switchConfirm.target, target);
+      assert.equal(switchConfirm.losesBackendAddons, true);
+    }
+    const switched = sanitizeDraftForEngine(
+      toggleEcosystemInDraft(goDraftWithNethttp, target, "3.13", "react")
+    );
+    assert.deepEqual(
+      switched.ecosystems,
+      [target, "frontend"],
+      `Toggling ${target} from go must replace go exclusively`
+    );
+    assert.deepEqual(
+      switched.template_options.addons,
+      [],
+      `Switching from go -> ${target} must clear nethttp`
+    );
+  }
+
+  // Auto-recheck on review page for Go backend errors
+  for (const goKey of ["backend.go_missing", "backend.go_too_old"]) {
+    assert.equal(
+      realIsBlockedByOutsideFix({
+        can_generate: false,
+        items: [{ id: "backend", status: "error", key: goKey, params: {} }],
+      }),
+      true,
+      `realIsBlockedByOutsideFix must return true for ${goKey}`
+    );
+  }
+
+  // Retrofit reason addon_needs_go
+  assert.equal(
+    getRetrofitReasonKey("addon_needs_go"),
+    "retrofit.reason.addon_needs_go"
+  );
+  assert.ok(
+    uiStrings.de["retrofit.reason.addon_needs_go"] &&
+      uiStrings.en["retrofit.reason.addon_needs_go"],
+    "retrofit.reason.addon_needs_go must exist in DE and EN"
+  );
+
+  // Templated CI hint for every backend (with and without frontend) + frontend-only
+  const expectedChecks = {
+    python: "pytest",
+    node: "Vitest",
+    rust: "Clippy",
+    go: "gofmt, go vet",
+  };
+  for (const lang of ["de", "en"]) {
+    const feOnlySpec = getCiHintSpec(null, true);
+    assert.equal(feOnlySpec.kind, "frontend");
+    const feOnlyText = getUiText(feOnlySpec.templateKey, lang);
+    assert.ok(feOnlyText.includes("Biome") && feOnlyText.includes("Vitest"));
+
+    for (const backend of BACKEND_ECOSYSTEMS) {
+      const onlySpec = getCiHintSpec(backend, false);
+      assert.equal(onlySpec.kind, "backend");
+      const checksText = getUiText(onlySpec.checksKey, lang);
+      assert.ok(
+        checksText.includes(expectedChecks[backend]),
+        `CI checks phrase for ${backend} (${lang}) must include ${expectedChecks[backend]}`
+      );
+      const onlyText = getUiText(onlySpec.templateKey, lang, {
+        checks: checksText,
+      });
+      assert.ok(
+        onlyText.includes(expectedChecks[backend]) && !onlyText.includes("{checks}"),
+        `CI hint for ${backend}-only (${lang}) must resolve checks cleanly`
+      );
+
+      const bothSpec = getCiHintSpec(backend, true);
+      assert.equal(bothSpec.kind, "both");
+      const label = backend === "node" ? "Node/TypeScript" : backend.toUpperCase();
+      const bothText = getUiText(bothSpec.templateKey, lang, {
+        checks: checksText,
+        backend: label,
+      });
+      assert.ok(
+        bothText.includes(expectedChecks[backend]) &&
+          bothText.includes(label) &&
+          bothText.includes("Vitest") &&
+          !bothText.includes("{checks}") &&
+          !bothText.includes("{backend}"),
+        `CI hint for ${backend}+frontend (${lang}) must include backend checks, backend label, and frontend checks`
+      );
+    }
+  }
+
+  // Updated refit.commitReminder names the exact projects tab
+  assert.equal(
+    uiStrings.de["refit.commitReminder"],
+    "Committen, Hochladen und Zusammenführen kannst du danach in „Meine Projekte“ erledigen."
+  );
+  assert.equal(
+    uiStrings.en["refit.commitReminder"],
+    'You can then commit, upload and merge under "My projects".'
+  );
+
+  // Removed unused legacy strings must be absent from uiStrings
+  for (const removedKey of [
+    "sec1.nodeAddonsHint",
+    "modal.switchToNodeText",
+    "modal.switchToNodePresetText",
+    "modal.switchToPythonText",
+    "modal.switchToPythonPresetText",
+  ]) {
+    assert.ok(
+      !Object.prototype.hasOwnProperty.call(uiStrings.en, removedKey) &&
+        !Object.prototype.hasOwnProperty.call(uiStrings.de, removedKey),
+      `Unused string '${removedKey}' must be removed from uiStrings.ts`
+    );
+  }
 }
 
 // =========================================================================

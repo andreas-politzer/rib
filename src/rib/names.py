@@ -142,6 +142,15 @@ def crate_name(slug: str) -> str:
     return f"app_{name}" if name in RUST_RESERVED else name
 
 
+# Names a Go module cannot take: they belong to Go itself or to a folder of the project.
+GO_RESERVED = frozenset({"api", "builtin", "cmd", "frontend", "go", "internal", "std"})
+
+
+def go_module(slug: str) -> str:
+    """The module name of a Go backend; it is also the name of the built program."""
+    return f"app-{slug}" if slug in GO_RESERVED else slug
+
+
 def default_desktop_identifier(slug: str) -> str:
     """The app identifier Tauri asks for (reverse domain), derived from the slug."""
     return f"{DESKTOP_IDENTIFIER_PREFIX}.{slug}"

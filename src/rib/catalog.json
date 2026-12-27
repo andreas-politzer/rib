@@ -425,6 +425,34 @@
       ]
     },
     {
+      "id": "gomod",
+      "label": {
+        "en": "Go module",
+        "de": "Go-Modul"
+      },
+      "detail": {
+        "en": "go.mod and one test.",
+        "de": "go.mod und ein Test."
+      },
+      "parts": [
+        "go"
+      ]
+    },
+    {
+      "id": "gofmt",
+      "label": {
+        "en": "gofmt and go vet",
+        "de": "gofmt und go vet"
+      },
+      "detail": {
+        "en": "Formats and checks the code.",
+        "de": "Formatiert und prüft den Code."
+      },
+      "parts": [
+        "go"
+      ]
+    },
+    {
       "id": "gitignore",
       "label": {
         "en": ".gitignore with .env",
@@ -438,6 +466,7 @@
         "python",
         "node",
         "rust",
+        "go",
         "frontend"
       ]
     },
@@ -454,7 +483,8 @@
       "parts": [
         "python",
         "node",
-        "rust"
+        "rust",
+        "go"
       ]
     },
     {
@@ -471,6 +501,7 @@
         "python",
         "node",
         "rust",
+        "go",
         "frontend"
       ]
     },
@@ -556,6 +587,19 @@
       },
       "node_min": null,
       "rust_min": "1.85"
+    },
+    {
+      "id": "go",
+      "label": {
+        "en": "Go",
+        "de": "Go"
+      },
+      "detail": {
+        "en": "A Go backend with go test, go vet and gofmt",
+        "de": "Ein Go-Backend mit go test, go vet und gofmt"
+      },
+      "node_min": null,
+      "go_min": "1.25"
     }
   ],
   "addons": [
@@ -631,6 +675,23 @@
       "adds": {
         "en": "Adds a second program in src/bin/api (axum with a /health route and a test), the packages axum, tokio and serde_json, and a README section. With Docker, the image starts the API.",
         "de": "Fügt ein zweites Programm in src/bin/api hinzu (axum mit einer /health-Route und Test), die Pakete axum, tokio und serde_json und einen README-Abschnitt. Mit Docker startet das Image die API."
+      }
+    },
+    {
+      "id": "nethttp",
+      "ecosystem": "go",
+      "label": {
+        "en": "API service (net/http)",
+        "de": "API-Dienst (net/http)"
+      },
+      "detail": {
+        "en": "A small web API with Go's standard library",
+        "de": "Eine kleine Web-API mit der Go-Standardbibliothek"
+      },
+      "auto_packages": [],
+      "adds": {
+        "en": "Adds a second program in cmd/api (a /health route and a test) and a README section. It uses only the standard library, so no packages are added. With Docker, the image starts the API.",
+        "de": "Fügt ein zweites Programm in cmd/api hinzu (eine /health-Route und ein Test) und einen README-Abschnitt. Es nutzt nur die Standardbibliothek, es kommen keine Pakete dazu. Mit Docker startet das Image die API."
       }
     }
   ],

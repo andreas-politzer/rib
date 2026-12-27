@@ -198,6 +198,28 @@ RUST_RUNS = {
 }
 
 
+GO_RUNS = {
+    "plain": (["go"], []),
+    "nethttp+frontend": (["go", "frontend"], ["nethttp"]),
+}
+
+
+@pytest.mark.parametrize("run", GO_RUNS)
+def test_a_real_go_project_passes_its_checks(run, tmp_path):
+    ecosystems, addons = GO_RUNS[run]
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": ecosystems,
+            "project_name": "Probe go " + run.replace("+", " "),
+            "template_options": {"addons": addons, "ci": True, "agents_md": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / "go.mod").exists(), text
+    assert not (project / "pyproject.toml").exists()
+
+
 @pytest.mark.parametrize("run", RUST_RUNS)
 def test_a_real_rust_project_passes_its_checks(run, tmp_path):
     ecosystems, addons = RUST_RUNS[run]

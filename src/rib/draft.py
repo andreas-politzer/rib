@@ -82,6 +82,7 @@ ADDON_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
     "api": ("fastapi", "uvicorn", "httpx2"),
     "hono": (),
     "axum": (),
+    "nethttp": (),
 }
 LEGACY_KINDS: dict[str, tuple[str, ...]] = {
     "app": (),

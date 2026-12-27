@@ -251,7 +251,7 @@ def test_get_options_is_bilingual_and_complete(engine):
     reply = call(engine, "get_options")
     assert reply["default_language"] == "en" and reply["languages"] == ["en", "de"]
     assert reply["template_revision"] == "rev-1"
-    assert len(reply["catalog"]) == 20 and len(reply["always_included"]) == 15
+    assert len(reply["catalog"]) == 20 and len(reply["always_included"]) == 17
     assert all(item["parts"] for item in reply["always_included"])
     assert set(reply["catalog"][0]["reason"]) == {"en", "de"}
     assert all(preset["revision"] == "rev-1" for preset in reply["presets"])
@@ -339,7 +339,7 @@ def test_get_options_lists_the_addons_with_their_packages(engine):
     assert reply["defaults"]["addons"] == []
     assert "kinds" not in reply and "kind" not in reply["defaults"]
     addons = {addon["id"]: addon for addon in reply["addons"]}
-    assert set(addons) == {"mcp_server", "api", "hono", "axum"}
+    assert set(addons) == {"mcp_server", "api", "hono", "axum", "nethttp"}
     assert addons["mcp_server"]["auto_packages"] == ["mcp"]
     assert addons["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx2"]
     assert {name: addon["ecosystem"] for name, addon in addons.items()} == {
@@ -347,8 +347,14 @@ def test_get_options_lists_the_addons_with_their_packages(engine):
         "api": "python",
         "hono": "node",
         "axum": "rust",
+        "nethttp": "go",
     }
-    assert [entry["id"] for entry in reply["backends"]] == ["python", "node", "rust"]
+    assert [entry["id"] for entry in reply["backends"]] == [
+        "python",
+        "node",
+        "rust",
+        "go",
+    ]
     assert set(addons["mcp_server"]["label"]) == {"en", "de"}
     for addon in addons.values():
         assert set(addon["adds"]) == {"en", "de"}
