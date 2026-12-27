@@ -73,6 +73,7 @@ import {
 import {
   applyProjectEquipmentToDraft,
   beginProjectsLoad,
+  canReturnToResultPage,
   classifyAlreadyListedAfterReload,
   completeProjectsLoad,
   createProjectsLoadTracker,
@@ -84,6 +85,7 @@ import {
   invalidateProjectsLoad,
   parsePublishBridgeError,
   shouldAutoLoadProjects,
+  shouldResetOnNewProjectTab,
   upsertProjectInList,
   type ProjectsLoadState,
   type ProjectsLoadTracker,
@@ -2299,6 +2301,13 @@ export function App() {
       setPendingViewPath(null);
     }
     setActiveView(nextView);
+  }
+
+  function handleNewProjectTabClick() {
+    if (shouldResetOnNewProjectTab({ isRunning, runResult })) {
+      handleStartFresh();
+    }
+    handleSwitchView("new");
   }
 
   useEffect(() => {
@@ -4625,7 +4634,7 @@ export function App() {
             aria-current={activeView === "new" ? "page" : undefined}
             className={`view-switch-btn ${activeView === "new" ? "is-active" : ""}`}
             disabled={refitRunning}
-            onClick={() => handleSwitchView("new")}
+            onClick={handleNewProjectTabClick}
           >
             {getUiText("view.newProject", lang)}
           </button>
@@ -4693,6 +4702,11 @@ export function App() {
           }
           onOpenLinkError={(msg) => setProjectsError(msg)}
           onOpenSettings={() => setSettingsModalOpen(true)}
+          onReturnToResultPage={
+            canReturnToResultPage({ isRunning, runResult })
+              ? () => handleSwitchView("new")
+              : undefined
+          }
           onFetchStatus={handleFetchProjectStatus}
           onOpenProject={handleOpenProject}
           onRestartLikeProject={handleRestartLikeProject}

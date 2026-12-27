@@ -51,6 +51,7 @@ import {
   canOfferPrAfterPush,
   canOfferPushAfterMerge,
   canRemoveProjectFromList,
+  canReturnToResultPage,
   classifyAlreadyListedAfterReload,
   classifyStartOutcome,
   completeProjectsLoad,
@@ -113,6 +114,7 @@ import {
   retainCommitSelection,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
+  shouldResetOnNewProjectTab,
   shouldShowRemoteBranchCleanupNote,
   showBranchesAction,
   showCreateGithubButton,
@@ -8523,6 +8525,64 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       `Unused string '${removedKey}' must be removed from uiStrings.ts`
     );
   }
+
+  // =========================================================================
+  // 0.18.0: "New project" tab resets after successful run; "Back to result page" in My projects
+  // =========================================================================
+  assert.equal(
+    shouldResetOnNewProjectTab({ isRunning: false, runResult: { ok: true } }),
+    true,
+    "New project tab must reset after a successful run"
+  );
+  assert.equal(
+    canReturnToResultPage({ isRunning: false, runResult: { ok: true } }),
+    true,
+    "My projects must offer 'Back to the result page' after a successful run"
+  );
+  for (const blockedCase of [
+    { label: "running", isRunning: true, runResult: { ok: true } },
+    { label: "running-null", isRunning: true, runResult: null },
+    { label: "failed", isRunning: false, runResult: { ok: false } },
+    { label: "no-run", isRunning: false, runResult: null },
+  ]) {
+    assert.equal(
+      shouldResetOnNewProjectTab(blockedCase),
+      false,
+      `New project tab must NOT reset when ${blockedCase.label}`
+    );
+    assert.equal(
+      canReturnToResultPage(blockedCase),
+      false,
+      `Back to result page must NOT show when ${blockedCase.label}`
+    );
+  }
+
+  const appSrcNewTab = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const myProjectsSrcNewTab = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    appSrcNewTab.includes("function handleNewProjectTabClick()") &&
+      appSrcNewTab.includes("shouldResetOnNewProjectTab({ isRunning, runResult })") &&
+      appSrcNewTab.includes("onClick={handleNewProjectTabClick}") &&
+      appSrcNewTab.includes("canReturnToResultPage({ isRunning, runResult })") &&
+      appSrcNewTab.includes('? () => handleSwitchView("new")'),
+    "App.tsx must wire handleNewProjectTabClick for the New project tab and handleSwitchView('new') for Back to result page"
+  );
+  assert.ok(
+    myProjectsSrcNewTab.includes("onReturnToResultPage &&") &&
+      myProjectsSrcNewTab.includes('getUiText("projects.backToResultBtn", lang)'),
+    "MyProjectsView must render the Back to result page button when onReturnToResultPage is provided"
+  );
+  assert.equal(
+    uiStrings.de["projects.backToResultBtn"],
+    "Zurück zur Fertig-Seite"
+  );
+  assert.equal(
+    uiStrings.en["projects.backToResultBtn"],
+    "Back to the result page"
+  );
 }
 
 // =========================================================================

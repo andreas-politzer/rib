@@ -110,6 +110,7 @@ interface MyProjectsViewProps {
   onDismissCardError?: (path: string) => void;
   onOpenLinkError: (message: string) => void;
   onOpenSettings: () => void;
+  onReturnToResultPage?: () => void;
   onFetchStatus: (path: string) => Promise<ProjectGitStatus | null>;
   onOpenProject: (
     path: string,
@@ -159,6 +160,7 @@ export function MyProjectsView({
   onDismissCardError,
   onOpenLinkError,
   onOpenSettings,
+  onReturnToResultPage,
   onFetchStatus,
   onOpenProject,
   onRestartLikeProject,
@@ -1289,6 +1291,15 @@ export function MyProjectsView({
             </p>
           </div>
           <div className="projects-panel-head-actions">
+            {onReturnToResultPage && (
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={onReturnToResultPage}
+              >
+                {getUiText("projects.backToResultBtn", lang)}
+              </button>
+            )}
             <button
               type="button"
               className="btn-secondary btn-sm"

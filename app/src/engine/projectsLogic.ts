@@ -120,6 +120,20 @@ export function isActiveProjectCard(
   return normalizeProjectPath(cardPath) === normalizeProjectPath(activePath);
 }
 
+export function shouldResetOnNewProjectTab(input: {
+  isRunning: boolean;
+  runResult: { ok: boolean } | null | undefined;
+}): boolean {
+  return !input.isRunning && input.runResult?.ok === true;
+}
+
+export function canReturnToResultPage(input: {
+  isRunning: boolean;
+  runResult: { ok: boolean } | null | undefined;
+}): boolean {
+  return !input.isRunning && input.runResult?.ok === true;
+}
+
 export function selectActiveProjectPath(
   currentActivePath: string | null,
   nextPath: string | null
