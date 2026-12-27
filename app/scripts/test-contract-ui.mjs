@@ -1799,7 +1799,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // Verify shared AddonChipList component used for both Python and Frontend cards, with info popover and no inline adds list
   const appSrc = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   assert.ok(
-    appSrc.includes("namespace={partId}") &&
+    appSrc.includes("namespace={activeBackend}") &&
       appSrc.includes('namespace="frontend"'),
     "App.tsx must render AddonChipList for both Backend and Frontend cards"
   );
@@ -7551,6 +7551,33 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       uiSrc18Switch.includes("Wirkt erst auf GitHub.") &&
       uiSrc18Switch.includes("Only takes effect on GitHub."),
     "Dependabot EN/DE labels and GitHub hints must be present in uiStrings.ts"
+  );
+
+  // Unified Backend card with language dropdown (replaces separate Python/Node cards & group box)
+  assert.equal(
+    appSrc18Switch.includes("ecosystem-backend-group") ||
+      ribCssSrc18.includes("ecosystem-backend-group") ||
+      ribCssSrc18.includes("ecosystem-group-caption") ||
+      uiSrc18Switch.includes("sec1.backendGroup"),
+    false,
+    "Removed backend group box, CSS classes and sec1.backendGroup string must be gone"
+  );
+  assert.ok(
+    appSrc18Switch.includes('getUiText("sec1.partBackend", lang)') &&
+      appSrc18Switch.includes('getUiText("sec1.partBackendDesc", lang') &&
+      /getUiText\(\s*"sec1\.backendLanguage",\s*lang\s*\)/.test(appSrc18Switch) &&
+      appSrc18Switch.includes("value={activeBackend}") &&
+      /handleToggleEcosystem\(\s*activeBackend \?\? defaultBackendId\s*\)/.test(
+        appSrc18Switch
+      ) &&
+      appSrc18Switch.includes('backendOptionsList.find((b) => b.id === "python")?.id'),
+    "App.tsx must render one Backend card with Python default and language dropdown wired to handleToggleEcosystem"
+  );
+  assert.ok(
+    uiSrc18Switch.includes('"sec1.partBackend": "Backend"') &&
+      uiSrc18Switch.includes('"sec1.backendLanguage": "Backend-Sprache"') &&
+      uiSrc18Switch.includes('"sec1.backendLanguage": "Backend language"'),
+    "Unified Backend card EN/DE strings must exist in uiStrings.ts"
   );
 }
 

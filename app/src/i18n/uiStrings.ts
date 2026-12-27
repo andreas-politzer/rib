@@ -225,7 +225,9 @@ export const uiStrings = {
     "modal.restartLikeProjectConfirm": "Use this setup",
 
     "sec1.projectParts": "What should the project contain?",
-    "sec1.backendGroup": "Backend (at most one)",
+    "sec1.partBackend": "Backend",
+    "sec1.partBackendDesc": "Server, scripts or services ({languages}).",
+    "sec1.backendLanguage": "Backend language",
     "sec1.partPython": "Python",
     "sec1.partPythonDesc": "Code, tests and checks with uv, pytest and Ruff. Add-ons like an MCP server or an API service are possible.",
     "sec1.partNode": "Node/TypeScript",
@@ -1026,7 +1028,9 @@ export const uiStrings = {
     "modal.restartLikeProjectConfirm": "Setup übernehmen",
 
     "sec1.projectParts": "Was soll das Projekt enthalten?",
-    "sec1.backendGroup": "Backend (höchstens eins)",
+    "sec1.partBackend": "Backend",
+    "sec1.partBackendDesc": "Server, Skripte oder Dienste ({languages}).",
+    "sec1.backendLanguage": "Backend-Sprache",
     "sec1.partPython": "Python",
     "sec1.partPythonDesc": "Code, Tests und Prüfungen mit uv, pytest und Ruff. Bausteine wie MCP-Server oder API-Dienst sind möglich.",
     "sec1.partNode": "Node/TypeScript",

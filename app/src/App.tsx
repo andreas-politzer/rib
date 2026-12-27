@@ -3891,6 +3891,20 @@ export function App() {
           ],
     [options.backends, lang]
   );
+  const defaultBackendId: "python" | "node" =
+    backendOptionsList.find((b) => b.id === "python")?.id ??
+    backendOptionsList[0]?.id ??
+    "python";
+  const activeBackendObj = activeBackend
+    ? backendOptionsList.find((b) => b.id === activeBackend) ?? null
+    : null;
+  const backendLanguagesSummary = useMemo(
+    () =>
+      backendOptionsList
+        .map((b) => resolveLocalized(b.label, lang))
+        .join(", "),
+    [backendOptionsList, lang]
+  );
   const matchingBackendAddons = useMemo(
     () => filterAddonsForBackend(availableAddons, activeBackend),
     [availableAddons, activeBackend]
@@ -4694,70 +4708,90 @@ export function App() {
                     {getUiText("sec1.projectParts", lang)}
                   </div>
                   <div
-                    className="ecosystem-backend-group"
-                    role="group"
-                    aria-label={getUiText("sec1.backendGroup", lang)}
-                  >
-                    <div className="ecosystem-group-caption">
-                      {getUiText("sec1.backendGroup", lang)}
-                    </div>
-                    <div className="ecosystem-cards-grid">
-                      {backendOptionsList.map((backend) => {
-                        const partId = backend.id;
-                        const isOn = draft.ecosystems.includes(partId);
-                        const cardTitle = resolveLocalized(backend.label, lang);
-                        const cardDesc = resolveLocalized(backend.detail, lang);
-                        const backendAddons = filterAddonsForBackend(
-                          availableAddons,
-                          partId
-                        );
-                        return (
-                          <div
-                            key={partId}
-                            className={`toggle-card ecosystem-part-card ${
-                              isOn ? "is-active" : ""
-                            }`}
-                          >
-                            <label className="ecosystem-part-toggle-row">
-                              <input
-                                type="checkbox"
-                                checked={isOn}
-                                onChange={() => handleToggleEcosystem(partId)}
-                              />
-                              <div className="ecosystem-part-body">
-                                <div className="toggle-title">{cardTitle}</div>
-                                <div className="toggle-hint">{cardDesc}</div>
-                              </div>
-                            </label>
-                            {isOn && backendAddons.length > 0 && (
-                              <AddonChipList
-                                namespace={partId}
-                                items={matchingBackendAddons}
-                                selectedIds={activeAddonIds}
-                                lang={lang}
-                                groupAriaLabel={getUiText("sec1.addons", lang)}
-                                hint={getUiText(
-                                  partId === "node"
-                                    ? "sec1.nodeAddonsHint"
-                                    : "sec1.addonsHint",
-                                  lang
-                                )}
-                                fieldError={addonsFieldError}
-                                openInfoKey={openAddonInfoKey}
-                                onToggleAddon={handleToggleAddon}
-                                onToggleInfo={setOpenAddonInfoKey}
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div
                     className="ecosystem-cards-grid"
                     role="group"
                     aria-label={getUiText("sec1.projectParts", lang)}
                   >
+                    <div
+                      className={`toggle-card ecosystem-part-card ${
+                        backendEnabled ? "is-active" : ""
+                      }`}
+                    >
+                      <label className="ecosystem-part-toggle-row">
+                        <input
+                          type="checkbox"
+                          checked={backendEnabled}
+                          onChange={() =>
+                            handleToggleEcosystem(
+                              activeBackend ?? defaultBackendId
+                            )
+                          }
+                        />
+                        <div className="ecosystem-part-body">
+                          <div className="toggle-title">
+                            {getUiText("sec1.partBackend", lang)}
+                          </div>
+                          {!backendEnabled && (
+                            <div className="toggle-hint">
+                              {getUiText("sec1.partBackendDesc", lang, {
+                                languages: backendLanguagesSummary,
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </label>
+                      {backendEnabled && activeBackend && (
+                        <>
+                          {backendOptionsList.length > 1 && (
+                            <div className="frontend-framework-inline">
+                              <select
+                                className="input frontend-framework-select"
+                                aria-label={getUiText(
+                                  "sec1.backendLanguage",
+                                  lang
+                                )}
+                                value={activeBackend}
+                                onChange={(e) =>
+                                  handleToggleEcosystem(
+                                    e.target.value as "python" | "node"
+                                  )
+                                }
+                              >
+                                {backendOptionsList.map((b) => (
+                                  <option key={b.id} value={b.id}>
+                                    {resolveLocalized(b.label, lang)}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                          {activeBackendObj && (
+                            <div className="toggle-hint">
+                              {resolveLocalized(activeBackendObj.detail, lang)}
+                            </div>
+                          )}
+                          {matchingBackendAddons.length > 0 && (
+                            <AddonChipList
+                              namespace={activeBackend}
+                              items={matchingBackendAddons}
+                              selectedIds={activeAddonIds}
+                              lang={lang}
+                              groupAriaLabel={getUiText("sec1.addons", lang)}
+                              hint={getUiText(
+                                activeBackend === "node"
+                                  ? "sec1.nodeAddonsHint"
+                                  : "sec1.addonsHint",
+                                lang
+                              )}
+                              fieldError={addonsFieldError}
+                              openInfoKey={openAddonInfoKey}
+                              onToggleAddon={handleToggleAddon}
+                              onToggleInfo={setOpenAddonInfoKey}
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
                     {(
                       [
                         [
