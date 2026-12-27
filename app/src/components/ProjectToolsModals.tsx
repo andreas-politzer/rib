@@ -10,6 +10,7 @@ import {
   getBranchStateKey,
   getConfirmShortcutLabel,
   getDivergedExtraHintKey,
+  getIncludedEarlierBranches,
   getMainBranchUnpushedKey,
   getMergeBlockedReasonKey,
   getPrBlockedReasonKey,
@@ -659,6 +660,7 @@ export function MergeIntoDefaultModal({
       : null;
   const shortcutLabel = getConfirmShortcutLabel(platform);
   const showPushOffer = canOfferPushAfterMerge(result);
+  const includedEarlierBranches = getIncludedEarlierBranches(preview);
 
   return createPortal(
     <div
@@ -784,6 +786,14 @@ export function MergeIntoDefaultModal({
                       <p className="refit-safety-note">
                         {getUiText("merge.localOnlyNote", lang)}
                       </p>
+
+                      {includedEarlierBranches.length > 0 && (
+                        <p className="refit-safety-note">
+                          {getUiText("merge.includedEarlierBranchesNote", lang, {
+                            branches: includedEarlierBranches.join(", "),
+                          })}
+                        </p>
+                      )}
 
                       {preview.removes_branches.length > 0 && (
                         <div className="update-needs-install-banner" role="note">
@@ -1112,6 +1122,8 @@ export function BranchesModal({
   );
 
   const blockedKey = getBranchErrorReasonKey(data?.blocked);
+  const hasSwitchAction =
+    data?.branches.some((row) => row.actions.includes("switch")) ?? false;
 
   return createPortal(
     <div
@@ -1128,9 +1140,16 @@ export function BranchesModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="branches-modal-title" className="modal-title">
-            {getUiText("branches.title", lang, { name: project.name })}
-          </h2>
+          <div className="branches-modal-title-group">
+            <h2 id="branches-modal-title" className="modal-title">
+              {getUiText("branches.title", lang, { name: project.name })}
+            </h2>
+            {hasSwitchAction && (
+              <p className="branches-switch-hint">
+                {getUiText("branches.switchHint", lang)}
+              </p>
+            )}
+          </div>
           <button
             type="button"
             className="link-btn refit-modal-close"

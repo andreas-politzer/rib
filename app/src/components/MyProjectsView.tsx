@@ -1024,9 +1024,14 @@ export function MyProjectsView({
                   title={getUiText("projects.gitBranchTooltip", lang)}
                   onClick={() => onOpenBranches(project)}
                 >
-                  {gitState.detached === true
-                    ? getUiText("projects.gitDetached", lang)
-                    : gitState.branch ?? getUiText("projects.gitPending", lang)}
+                  <span className="project-git-branch-icon" aria-hidden="true">
+                    ☰
+                  </span>
+                  <span>
+                    {gitState.detached === true
+                      ? getUiText("projects.gitDetached", lang)
+                      : gitState.branch ?? getUiText("projects.gitPending", lang)}
+                  </span>
                 </button>
               ) : (
                 <span className="project-git-branch mono-inline">

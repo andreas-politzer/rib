@@ -3453,6 +3453,11 @@ export function App() {
             ? { ...prev, running: false, result: res, error: null }
             : prev
         );
+        setBranchesModal((prev) =>
+          prev && prev.project.path === project.path
+            ? { ...prev, reloadNonce: prev.reloadNonce + 1 }
+            : prev
+        );
         setStatusReloadSignal((prev) => ({
           path: project.path,
           nonce: (prev?.nonce ?? 0) + 1,
@@ -6633,7 +6638,9 @@ export function App() {
           lang={lang}
           project={branchesModal.project}
           reloadNonce={branchesModal.reloadNonce}
-          suspended={Boolean(publishModal || pullRequestModal || mergeModal)}
+          suspended={Boolean(
+            publishModal || githubRepoModal || pullRequestModal || mergeModal
+          )}
           onFetchBranches={handleFetchBranches}
           onSwitchBranch={handleSwitchBranch}
           onCleanupBranch={handleCleanupBranch}
@@ -6704,7 +6711,9 @@ export function App() {
           onOpenLinkError={(msg) => setProjectsError(msg)}
           onClose={() => {
             if (!githubRepoModal.running) {
+              const path = githubRepoModal.project.path;
               setGithubRepoModal(null);
+              notifyBranchesChildClosed(path);
             }
           }}
         />

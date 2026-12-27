@@ -101,6 +101,7 @@ import {
   getBranchErrorReasonKey,
   getBranchStateKey,
   getDivergedExtraHintKey,
+  getIncludedEarlierBranches,
   getMainBranchUnpushedKey,
   normalizeProjectPath,
   parsePublishBridgeError,
@@ -126,6 +127,7 @@ import {
   classifyManualUpdateResult,
   shouldShowUpdateNotice,
 } from "../src/engine/updateLogic.ts";
+import { uiStrings } from "../src/i18n/uiStrings.ts";
 import {
   createInitialOpenHelpBlocks,
   openHelpBlock,
@@ -7953,9 +7955,98 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.ok(
     myProjectsSrc524.includes('className="project-git-branch is-clickable mono-inline"') &&
-      myProjectsSrc524.includes("onClick={() => onOpenBranches(project)}"),
-    "MyProjectsView branch pill must be clickable and open the branch overview"
+      myProjectsSrc524.includes("onClick={() => onOpenBranches(project)}") &&
+      myProjectsSrc524.includes("☰"),
+    "MyProjectsView branch pill must be clickable, show ☰, and open the branch overview"
   );
+
+  // Hand-test fixes: portals & window stacking order for all paths from BranchesModal
+  const publishModalSrc524 = readFileSync(
+    resolve(appRoot, "src/components/PublishModal.tsx"),
+    "utf8"
+  );
+  const githubRepoModalSrc524 = readFileSync(
+    resolve(appRoot, "src/components/GitHubRepoModal.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    publishModalSrc524.includes("createPortal(") &&
+      githubRepoModalSrc524.includes("createPortal("),
+    "PublishModal and GitHubRepoModal must render via createPortal so they stack above BranchesModal"
+  );
+  const appSrc524 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const idxBranches = appSrc524.indexOf("{branchesModal && (");
+  const idxPublish = appSrc524.indexOf("{publishModal && (");
+  const idxGithub = appSrc524.indexOf("{githubRepoModal && (");
+  const idxPr = appSrc524.indexOf("{pullRequestModal && (");
+  const idxMerge = appSrc524.indexOf("{mergeModal && (");
+  assert.ok(
+    idxBranches > 0 &&
+      idxBranches < idxPublish &&
+      idxBranches < idxGithub &&
+      idxBranches < idxPr &&
+      idxBranches < idxMerge,
+    "BranchesModal must be rendered before PublishModal, GitHubRepoModal, PullRequestModal, and MergeIntoDefaultModal"
+  );
+  assert.ok(
+    appSrc524.includes("publishModal || githubRepoModal || pullRequestModal || mergeModal"),
+    "BranchesModal suspended guard must cover all child/follow-up modals"
+  );
+
+  // Immediate branches reload on successful merge (not only on close)
+  const mergeHandlerStart = appSrc524.indexOf("const handleRunMergeIntoDefault = useCallback(");
+  const mergeHandlerEnd = appSrc524.indexOf("const handleFetchPrPreview = useCallback(", mergeHandlerStart);
+  const mergeHandlerBody = appSrc524.slice(mergeHandlerStart, mergeHandlerEnd);
+  assert.ok(
+    mergeHandlerBody.includes("setBranchesModal(") &&
+      mergeHandlerBody.includes("reloadNonce: prev.reloadNonce + 1"),
+    "handleRunMergeIntoDefault must reload BranchesModal immediately after a successful merge"
+  );
+
+  // Visible switch hint below title only when at least one row has switch action
+  assert.ok(
+    toolsSrc523.includes('row.actions.includes("switch")') &&
+      toolsSrc523.includes('getUiText("branches.switchHint", lang)'),
+    "BranchesModal must show the visible switch hint only when a row has the switch action"
+  );
+
+  // Earlier branches included in merge
+  assert.deepEqual(
+    getIncludedEarlierBranches({
+      branch: "rib-refit-2",
+      removes_branches: ["rib-refit", "rib-refit-2"],
+    }),
+    ["rib-refit"]
+  );
+  assert.deepEqual(
+    getIncludedEarlierBranches({
+      branch: "rib-refit",
+      removes_branches: ["rib-refit"],
+    }),
+    []
+  );
+  assert.ok(
+    toolsSrc523.indexOf("merge.includedEarlierBranchesNote") > 0 &&
+      toolsSrc523.indexOf("merge.includedEarlierBranchesNote") <
+        toolsSrc523.indexOf("merge.removesBranchesNote"),
+    "MergeIntoDefaultModal must show merge.includedEarlierBranchesNote before merge.removesBranchesNote"
+  );
+
+  // No German or English UI string uses "push" outside quoted terminal commands ("git push")
+  for (const [key, val] of Object.entries(uiStrings.de)) {
+    const withoutQuotedCmd = String(val).replace(/\bgit push\b/gi, "");
+    assert.ok(
+      !/push/i.test(withoutQuotedCmd),
+      `German UI string "${key}" must use hochladen/Upload instead of push: ${val}`
+    );
+  }
+  for (const [key, val] of Object.entries(uiStrings.en)) {
+    const withoutQuotedCmd = String(val).replace(/\bgit push\b/gi, "");
+    assert.ok(
+      !/push/i.test(withoutQuotedCmd),
+      `English UI string "${key}" must use upload instead of push: ${val}`
+    );
+  }
 }
 
 // =========================================================================

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   buildSelectedCommitFiles,
   canConfirmCommit,
@@ -296,7 +297,7 @@ export function PublishModal({
     ? getPushErrorHintKey(pushError.code, { reason: pushError.reason })
     : null;
 
-  return (
+  return createPortal(
     <div
       className={`modal-backdrop ${displayMode === "hidden" ? "is-hidden-while-running" : ""}`}
       role="dialog"
@@ -1019,6 +1020,7 @@ export function PublishModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

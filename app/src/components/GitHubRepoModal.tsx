@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   buildCreateGithubRepoPayload,
   canConfirmCreateGithubRepo,
@@ -144,7 +145,7 @@ export function GitHubRepoModal({
     hasResult: result !== null,
   });
 
-  return (
+  return createPortal(
     <div
       className={`modal-backdrop ${displayMode === "hidden" ? "is-hidden-while-running" : ""}`}
       role="dialog"
@@ -456,6 +457,7 @@ export function GitHubRepoModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

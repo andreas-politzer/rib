@@ -12,13 +12,13 @@
             "heading": "Was Rib macht",
             "paragraphs": [
               "Du stellst ein Projekt aus Teilen zusammen (Python oder Node/TypeScript, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
-              "Danach zeigt „Meine Projekte“ deine Projekte mit ihrem Git-Stand, und du kannst Neuerungen der Vorlage übernehmen, Optionen nachrüsten, committen, pushen und ein GitHub-Repository anlegen."
+              "Danach zeigt „Meine Projekte“ deine Projekte mit ihrem Git-Stand, und du kannst Neuerungen der Vorlage übernehmen, Optionen nachrüsten, committen, hochladen und ein GitHub-Repository anlegen."
             ]
           },
           {
             "heading": "Die Grundregeln",
             "paragraphs": [
-              "Nichts passiert, bevor du es bestätigst: Projekt erzeugen, Commit, Push, GitHub-Repository und Neuerungen haben jeweils einen eigenen Klick.",
+              "Nichts passiert, bevor du es bestätigst: Projekt erzeugen, Commit, Hochladen, GitHub-Repository und Neuerungen haben jeweils einen eigenen Klick.",
               "Ein Zielordner, der schon existiert, wird nie überschrieben. Rib löscht keine deiner Dateien.",
               "Rib speichert keine Passwörter oder Token. GitHub läuft über deine eigene gh-Anmeldung, Docker über dein eigenes docker login."
             ]
@@ -60,8 +60,8 @@
           {
             "heading": "Reiter 3: GitHub, Docker & Öffnen",
             "paragraphs": [
-              "GitHub: Repository anlegen (privat ist Standard; bei öffentlich wählst du eine Lizenz oder ausdrücklich keine) und auf Wunsch den ersten Commit gleich pushen.",
-              "Docker: vier Stufen von „Aus“ bis „Bauen & pushen“ (mehr dazu im Block Docker).",
+              "GitHub: Repository anlegen (privat ist Standard; bei öffentlich wählst du eine Lizenz oder ausdrücklich keine) und auf Wunsch den ersten Commit gleich hochladen.",
+              "Docker: vier Stufen von „Aus“ bis „Bauen & hochladen“ (mehr dazu im Block Docker).",
               "Danach öffnen: Welche Programme (Terminal, Editor, Dateimanager) nach dem Erzeugen aufgehen."
             ]
           },
@@ -76,7 +76,7 @@
             "heading": "Erzeugen und danach",
             "paragraphs": [
               "Rib zeigt die Schritte und die Live-Ausgabe der Engine in der Konsole. Am Ende siehst du Ordner, GitHub-Adresse und gegebenenfalls Docker-Images.",
-              "Scheitert ein Schritt nach dem Anlegen (zum Beispiel ein Push), bleibt das lokale Projekt stehen und du setzt mit „Ab … fortsetzen“ fort, oder du gehst zurück zu den Eingaben.",
+              "Scheitert ein Schritt nach dem Anlegen (zum Beispiel beim Hochladen), bleibt das lokale Projekt stehen und du setzt mit „Ab … fortsetzen“ fort, oder du gehst zurück zu den Eingaben.",
               "Nach dem Erzeugen führt „Projekt ansehen“ zur Karte des Projekts in „Meine Projekte“. „Neues Projekt mit diesen Einstellungen“ behält die Einstellungen und leert Name, Beschreibung und Repository-Name. „Neues Projekt, leer“ beginnt ganz neu. „Als Setup speichern“ legt die Einstellungen für später ab."
             ]
           }
@@ -133,7 +133,7 @@
           {
             "heading": "Gespeicherte Setups",
             "paragraphs": [
-              "Ein Setup speichert Projektteile, Optionen, Pakete und Ordner: Python-Version, Pakete, CI, Dockerfile, AGENTS.md und Pre-commit-Hooks. Nicht gespeichert werden Projektname, Pfade, GitHub-Einstellungen, Beschreibungen, Docker-Build/-Push und der Docker-Hub-Benutzername.",
+              "Ein Setup speichert Projektteile, Optionen, Pakete und Ordner: Python-Version, Pakete, CI, Dockerfile, AGENTS.md und Pre-commit-Hooks. Nicht gespeichert werden Projektname, Pfade, GitHub-Einstellungen, Beschreibungen, Docker-Build/-Upload und der Docker-Hub-Benutzername.",
               "Der Knopf „Setups“ in der Kopfzeile öffnet das Fenster mit eingebauten und eigenen Setups. Dort startest du mit „Laden“ ein neues Projekt aus einem Setup und benennst um oder löschst eigene Setups. Ein neues entsteht nach einem fertigen Projekt über „Als Setup speichern“.",
               "In „Meine Projekte“ übernimmt „Neues Projekt mit diesem Setup“ die Ausstattung eines vorhandenen Projekts, ohne Namen und Beschreibung."
             ]
@@ -158,12 +158,12 @@
           {
             "heading": "Die vier Stufen",
             "paragraphs": [
-              "Aus: keine Docker-Dateien. Nur Dockerfile: du bekommst die Bauanleitung (und .dockerignore, bei Frontend nginx.conf), aber kein Image. Lokal bauen: Rib baut das Image auf diesem Rechner, nichts wird hochgeladen. Bauen & pushen: Rib baut und lädt das Image hoch.",
+              "Aus: keine Docker-Dateien. Nur Dockerfile: du bekommst die Bauanleitung (und .dockerignore, bei Frontend nginx.conf), aber kein Image. Lokal bauen: Rib baut das Image auf diesem Rechner, nichts wird hochgeladen. Bauen & hochladen: Rib baut und lädt das Image hoch.",
               "Mit Backend und Frontend entstehen zwei Images: eines für das Backend, eines mit dem Zusatz -frontend."
             ]
           },
           {
-            "heading": "Push-Ziele und Anmeldung",
+            "heading": "Ziele zum Hochladen und Anmeldung",
             "paragraphs": [
               "ghcr.io (Ablage von GitHub) braucht das GitHub-Repository aus Reiter 3 und eine gh-Anmeldung, die Pakete hochladen darf. Docker Hub braucht deinen Docker-Hub-Benutzernamen (den Anmeldenamen, nur Kleinbuchstaben und Ziffern) und kein GitHub-Repository.",
               "Rib nutzt deine vorhandene Anmeldung (Docker Desktop oder docker login). Es liest nur Server- und Benutzernamen, nie Passwörter oder Token, und speichert nichts davon."
@@ -172,7 +172,7 @@
           {
             "heading": "Öffentlich oder privat",
             "paragraphs": [
-              "Das Image enthält deine Projektdateien. Ein Docker-Hub-Repository, das der Push neu anlegt, folgt der Standard-Sichtbarkeit deines Docker-Hub-Kontos und kann öffentlich sein. Stelle sie vorher auf privat oder lege das Repository selbst an. Das kostenlose Konto erlaubt nur ein privates Repository."
+              "Das Image enthält deine Projektdateien. Ein Docker-Hub-Repository, das beim Hochladen neu entsteht, folgt der Standard-Sichtbarkeit deines Docker-Hub-Kontos und kann öffentlich sein. Stelle sie vorher auf privat oder lege das Repository selbst an. Das kostenlose Konto erlaubt nur ein privates Repository."
             ]
           },
           {
@@ -188,7 +188,7 @@
           {
             "heading": "Wenn etwas scheitert",
             "paragraphs": [
-              "Lehnt die Ablage den Upload ab, bleibt das Projekt lokal vollständig. Nach der Anmeldung setzt du beim Docker-Push-Schritt fort."
+              "Lehnt die Ablage den Upload ab, bleibt das Projekt lokal vollständig. Nach der Anmeldung setzt du beim Schritt „Docker-Image hochladen“ fort."
             ]
           }
         ],
@@ -207,7 +207,7 @@
             "paragraphs": [
               "Rib sucht Projekte mit Manifest direkt in deiner Projektwurzel und eine Ebene darunter. Mit „Projekt hinzufügen“ nimmst du außerdem jeden anderen Git-Ordner auf; solche Projekte ohne Rib-Manifest haben nur „Starten“ und die Git-Funktionen. Die Ordnerauswahl gibt es nur in der Desktop-App.",
               "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
-              "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht gepusht (n)“; ein Klick darauf öffnet Commit oder Push. „Neuerungen möglich“ heißt, dass sich die Vorlage seit dem Anlegen geändert hat."
+              "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht auf GitHub (n)“; ein Klick darauf öffnet das Committen oder das Hochladen. Ein Klick auf den Branch-Namen (☰) öffnet die Arbeitsstände. „Neuerungen möglich“ heißt, dass sich die Vorlage seit dem Anlegen geändert hat."
             ]
           },
           {
@@ -217,7 +217,7 @@
               "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
               "„Als Setup speichern“ merkt sich Teile, Optionen und Pakete des Projekts als Setup für künftige Projekte. Name, Texte, Pfade und GitHub-Angaben werden nie gespeichert.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
-              "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht gepushten Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
+              "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht hochgeladenen Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
               "Git-Remote, GitHub-Repository und Docker-Images bleiben unberührt. Rib verschiebt keinen Ordner, der oder dessen Pfad ein Link ist, der auf einem anderen Laufwerk liegt, der dein Home-Verzeichnis, deinen Projekteordner oder einen Ordner von Rib selbst enthält oder ein weiteres gelistetes Projekt enthält; das Fenster nennt den Grund. Während in diesem Projekt etwas läuft, ist der Knopf gesperrt.",
               "„GitHub-Verknüpfung entfernen…“ löscht nur den Eintrag origin in diesem Ordner; das GitHub-Repository und alle Dateien bleiben. „Docker-Hub-Link entfernen…“ löscht nur den Link „Docker Hub“ auf der Karte aus Ribs eigener Merkliste auf diesem Rechner."
             ]
@@ -243,7 +243,7 @@
           {
             "heading": "Neuerungen übernehmen",
             "paragraphs": [
-              "Rib ersetzt nur Dateien, die du nie verändert hast, und legt neue an. Es löscht nichts, committet nichts und pusht nichts. Alles geschieht auf einem eigenen Git-Branch (rib-refit), die Vorschau zeigt vorher jede Datei. Einige Dateien übernimmt Rib nie automatisch; sie stehen unter „Immer von Hand“.",
+              "Rib ersetzt nur Dateien, die du nie verändert hast, und legt neue an. Es löscht nichts, committet nichts und lädt nichts hoch. Alles geschieht auf einem eigenen Git-Branch (rib-refit), die Vorschau zeigt vorher jede Datei. Einige Dateien übernimmt Rib nie automatisch; sie stehen unter „Immer von Hand“.",
               "Ersetzt Rib die package.json, führt es kein npm install aus; das machst du danach selbst, bis dahin werden die npm-Prüfungen übersprungen. Die übrigen Projekt-Prüfungen laufen. Eine fehlgeschlagene Prüfung macht die Änderungen nicht rückgängig, sie bleiben auf dem Branch."
             ]
           },
@@ -252,8 +252,8 @@
             "paragraphs": [
               "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot und Pre-commit. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
-              "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Push). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
-              "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (Node, Rust), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen, Pushen und Zusammenführen bleiben deine Aufgabe."
+              "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Hochladen). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
+              "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (Node, Rust), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
             ]
           }
         ],
@@ -265,7 +265,7 @@
       {
         "id": "git-and-github",
         "title": "Git und GitHub",
-        "summary": "Commit, Push und neues GitHub-Repository, jeweils mit Vorschau und eigenem Klick.",
+        "summary": "Commit, Hochladen und neues GitHub-Repository, jeweils mit Vorschau und eigenem Klick.",
         "sections": [
           {
             "heading": "Committen",
@@ -275,23 +275,31 @@
             ]
           },
           {
-            "heading": "Pushen",
+            "heading": "Hochladen",
             "paragraphs": [
-              "Gepusht werden nur Commits, nicht offene Änderungen. Rib holt nie selbst neue Commits (kein Pull) und erzwingt nie einen Push. Gibt es auf dem Remote Neueres, sagt Rib es dir und du holst es im Terminal.",
-              "Ein eigener Arbeitszweig wird auf dem Remote neu angelegt; das Zusammenführen in main bleibt deine Aufgabe."
+              "Hochgeladen werden nur Commits, nicht offene Änderungen. Rib holt nie selbst neue Commits (kein Pull) und überschreibt nie etwas auf GitHub. Gibt es auf dem Remote Neueres, sagt Rib es dir und du holst es im Terminal.",
+              "Ein eigener Arbeitsstand wird dort neu angelegt. Lädst du die Hauptversion hoch, räumt Rib dort seine eigenen Arbeitsstände auf, die schon ganz darin stecken; das Fenster nennt sie vorher."
+            ]
+          },
+          {
+            "heading": "Arbeitsstände und Hauptversion",
+            "paragraphs": [
+              "Die Hauptversion (main) ist der gültige Stand deines Projekts. Rüstet Rib etwas nach, passiert das auf einem eigenen Arbeitsstand (rib-refit) daneben. Das Fenster „Arbeitsstände“ zeigt alle, mit ihren letzten Commits und den passenden Knöpfen.",
+              "„In die Hauptversion übernehmen“ macht den Stand zur Hauptversion und räumt Ribs überflüssige Arbeitsstände auf. Vorher siehst du, was passiert. Es geht kein Commit verloren. Wurde die Hauptversion inzwischen selbst geändert, übernimmt Rib nicht; dann hilft ein Pull Request.",
+              "„Hier weiterarbeiten“ zeigt im Projektordner den gewählten Stand. Das geht nur, wenn nichts Ungesichertes offen ist; speichere vorher auch offene Dateien im Editor."
             ]
           },
           {
             "heading": "Pull Request erstellen",
             "paragraphs": [
-              "Nach dem Push auf einen eigenen Branch bietet Rib „Pull Request erstellen“ an, auch im Menü „Aktionen“. Du siehst Branch, Zielbranch und einen änderbaren Titel und bestätigst selbst; danach zeigt Rib den Link. Auf dem Standard-Branch (meist main) gibt es das nicht, und Rib pusht oder führt nie nach main zusammen.",
-              "Voraussetzung sind ein GitHub-Remote, ein gepushter Branch mit mindestens einem Commit mehr als der Standard-Branch und das GitHub-Programm gh mit deiner Anmeldung. Gibt es für den Branch schon einen offenen Pull Request, sagt Rib das."
+              "Nach dem Hochladen eines eigenen Branches bietet Rib „Pull Request erstellen“ an, auch im Menü „Aktionen“. Du siehst Branch, Zielbranch und einen änderbaren Titel und bestätigst selbst; danach zeigt Rib den Link. Auf dem Standard-Branch (meist main) gibt es das nicht, und der Pull Request selbst führt nichts zusammen.",
+              "Voraussetzung sind ein GitHub-Remote, ein hochgeladener Branch mit mindestens einem Commit mehr als der Standard-Branch und das GitHub-Programm gh mit deiner Anmeldung. Gibt es für den Branch schon einen offenen Pull Request, sagt Rib das."
             ]
           },
           {
             "heading": "GitHub-Repository anlegen",
             "paragraphs": [
-              "Legt ein Repository an und verknüpft es als origin. Es ist danach leer: Anlegen und Hochladen sind zwei Schritte, gepusht wird erst mit „Jetzt pushen“ und braucht mindestens einen Commit. Dafür braucht Rib das GitHub-Programm gh und deine Anmeldung dort.",
+              "Legt ein Repository an und verknüpft es als origin. Es ist danach leer: Anlegen und Hochladen sind zwei Schritte, hochgeladen wird erst mit „Jetzt hochladen“ und braucht mindestens einen Commit. Dafür braucht Rib das GitHub-Programm gh und deine Anmeldung dort.",
               "Öffentlich sichtbar wird ein Repository nur, wenn du es ausdrücklich wählst und bestätigst. Existiert das Repository hinter einer alten Verknüpfung nicht mehr, kannst du die Verknüpfung entfernen und neu anlegen; Dateien und Commits bleiben unverändert."
             ]
           }
@@ -347,12 +355,12 @@
           {
             "heading": "Häufige Fragen",
             "paragraphs": [
-              "Auf GitHub ist nichts zu sehen: Das Repository ist angelegt, aber noch leer. Pushen ist ein eigener Schritt und braucht einen Commit.",
+              "Auf GitHub ist nichts zu sehen: Das Repository ist angelegt, aber noch leer. Hochladen ist ein eigener Schritt und braucht einen Commit.",
               "„Docker läuft nicht“: Docker Desktop starten. Die Bestätigungsseite prüft von selbst neu, wenn du zum Fenster zurückkommst.",
               "Der Zielordner existiert schon: Rib überschreibt nie. Wähle einen anderen Namen oder Ordner. Nach einem Lauf ohne Fehler leert „Neues Projekt mit diesen Einstellungen“ den Namen für dich.",
               "Ein Projekt fehlt in der Liste: Es muss in deiner Projektwurzel (oder eine Ebene darunter) liegen und ein Manifest haben. Sonst nimmst du es mit „Projekt hinzufügen“ auf.",
               "Die Desktop-App startet nicht: Rust und Tauri-Werkzeuge prüfen (Bestätigungsseite), dann den Befehl aus der Konsole im Terminal ausführen. Der Entwicklungs-Port ist 1420; belegt ein anderes Programm ihn, schließe es.",
-              "Ein Hook stoppt den Push: Behebe die Ursache außerhalb von Rib und versuche es erneut."
+              "Ein Hook stoppt das Hochladen: Behebe die Ursache außerhalb von Rib und versuche es erneut."
             ]
           }
         ],
@@ -375,13 +383,13 @@
             "heading": "What Rib does",
             "paragraphs": [
               "You put a project together from parts (Python or Node/TypeScript, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
-              "Afterwards My projects lists your projects with their Git state, and you can take over news from the template, add options later, commit, push and create a GitHub repository."
+              "Afterwards My projects lists your projects with their Git state, and you can take over news from the template, add options later, commit, upload and create a GitHub repository."
             ]
           },
           {
             "heading": "The basic rules",
             "paragraphs": [
-              "Nothing happens until you confirm: creating a project, a commit, a push, a GitHub repository and template news each have their own click.",
+              "Nothing happens until you confirm: creating a project, a commit, an upload, a GitHub repository and template news each have their own click.",
               "A target folder that already exists is never overwritten. Rib deletes none of your files.",
               "Rib stores no passwords or tokens. GitHub goes through your own gh login, Docker through your own docker login."
             ]
@@ -423,8 +431,8 @@
           {
             "heading": "Tab 3: GitHub, Docker & Open",
             "paragraphs": [
-              "GitHub: create a repository (private is the default; for public you choose a licence or expressly none) and, if you like, push the first commit right away.",
-              "Docker: four steps from Off to Build & push (more in the Docker block).",
+              "GitHub: create a repository (private is the default; for public you choose a licence or expressly none) and, if you like, upload the first commit right away.",
+              "Docker: four steps from Off to Build & upload (more in the Docker block).",
               "Open afterwards: which programs (terminal, editor, file manager) open after creation."
             ]
           },
@@ -439,7 +447,7 @@
             "heading": "Creating and afterwards",
             "paragraphs": [
               "Rib shows the steps and the live output of the engine in the console. At the end you see the folder, the GitHub address and any Docker images.",
-              "If a step fails after the project was created (for example a push), the local project stays and you continue with Continue from …, or go back to the inputs.",
+              "If a step fails after the project was created (for example an upload), the local project stays and you continue with Continue from …, or go back to the inputs.",
               "After generating, View project takes you to the project's card in My projects. New project with these settings keeps the settings and clears name, description and repository name. New project, empty starts from scratch. Save as setup stores the settings for later."
             ]
           }
@@ -496,7 +504,7 @@
           {
             "heading": "Saved setups",
             "paragraphs": [
-              "A setup stores project parts, options, packages and folders: Python version, packages, CI, Dockerfile, AGENTS.md and pre-commit hooks. Not stored are project name, paths, GitHub settings, descriptions, Docker build/push and the Docker Hub username.",
+              "A setup stores project parts, options, packages and folders: Python version, packages, CI, Dockerfile, AGENTS.md and pre-commit hooks. Not stored are project name, paths, GitHub settings, descriptions, Docker build/upload and the Docker Hub username.",
               "The Setups button in the header opens the window with built-in and your own setups. There Load starts a new project from a setup, and you can rename or delete your own. A new one is made after a finished project with Save as setup.",
               "In My projects, New project with this setup takes over the make-up of an existing project, without name and description."
             ]
@@ -521,12 +529,12 @@
           {
             "heading": "The four steps",
             "paragraphs": [
-              "Off: no Docker files. Dockerfile only: you get the recipe (and .dockerignore, for a frontend nginx.conf) but no image. Build locally: Rib builds the image on this computer, nothing is uploaded. Build & push: Rib builds and uploads the image.",
+              "Off: no Docker files. Dockerfile only: you get the recipe (and .dockerignore, for a frontend nginx.conf) but no image. Build locally: Rib builds the image on this computer, nothing is uploaded. Build & upload: Rib builds and uploads the image.",
               "With a backend and a frontend two images are made: one for the backend and one with the suffix -frontend."
             ]
           },
           {
-            "heading": "Push targets and sign-in",
+            "heading": "Upload targets and sign-in",
             "paragraphs": [
               "ghcr.io (GitHub's registry) needs the GitHub repository from tab 3 and a gh sign-in that may upload packages. Docker Hub needs your Docker Hub username (your sign-in name, lowercase letters and digits only) and no GitHub repository.",
               "Rib uses your existing sign-in (Docker Desktop or docker login). It reads only server and user names, never passwords or tokens, and stores none of it."
@@ -535,7 +543,7 @@
           {
             "heading": "Public or private",
             "paragraphs": [
-              "The image contains your project files. A Docker Hub repository that the push creates follows your Docker Hub account's default visibility and can be public. Set it to private first or create the repository yourself. The free plan allows only one private repository."
+              "The image contains your project files. A Docker Hub repository that the upload creates follows your Docker Hub account's default visibility and can be public. Set it to private first or create the repository yourself. The free plan allows only one private repository."
             ]
           },
           {
@@ -551,7 +559,7 @@
           {
             "heading": "If something fails",
             "paragraphs": [
-              "If the registry refuses the upload, the project stays complete locally. After signing in, you continue at the Docker push step."
+              "If the registry refuses the upload, the project stays complete locally. After signing in, you continue at the Upload Docker image step."
             ]
           }
         ],
@@ -570,7 +578,7 @@
             "paragraphs": [
               "Rib looks for projects with a manifest directly in your project root and one level below. With Add project you can also include any other Git folder; such projects without a Rib manifest only have Start and the Git functions. The folder picker exists only in the desktop app.",
               "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
-              "The Git state reads Clean, Not committed or Not pushed (n); a click on it opens commit or push. News possible means the template has changed since the project was created."
+              "The Git state reads Clean, Not committed or Not on GitHub (n); a click on it opens commit or upload. A click on the branch name (☰) opens the branches window. News possible means the template has changed since the project was created."
             ]
           },
           {
@@ -580,7 +588,7 @@
               "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
               "Save as setup remembers the parts, options and packages of the project as a setup for future projects. Name, texts, paths and GitHub details are never saved.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
-              "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, unpushed commits or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",
+              "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, commits not uploaded or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",
               "The Git remote, the GitHub repository and Docker images stay untouched. Rib does not move a folder that is a link or has a link in its path, lies on another drive, contains your home folder, your projects folder or a folder Rib itself uses, or contains another listed project; the dialog names the reason. While something runs in this project, the button is locked.",
               "Remove GitHub link… deletes only the entry origin in this folder; the GitHub repository and all files stay. Remove Docker Hub link… deletes only the Docker Hub link on the card from Rib's own memory on this computer."
             ]
@@ -606,7 +614,7 @@
           {
             "heading": "Take over news",
             "paragraphs": [
-              "Rib replaces only files you never changed and creates new ones. It deletes nothing, commits nothing and pushes nothing. Everything happens on its own Git branch (rib-refit), and the preview shows every file first. Some files Rib never takes over automatically; they are listed under Always by hand.",
+              "Rib replaces only files you never changed and creates new ones. It deletes nothing, commits nothing and uploads nothing. Everything happens on its own Git branch (rib-refit), and the preview shows every file first. Some files Rib never takes over automatically; they are listed under Always by hand.",
               "If Rib replaces package.json it does not run npm install; you do that yourself afterwards, and the npm checks are skipped until then. The other project checks run. A failed check does not undo the changes, they stay on the branch."
             ]
           },
@@ -615,8 +623,8 @@
             "paragraphs": [
               "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot and Pre-commit. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
-              "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every push). If only the hook setup fails, Rib shows the command to run yourself.",
-              "A clean Git state (everything committed) in a Git repository is required. If a tool (Node, Rust) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. Committing, pushing and merging stay your job."
+              "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every upload). If only the hook setup fails, Rib shows the command to run yourself.",
+              "A clean Git state (everything committed) in a Git repository is required. If a tool (Node, Rust) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."
             ]
           }
         ],
@@ -628,7 +636,7 @@
       {
         "id": "git-and-github",
         "title": "Git and GitHub",
-        "summary": "Commit, push and a new GitHub repository, each with a preview and its own click.",
+        "summary": "Commit, upload and a new GitHub repository, each with a preview and its own click.",
         "sections": [
           {
             "heading": "Committing",
@@ -638,23 +646,31 @@
             ]
           },
           {
-            "heading": "Pushing",
+            "heading": "Uploading",
             "paragraphs": [
-              "Only commits are pushed, not open changes. Rib never pulls by itself and never forces a push. If the remote has newer commits, Rib tells you and you fetch them in the terminal.",
-              "A separate working branch is created on the remote; merging into main stays your job."
+              "Only commits are uploaded, not open changes. Rib never pulls by itself and never overwrites anything on GitHub. If the remote has newer commits, Rib tells you and you fetch them in the terminal.",
+              "A separate branch is created there. When you upload the main version, Rib removes its own branches there that are already part of it; the window names them first."
+            ]
+          },
+          {
+            "heading": "Branches and the main version",
+            "paragraphs": [
+              "The main version (main) is the valid state of your project. When Rib adds something, it does so on a branch of its own (rib-refit) next to it. The branches window shows all of them, with their latest commits and the fitting buttons.",
+              "Bring into the main version makes that state the main version and removes Rib's branches that are no longer needed. You see beforehand what will happen. No commit is lost. If the main version has changed itself in the meantime, Rib does not do it; a pull request helps then.",
+              "Continue working here shows the chosen state in the project folder. This only works with nothing unsaved; save open files in your editor first."
             ]
           },
           {
             "heading": "Creating a pull request",
             "paragraphs": [
-              "After pushing a branch of its own, Rib offers Create pull request, also in the Actions menu. You see the branch, the target branch and an editable title and confirm yourself; afterwards Rib shows the link. On the default branch (usually main) this is not offered, and Rib never pushes or merges into main.",
-              "This needs a GitHub remote, a pushed branch with at least one commit more than the default branch, and the GitHub program gh with your sign-in. If an open pull request for the branch already exists, Rib tells you."
+              "After uploading a branch of its own, Rib offers Create pull request, also in the Actions menu. You see the branch, the target branch and an editable title and confirm yourself; afterwards Rib shows the link. On the default branch (usually main) this is not offered, and the pull request itself merges nothing.",
+              "This needs a GitHub remote, an uploaded branch with at least one commit more than the default branch, and the GitHub program gh with your sign-in. If an open pull request for the branch already exists, Rib tells you."
             ]
           },
           {
             "heading": "Creating a GitHub repository",
             "paragraphs": [
-              "Creates a repository and links it as origin. Afterwards it is empty: creating and uploading are two steps, you push only with Push now, and that needs at least one commit. Rib needs the GitHub program gh and your sign-in there.",
+              "Creates a repository and links it as origin. Afterwards it is empty: creating and uploading are two steps, you upload only with Upload now, and that needs at least one commit. Rib needs the GitHub program gh and your sign-in there.",
               "A repository becomes public only if you expressly choose it and confirm. If the repository behind an old link no longer exists, you can remove the link and create a new one; files and commits stay unchanged."
             ]
           }
@@ -710,12 +726,12 @@
           {
             "heading": "Common questions",
             "paragraphs": [
-              "Nothing shows on GitHub: the repository is created but still empty. Pushing is a separate step and needs a commit.",
+              "Nothing shows on GitHub: the repository is created but still empty. Uploading is a separate step and needs a commit.",
               "Docker is not running: start Docker Desktop. The review page checks again by itself when you come back to the window.",
               "The target folder already exists: Rib never overwrites. Choose another name or folder. After a run without errors, New project with these settings clears the name for you.",
               "A project is missing from the list: it must sit in your project root (or one level below) and have a manifest. Otherwise add it with Add project.",
               "The desktop app does not start: check Rust and the Tauri tools (review page), then run the command from the console in the terminal. The development port is 1420; if another program uses it, close that program.",
-              "A hook stops the push: fix the cause outside Rib and try again."
+              "A hook stops the upload: fix the cause outside Rib and try again."
             ]
           }
         ],

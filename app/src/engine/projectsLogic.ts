@@ -1530,6 +1530,13 @@ export function canConfirmMergeIntoDefault(
   return !running && Boolean(preview) && preview!.blocked === null;
 }
 
+export function getIncludedEarlierBranches(
+  preview: Pick<ProjectMergePreviewResponse, "branch" | "removes_branches"> | null | undefined
+): string[] {
+  if (!preview || !Array.isArray(preview.removes_branches)) return [];
+  return preview.removes_branches.filter((b) => b !== preview.branch);
+}
+
 export function shouldShowRemoteBranchCleanupNote(
   branches: readonly string[] | null | undefined
 ): boolean {
