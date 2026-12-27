@@ -258,7 +258,10 @@ def test_adding_twice_is_blocked(engine, root):
 
 def test_the_branch_name_avoids_a_taken_one(engine, root):
     project = committed_project(root)
-    git(project, "branch", "rib-refit")
+    # a branch of that name with work of its own
+    git(project, "switch", "-q", "-c", "rib-refit")
+    git(project, "commit", "-q", "--allow-empty", "-m", "own")
+    git(project, "switch", "-q", "-")
     result = run_add(engine, project, ["agents_md"])[-1]
     assert result["branch"] == "rib-refit-2"
 

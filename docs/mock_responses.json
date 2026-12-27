@@ -5405,7 +5405,8 @@
       "ahead": 2,
       "dirty": true,
       "is_default_branch": false,
-      "blocked": null
+      "blocked": null,
+      "removes_remote_branches": []
     },
     "project_push_preview_blocked": {
       "_mock": true,
@@ -5418,7 +5419,8 @@
       "ahead": 0,
       "dirty": false,
       "is_default_branch": true,
-      "blocked": "nothing_to_push"
+      "blocked": "nothing_to_push",
+      "removes_remote_branches": []
     },
     "push_project_result": {
       "_mock": true,
@@ -5426,7 +5428,9 @@
       "branch": "rib-refit",
       "pushed": 2,
       "upstream_set": true,
-      "github_url": "https://github.com/Some-Owner/shop"
+      "github_url": "https://github.com/Some-Owner/shop",
+      "removed_remote_branches": [],
+      "kept_remote_branches": []
     },
     "project_docker_preview": {
       "_mock": true,
@@ -7165,13 +7169,20 @@
       "target": "main",
       "commits": 1,
       "has_remote": true,
-      "blocked": null
+      "blocked": null,
+      "removes_branches": [
+        "rib-refit"
+      ]
     },
     "merge_into_default_result": {
       "branch": "rib-refit",
       "target": "main",
       "merged": 1,
-      "has_remote": true
+      "has_remote": true,
+      "removed_branches": [
+        "rib-refit"
+      ],
+      "kept_branches": []
     }
   }
 }

@@ -53,6 +53,7 @@ from .refit import (
     _block_reason,
     _blocked,
     _digest,
+    _drop_merged,
     _free_branch,
     _git_state,
     _in_the_way,
@@ -1019,6 +1020,7 @@ def retrofit_project(
             undo.branch = _free_branch(tools, folder)
             if undo.branch is None:
                 raise _blocked("branch_taken")
+            _drop_merged(tools, folder, undo.branch)
             argv = ["git", "switch", "-c", undo.branch]
             line(step)("stdout", "$ " + " ".join(argv))
             switched = tools.run(argv, cwd=folder, on_line=line(step), timeout=60)

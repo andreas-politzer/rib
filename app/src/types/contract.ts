@@ -770,6 +770,8 @@ export type PushBlockedReason =
   | "nothing_to_push";
 
 export interface ProjectPushPreviewResponse {
+  /** 5.23: merged branches of Rib that this push removes from the remote. */
+  removes_remote_branches: string[];
   branch: string | null;
   detached: boolean;
   has_remote: boolean;
@@ -782,6 +784,8 @@ export interface ProjectPushPreviewResponse {
 }
 
 export interface PushProjectResponse {
+  removed_remote_branches: string[];
+  kept_remote_branches: string[];
   branch: string | null;
   pushed: number;
   upstream_set: boolean;
@@ -938,6 +942,7 @@ export type MergeBlockedReason =
   | "diverged";
 
 export interface ProjectMergePreviewResponse {
+  removes_branches: string[];
   branch: string | null;
   detached: boolean | null;
   target: string | null;
@@ -947,6 +952,8 @@ export interface ProjectMergePreviewResponse {
 }
 
 export interface MergeIntoDefaultResponse {
+  removed_branches: string[];
+  kept_branches: string[];
   branch: string;
   target: string;
   merged: number;

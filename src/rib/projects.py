@@ -632,9 +632,12 @@ def project_status(
     if remote is not None and remote.returncode == 0:
         git["github_url"] = github_url(remote.stdout.strip())
         if git["detached"] is False:
-            # Commits that no ref of `origin` holds. This also counts on a branch that
-            # was never pushed and so has no upstream.
-            count = ask("rev-list", "--count", "HEAD", "--not", "--remotes=origin")
+            # What the branch of the same name on `origin` lacks. A branch that was
+            # never pushed has none: then the commits that no ref of `origin` holds.
+            known = f"refs/remotes/origin/{git['branch']}"
+            count = ask("rev-list", "--count", f"{known}..HEAD")
+            if count is not None and count.returncode != 0:
+                count = ask("rev-list", "--count", "HEAD", "--not", "--remotes=origin")
             if count is not None and count.returncode == 0:
                 text_count = count.stdout.strip()
                 git["ahead"] = int(text_count) if text_count.isdigit() else None

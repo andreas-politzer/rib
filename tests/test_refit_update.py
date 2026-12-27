@@ -285,7 +285,10 @@ def test_nothing_to_update_blocks_it_without_a_branch(tmp_path, template, tools)
 
 def test_a_taken_branch_name_gets_a_number(tmp_path, template, tools):
     project = committed(tmp_path, template)
-    git(project, "branch", "rib-refit")
+    # a branch of that name with work of its own
+    git(project, "switch", "-q", "-c", "rib-refit")
+    git(project, "commit", "-q", "--allow-empty", "-m", "own")
+    git(project, "switch", "-q", "-")
     change_gitignore(template)
     result, _ = update(tools, template, project)
     assert result["branch"] == "rib-refit-2"

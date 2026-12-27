@@ -526,6 +526,8 @@ def test_a_new_branch_is_pushed_and_gets_an_upstream(tools, tmp_path):
         "pushed": 1,
         "upstream_set": True,
         "github_url": None,
+        "removed_remote_branches": [],
+        "kept_remote_branches": [],
     }
     assert sh(tools, folder, "rev-parse", "--abbrev-ref", "@{u}") == "origin/rib-refit"
     assert "rib-refit" in sh(tools, tools.bare, "branch", "--list")

@@ -28,6 +28,7 @@ from typing import Any
 
 from . import catalog
 from .backends import NODE
+from .branches import BRANCH, contains, merged_branches
 from .draft import validate_draft
 from .errors import RibError
 from .manifest import (
@@ -239,8 +240,7 @@ def template_diff(
 # --- adding options (docs/contract.md, section 5.8) ------------------------------------
 
 ADDITIONS = EXTRAS
-BRANCH = "rib-refit"
-BRANCH_TRIES = 9
+BRANCH_TRIES = 99
 CHECK_TIMEOUT = 900
 STEPS = (
     "check_state",
@@ -395,22 +395,34 @@ def _block_reason(git: Mapping[str, Any], without_git: bool) -> str | None:
 
 
 def _free_branch(tools: Tools, folder: Path) -> str | None:
-    for number in range(1, BRANCH_TRIES + 1):
-        name = BRANCH if number == 1 else f"{BRANCH}-{number}"
+    """The first name of Rib's branches that can be taken: one that does not exist, or
+    one whose commits are all part of the current branch already."""
+
+    def known(ref: str) -> bool:
         probe = tools.capture(
-            [
-                "git",
-                "--no-optional-locks",
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                f"refs/heads/{name}",
-            ],
+            ["git", "--no-optional-locks", "rev-parse", "--verify", "--quiet", ref],
             cwd=folder,
         )
-        if probe.returncode != 0:
-            return name
+        return probe.returncode == 0
+
+    merged = {name for name, _ in merged_branches(tools, folder, "HEAD")}
+    for number in range(1, BRANCH_TRIES + 1):
+        name = BRANCH if number == 1 else f"{BRANCH}-{number}"
+        if known(f"refs/heads/{name}") and name not in merged:
+            continue
+        # A branch of that name on the remote with commits of its own would make the
+        # push of the new one fail.
+        remote = f"refs/remotes/origin/{name}"
+        if known(remote) and not contains(tools, folder, remote, "HEAD"):
+            continue
+        return name
     return None
+
+
+def _drop_merged(tools: Tools, folder: Path, name: str) -> None:
+    """Make room for `git switch -c <name>` when the name is an old, merged branch."""
+    if name in {known for known, _ in merged_branches(tools, folder, "HEAD")}:
+        tools.capture(["git", "branch", "-D", name], cwd=folder)
 
 
 def addition_preview(
@@ -610,6 +622,7 @@ def add_to_project(
                 branch = _free_branch(tools, folder)
                 if branch is None:
                     raise _blocked("branch_taken")
+                _drop_merged(tools, folder, branch)
                 argv = ["git", "switch", "-c", branch]
                 line(step)("stdout", "$ " + " ".join(argv))
                 switched = tools.run(argv, cwd=folder, on_line=line(step), timeout=60)
@@ -932,6 +945,7 @@ def update_from_template(
             branch = _free_branch(tools, folder)
             if branch is None:
                 raise _blocked("branch_taken")
+            _drop_merged(tools, folder, branch)
             argv = ["git", "switch", "-c", branch]
             line(step)("stdout", "$ " + " ".join(argv))
             switched = tools.run(argv, cwd=folder, on_line=line(step), timeout=60)

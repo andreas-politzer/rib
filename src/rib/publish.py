@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .branches import merged_branches
 from .errors import RibError
 from .messages import text
 from .projects import github_url
@@ -453,6 +454,7 @@ def push_preview(tools: Tools, folder: Path) -> dict[str, Any]:
         "ahead": 0,
         "dirty": False,
         "is_default_branch": True,
+        "removes_remote_branches": [],
         "blocked": None,
     }
     if not base["is_repo"]:
@@ -475,11 +477,15 @@ def push_preview(tools: Tools, folder: Path) -> dict[str, Any]:
         tools, folder, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"
     )
     result["upstream"] = upstream.returncode == 0 and bool(upstream.stdout.strip())
-    # Commits that no ref of `origin` holds: this also works on a branch that was never
-    # pushed and so has no upstream.
-    count = _git(
-        tools, folder, "rev-list", "--count", "HEAD", "--not", "--remotes=origin"
-    )
+    # What the branch of the same name on `origin` lacks, also when another branch there
+    # holds those commits already (after 5.23). A branch that was never pushed has none:
+    # then the commits that no ref of `origin` holds.
+    known = f"refs/remotes/origin/{base['branch']}"
+    count = _git(tools, folder, "rev-list", "--count", f"{known}..HEAD")
+    if count.returncode != 0:
+        count = _git(
+            tools, folder, "rev-list", "--count", "HEAD", "--not", "--remotes=origin"
+        )
     if count.returncode == 0 and count.stdout.strip().isdigit():
         result["ahead"] = int(count.stdout.strip())
     changes = _git(tools, folder, "-c", "core.fsmonitor=false", "status", "--porcelain")
@@ -490,6 +496,12 @@ def push_preview(tools: Tools, folder: Path) -> dict[str, Any]:
         if default is not None
         else base["branch"] in ("main", "master")
     )
+    if result["is_default_branch"]:
+        result["removes_remote_branches"] = [
+            name
+            for name, _ in merged_branches(tools, folder, "HEAD", remote=True)
+            if name != base["branch"]
+        ]
     if result["ahead"] == 0:
         result["blocked"] = "nothing_to_push"
     return result
@@ -579,11 +591,49 @@ def unlink_remote(tools: Tools, folder: Path) -> dict[str, Any]:
     return {"unlinked": True}
 
 
+def _remove_from_remote(
+    tools: Tools,
+    folder: Path,
+    names: list[str],
+    on_line: Callable[[str, str], None],
+    scrub: Callable[[str], str | None],
+) -> tuple[list[str], list[str]]:
+    """Remove merged branches of Rib from `origin`, after the default branch arrived
+    there. A branch that moved on in the meantime stays (`--force-with-lease`), and
+    nothing here makes the push a failure."""
+    known = dict(merged_branches(tools, folder, "HEAD", remote=True))
+    removed: list[str] = []
+    kept: list[str] = []
+    for name in names:
+        if name not in known:
+            continue
+        ref = f"refs/heads/{name}"
+        argv = ["git", "push", f"--force-with-lease={ref}:{known[name]}", "origin"]
+        argv.append(f":{ref}")
+        on_line("stdout", f"$ git push origin --delete {name}")
+        if tools.run(argv, cwd=folder, on_line=on_line, timeout=PUSH_TIMEOUT).ok:
+            removed.append(name)
+            continue
+        listed = tools.capture(
+            ["git", "ls-remote", "--heads", "origin", ref],
+            cwd=folder,
+            timeout=GIT_TIMEOUT,
+        )
+        if listed.returncode == 0 and not listed.stdout.strip():
+            # Already gone there (GitHub can do that itself): forget the old entry.
+            tools.capture(["git", "branch", "-dr", f"origin/{name}"], cwd=folder)
+            removed.append(name)
+        else:
+            kept.append(name)
+    return removed, kept
+
+
 def push_project(
     tools: Tools, folder: Path, *, emit: Emit, request_id: Any
 ) -> dict[str, Any]:
     """The answer to `push_project`. Pushes the current branch to `origin`; with no
-    upstream it sets one. Never forced."""
+    upstream it sets one. Never forced. After the default branch, merged branches of
+    Rib are removed from `origin` (5.23)."""
     raw = _git(tools, folder, "remote", "get-url", "origin")
     scrub = _scrubber(raw.stdout.strip() if raw.returncode == 0 else None)
     stream = _Stream(emit, request_id, scrub)
@@ -606,8 +656,13 @@ def push_project(
         stream.progress(step=step, status="failed")
         tail = [shown for line in done.tail if (shown := scrub(line)) is not None]
         raise _push_failure(tools, folder, done, tail)
+    removed, kept = _remove_from_remote(
+        tools, folder, preview["removes_remote_branches"], stream.line(step), scrub
+    )
     stream.progress(step=step, status="done")
     return {
+        "removed_remote_branches": removed,
+        "kept_remote_branches": kept,
         "branch": preview["branch"],
         "pushed": preview["ahead"],
         "upstream_set": not preview["upstream"],
