@@ -10,6 +10,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+# The driver of the Postgres option, where the package manager adds it (Node and Rust
+# name theirs in the template).
+PYTHON_POSTGRES = "psycopg[binary]"
+GO_POSTGRES = "github.com/jackc/pgx/v5@v5.13.0"
+
 
 @dataclass(frozen=True)
 class Backend:

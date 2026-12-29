@@ -49,7 +49,14 @@ def test_the_preview_without_changes_lists_what_a_python_project_can_get(engine,
     reply = preview(engine, project, None)
     assert reply["ok"] is True
     assert reply["available"] == {
-        "options": ["ci", "dockerfile", "agents_md", "dependabot", "precommit"],
+        "options": [
+            "ci",
+            "dockerfile",
+            "agents_md",
+            "dependabot",
+            "precommit",
+            "postgres",
+        ],
         "ecosystems": ["frontend", "desktop"],
         "addons": ["mcp_server", "api"],
         "frontend_addons": [],

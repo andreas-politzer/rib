@@ -109,6 +109,7 @@ def copier_answers(
         "agents_md": bool(options.get("agents_md")),
         "precommit": bool(options.get("precommit")),
         "dependabot": bool(options.get("dependabot")),
+        "postgres": bool(options.get("postgres")),
         "python": "python" in ecosystems,
         "node": "node" in ecosystems,
         "rust": "rust" in ecosystems,

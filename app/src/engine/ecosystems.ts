@@ -519,6 +519,10 @@ export function toggleEcosystemInDraft(
         {
           ...draft,
           ecosystems: nextEcosystems,
+          template_options: {
+            ...draft.template_options,
+            postgres: false,
+          },
         },
         true
       );
@@ -529,6 +533,7 @@ export function toggleEcosystemInDraft(
         template_options: {
           ...draft.template_options,
           addons: [],
+          postgres: false,
         },
       };
     } else if (part === "frontend") {
@@ -678,6 +683,8 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
     template_options: {
       ...draft.template_options,
       dependabot: Boolean(draft.template_options.dependabot),
+      postgres:
+        (pyOn || otherBackendOn) && Boolean(draft.template_options.postgres),
       frontend_framework: feOn
         ? draft.template_options.frontend_framework || "react"
         : null,
@@ -716,6 +723,11 @@ export function buildDesktopStartCommand(
   const clean = projectPath.replace(/\/+$/, "");
   const folder = hasBackend ? `${clean}/frontend` : clean;
   return `cd ${quoteShellPath(folder)} && npm run tauri dev`;
+}
+
+export function buildPostgresStartCommand(projectPath: string): string {
+  const clean = projectPath.replace(/\/+$/, "");
+  return `cd ${quoteShellPath(clean)} && docker compose up -d`;
 }
 
 /**

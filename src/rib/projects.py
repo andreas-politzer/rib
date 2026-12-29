@@ -54,7 +54,14 @@ MAX_PATH_CHARS = 4096
 # `git` is asked at most three times for one card, and all together for 5 seconds.
 GIT_BUDGET_SECONDS = 5.0
 SKIPPED_NAMES = frozenset({"node_modules"})
-TEMPLATE_FLAGS = ("ci", "dockerfile", "agents_md", "precommit", "dependabot")
+TEMPLATE_FLAGS = (
+    "ci",
+    "dockerfile",
+    "agents_md",
+    "precommit",
+    "dependabot",
+    "postgres",
+)
 _OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 _REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 _SCP_LIKE = re.compile(r"^git@([^:/]+):(.+)$")
@@ -177,8 +184,8 @@ def _display_text(value: Any, limit: int) -> str:
 # The options `add_to_project` can switch on later (docs/contract.md, section 5.8).
 EXTRAS = ("ci", "dockerfile", "agents_md", "dependabot")
 # Options that `retrofit_project` can switch on: the files of `EXTRAS` plus one that also
-# needs a package and a Git hook (docs/contract.md, 5.18).
-RETROFIT_OPTIONS = (*EXTRAS, "precommit")
+# needs a package and a Git hook, and one that needs a driver (docs/contract.md, 5.18).
+RETROFIT_OPTIONS = (*EXTRAS, "precommit", "postgres")
 
 
 def _describe(data: dict[str, Any]) -> dict[str, Any] | None:

@@ -1323,9 +1323,18 @@ export function AddToProjectModal({
                                           "retrofit.installCargoFetch",
                                           lang
                                         )
-                                    : getUiText("retrofit.installNpm", lang, {
-                                        folder: inst.folder,
-                                      })}
+                                    : inst.tool === "go"
+                                      ? inst.packages.length > 0
+                                        ? getUiText("retrofit.installGo", lang, {
+                                            packages: inst.packages.join(", "),
+                                          })
+                                        : getUiText(
+                                            "retrofit.installGoDownload",
+                                            lang
+                                          )
+                                      : getUiText("retrofit.installNpm", lang, {
+                                          folder: inst.folder,
+                                        })}
                               </li>
                             ))}
                           </ul>

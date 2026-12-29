@@ -2250,10 +2250,6 @@ body,
   cursor: not-allowed;
 }
 
-.ecosystem-part-card.is-full-row {
-  grid-column: 1 / -1;
-}
-
 .desktop-identifier-inline {
   margin-top: 8px;
   padding-top: 8px;

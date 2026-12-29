@@ -46,6 +46,9 @@ precommit:
 dependabot:
   type: bool
   default: false
+postgres:
+  type: bool
+  default: false
 python:
   type: bool
   default: true

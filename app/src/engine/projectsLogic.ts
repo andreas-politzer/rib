@@ -734,6 +734,7 @@ export function applyProjectEquipmentToDraft(
       agents_md: Boolean(eqTpl?.agents_md),
       precommit: pyOn ? Boolean(eqTpl?.precommit) : false,
       dependabot: Boolean(eqTpl?.dependabot),
+      postgres: backendOn && Boolean(eqTpl?.postgres),
       frontend_framework: resolvedFw,
       frontend_addons: validFeAddons,
       desktop_identifier: null,
@@ -948,6 +949,8 @@ export function hasUnsavedFormChanges(
       emptyDefaults.template_options.agents_md ||
     Boolean(draft.template_options.dependabot) !==
       Boolean(emptyDefaults.template_options.dependabot) ||
+    Boolean(draft.template_options.postgres) !==
+      Boolean(emptyDefaults.template_options.postgres) ||
     draft.template_options.precommit !==
       emptyDefaults.template_options.precommit
   ) {

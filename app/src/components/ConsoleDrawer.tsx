@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { buildDesktopStartCommand } from "../engine/ecosystems";
+import {
+  buildDesktopStartCommand,
+  buildPostgresStartCommand,
+} from "../engine/ecosystems";
 import { copyTextToClipboard, isSafeGithubUrl } from "../engine/projectsLogic";
 import { getRefitStepLabelKey, type RefitRunKind } from "../engine/refitLogic";
 import { REOPENABLE_STEPS } from "../engine/reopenSteps";
@@ -27,6 +30,7 @@ interface ConsoleDrawerProps {
   idleText?: string;
   refitRunKind?: RefitRunKind;
   desktopStartHint?: { inFrontendSubdir: boolean } | null;
+  postgresStartHint?: boolean;
   showDockerHubResumeField?: boolean;
   dockerHubResumeValue?: string;
   dockerHubResumeError?: string | null;
@@ -87,6 +91,7 @@ export function ConsoleDrawer({
   idleText,
   refitRunKind = null,
   desktopStartHint = null,
+  postgresStartHint = false,
   showDockerHubResumeField = false,
   dockerHubResumeValue = "",
   dockerHubResumeError = null,
@@ -104,6 +109,8 @@ export function ConsoleDrawer({
   const [repoLinkError, setRepoLinkError] = useState(false);
   const [desktopCmdCopied, setDesktopCmdCopied] = useState(false);
   const [desktopCmdCopyFailed, setDesktopCmdCopyFailed] = useState(false);
+  const [postgresCmdCopied, setPostgresCmdCopied] = useState(false);
+  const [postgresCmdCopyFailed, setPostgresCmdCopyFailed] = useState(false);
   const lastOutputAtRef = useRef<number>(Date.now());
   const prevLineCountRef = useRef<number>(consoleLines.length);
 
@@ -361,6 +368,52 @@ export function ConsoleDrawer({
                         </button>
                       </div>
                       {desktopCmdCopyFailed && (
+                        <p className="refit-warning-note" role="alert">
+                          {getUiText("publish.copyFailedNote", lang)}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+                {result.ok && postgresStartHint && result.project_path && (() => {
+                  const postgresCmd = buildPostgresStartCommand(
+                    result.project_path
+                  );
+                  return (
+                    <div className="console-desktop-start-box">
+                      <span className="muted-tag">
+                        {getUiText("run.postgresStartTitle", lang)}:
+                      </span>
+                      <div className="publish-cmd-row">
+                        <code className="mono-inline">{postgresCmd}</code>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() => {
+                            void copyTextToClipboard(postgresCmd).then((ok) => {
+                              if (ok) {
+                                setPostgresCmdCopyFailed(false);
+                                setPostgresCmdCopied(true);
+                                window.setTimeout(
+                                  () => setPostgresCmdCopied(false),
+                                  1800
+                                );
+                              } else {
+                                setPostgresCmdCopied(false);
+                                setPostgresCmdCopyFailed(true);
+                              }
+                            });
+                          }}
+                        >
+                          {getUiText(
+                            postgresCmdCopied
+                              ? "publish.copiedBtn"
+                              : "publish.copyBtn",
+                            lang
+                          )}
+                        </button>
+                      </div>
+                      {postgresCmdCopyFailed && (
                         <p className="refit-warning-note" role="alert">
                           {getUiText("publish.copyFailedNote", lang)}
                         </p>

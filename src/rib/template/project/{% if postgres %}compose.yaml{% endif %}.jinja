@@ -1,0 +1,30 @@
+# The database for local development: docker compose up -d
+# The password below is only for your own machine. Set your own in .env.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: app
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+{% if dockerfile %}
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/app
+    depends_on:
+      db:
+        condition: service_healthy
+{% if "api" in addons or "hono" in addons or "axum" in addons or "nethttp" in addons %}    ports:
+      - "127.0.0.1:${APP_PORT:-{{ api_port }}}:{{ api_port }}"
+{% endif %}{% endif %}
+volumes:
+  db-data:

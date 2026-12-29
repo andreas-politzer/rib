@@ -1,0 +1,12 @@
+"""The connection to the Postgres database (DATABASE_URL, see .env.example)."""
+
+import os
+
+import psycopg
+
+
+def connect() -> psycopg.Connection:
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL is not set, see .env.example")
+    return psycopg.connect(url)

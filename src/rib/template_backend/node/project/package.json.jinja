@@ -14,14 +14,16 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write ."
-  },{% if "hono" in addons %}
-  "dependencies": {
+  },{% if "hono" in addons or postgres %}
+  "dependencies": {{ "{" }}{% if "hono" in addons %}
     "@hono/node-server": "^2.2.0",
-    "hono": "^5.0.5"
+    "hono": "^5.0.5"{% if postgres %},{% endif %}{% endif %}{% if postgres %}
+    "pg": "^8.23.1"{% endif %}
   },{% endif %}
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@types/node": "^26.6.12",
+    "@types/node": "^26.6.12",{% if postgres %}
+    "@types/pg": "^8.23.1",{% endif %}
     "typescript": "~7.1.2",
     "vitest": "^5.1.2"
   }

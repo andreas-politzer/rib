@@ -50,6 +50,7 @@ _FLAG_NAMES = {
     "ci": "CI",
     "precommit": "pre-commit",
     "dependabot": "Dependabot",
+    "postgres": "Postgres",
     "agents_md": "AGENTS.md",
 }
 

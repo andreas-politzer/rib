@@ -4,6 +4,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildDesktopStartCommand,
+  buildPostgresStartCommand,
   canSelectDesktopEcosystem,
   canSendDraftToEngine,
   deriveDesktopIdentifier,
@@ -8853,6 +8854,235 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       modalsSrc16.includes("onLoad(recipe);") &&
       modalsSrc16.includes("recipe.built_in"),
     "RecipesModal must list both built-in and custom setups and start via onLoad"
+  );
+}
+
+// =========================================================================
+// 0.19.0: Postgres database for all backends (Contract 1.10)
+// =========================================================================
+{
+  const basePyDraft = {
+    ecosystems: ["python", "frontend"],
+    based_on_preset: null,
+    project_name: "pg-demo",
+    readme_intro: "",
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+    github: {
+      create: false,
+      visibility: "private",
+      repo_name: "",
+      description: "",
+      push: false,
+    },
+    template_options: {
+      python_version: "3.13",
+      addons: [],
+      frontend_framework: "react",
+      frontend_addons: [],
+      desktop_identifier: null,
+      ci: false,
+      dockerfile: false,
+      agents_md: false,
+      dependabot: false,
+      precommit: false,
+      postgres: true,
+    },
+  };
+
+  // 1. Stays checked when switching backend language; cleared when backend is removed; never sent without backend
+  const pyWithPostgres = sanitizeDraftForEngine(basePyDraft);
+  assert.equal(pyWithPostgres.template_options.postgres, true);
+
+  for (const nextBackend of ["node", "rust", "go"]) {
+    const switched = sanitizeDraftForEngine(
+      toggleEcosystemInDraft(pyWithPostgres, nextBackend, "3.13", "react")
+    );
+    assert.deepEqual(switched.ecosystems, [nextBackend, "frontend"]);
+    assert.equal(
+      switched.template_options.postgres,
+      true,
+      `template_options.postgres must stay true when switching backend to ${nextBackend}`
+    );
+  }
+
+  const removedBackend = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(pyWithPostgres, "python", "3.13", "react")
+  );
+  assert.deepEqual(removedBackend.ecosystems, ["frontend"]);
+  assert.equal(
+    removedBackend.template_options.postgres,
+    false,
+    "template_options.postgres must be cleared when backend is removed"
+  );
+
+  const sanitizedFrontendOnlyWithPostgres = sanitizeDraftForEngine({
+    ...removedBackend,
+    template_options: {
+      ...removedBackend.template_options,
+      postgres: true,
+    },
+  });
+  assert.equal(
+    sanitizedFrontendOnlyWithPostgres.template_options.postgres,
+    false,
+    "sanitizeDraftForEngine must never send template_options.postgres=true without a backend"
+  );
+
+  // 2. Carried in project equipment & unsaved changes check
+  const eqDraftWithPostgres = applyProjectEquipmentToDraft(
+    {
+      ecosystems: ["go"],
+      template_options: {
+        ci: false,
+        dockerfile: false,
+        agents_md: false,
+        dependabot: false,
+        precommit: false,
+        postgres: true,
+        addons: [],
+        frontend_framework: null,
+        frontend_addons: [],
+      },
+      catalog_packages: [],
+      extra_packages: [],
+      folders: [],
+    },
+    {
+      ...basePyDraft,
+      template_options: { ...basePyDraft.template_options, postgres: false },
+    },
+    mocks.app.get_options
+  );
+  assert.equal(
+    eqDraftWithPostgres.template_options.postgres,
+    true,
+    "applyProjectEquipmentToDraft must preserve postgres when project has a backend"
+  );
+  assert.equal(
+    hasUnsavedFormChanges(
+      {
+        ...basePyDraft,
+        ecosystems: [],
+        template_options: { ...basePyDraft.template_options, postgres: true },
+      },
+      {
+        ...basePyDraft,
+        ecosystems: [],
+        template_options: { ...basePyDraft.template_options, postgres: false },
+      },
+      null,
+      false
+    ),
+    true,
+    "hasUnsavedFormChanges must detect template_options.postgres change"
+  );
+
+  // 3. Project card chip & retrofit reason option_needs_backend
+  const goPostgresChips = buildProjectCardChips(
+    {
+      manifest_state: "ok",
+      ecosystems: ["go"],
+      frontend_framework: null,
+      addons: ["nethttp"],
+      frontend_addons: [],
+      extras: ["ci", "postgres"],
+    },
+    {
+      python: "Python",
+      backends: { python: "Python", node: "Node/TypeScript", rust: "Rust", go: "Go" },
+      frontend: "Frontend",
+      frameworks: {},
+      addons: { nethttp: "API-Dienst (net/http)" },
+      frontendAddons: {},
+      extras: {
+        ci: "CI",
+        dockerfile: "Dockerfile",
+        agents_md: "AGENTS.md",
+        dependabot: "Dependabot",
+        precommit: "Pre-commit",
+        postgres: "Postgres",
+      },
+    }
+  );
+  assert.deepEqual(goPostgresChips, [
+    "Go",
+    "API-Dienst (net/http)",
+    "CI",
+    "Postgres",
+  ]);
+  assert.equal(
+    getRetrofitReasonKey("option_needs_backend"),
+    "retrofit.reason.option_needs_backend"
+  );
+  assert.ok(
+    uiStrings.de["retrofit.reason.option_needs_backend"] &&
+      uiStrings.en["retrofit.reason.option_needs_backend"] &&
+      uiStrings.de["refit.opt.postgres.label"] &&
+      uiStrings.en["refit.opt.postgres.label"] &&
+      uiStrings.de["refit.opt.postgres.desc"] &&
+      uiStrings.en["refit.opt.postgres.desc"] &&
+      uiStrings.de["projects.extraChip.postgres"] &&
+      uiStrings.en["projects.extraChip.postgres"],
+    "All Postgres retrofit, option, and chip strings must exist in DE and EN"
+  );
+
+  // 4. Finished page start command (docker compose up -d)
+  assert.equal(
+    buildPostgresStartCommand("~/Developer/my-app"),
+    "cd ~/Developer/my-app && docker compose up -d"
+  );
+  assert.equal(
+    buildPostgresStartCommand("~/Developer/my app"),
+    "cd ~/'Developer/my app' && docker compose up -d"
+  );
+
+  // 5. Tab 1 2x2 layout (no is-full-row on Desktop card) & ConsoleDrawer wiring
+  const appSrc19 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    !appSrc19.includes('partId === "desktop" ? "is-full-row" : ""') &&
+      appSrc19.includes('getUiText("sec1.partPostgres", lang)') &&
+      appSrc19.includes("postgresStartHint={"),
+    "App.tsx must place Postgres and Desktop side by side without is-full-row and wire postgresStartHint"
+  );
+  const consoleSrc19 = readFileSync(
+    resolve(appRoot, "src/components/ConsoleDrawer.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    consoleSrc19.includes("buildPostgresStartCommand(") &&
+      consoleSrc19.includes('getUiText("run.postgresStartTitle", lang)'),
+    "ConsoleDrawer must render the docker compose up -d start hint when postgresStartHint is true"
+  );
+  const refitModalsSrc19 = readFileSync(
+    resolve(appRoot, "src/components/RefitModals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    refitModalsSrc19.includes('inst.tool === "go"') &&
+      refitModalsSrc19.includes("retrofit.installGo") &&
+      uiStrings.de["retrofit.installGo"] === "go get: {packages}" &&
+      uiStrings.en["retrofit.installGo"] === "go get: {packages}",
+    "RefitModals must render go get installs in DE and EN"
+  );
+  assert.equal(
+    uiStrings.en["sec4.dockerPostgresNote"],
+    "This is about a container for your own app. The Postgres database comes with compose.yaml either way."
+  );
+  assert.equal(
+    uiStrings.de["sec4.dockerPostgresNote"],
+    "Hier geht es um einen Container für deine eigene App. Die Postgres-Datenbank kommt in jedem Fall mit compose.yaml."
+  );
+  assert.ok(
+    appSrc19.includes("backendEnabled && Boolean(draft.template_options.postgres)") &&
+      appSrc19.includes('getUiText("sec4.dockerPostgresNote", lang)'),
+    "Tab 3 Docker section must show sec4.dockerPostgresNote only when backendEnabled and postgres are active"
   );
 }
 

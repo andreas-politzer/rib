@@ -1,0 +1,13 @@
+import { expect, test } from "vitest";
+import { connect } from "../src/db.ts";
+
+test.skipIf(!process.env.DATABASE_URL)("the database answers", async () => {
+  const client = connect();
+  await client.connect();
+  try {
+    const result = await client.query("select 1 as one");
+    expect(result.rows[0].one).toBe(1);
+  } finally {
+    await client.end();
+  }
+});

@@ -50,6 +50,8 @@ export interface TemplateOptions {
   agents_md: boolean;
   precommit?: boolean;
   dependabot?: boolean;
+  /** A Postgres database for the backend; needs a backend part. */
+  postgres?: boolean;
   frontend_framework: string | null;
   frontend_addons?: string[];
   desktop_identifier?: string | null;
@@ -442,7 +444,7 @@ export type RefitOption = "ci" | "dockerfile" | "agents_md";
 
 // The options of the retrofit request (contract 5.18): the three above, plus two that
 // came with 0.17.0. `precommit` also installs a package and the Git hooks.
-export type RetrofitOption = RefitOption | "dependabot" | "precommit";
+export type RetrofitOption = RefitOption | "dependabot" | "precommit" | "postgres";
 
 export type RefitBlockedReason =
   | "not_a_repo"
@@ -533,6 +535,7 @@ export type RetrofitBlockedReason =
   | "addon_needs_node"
   | "addon_needs_frontend"
   | "option_needs_python"
+  | "option_needs_backend"
   | "in_the_way"
   | "tools_missing";
 
@@ -552,7 +555,8 @@ export interface RetrofitByHandItem {
 export type RetrofitInstall =
   | { tool: "uv"; packages: string[] }
   | { tool: "npm"; folder: string }
-  | { tool: "cargo"; packages: string[] };
+  | { tool: "cargo"; packages: string[] }
+  | { tool: "go"; packages: string[] };
 
 export type RetrofitChoiceKind = "part" | "addon" | "frontend_addon" | "option";
 

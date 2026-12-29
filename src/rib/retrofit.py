@@ -32,7 +32,14 @@ from pathlib import Path
 from typing import Any
 
 from . import catalog
-from .backends import BACKENDS, addon_backend, backend_of, expand_check
+from .backends import (
+    BACKENDS,
+    GO_POSTGRES,
+    PYTHON_POSTGRES,
+    addon_backend,
+    backend_of,
+    expand_check,
+)
 from .check import _backend_item, _desktop_item, _frontend_item
 from .draft import ADDONS, ECOSYSTEMS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
 from .errors import RibError
@@ -71,7 +78,7 @@ from .tools import Tools, program
 PARTS = ("frontend", "desktop")
 PATCH_LIMIT = 4000
 SCRIPTS_HEADER = "[project.scripts]"
-LOCK_FILES = ("uv.lock", "package-lock.json", "Cargo.lock")
+LOCK_FILES = ("uv.lock", "package-lock.json", "Cargo.lock", "go.sum")
 STEPS = (
     "check_state",
     "create_branch",
@@ -149,7 +156,9 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
         "options": [
             name
             for name in RETROFIT_OPTIONS
-            if template.get(name) is not True and (has_python or name != "precommit")
+            if template.get(name) is not True
+            and (has_python or name != "precommit")
+            and (backend is not None or name != "postgres")
         ],
         "ecosystems": [name for name in PARTS if name not in ecosystems],
         "addons": [
@@ -219,6 +228,8 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
     template = _template(manifest)
     if "precommit" in changes.options and "python" not in ecosystems:
         raise _blocked("option_needs_python")
+    if "postgres" in changes.options and backend_of(ecosystems) is None:
+        raise _blocked("option_needs_backend")
     state = available(manifest)
     for addon in changes.addons:
         language = addon_backend(addon).id
@@ -466,6 +477,7 @@ class Plan:
     packages: list[str] = field(default_factory=list)
     npm_folders: list[str] = field(default_factory=list)
     cargo: list[list[str]] = field(default_factory=list)
+    go: list[str] = field(default_factory=list)
     folder_of_frontend: str = ""
 
 
@@ -618,8 +630,13 @@ def plan_retrofit(
                 )
         if parts_added and plan.skip:
             raise _blocked("in_the_way", paths=[item["path"] for item in plan.skip])
+        postgres = "postgres" in changes.options
+        python = bool(new_answers.get("python"))
+        if postgres and new_answers.get("go"):
+            plan.go = [GO_POSTGRES]
         plan.packages = [
             *_new_packages(changes),
+            *([PYTHON_POSTGRES] if postgres and python else []),
             *(["pre-commit"] if "precommit" in changes.options else []),
         ]
         written = {*plan.add, *plan.replace, *plan.merge}
@@ -792,7 +809,9 @@ def tool_items(
     items: list[dict[str, Any]] = []
     template = _template(manifest)
     for language in ("node", "rust", "go"):
-        if language in _ecosystems(manifest) and changes.addons:
+        if language in _ecosystems(manifest) and (
+            changes.addons or "postgres" in changes.options
+        ):
             items.append(_backend_item(language, env))
     if "frontend" in changes.ecosystems or changes.frontend_addons:
         framework = (
@@ -956,6 +975,8 @@ def _installs(plan: Plan) -> list[dict[str, Any]]:
     if plan.packages:
         installs.append({"tool": "uv", "packages": list(plan.packages)})
     installs += [{"tool": "npm", "folder": folder} for folder in plan.npm_folders]
+    if plan.go:
+        installs.append({"tool": "go", "packages": list(plan.go)})
     if plan.cargo or "Cargo.toml" in {*plan.add, *plan.replace}:
         # Without additions this only brings `Cargo.lock` up to date.
         packages = [next(a for a in argv if "@" in a) for argv in plan.cargo]
@@ -1148,6 +1169,10 @@ def retrofit_project(
                     cargo = program("cargo")
                     commands = [([cargo, "add", *a], root) for a in plan.cargo]
                     commands.append(([cargo, "fetch"], root))
+                elif install["tool"] == "go":
+                    go = program("go")
+                    commands = [([go, "get", name], root) for name in plan.go]
+                    commands.append(([go, "mod", "download"], root))
                 else:
                     commands = [
                         ([program("npm"), "install"], root / install["folder"]),
@@ -1269,9 +1294,9 @@ def retrofit_project(
 
 
 def _snapshots(root: Path, plan: Plan) -> dict[Path, bytes | None]:
-    """The files that `uv` and `npm` rewrite, as they are before any of them runs."""
+    """The files that the package managers rewrite, as they are before any of them runs."""
     names = ["pyproject.toml", "uv.lock", "package.json", "package-lock.json"]
-    names += ["Cargo.toml", "Cargo.lock"]
+    names += ["Cargo.toml", "Cargo.lock", "go.mod", "go.sum"]
     folder = plan.folder_of_frontend
     names += [
         f"{folder}/package.json".lstrip("/"),

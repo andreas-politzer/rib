@@ -147,6 +147,20 @@ go run ./cmd/api
 
 The route http://127.0.0.1:8000/health answers `{"status": "ok"}`. Set `HOST` and `PORT`
 to change the address.
+{% endif %}{% if postgres %}
+## Database
+
+A Postgres database for local development, with Docker:
+
+```bash
+docker compose up -d
+```
+
+Copy `.env.example` to `.env`. If port 5432 is already in use, set `POSTGRES_PORT` there to another one, for example 5433, and use the same number in `DATABASE_URL`. The database test runs only when `DATABASE_URL` is set in your terminal:
+
+```bash
+set -a; source .env; set +a
+```
 {% endif %}{% if frontend and (python or node or rust or go) %}
 ## Frontend
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddonChipList } from "./components/AddonChipList";
 import {
   ConnectChatModal,
@@ -5159,15 +5159,57 @@ export function App() {
                                   { rust_min: desktopOpt.rust_min }
                                 )}`
                               : getUiText("sec1.partDesktopNeedsFrontend", lang);
+                      const postgresEnabled =
+                        backendEnabled && Boolean(draft.template_options.postgres);
+                      const isPostgresDisabled = !backendEnabled;
                       return (
-                        <div
-                          key={partId}
-                          className={`toggle-card ecosystem-part-card ${
-                            isOn ? "is-active" : ""
-                          } ${isDesktopDisabled ? "is-disabled" : ""} ${
-                            partId === "desktop" ? "is-full-row" : ""
-                          }`}
-                        >
+                        <Fragment key={partId}>
+                          {partId === "desktop" && (
+                            <div
+                              className={`toggle-card ecosystem-part-card ${
+                                postgresEnabled ? "is-active" : ""
+                              } ${isPostgresDisabled ? "is-disabled" : ""}`}
+                            >
+                              <label className="ecosystem-part-toggle-row">
+                                <input
+                                  type="checkbox"
+                                  checked={postgresEnabled}
+                                  disabled={isPostgresDisabled}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    setDraft((prev) =>
+                                      sanitizeDraftForEngine({
+                                        ...prev,
+                                        template_options: {
+                                          ...prev.template_options,
+                                          postgres: checked,
+                                        },
+                                      })
+                                    );
+                                    setReviewRefreshNonce((n) => n + 1);
+                                  }}
+                                />
+                                <div className="ecosystem-part-body">
+                                  <div className="toggle-title">
+                                    {getUiText("sec1.partPostgres", lang)}
+                                  </div>
+                                  <div className="toggle-hint">
+                                    {getUiText(
+                                      isPostgresDisabled
+                                        ? "sec1.partPostgresNeedsBackend"
+                                        : "sec1.partPostgresDesc",
+                                      lang
+                                    )}
+                                  </div>
+                                </div>
+                              </label>
+                            </div>
+                          )}
+                          <div
+                            className={`toggle-card ecosystem-part-card ${
+                              isOn ? "is-active" : ""
+                            } ${isDesktopDisabled ? "is-disabled" : ""}`}
+                          >
                           <label className="ecosystem-part-toggle-row">
                             <input
                               type="checkbox"
@@ -5294,7 +5336,8 @@ export function App() {
                               onToggleInfo={setOpenAddonInfoKey}
                             />
                           )}
-                        </div>
+                          </div>
+                        </Fragment>
                       );
                     })}
                   </div>
@@ -6270,6 +6313,12 @@ export function App() {
                         )}
                   </div>
 
+                  {backendEnabled && Boolean(draft.template_options.postgres) && (
+                    <div className="field-hint">
+                      {getUiText("sec4.dockerPostgresNote", lang)}
+                    </div>
+                  )}
+
                   {dockerStage === "push" && (
                     <div className="docker-push-subblock">
                       <span className="muted-tag">
@@ -6482,6 +6531,11 @@ export function App() {
               showRefitConsole || !desktopEnabled
                 ? null
                 : { inFrontendSubdir: backendEnabled }
+            }
+            postgresStartHint={
+              !showRefitConsole &&
+              backendEnabled &&
+              Boolean(draft.template_options.postgres)
             }
             idleText={
               showRefitConsole

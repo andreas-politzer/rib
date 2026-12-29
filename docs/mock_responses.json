@@ -78,6 +78,11 @@
                 "type": "boolean",
                 "default": false
               },
+              "postgres": {
+                "type": "boolean",
+                "default": false,
+                "description": "A Postgres database for the backend: compose.yaml, DATABASE_URL in .env.example, the driver, a connection file and a test. Needs a backend part."
+              },
               "desktop_identifier": {
                 "type": [
                   "string",
@@ -1492,6 +1497,11 @@
               "dependabot": {
                 "type": "boolean",
                 "default": false
+              },
+              "postgres": {
+                "type": "boolean",
+                "default": false,
+                "description": "A Postgres database for the backend: compose.yaml, DATABASE_URL in .env.example, the driver, a connection file and a test. Needs a backend part."
               },
               "desktop_identifier": {
                 "type": [
@@ -4614,6 +4624,7 @@
           "agents_md": true,
           "precommit": false,
           "dependabot": false,
+          "postgres": false,
           "frontend_framework": "react"
         },
         "catalog_packages": [
@@ -4644,6 +4655,7 @@
           "agents_md": false,
           "precommit": false,
           "dependabot": false,
+          "postgres": false,
           "frontend_addons": [],
           "frontend_framework": null
         },

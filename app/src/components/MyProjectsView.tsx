@@ -564,6 +564,7 @@ export function MyProjectsView({
         agents_md: getUiText("projects.extraChip.agents_md", lang),
         dependabot: getUiText("projects.extraChip.dependabot", lang),
         precommit: getUiText("projects.extraChip.precommit", lang),
+        postgres: getUiText("projects.extraChip.postgres", lang),
       },
     };
   }, [

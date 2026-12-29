@@ -1,0 +1,10 @@
+#[tokio::test]
+async fn the_database_answers() {
+    let Ok(url) = std::env::var("DATABASE_URL") else {
+        eprintln!("DATABASE_URL is not set, skipped");
+        return;
+    };
+    let client = {{ crate_name }}::db::connect(&url).await.unwrap();
+    let row = client.query_one("select 1", &[]).await.unwrap();
+    assert_eq!(row.get::<_, i32>(0), 1);
+}

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import manifest, osenv
-from .backends import backend_of, expand_check
+from .backends import GO_POSTGRES, PYTHON_POSTGRES, backend_of, expand_check
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
 from .errors import RibError
@@ -455,6 +455,22 @@ class Runner:
             )
             return
         if "go" in draft["ecosystems"]:
+            if draft["template_options"].get("postgres"):
+                self._must(
+                    "install_packages",
+                    [program("go"), "get", GO_POSTGRES],
+                    target,
+                    timeout=900,
+                )
+                # Tidy lists the driver as a direct dependency. A new project has
+                # nothing of the user's that it could remove.
+                self._must(
+                    "install_packages",
+                    [program("go"), "mod", "tidy"],
+                    target,
+                    timeout=900,
+                )
+                return
             self._must(
                 "install_packages",
                 [program("go"), "mod", "download"],
@@ -472,6 +488,8 @@ class Runner:
         dev = list(dict.fromkeys([*always, *(p for p in chosen if kinds[p] == "dev")]))
         runtime = [p for p in chosen if kinds[p] == "runtime"]
         runtime += draft["extra_packages"]
+        if draft["template_options"].get("postgres"):
+            runtime.append(PYTHON_POSTGRES)
         self._must("install_packages", ["uv", "add", "--dev", *dev], target)
         if runtime:
             self._must("install_packages", ["uv", "add", *runtime], target)

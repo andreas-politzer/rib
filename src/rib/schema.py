@@ -151,6 +151,14 @@ def draft_schema(
                             "weekly pull requests for new versions of dependencies."
                         ),
                     },
+                    "postgres": {
+                        **boolean,
+                        "description": (
+                            "A Postgres database for the backend: compose.yaml, "
+                            "DATABASE_URL in .env.example, the driver, a connection "
+                            "file and a test. Needs a backend part."
+                        ),
+                    },
                 },
             },
             "catalog_packages": {

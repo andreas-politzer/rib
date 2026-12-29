@@ -793,6 +793,9 @@ export function SaveRecipeModal({
   if (draft?.template_options.dependabot) {
     enabledOptions.push(getUiText("sec2.optDependabot", lang));
   }
+  if (draft && hasAnyBackend && draft.template_options.postgres) {
+    enabledOptions.push(getUiText("sec1.partPostgres", lang));
+  }
   if (draft && hasPy && draft.template_options.precommit) {
     enabledOptions.push(getUiText("sec2.optPrecommit", lang));
   }

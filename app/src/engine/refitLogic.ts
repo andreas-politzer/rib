@@ -147,6 +147,7 @@ export const REFIT_EXTRA_ORDER: readonly RetrofitOption[] = [
   "agents_md",
   "dependabot",
   "precommit",
+  "postgres",
 ];
 
 export interface ProjectChipLabels {
@@ -331,6 +332,7 @@ const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
   addon_needs_go: "retrofit.reason.addon_needs_go",
   addon_needs_frontend: "retrofit.reason.addon_needs_frontend",
   option_needs_python: "retrofit.reason.option_needs_python",
+  option_needs_backend: "retrofit.reason.option_needs_backend",
   in_the_way: "retrofit.reason.in_the_way",
   tools_missing: "retrofit.reason.tools_missing",
 };
