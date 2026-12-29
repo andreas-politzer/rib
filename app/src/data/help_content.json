@@ -117,6 +117,14 @@
             ]
           },
           {
+            "heading": "Postgres-Datenbank",
+            "paragraphs": [
+              "Für jedes Backend (Python, Node/TypeScript, Rust, Go) wählbar. Rib legt compose.yaml an, ergänzt DATABASE_URL in .env.example, installiert den Treiber und legt eine Verbindungsdatei samt Test an. Die Datenbank ist nur auf deinem Rechner erreichbar.",
+              "Beim Erzeugen muss Docker nicht laufen. Später startest du die Datenbank im Projektordner mit docker compose up -d; sie ist am Anfang leer. Ist Port 5432 belegt, setzt du POSTGRES_PORT in .env auf einen anderen Port und nimmst dieselbe Zahl in DATABASE_URL.",
+              "Der Datenbank-Test läuft nur, wenn DATABASE_URL im Terminal gesetzt ist; sonst wird er übersprungen. Die Befehle dazu stehen auf der Karte unter „Befehle“."
+            ]
+          },
+          {
             "heading": "Frontend",
             "paragraphs": [
               "Eine Oberfläche für den Browser mit React, Vue oder Svelte (TypeScript), gebaut mit Vite, getestet mit Vitest, geprüft mit Biome. Braucht Node.js ab Version 22.22.2 und npm; die Bestätigungsseite prüft das vorher.",
@@ -218,14 +226,15 @@
             "heading": "Was in der Liste steht",
             "paragraphs": [
               "Rib sucht Projekte mit Manifest direkt in deiner Projektwurzel und eine Ebene darunter. Mit „Projekt hinzufügen“ nimmst du außerdem jeden anderen Git-Ordner auf; solche Projekte ohne Rib-Manifest haben nur „Starten“ und die Git-Funktionen. Die Ordnerauswahl gibt es nur in der Desktop-App.",
-              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
-              "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht auf GitHub (n)“; ein Klick darauf öffnet das Committen oder das Hochladen. Ein Klick auf den Branch-Namen (☰) öffnet die Arbeitsstände. „Neuerungen möglich“ heißt, dass sich die Vorlage seit dem Anlegen geändert hat."
+              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Postgres, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
+              "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht auf GitHub (n)“; ein Klick darauf öffnet das Committen oder das Hochladen. Ein Klick auf den Branch-Namen (☰) öffnet die Arbeitsstände. „Neuerungen möglich“ erscheint nur, wenn die heutige Vorlage eine Datei hat, die Rib übernehmen kann."
             ]
           },
           {
             "heading": "Aktionen auf der Karte",
             "paragraphs": [
               "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Nachrüsten, Projekt prüfen, Pull Request erstellen (nur auf einem eigenen Branch), Als Setup speichern, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
+              "„Befehle“ zeigt die Befehle für genau dieses Projekt in der Reihenfolge, in der du sie tippst, jeden mit Kopier-Knopf: in den Ordner wechseln, installieren, bei Postgres die Datenbank starten und .env laden, starten, testen, prüfen. Rib führt keinen davon aus.",
               "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Rust: Format, Clippy, Tests; Go: Format, vet, Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
               "„Als Setup speichern“ merkt sich Teile, Optionen und Pakete des Projekts als Setup für künftige Projekte. Name, Texte, Pfade und GitHub-Angaben werden nie gespeichert.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
@@ -255,14 +264,14 @@
           {
             "heading": "Neuerungen übernehmen",
             "paragraphs": [
-              "Rib ersetzt nur Dateien, die du nie verändert hast, und legt neue an. Es löscht nichts, committet nichts und lädt nichts hoch. Alles geschieht auf einem eigenen Git-Branch (rib-refit), die Vorschau zeigt vorher jede Datei. Einige Dateien übernimmt Rib nie automatisch; sie stehen unter „Immer von Hand“.",
+              "Rib ersetzt nur Dateien, die du nie verändert hast, und legt neue an. Es löscht nichts, committet nichts und lädt nichts hoch. Alles geschieht auf einem eigenen Git-Branch (rib-refit), die Vorschau zeigt vorher jede Datei. Einige Dateien, darunter go.mod, übernimmt Rib nie automatisch; sie stehen unter „Immer von Hand“.",
               "Ersetzt Rib die package.json, führt es kein npm install aus; das machst du danach selbst, bis dahin werden die npm-Prüfungen übersprungen. Die übrigen Projekt-Prüfungen laufen. Eine fehlgeschlagene Prüfung macht die Änderungen nicht rückgängig, sie bleiben auf dem Branch."
             ]
           },
           {
             "heading": "Nachrüsten",
             "paragraphs": [
-              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot und Pre-commit. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
+              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit und Postgres-Datenbank. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
               "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Hochladen). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
               "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (Node, Rust), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
@@ -500,6 +509,14 @@
             ]
           },
           {
+            "heading": "Postgres database",
+            "paragraphs": [
+              "Available for every backend (Python, Node/TypeScript, Rust, Go). Rib adds compose.yaml, DATABASE_URL in .env.example, installs the driver and adds a connection file with a test. The database is reachable on your computer only.",
+              "Creating the project does not need Docker. Later you start the database in the project folder with docker compose up -d; it is empty at first. If port 5432 is taken, set POSTGRES_PORT in .env to another port and use the same number in DATABASE_URL.",
+              "The database test runs only when DATABASE_URL is set in the terminal; otherwise it is skipped. The commands are on the card under Commands."
+            ]
+          },
+          {
             "heading": "Frontend",
             "paragraphs": [
               "A browser interface with React, Vue or Svelte (TypeScript), built with Vite, tested with Vitest, checked with Biome. Needs Node.js 22.22.2 or newer and npm; the review page checks this first.",
@@ -601,14 +618,15 @@
             "heading": "What the list contains",
             "paragraphs": [
               "Rib looks for projects with a manifest directly in your project root and one level below. With Add project you can also include any other Git folder; such projects without a Rib manifest only have Start and the Git functions. The folder picker exists only in the desktop app.",
-              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
-              "The Git state reads Clean, Not committed or Not on GitHub (n); a click on it opens commit or upload. A click on the branch name (☰) opens the branches window. News possible means the template has changed since the project was created."
+              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Postgres, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
+              "The Git state reads Clean, Not committed or Not on GitHub (n); a click on it opens commit or upload. A click on the branch name (☰) opens the branches window. Updates possible appears only when today's template has a file that Rib can take over."
             ]
           },
           {
             "heading": "Actions on the card",
             "paragraphs": [
               "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add to project, Check project, Create pull request (only on a branch of its own), Save as setup, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
+              "Commands shows the commands for exactly this project in the order you type them, each with a copy button: go to the folder, install, with Postgres start the database and load .env, start, test, check. Rib runs none of them.",
               "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; Rust: format, Clippy, tests; Go: format, vet, tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
               "Save as setup remembers the parts, options and packages of the project as a setup for future projects. Name, texts, paths and GitHub details are never saved.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
@@ -638,14 +656,14 @@
           {
             "heading": "Take over news",
             "paragraphs": [
-              "Rib replaces only files you never changed and creates new ones. It deletes nothing, commits nothing and uploads nothing. Everything happens on its own Git branch (rib-refit), and the preview shows every file first. Some files Rib never takes over automatically; they are listed under Always by hand.",
+              "Rib replaces only files you never changed and creates new ones. It deletes nothing, commits nothing and uploads nothing. Everything happens on its own Git branch (rib-refit), and the preview shows every file first. Some files, among them go.mod, Rib never takes over automatically; they are listed under Always by hand.",
               "If Rib replaces package.json it does not run npm install; you do that yourself afterwards, and the npm checks are skipped until then. The other project checks run. A failed check does not undo the changes, they stay on the branch."
             ]
           },
           {
             "heading": "Add to project",
             "paragraphs": [
-              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot and Pre-commit. The preview first shows every file, every package and the checks that run afterwards.",
+              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit and Postgres database. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
               "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every upload). If only the hook setup fails, Rib shows the command to run yourself.",
               "A clean Git state (everything committed) in a Git repository is required. If a tool (Node, Rust, Go) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."
