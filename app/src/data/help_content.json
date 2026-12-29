@@ -53,7 +53,7 @@
           {
             "heading": "Reiter 2: Optionen & Pakete",
             "paragraphs": [
-              "Hier stehen Python-Pakete aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (PyPI-Name, höchstens 20) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Python-Teil heißt der Reiter „2. Optionen“.",
+              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate oder Go-Modulpfad) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Backend heißt der Reiter „2. Optionen“; Pre-commit-Hooks gibt es nur bei Python.",
               "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
             ]
           },
@@ -90,8 +90,16 @@
       {
         "id": "project-parts",
         "title": "Projektteile: Backend, Frontend, Desktop-App",
-        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript, Rust oder Go. Pakete und Pre-commit gehören zum Python-Teil, jeder Baustein zu seiner Sprache.",
+        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript, Rust oder Go. Pakete gehören zum Backend, Pre-commit zum Python-Teil, jeder Baustein zu seiner Sprache.",
         "sections": [
+          {
+            "heading": "Pakete",
+            "paragraphs": [
+              "Jede Backend-Sprache hat eine kurze Auswahl an Paketen; eigene tippst du dazu, außer bei Python auch mit @version. Rib installiert sie mit dem Werkzeug der Sprache (uv, npm, cargo, go).",
+              "Vor dem Erzeugen fragt die Bestätigungsseite nach, ob es deine eigenen Namen gibt. Ohne Werkzeug oder Netz entfällt die Prüfung und blockiert nichts. Wechselst oder entfernst du das Backend, fragt Rib, bevor gewählte Pakete verloren gehen.",
+              "Go: Solange kein Code ein Modul benutzt, entfernt go mod tidy es wieder. „Nachrüsten“ bietet keine Paketauswahl."
+            ]
+          },
           {
             "heading": "Python",
             "paragraphs": [
@@ -445,7 +453,7 @@
           {
             "heading": "Tab 2: Options & Packages",
             "paragraphs": [
-              "Here you find Python packages from the catalogue (with a filter), your own packages via Add package (PyPI name, at most 20) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a Python part the tab is called 2. Options.",
+              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate or Go module path) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a backend the tab is called 2. Options; pre-commit hooks exist for Python only.",
               "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."
             ]
           },
@@ -482,8 +490,16 @@
       {
         "id": "project-parts",
         "title": "Project parts: backend, frontend, desktop app",
-        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript, Rust or Go. Packages and pre-commit belong to the Python part, every add-on to its language.",
+        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript, Rust or Go. Packages belong to the backend, pre-commit to the Python part, every add-on to its language.",
         "sections": [
+          {
+            "heading": "Packages",
+            "paragraphs": [
+              "Every backend language has a short selection of packages; you can type your own, for all but Python also with @version. Rib installs them with the tool of the language (uv, npm, cargo, go).",
+              "Before creating, the review page asks whether your own names exist. Without the tool or a network the check is skipped and blocks nothing. If you switch or remove the backend, Rib asks before chosen packages are lost.",
+              "Go: as long as no code uses a module, go mod tidy removes it again. Add to project has no package selection."
+            ]
+          },
           {
             "heading": "Python",
             "paragraphs": [
