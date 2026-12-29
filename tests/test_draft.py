@@ -130,7 +130,7 @@ def test_frontend_only_has_no_python_options():
     ):
         details = error_of({**only, **extra}, catalog_ids={"pandas"})
         assert details["field"] == field
-        assert details["reason_key"] == "draft.option_needs_python"
+        assert details["reason_key"] == "draft.option_needs_backend"
 
 
 def test_the_framework_belongs_to_the_frontend_part():

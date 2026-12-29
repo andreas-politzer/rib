@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import catalog, cheatsheet, osenv
-from .backends import addon_backend
+from .backends import addon_backend, backend_of
 from .check import display_path
 from .draft import (
     ADDONS,
@@ -34,6 +34,7 @@ from .draft import (
 from .errors import RibError
 from .manifest import MANIFEST_PATH, SCHEMA_VERSION
 from .messages import text
+from .packages import belongs
 from .runner import OPEN_ORDER
 from .state import (
     ADDED_PROJECTS,
@@ -916,7 +917,13 @@ def project_draft(
                 drop("template_options.frontend_addons", item)
         template["frontend_addons"] = kept
 
-    known = catalog.catalog_kinds()
+    backend = backend_of(ecosystems)
+    language = backend.id if backend is not None else None
+    known = {
+        item: kind
+        for item, kind in catalog.catalog_kinds().items()
+        if language is not None and belongs(item, language)
+    }
     declared = _declared_packages(folder) if folder is not None else None
     packages: list[str] = []
     extras: list[str] = []
@@ -940,7 +947,9 @@ def project_draft(
             else:
                 drop("catalog_packages", item)
         for item in options.get("extra_packages", []):
-            if _accepts({"extra_packages": [item]}):
+            if backend is not None and _accepts(
+                {"ecosystems": [backend.id], "extra_packages": [item]}
+            ):
                 extras.append(item)
             else:
                 drop("extra_packages", item)

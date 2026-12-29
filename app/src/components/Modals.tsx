@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { BACKEND_ECOSYSTEMS, hasBackendEcosystem } from "../engine/ecosystems";
+import { resolveCatalogPackageName } from "../engine/packageSpec";
 import {
   buildSavedSettingsPayload,
   classifyManualUpdateResult,
@@ -18,6 +19,7 @@ import type {
   AppChoice,
   AppSettings,
   BackendInfo,
+  CatalogPackage,
   CheckUpdateResponse,
   Draft,
   EditorChoice,
@@ -687,6 +689,7 @@ interface SaveRecipeModalProps {
   availableAddons?: AddOn[];
   availableFrontendAddons?: FrontendAddon[];
   frontendFrameworks?: FrontendFramework[];
+  catalog?: CatalogPackage[];
   onSave: (
     name: string,
     description: string
@@ -707,6 +710,7 @@ export function SaveRecipeModal({
   availableAddons = [],
   availableFrontendAddons = [],
   frontendFrameworks = [],
+  catalog = [],
   onSave,
   onClose,
 }: SaveRecipeModalProps) {
@@ -902,14 +906,16 @@ export function SaveRecipeModal({
                     : getUiText("modal.recipeScopeNone", lang)}
                 </span>
               </div>
-              {hasPy && (
+              {hasAnyBackend && (
                 <div className="recipe-scope-line">
                   <span className="muted-tag">
                     {getUiText("modal.recipeScopePackages", lang)}:
                   </span>{" "}
                   <span className="mono-inline">
                     {draft.catalog_packages.length > 0
-                      ? draft.catalog_packages.join(", ")
+                      ? draft.catalog_packages
+                          .map((id) => resolveCatalogPackageName(id, catalog))
+                          .join(", ")
                       : getUiText("modal.recipeScopeNone", lang)}
                   </span>
                 </div>

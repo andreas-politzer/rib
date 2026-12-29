@@ -10,10 +10,14 @@ from collections.abc import Collection
 from typing import Any
 
 from . import draft as rules
+from .packages import EXTRA_PATTERNS
 
 FOLDER_PATTERN = r"^[a-z0-9_-]+(/[a-z0-9_-]+){0,2}$"
 REPO_PATTERN = r"^[A-Za-z0-9._-]{1,100}$"
-EXTRA_PACKAGE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$"
+# Any of the backend languages: the draft check then applies the rule of the project's one.
+EXTRA_PACKAGE_PATTERN = "|".join(
+    f"(?:{pattern})" for pattern in EXTRA_PATTERNS.values()
+)
 VERSION_PATTERN = r"^\d+\.\d+$"
 
 

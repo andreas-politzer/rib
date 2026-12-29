@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -114,12 +114,14 @@ def read_manifest(root: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) and "files" in data else None
 
 
-def refresh_digests(root: Path) -> bool:
+def refresh_digests(root: Path, keep: Collection[str] = ()) -> bool:
     """Record the digests of the listed files as they are now.
 
     Rib's own install steps change a few of them after the template was rendered
     (`uv add` rewrites `pyproject.toml`). Taking the digests just before the first
     commit makes that state the starting point, and nothing else is added to the list.
+    `keep` names files whose digest stays that of the template: Rib added packages the
+    person chose to them, so they count as changed and an update never replaces them.
     Returns False when there is no manifest.
     """
     manifest = read_manifest(root)
@@ -128,7 +130,7 @@ def refresh_digests(root: Path) -> bool:
     manifest["files"] = {
         name: file_digest(root / name)
         for name in manifest["files"]
-        if (root / name).is_file()
-    }
+        if (root / name).is_file() and name not in keep
+    } | {name: digest for name, digest in manifest["files"].items() if name in keep}
     write_manifest(root, manifest)
     return True

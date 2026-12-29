@@ -1,6 +1,8 @@
 import json
 import subprocess
 
+import pytest
+
 from rib.system import SystemEnvironment, parse_gh_user, registry_logins, registry_name
 
 
@@ -315,3 +317,36 @@ def test_missing_node_is_none(tmp_path):
     env, _run = make(tmp_path, {("node", "--version"): FileNotFoundError("node")})
     assert env.node_version() is None
     assert env.npm_version() is None
+
+
+@pytest.mark.parametrize(
+    "language,argv,name,answer",
+    [
+        ("node", ("/bin/x", "view", "nope", "name"), "nope", (1, "", "code E404")),
+        ("node", ("/bin/x", "view", "ms@^99", "name"), "ms@^99", (0, "")),
+        (
+            "rust",
+            ("/bin/x", "info", "nope"),
+            "nope",
+            (101, "", "could not find `nope`"),
+        ),
+        (
+            "go",
+            ("/bin/x", "list", "-m", "e.org/m@latest"),
+            "e.org/m",
+            (1, "", "404 Not Found"),
+        ),
+    ],
+)
+def test_a_package_the_registry_does_not_know(tmp_path, language, argv, name, answer):
+    env, _ = make(tmp_path, {argv: answer}, which=lambda program: "/bin/x")
+    assert env.missing_package(language, [name]) == name
+
+
+def test_no_program_or_no_network_never_blocks(tmp_path):
+    env, _ = make(tmp_path, which=lambda program: None)
+    assert env.missing_package("rust", ["nope"]) is None
+    argv = ("/bin/x", "list", "-m", "e.org/m@latest")
+    answer = (1, "", "dial tcp: lookup proxy: unrecognized import path")
+    env, _ = make(tmp_path, {argv: answer}, which=lambda program: "/bin/x")
+    assert env.missing_package("go", ["e.org/m"]) is None

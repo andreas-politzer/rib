@@ -22,8 +22,11 @@ import {
   deriveDesktopIdentifier,
   filterAddonsForBackend,
   filterAlwaysIncludedForEcosystems,
+  filterCatalogForBackend,
   filterFrontendAddonsForFramework,
   filterPresetsForEcosystems,
+  filterValidBackendAddonIds,
+  filterValidCatalogPackageIds,
   filterValidFrontendAddonIds,
   formatNodeMinDisplay,
   getActiveBackend,
@@ -32,6 +35,7 @@ import {
   getDefaultFrontendFramework,
   getEffectiveNodeMin,
   getPresetEcosystems,
+  backendRemovalLosesSelection,
   hasAnyPythonOnlySelection,
   hasBackendEcosystem,
   hasDesktopEcosystem,
@@ -65,6 +69,7 @@ import {
   applyDidYouMeanToExtraPackages,
   replacePackageNameInSpec,
   splitPackageSpec,
+  validateExtraPackageSpec,
 } from "./engine/packageSpec";
 import {
   clearPresetFromDraft,
@@ -440,6 +445,11 @@ export function App() {
     | { type: "remove_preset" }
     | { type: "reset_options" }
     | { type: "disable_python"; clearUnfitPreset: boolean }
+    | {
+        type: "disable_backend";
+        backend: BackendEcosystem;
+        clearUnfitPreset: boolean;
+      }
     | {
         type: "switch_backend";
         from: BackendEcosystem;
@@ -1224,8 +1234,12 @@ export function App() {
 
   // Debounced offline autocomplete for the "add package" input (tab 2)
   useEffect(() => {
-    const { name } = splitPackageSpec(extraPkgInput);
-    if (isDraftLocked || name.length < 3) {
+    const currentBackend = getActiveBackend(draft);
+    const { name } = splitPackageSpec(
+      extraPkgInput,
+      currentBackend ?? "python"
+    );
+    if (!currentBackend || isDraftLocked || name.length < 3) {
       pkgSuggestSeqRef.current += 1;
       setPkgSuggestions([]);
       setPkgSuggestIndex(-1);
@@ -1234,7 +1248,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       const reqSeq = ++pkgSuggestSeqRef.current;
       if (!liveTauri) {
-        setPkgSuggestions(suggestMockPackages(name));
+        setPkgSuggestions(suggestMockPackages(name, currentBackend));
         setPkgSuggestIndex(-1);
         return;
       }
@@ -1245,6 +1259,7 @@ export function App() {
       }
       sendEngineRequest<{ suggestions?: string[] }>("suggest_packages", {
         prefix: name,
+        ecosystem: currentBackend,
       })
         .then((res) => {
           if (reqSeq !== pkgSuggestSeqRef.current) return;
@@ -1260,13 +1275,18 @@ export function App() {
         });
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [extraPkgInput, liveTauri, engineStopped, isDraftLocked]);
+  }, [extraPkgInput, draft.ecosystems, liveTauri, engineStopped, isDraftLocked]);
 
   const groupedPackages = useMemo(() => {
+    const currentBackend = getActiveBackend(draft);
+    const backendCatalog = filterCatalogForBackend(
+      options.catalog,
+      currentBackend
+    );
     const query = pkgSearch.trim().toLowerCase();
     const groups = new Map<string, CatalogPackage[]>();
 
-    for (const pkg of options.catalog) {
+    for (const pkg of backendCatalog) {
       const areaLabel = resolveLocalized(pkg.area, lang);
       const reasonLabel = resolveLocalized(pkg.reason, lang);
       if (
@@ -1283,7 +1303,7 @@ export function App() {
       groups.set(areaLabel, existing);
     }
     return Array.from(groups.entries());
-  }, [options.catalog, pkgSearch, lang]);
+  }, [options.catalog, draft.ecosystems, pkgSearch, lang]);
 
   async function handleRestartEngine() {
     if (!liveTauri) return;
@@ -1341,22 +1361,28 @@ export function App() {
         (loaded.draft as unknown as { ecosystem?: unknown }).ecosystem
       );
       const loadedPyOn = loadedEco.includes("python");
-      const loadedBackendOn = hasBackendEcosystem(loadedEco);
+      const loadedBackend = getActiveBackend(loadedEco);
       const loadedFeOn = loadedEco.includes("frontend");
       const loadedPy = loaded.draft.template_options?.python_version;
       const loadedFw = loaded.draft.template_options?.frontend_framework;
-      const loadedAddons =
-        loadedBackendOn && Array.isArray(loaded.draft.template_options?.addons)
-          ? loaded.draft.template_options.addons
-          : [];
-      const loadedUserPicked = loadedPyOn
+      const loadedAddons = filterValidBackendAddonIds(
+        loaded.draft.template_options?.addons,
+        loadedBackend,
+        options.addons ?? []
+      );
+      const loadedCatalogRaw = filterValidCatalogPackageIds(
+        loaded.draft.catalog_packages,
+        loadedBackend,
+        options.catalog ?? []
+      );
+      const loadedUserPicked = loadedBackend
         ? deriveUserPickedPackages(
-            loaded.draft.catalog_packages ?? [],
+            loadedCatalogRaw,
             loadedAddons,
             options.addons ?? []
           )
         : [];
-      const mergedCatalogPkgs = loadedPyOn
+      const mergedCatalogPkgs = loadedBackend
         ? mergeCatalogPackages(
             loadedAddons,
             loadedUserPicked,
@@ -1399,8 +1425,13 @@ export function App() {
             },
             catalog_packages: mergedCatalogPkgs,
             extra_packages:
-              loadedPyOn && Array.isArray(loaded.draft.extra_packages)
+              loadedBackend && Array.isArray(loaded.draft.extra_packages)
                 ? loaded.draft.extra_packages
+                : [],
+            suggested_extra_packages:
+              loadedBackend &&
+              Array.isArray(loaded.draft.suggested_extra_packages)
+                ? loaded.draft.suggested_extra_packages
                 : [],
             apps_to_open: Array.isArray(loaded.draft.apps_to_open)
               ? loaded.draft.apps_to_open.filter((a) => a !== "docker")
@@ -1658,37 +1689,51 @@ export function App() {
   function handleLoadRecipe(recipe: Preset) {
     if (isDraftLocked) return;
     setAddonsFieldError(null);
-    const recipeAddons = Array.isArray(recipe.settings.template_options.addons)
-      ? [...recipe.settings.template_options.addons]
-      : [];
-    const nextUserPicked = deriveUserPickedPackages(
-      recipe.settings.catalog_packages,
-      recipeAddons,
-      availableAddons
-    );
-    const mergedPkgs = mergeCatalogPackages(
-      recipeAddons,
-      nextUserPicked,
-      availableAddons
-    );
     const defaultFw = getDefaultFrontendFramework(options);
     const presetEcosystems = getPresetEcosystems(recipe);
+    const nextEcosystems =
+      draft.ecosystems.length === 0 ||
+      !presetFitsEcosystems(recipe, draft.ecosystems)
+        ? presetEcosystems
+        : draft.ecosystems;
+    const pyOn = nextEcosystems.includes("python");
+    const nextBackend = getActiveBackend(nextEcosystems);
+    const prevBackend = getActiveBackend(draft.ecosystems);
+    const feOn = nextEcosystems.includes("frontend");
+    const recipeAddons = filterValidBackendAddonIds(
+      recipe.settings.template_options.addons,
+      nextBackend,
+      options.addons ?? []
+    );
+    const filteredRecipeCatalog = filterValidCatalogPackageIds(
+      recipe.settings.catalog_packages,
+      nextBackend,
+      options.catalog ?? []
+    );
+    const nextUserPicked = nextBackend
+      ? deriveUserPickedPackages(
+          filteredRecipeCatalog,
+          recipeAddons,
+          options.addons ?? []
+        )
+      : [];
+    const mergedPkgs = nextBackend
+      ? mergeCatalogPackages(recipeAddons, nextUserPicked, options.addons ?? [])
+      : [];
     setUserPickedPackages(nextUserPicked);
+    if (prevBackend !== nextBackend) {
+      setExtraPkgInput("");
+      setExtraPkgError(null);
+    }
     setDraft((prev) => {
-      const nextEcosystems =
-        prev.ecosystems.length === 0 ||
-        !presetFitsEcosystems(recipe, prev.ecosystems)
-          ? presetEcosystems
-          : prev.ecosystems;
-      const pyOn = nextEcosystems.includes("python");
-      const backendOn = hasBackendEcosystem(nextEcosystems);
-      const feOn = nextEcosystems.includes("frontend");
       const recipeTpl = structuredClone(recipe.settings.template_options);
       const resolvedFw = feOn
         ? recipeTpl.frontend_framework ||
           prev.template_options.frontend_framework ||
           defaultFw
         : null;
+      const keepPrevExtras =
+        nextBackend !== null && prevBackend === nextBackend;
       return sanitizeDraftForEngine({
         ...prev,
         ecosystems: nextEcosystems,
@@ -1698,7 +1743,7 @@ export function App() {
           python_version: pyOn
             ? recipeTpl.python_version || options.defaults.python_version
             : null,
-          addons: backendOn ? recipeAddons : [],
+          addons: recipeAddons,
           frontend_framework: resolvedFw,
           frontend_addons: feOn
             ? filterValidFrontendAddonIds(
@@ -1708,37 +1753,33 @@ export function App() {
               )
             : [],
         },
-        catalog_packages: pyOn ? mergedPkgs : [],
+        catalog_packages: mergedPkgs,
+        extra_packages: keepPrevExtras ? prev.extra_packages : [],
+        suggested_extra_packages: keepPrevExtras
+          ? prev.suggested_extra_packages
+          : [],
         folders: [...recipe.settings.folders],
       });
     });
   }
 
-  function isLightValidExtraPackage(spec: string): boolean {
-    if (!spec || /\s/.test(spec)) return false;
-    const lower = spec.toLowerCase();
-    if (
-      lower.startsWith("http://") ||
-      lower.startsWith("https://") ||
-      lower.startsWith("git+") ||
-      lower.startsWith("--") ||
-      lower.includes("://")
-    ) {
-      return false;
-    }
-    return true;
-  }
-
   function handleAddExtraPackage() {
     if (isDraftLocked) return;
+    const currentBackend = getActiveBackend(draft);
+    if (!currentBackend) return;
     const clean = extraPkgInput.trim();
     if (!clean) return;
     if (
-      !isLightValidExtraPackage(clean) ||
+      !validateExtraPackageSpec(clean, currentBackend) ||
       draft.extra_packages.length >= 20 ||
       draft.extra_packages.includes(clean)
     ) {
-      setExtraPkgError(getUiText("sec3.addExtraInvalid", lang));
+      setExtraPkgError(
+        getUiText(
+          `sec3.addExtraInvalid.${currentBackend}` as UiKey,
+          lang
+        )
+      );
       return;
     }
     setExtraPkgError(null);
@@ -1753,7 +1794,10 @@ export function App() {
   }
 
   function applyPackageSuggestion(chosenName: string) {
-    setExtraPkgInput((prev) => replacePackageNameInSpec(prev, chosenName));
+    const currentBackend = getActiveBackend(draft) ?? "python";
+    setExtraPkgInput((prev) =>
+      replacePackageNameInSpec(prev, chosenName, currentBackend)
+    );
     setExtraPkgError(null);
     setPkgSuggestions([]);
     setPkgSuggestOpen(false);
@@ -1765,14 +1809,18 @@ export function App() {
     chosenName: string
   ) {
     if (isDraftLocked) return;
-    setDraft((prev) => ({
-      ...prev,
-      extra_packages: applyDidYouMeanToExtraPackages(
-        prev.extra_packages,
-        unknownPackage,
-        chosenName
-      ),
-    }));
+    setDraft((prev) => {
+      const currentBackend = getActiveBackend(prev) ?? "python";
+      return {
+        ...prev,
+        extra_packages: applyDidYouMeanToExtraPackages(
+          prev.extra_packages,
+          unknownPackage,
+          chosenName,
+          currentBackend
+        ),
+      };
+    });
   }
 
   function handleRemoveExtraPackage(pkgSpec: string) {
@@ -2128,23 +2176,28 @@ export function App() {
         (reopened.draft as unknown as { ecosystem?: unknown }).ecosystem
       );
       const reopenedPyOn = reopenedEco.includes("python");
-      const reopenedBackendOn = hasBackendEcosystem(reopenedEco);
+      const reopenedBackend = getActiveBackend(reopenedEco);
       const reopenedFeOn = reopenedEco.includes("frontend");
       const loadedPy = reopened.draft.template_options?.python_version;
       const loadedFw = reopened.draft.template_options?.frontend_framework;
-      const reopenedAddons =
-        reopenedBackendOn &&
-        Array.isArray(reopened.draft.template_options?.addons)
-          ? reopened.draft.template_options.addons
-          : [];
-      const reopenedUserPicked = reopenedPyOn
+      const reopenedAddons = filterValidBackendAddonIds(
+        reopened.draft.template_options?.addons,
+        reopenedBackend,
+        options.addons ?? []
+      );
+      const reopenedCatalogRaw = filterValidCatalogPackageIds(
+        reopened.draft.catalog_packages,
+        reopenedBackend,
+        options.catalog ?? []
+      );
+      const reopenedUserPicked = reopenedBackend
         ? deriveUserPickedPackages(
-            reopened.draft.catalog_packages ?? [],
+            reopenedCatalogRaw,
             reopenedAddons,
             options.addons ?? []
           )
         : [];
-      const mergedCatalogPkgs = reopenedPyOn
+      const mergedCatalogPkgs = reopenedBackend
         ? mergeCatalogPackages(
             reopenedAddons,
             reopenedUserPicked,
@@ -2187,8 +2240,13 @@ export function App() {
             },
             catalog_packages: mergedCatalogPkgs,
             extra_packages:
-              reopenedPyOn && Array.isArray(reopened.draft.extra_packages)
+              reopenedBackend && Array.isArray(reopened.draft.extra_packages)
                 ? reopened.draft.extra_packages
+                : [],
+            suggested_extra_packages:
+              reopenedBackend &&
+              Array.isArray(reopened.draft.suggested_extra_packages)
+                ? reopened.draft.suggested_extra_packages
                 : [],
             apps_to_open: Array.isArray(reopened.draft.apps_to_open)
               ? reopened.draft.apps_to_open.filter((a) => a !== "docker")
@@ -2433,7 +2491,7 @@ export function App() {
           baseDraft,
           options
         );
-        const nextUserPicked = nextDraft.ecosystems.includes("python")
+        const nextUserPicked = hasBackendEcosystem(nextDraft)
           ? deriveUserPickedPackages(
               nextDraft.catalog_packages,
               nextDraft.template_options.addons,
@@ -4341,16 +4399,16 @@ export function App() {
       }
       return sanitizeDraftForEngine(next);
     });
-    const leavesPython =
-      (part === "python" && pythonEnabled) ||
-      (isBackendEcosystem(part) && part !== "python" && pythonEnabled);
-    if (leavesPython) {
+    if (isBackendEcosystem(part)) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
       setExtraPkgInput("");
       setExtraPkgError(null);
+      setPkgSuggestions([]);
+      setPkgSuggestOpen(false);
+      setPkgSuggestIndex(-1);
       setDockerFieldErrors({});
-    } else if (clearUnfitPreset || isBackendEcosystem(part)) {
+    } else if (clearUnfitPreset) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
     }
@@ -4376,6 +4434,18 @@ export function App() {
           setConfirmDialog({ type: "disable_python", clearUnfitPreset: false });
           return;
         }
+      } else if (isBackendEcosystem(part)) {
+        if (
+          presetBecomesUnfit ||
+          backendRemovalLosesSelection(draft, availableAddons)
+        ) {
+          setConfirmDialog({
+            type: "disable_backend",
+            backend: part,
+            clearUnfitPreset: presetBecomesUnfit,
+          });
+          return;
+        }
       } else if (presetBecomesUnfit) {
         setConfirmDialog({ type: "disable_frontend_unfit_preset" });
         return;
@@ -4385,7 +4455,12 @@ export function App() {
     }
     // Switching directly between backends (e.g. Python <-> Node): confirm if selections or preset would be lost
     if (isBackendEcosystem(part) && backendEnabled) {
-      const check = getBackendSwitchConfirmation(draft, part, activePreset);
+      const check = getBackendSwitchConfirmation(
+        draft,
+        part,
+        activePreset,
+        availableAddons
+      );
       if (check.confirm) {
         setConfirmDialog({
           type: "switch_backend",
@@ -4894,10 +4969,10 @@ export function App() {
                 onClick={() => setActiveTab("blocks")}
               >
                 {getUiText(
-                  pythonEnabled ? "tab.blocks" : "tab.optionsNoPackages",
+                  backendEnabled ? "tab.blocks" : "tab.optionsNoPackages",
                   lang
                 )}
-                {pythonEnabled && draft.catalog_packages.length > 0 && (
+                {backendEnabled && draft.catalog_packages.length > 0 && (
                   <span className="tab-count">
                     {draft.catalog_packages.length}
                   </span>
@@ -4975,31 +5050,60 @@ export function App() {
                 type="button"
                 className="link-btn error-link-btn"
                 onClick={() => {
-                  const conflictAddons = Array.isArray(
-                    conflictNotice.currentDraft.template_options?.addons
-                  )
-                    ? conflictNotice.currentDraft.template_options.addons
-                    : [];
-                  const conflictUserPicked = deriveUserPickedPackages(
-                    conflictNotice.currentDraft.catalog_packages ?? [],
-                    conflictAddons,
+                  const conflictEco = normalizeEcosystems(
+                    conflictNotice.currentDraft.ecosystems
+                  );
+                  const conflictBackend = getActiveBackend(conflictEco);
+                  const conflictAddons = filterValidBackendAddonIds(
+                    conflictNotice.currentDraft.template_options?.addons,
+                    conflictBackend,
                     options.addons ?? []
                   );
+                  const conflictCatalogRaw = filterValidCatalogPackageIds(
+                    conflictNotice.currentDraft.catalog_packages,
+                    conflictBackend,
+                    options.catalog ?? []
+                  );
+                  const conflictUserPicked = conflictBackend
+                    ? deriveUserPickedPackages(
+                        conflictCatalogRaw,
+                        conflictAddons,
+                        options.addons ?? []
+                      )
+                    : [];
                   setUserPickedPackages(conflictUserPicked);
                   setAddonsFieldError(null);
                   setDraft(
                     sanitizeDraftForEngine(
                       normalizeDraftDockerFields({
                         ...conflictNotice.currentDraft,
+                        ecosystems: conflictEco,
                         template_options: {
                           ...conflictNotice.currentDraft.template_options,
                           addons: conflictAddons,
                         },
-                        catalog_packages: mergeCatalogPackages(
-                          conflictAddons,
-                          conflictUserPicked,
-                          options.addons ?? []
-                        ),
+                        catalog_packages: conflictBackend
+                          ? mergeCatalogPackages(
+                              conflictAddons,
+                              conflictUserPicked,
+                              options.addons ?? []
+                            )
+                          : [],
+                        extra_packages:
+                          conflictBackend &&
+                          Array.isArray(
+                            conflictNotice.currentDraft.extra_packages
+                          )
+                            ? conflictNotice.currentDraft.extra_packages
+                            : [],
+                        suggested_extra_packages:
+                          conflictBackend &&
+                          Array.isArray(
+                            conflictNotice.currentDraft.suggested_extra_packages
+                          )
+                            ? conflictNotice.currentDraft
+                                .suggested_extra_packages
+                            : [],
                       })
                     )
                   );
@@ -5882,11 +5986,16 @@ export function App() {
                   )}
                 </div>
 
-                {pythonEnabled && (
+                {backendEnabled && activeBackend && (
                   <>
                 <div className="pkg-toolbar">
                   <span className="field-label">
-                    {getUiText("sec3.packagesTitle", lang)} (
+                    {getUiText("sec3.packagesTitle", lang, {
+                      backend: activeBackendObj
+                        ? resolveLocalized(activeBackendObj.label, lang)
+                        : activeBackend,
+                    })}{" "}
+                    (
                     {getUiText("sec3.selectedCount", lang, {
                       count: draft.catalog_packages.length,
                     })}
@@ -5989,7 +6098,10 @@ export function App() {
 
                 <div className="field">
                   <span className="field-label">
-                    {getUiText("sec3.addExtraLabel", lang)}
+                    {getUiText(
+                      `sec3.addExtraLabel.${activeBackend}` as UiKey,
+                      lang
+                    )}
                   </span>
                   <div className="extra-pkg-input-wrap">
                     <div className="folder-input-row">
@@ -6002,7 +6114,10 @@ export function App() {
                         autoCorrect="off"
                         spellCheck={false}
                         value={extraPkgInput}
-                        placeholder={getUiText("sec3.addExtraPlaceholder", lang)}
+                        placeholder={getUiText(
+                          `sec3.addExtraPlaceholder.${activeBackend}` as UiKey,
+                          lang
+                        )}
                         onFocus={() => setPkgSuggestOpen(true)}
                         onBlur={() => {
                           setPkgSuggestOpen(false);
@@ -6142,6 +6257,11 @@ export function App() {
                       ))}
                     </div>
                   </div>
+                )}
+                {activeBackend === "go" && (
+                  <p className="field-hint">
+                    {getUiText("sec3.goModTidyHint", lang)}
+                  </p>
                 )}
                   </>
                 )}
@@ -6650,6 +6770,7 @@ export function App() {
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
           frontendFrameworks={frontendFrameworks}
+          catalog={options.catalog}
           onSave={handleSaveNewRecipe}
           onClose={() => setSaveRecipeModalOpen(false)}
         />
@@ -6712,6 +6833,43 @@ export function App() {
           onCancel={() => setConfirmDialog(null)}
         />
       )}
+
+      {confirmDialog?.type === "disable_backend" && (() => {
+        const found = backendOptionsList.find(
+          (b) => b.id === confirmDialog.backend
+        );
+        const backend = found
+          ? resolveLocalized(found.label, lang)
+          : confirmDialog.backend;
+        const unfit = confirmDialog.clearUnfitPreset;
+        return (
+          <ConfirmModal
+            title={getUiText(
+              unfit ? "modal.removePresetTitle" : "modal.disableBackendTitle",
+              lang,
+              { backend }
+            )}
+            message={getUiText(
+              unfit ? "modal.removePresetText" : "modal.disableBackendText",
+              lang,
+              { backend }
+            )}
+            confirmLabel={getUiText(
+              unfit
+                ? "modal.removePresetConfirm"
+                : "modal.disablePythonConfirm",
+              lang
+            )}
+            cancelLabel={getUiText("modal.cancel", lang)}
+            onConfirm={() => {
+              const { backend: part, clearUnfitPreset } = confirmDialog;
+              setConfirmDialog(null);
+              applyEcosystemToggle(part, clearUnfitPreset);
+            }}
+            onCancel={() => setConfirmDialog(null)}
+          />
+        );
+      })()}
 
       {confirmDialog?.type === "switch_backend" && (() => {
         const resolveBackendLabel = (id: BackendEcosystem) => {

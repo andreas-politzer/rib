@@ -99,14 +99,22 @@ export function getMockOptions(): OptionsResponse {
   return appMocks.get_options as unknown as OptionsResponse;
 }
 
-export function suggestMockPackages(prefix: string): string[] {
+export function suggestMockPackages(
+  prefix: string,
+  ecosystem = "python",
+): string[] {
   if (prefix.trim().length < 3) return [];
   const raw = (
     appMocks as unknown as {
-      suggest_packages?: { suggestions?: string[] };
+      suggest_packages?: {
+        suggestions?: string[];
+        by_ecosystem?: Record<string, string[]>;
+      };
     }
-  ).suggest_packages?.suggestions;
-  return Array.isArray(raw) ? raw.slice(0, 8) : [];
+  ).suggest_packages;
+  const list =
+    ecosystem === "python" ? raw?.suggestions : raw?.by_ecosystem?.[ecosystem];
+  return Array.isArray(list) ? list.slice(0, 8) : [];
 }
 
 export function getMockSettings(): AppSettings {

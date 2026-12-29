@@ -10,7 +10,10 @@ import {
   deriveDesktopIdentifier,
   ECOSYSTEM_ORDER,
   filterAddonsForBackend,
+  filterCatalogForBackend,
+  filterValidCatalogPackageIds,
   getActiveBackend,
+  backendRemovalLosesSelection,
   getBackendSwitchConfirmation,
   hasBackendEcosystem,
   getCiHintSpec,
@@ -29,6 +32,12 @@ import {
   deleteNameMatches,
   deleteWarnings,
 } from "../src/engine/deleteProjectLogic.ts";
+import {
+  applyDidYouMeanToExtraPackages,
+  resolveCatalogPackageName,
+  splitPackageSpec,
+  validateExtraPackageSpec,
+} from "../src/engine/packageSpec.ts";
 import { isBlockedByOutsideFix as realIsBlockedByOutsideFix } from "../src/engine/dockerPoll.ts";
 import {
   FOLDER_CREATED_REOPENABLE_STEPS,
@@ -7514,6 +7523,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       losesPythonSelection: true,
       losesNodeSelection: false,
       losesBackendAddons: false,
+      losesBackendPackages: false,
     },
     "Switching Python -> Node with picked packages/addons/precommit must require confirmation"
   );
@@ -7528,6 +7538,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       losesPythonSelection: false,
       losesNodeSelection: false,
       losesBackendAddons: false,
+      losesBackendPackages: false,
     },
     "Switching Python -> Node with unfit preset must require confirmation"
   );
@@ -7548,6 +7559,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       losesPythonSelection: false,
       losesNodeSelection: false,
       losesBackendAddons: false,
+      losesBackendPackages: false,
     },
     "Switching Node -> Python with unfit preset must require confirmation"
   );
@@ -7569,6 +7581,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       losesPythonSelection: false,
       losesNodeSelection: true,
       losesBackendAddons: true,
+      losesBackendPackages: false,
     },
     "Switching Node -> Python with hono addon must require confirmation"
   );
@@ -7582,7 +7595,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // Wiring check in App.tsx & EN/DE wording
   const appSrc18Switch = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   assert.ok(
-    appSrc18Switch.includes("getBackendSwitchConfirmation(draft, part, activePreset)") &&
+    appSrc18Switch.includes("getBackendSwitchConfirmation(") &&
       appSrc18Switch.includes('confirmDialog?.type === "switch_backend"') &&
       appSrc18Switch.includes("applyEcosystemToggle(target, clearPreset);"),
     "App.tsx must gate backend switching via getBackendSwitchConfirmation and switch to target on confirm"
@@ -9317,6 +9330,390 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       appSrcUpdateCheck.includes("runSequentialProjectUpdateChecks(") &&
       appSrcUpdateCheck.includes("triggerProjectUpdateChecks(safeList);"),
     "App.tsx must run sequential project_update_check on every loaded project list"
+  );
+}
+
+// =====================================================================
+// 0.20.0 (Contract 1.11): Multi-backend package selection (Node, Rust, Go)
+// =====================================================================
+{
+  const mockCatalog = mocks.app.get_options.catalog;
+  const mockAddons = mocks.app.get_options.addons;
+  assert.ok(Array.isArray(mockCatalog) && mockCatalog.length > 0);
+
+  // 1. Catalog filtering per backend
+  for (const backend of ["python", "node", "rust", "go"]) {
+    const filtered = filterCatalogForBackend(mockCatalog, backend);
+    assert.ok(
+      filtered.length > 0,
+      `Mock catalog must contain entries for backend "${backend}"`
+    );
+    for (const pkg of filtered) {
+      assert.equal(
+        pkg.ecosystem,
+        backend,
+        `Filtered catalog for "${backend}" must only contain "${backend}" packages`
+      );
+    }
+  }
+  assert.deepEqual(
+    filterCatalogForBackend(mockCatalog, null),
+    [],
+    "Catalog filter without active backend must return empty list"
+  );
+
+  // Foreign catalog IDs are dropped by filterValidCatalogPackageIds
+  assert.deepEqual(
+    filterValidCatalogPackageIds(
+      ["npm:zod", "crate:serde", "go:cobra", "fastapi"],
+      "node",
+      mockCatalog
+    ),
+    ["npm:zod"]
+  );
+  assert.deepEqual(
+    filterValidCatalogPackageIds(
+      ["npm:zod", "crate:serde", "go:cobra", "fastapi"],
+      "rust",
+      mockCatalog
+    ),
+    ["crate:serde"]
+  );
+  assert.deepEqual(
+    filterValidCatalogPackageIds(
+      ["npm:zod", "crate:serde", "go:cobra", "fastapi"],
+      "go",
+      mockCatalog
+    ),
+    ["go:cobra"]
+  );
+  assert.deepEqual(
+    filterValidCatalogPackageIds(["npm:zod", "fastapi"], null, mockCatalog),
+    []
+  );
+
+  // 2. Packages preserved on sanitizeDraftForEngine & applyProjectEquipmentToDraft for Node/Rust/Go
+  const emptyBase = {
+    ecosystems: [],
+    based_on_preset: null,
+    project_name: "",
+    readme_intro: "",
+    template_options: {
+      python_version: null,
+      addons: [],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: false,
+      dependabot: false,
+      postgres: false,
+      frontend_framework: null,
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    github: { create: false, repo_name: "", visibility: "private" },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+  const backendCases = [
+    {
+      backend: "node",
+      catId: "npm:zod",
+      catName: "zod",
+      extra: "@types/node@^22",
+      suggested: "chalk",
+    },
+    {
+      backend: "rust",
+      catId: "crate:serde",
+      catName: "serde",
+      extra: "clap@4",
+      suggested: "itertools",
+    },
+    {
+      backend: "go",
+      catId: "go:cobra",
+      catName: "cobra",
+      extra: "github.com/google/uuid@v1.6.0",
+      suggested: "github.com/pkg/errors",
+    },
+  ];
+  for (const c of backendCases) {
+    const rawDraft = {
+      ...structuredClone(emptyBase),
+      ecosystems: [c.backend],
+      catalog_packages: [c.catId],
+      extra_packages: [c.extra],
+      suggested_extra_packages: [c.suggested],
+    };
+    const sanitized = sanitizeDraftForEngine(rawDraft);
+    assert.deepEqual(
+      sanitized.catalog_packages,
+      [c.catId],
+      `sanitizeDraftForEngine must keep catalog_packages for ${c.backend}`
+    );
+    assert.deepEqual(
+      sanitized.extra_packages,
+      [c.extra],
+      `sanitizeDraftForEngine must keep extra_packages for ${c.backend}`
+    );
+    assert.deepEqual(
+      sanitized.suggested_extra_packages,
+      [c.suggested],
+      `sanitizeDraftForEngine must keep suggested_extra_packages for ${c.backend}`
+    );
+
+    // applyProjectEquipmentToDraft keeps matching packages and drops foreign ones
+    const fromEquipment = applyProjectEquipmentToDraft(
+      {
+        ecosystems: [c.backend],
+        template_options: {
+          python_version: null,
+          addons: [],
+          ci: true,
+          dockerfile: false,
+          agents_md: true,
+          dependabot: false,
+          postgres: false,
+          frontend_framework: null,
+          frontend_addons: [],
+        },
+        catalog_packages: [c.catId, "fastapi"],
+        extra_packages: [c.extra],
+        folders: [],
+      },
+      emptyBase,
+      {
+        defaults: { python_version: "3.13", frontend_framework: "react" },
+        addons: mockAddons,
+        catalog: mockCatalog,
+        frontend_addons: [],
+      }
+    );
+    assert.deepEqual(
+      fromEquipment.catalog_packages,
+      [c.catId],
+      `applyProjectEquipmentToDraft must keep ${c.backend} catalog_packages and drop foreign IDs`
+    );
+    assert.deepEqual(
+      fromEquipment.extra_packages,
+      [c.extra],
+      `applyProjectEquipmentToDraft must keep ${c.backend} extra_packages`
+    );
+
+    // 3. Switching language triggers confirmation and clears packages
+    const switchTarget = c.backend === "node" ? "python" : "node";
+    const confirmCat = getBackendSwitchConfirmation(
+      {
+        ...structuredClone(emptyBase),
+        ecosystems: [c.backend],
+        catalog_packages: [c.catId],
+      },
+      switchTarget,
+      null,
+      mockAddons
+    );
+    assert.equal(
+      confirmCat.confirm,
+      true,
+      `Switching ${c.backend} -> ${switchTarget} with catalog package must confirm`
+    );
+    if (confirmCat.confirm) {
+      assert.equal(confirmCat.losesBackendPackages, true);
+    }
+
+    const confirmExtra = getBackendSwitchConfirmation(
+      {
+        ...structuredClone(emptyBase),
+        ecosystems: [c.backend],
+        extra_packages: [c.extra],
+      },
+      switchTarget,
+      null,
+      mockAddons
+    );
+    assert.equal(
+      confirmExtra.confirm,
+      true,
+      `Switching ${c.backend} -> ${switchTarget} with extra package must confirm`
+    );
+
+    const confirmSuggested = getBackendSwitchConfirmation(
+      {
+        ...structuredClone(emptyBase),
+        ecosystems: [c.backend],
+        suggested_extra_packages: [c.suggested],
+      },
+      switchTarget,
+      null,
+      mockAddons
+    );
+    assert.equal(
+      confirmSuggested.confirm,
+      true,
+      `Switching ${c.backend} -> ${switchTarget} with suggested extra package must confirm`
+    );
+
+    const switched = sanitizeDraftForEngine(
+      toggleEcosystemInDraft(rawDraft, switchTarget, "3.13", "react")
+    );
+    assert.deepEqual(
+      switched.catalog_packages,
+      [],
+      `Switching ${c.backend} -> ${switchTarget} must clear catalog_packages`
+    );
+    assert.deepEqual(
+      switched.extra_packages,
+      [],
+      `Switching ${c.backend} -> ${switchTarget} must clear extra_packages`
+    );
+    assert.deepEqual(
+      switched.suggested_extra_packages,
+      [],
+      `Switching ${c.backend} -> ${switchTarget} must clear suggested_extra_packages`
+    );
+
+    // Toggling backend OFF clears packages too
+    const toggledOff = sanitizeDraftForEngine(
+      toggleEcosystemInDraft(rawDraft, c.backend, "3.13", "react")
+    );
+    assert.deepEqual(toggledOff.catalog_packages, []);
+    assert.deepEqual(toggledOff.extra_packages, []);
+    assert.deepEqual(toggledOff.suggested_extra_packages, []);
+
+    // Catalog name resolution never exposes raw prefixed IDs
+    assert.equal(resolveCatalogPackageName(c.catId, mockCatalog), c.catName);
+  }
+
+  // Fallback prefix stripping if catalog does not contain the entry
+  assert.equal(resolveCatalogPackageName("npm:custom-pkg", []), "custom-pkg");
+  assert.equal(resolveCatalogPackageName("crate:my_crate", []), "my_crate");
+  assert.equal(resolveCatalogPackageName("go:chi", []), "chi");
+
+  // 4. Client-side validation of typed extra package specs per language
+  assert.equal(validateExtraPackageSpec("rich>=13", "python"), true);
+  assert.equal(validateExtraPackageSpec("uvicorn[standard]", "python"), true);
+  assert.equal(validateExtraPackageSpec("https://evil.test/pkg", "python"), false);
+  assert.equal(validateExtraPackageSpec("zod", "node"), true);
+  assert.equal(validateExtraPackageSpec("zod@^3.23.0", "node"), true);
+  assert.equal(validateExtraPackageSpec("@types/node@^22.0.0", "node"), true);
+  assert.equal(validateExtraPackageSpec("@scope/pkg~1", "node"), true);
+  assert.equal(validateExtraPackageSpec("UPPERCASE", "node"), false);
+  assert.equal(validateExtraPackageSpec("zod>=3", "node"), false);
+  assert.equal(validateExtraPackageSpec("serde", "rust"), true);
+  assert.equal(validateExtraPackageSpec("serde_json@1.0", "rust"), true);
+  assert.equal(validateExtraPackageSpec("clap@^4.5", "rust"), true);
+  assert.equal(validateExtraPackageSpec("123bad", "rust"), false);
+  assert.equal(validateExtraPackageSpec("a".repeat(65), "rust"), false);
+  assert.equal(validateExtraPackageSpec("github.com/google/uuid", "go"), true);
+  assert.equal(
+    validateExtraPackageSpec("github.com/google/uuid@v1.6.0", "go"),
+    true
+  );
+  assert.equal(validateExtraPackageSpec("uuid", "go"), false);
+  assert.equal(
+    validateExtraPackageSpec("github.com/google/uuid@1.6.0", "go"),
+    false
+  );
+
+  // splitPackageSpec & applyDidYouMeanToExtraPackages for @version & scoped npm
+  assert.deepEqual(splitPackageSpec("@types/node@^22", "node"), {
+    name: "@types/node",
+    suffix: "@^22",
+  });
+  assert.deepEqual(splitPackageSpec("@types/node", "node"), {
+    name: "@types/node",
+    suffix: "",
+  });
+  assert.deepEqual(
+    applyDidYouMeanToExtraPackages(["zodd@^3"], "zodd", "zod", "node"),
+    ["zod@^3"]
+  );
+  assert.deepEqual(
+    applyDidYouMeanToExtraPackages(
+      ["github.com/google/uuidd@v1.6.0"],
+      "github.com/google/uuidd",
+      "github.com/google/uuid",
+      "go"
+    ),
+    ["github.com/google/uuid@v1.6.0"]
+  );
+
+  // 5. Wiring checks in App.tsx, Modals.tsx, uiStrings.ts
+  const appSrcPkg = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrcPkg.includes("suggestMockPackages(name, currentBackend)") &&
+      appSrcPkg.includes("ecosystem: currentBackend"),
+    "App.tsx must pass active backend to suggest_packages and suggestMockPackages"
+  );
+  assert.ok(
+    appSrcPkg.includes('activeBackend === "go"') &&
+      appSrcPkg.includes('getUiText("sec3.goModTidyHint", lang)'),
+    "App.tsx must render the Go-only go mod tidy hint"
+  );
+  const modalsSrcPkg = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrcPkg.includes("resolveCatalogPackageName(id, catalog)") &&
+      modalsSrcPkg.includes("{hasAnyBackend && ("),
+    "SaveRecipeModal must show catalog package names for any backend"
+  );
+  const uiStringsSrcPkg = readFileSync(
+    resolve(appRoot, "src/i18n/uiStrings.ts"),
+    "utf8"
+  );
+  const deSectionStart = uiStringsSrcPkg.indexOf("  de: {");
+  assert.ok(deSectionStart > 0);
+  const enSectionPkg = uiStringsSrcPkg.slice(0, deSectionStart);
+  const deSectionPkg = uiStringsSrcPkg.slice(deSectionStart);
+  for (const backend of ["python", "node", "rust", "go"]) {
+    for (const prefix of [
+      "sec3.addExtraLabel",
+      "sec3.addExtraPlaceholder",
+      "sec3.addExtraInvalid",
+    ]) {
+      const key = `"${prefix}.${backend}":`;
+      assert.ok(enSectionPkg.includes(key), `Missing EN UI key ${key}`);
+      assert.ok(deSectionPkg.includes(key), `Missing DE UI key ${key}`);
+    }
+  }
+  assert.ok(enSectionPkg.includes('"sec3.goModTidyHint":'));
+  assert.ok(deSectionPkg.includes('"sec3.goModTidyHint":'));
+}
+
+// Unchecking a non-Python backend asks first; the package area shows for every backend.
+{
+  const base = {
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    template_options: { addons: [] },
+  };
+  assert.equal(backendRemovalLosesSelection(base), false);
+  assert.equal(
+    backendRemovalLosesSelection({ ...base, catalog_packages: ["npm:zod"] }),
+    true
+  );
+  assert.equal(
+    backendRemovalLosesSelection({ ...base, extra_packages: ["zod"] }),
+    true
+  );
+  const app = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(app.includes("backendRemovalLosesSelection(draft, availableAddons)"));
+  assert.ok(app.includes('type: "disable_backend",'));
+  assert.ok(app.includes('confirmDialog?.type === "disable_backend"'));
+  assert.ok(app.includes("applyEcosystemToggle(part, clearUnfitPreset);"));
+  assert.match(
+    app,
+    /\{backendEnabled && activeBackend && \(\s*<>\s*<div className="pkg-toolbar">/
   );
 }
 

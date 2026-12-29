@@ -9,6 +9,8 @@ a second commit.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import shutil
 import tempfile
@@ -19,11 +21,13 @@ from typing import Any
 
 from . import manifest, osenv
 from .backends import GO_POSTGRES, PYTHON_POSTGRES, backend_of, expand_check
+from .catalog import catalog_entries
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
 from .errors import RibError
 from .messages import text
 from .names import Names, derive_names, hub_reference
+from .packages import base_name, types_package
 from .render import (
     DEFAULT_TEMPLATE_DIR,
     FRONTEND_DIR,
@@ -448,35 +452,28 @@ class Runner:
             self._must(
                 "install_packages", [program("npm"), "install"], target, timeout=900
             )
+            self._add_npm_packages(draft, target)
             return
         if "rust" in draft["ecosystems"]:
+            cargo = program("cargo")
+            for entry in catalog_entries(draft["catalog_packages"]):
+                argv = [cargo, "add", entry["package"]]
+                if entry.get("features"):
+                    argv += ["--features", ",".join(entry["features"])]
+                self._must("install_packages", argv, target, timeout=900)
+            if draft["extra_packages"]:
+                self._must(
+                    "install_packages",
+                    [cargo, "add", *draft["extra_packages"]],
+                    target,
+                    timeout=900,
+                )
             self._must(
                 "install_packages", [program("cargo"), "fetch"], target, timeout=900
             )
             return
         if "go" in draft["ecosystems"]:
-            if draft["template_options"].get("postgres"):
-                self._must(
-                    "install_packages",
-                    [program("go"), "get", GO_POSTGRES],
-                    target,
-                    timeout=900,
-                )
-                # Tidy lists the driver as a direct dependency. A new project has
-                # nothing of the user's that it could remove.
-                self._must(
-                    "install_packages",
-                    [program("go"), "mod", "tidy"],
-                    target,
-                    timeout=900,
-                )
-                return
-            self._must(
-                "install_packages",
-                [program("go"), "mod", "download"],
-                target,
-                timeout=900,
-            )
+            self._install_go_packages(draft, target)
             return
         kinds = self.env.catalog
         chosen = draft["catalog_packages"]
@@ -494,6 +491,44 @@ class Runner:
         if runtime:
             self._must("install_packages", ["uv", "add", *runtime], target)
         self._must("install_packages", ["uv", "sync"], target)
+
+    def _add_npm_packages(self, draft: dict[str, Any], target: Path) -> None:
+        npm = program("npm")
+        entries = catalog_entries(draft["catalog_packages"])
+        runtime = [e["package"] for e in entries if e["kind"] == "runtime"]
+        runtime += draft["extra_packages"]
+        dev = [e["package"] for e in entries if e["kind"] == "dev"]
+        for names, flags in ((runtime, []), (dev, ["--save-dev"])):
+            if names:
+                argv = [npm, "install", *flags, *names]
+                self._must("install_packages", argv, target, timeout=900)
+        types = []
+        for requirement in draft["extra_packages"]:
+            name = base_name("node", requirement)
+            wanted = types_package(name)
+            if name.startswith("@types/") or _ships_types(target, name):
+                continue
+            found = self.tools.capture([npm, "view", wanted, "name"], cwd=target)
+            if found.ok and found.stdout.strip() == wanted:
+                types.append(wanted)
+        if types:
+            argv = [npm, "install", "--save-dev", *types]
+            self._must("install_packages", argv, target, timeout=900)
+
+    def _install_go_packages(self, draft: dict[str, Any], target: Path) -> None:
+        go = program("go")
+        step = "install_packages"
+        if draft["template_options"].get("postgres"):
+            self._must(step, [go, "get", GO_POSTGRES], target, timeout=900)
+            # Tidy lists the driver as a direct dependency. It runs before the chosen
+            # packages are added: nothing imports those yet, so tidy would remove them.
+            self._must(step, [go, "mod", "tidy"], target, timeout=900)
+        chosen = [e["package"] for e in catalog_entries(draft["catalog_packages"])]
+        chosen += draft["extra_packages"]
+        if chosen:
+            self._must(step, [go, "get", *chosen], target, timeout=900)
+        if chosen or not draft["template_options"].get("postgres"):
+            self._must(step, [go, "mod", "download"], target, timeout=900)
 
     def _step_verify_project(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
@@ -548,7 +583,7 @@ class Runner:
     def _step_init_git(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
-        manifest.refresh_digests(target)
+        manifest.refresh_digests(target, keep=_files_with_chosen_packages(draft))
         for argv in (
             ["git", "init", "-b", "main"],
             ["git", "add", "-A"],
@@ -722,4 +757,30 @@ def _step_failed(step: str, result: CommandResult) -> RibError:
         "step_failed",
         text("error.step_failed"),
         {"step": step, "exit_code": result.returncode, "output": result.tail},
+    )
+
+
+def _files_with_chosen_packages(draft: dict[str, Any]) -> set[str]:
+    """The template files that the chosen packages were added to (contract 1.11).
+    `go.mod` needs no entry: an update never replaces it."""
+    if not (draft["catalog_packages"] or draft["extra_packages"]):
+        return set()
+    if "node" in draft["ecosystems"]:
+        return {"package.json"}
+    if "rust" in draft["ecosystems"]:
+        return {"Cargo.toml"}
+    return set()
+
+
+def _ships_types(root: Path, name: str) -> bool:
+    """Does the installed npm package bring its own type declarations?"""
+    folder = root / "node_modules" / name
+    try:
+        data = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True  # unknown: add nothing
+    if data.get("types") or data.get("typings") or "index.d.ts" in os.listdir(folder):
+        return True
+    return ".d." in json.dumps(data.get("exports", "")) or '"types"' in json.dumps(
+        data.get("exports", "")
     )

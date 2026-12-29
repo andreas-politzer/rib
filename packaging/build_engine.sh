@@ -29,6 +29,9 @@ uv run --with pyinstaller python -m PyInstaller \
   --add-data "$NATIVE_ROOT/src/rib/catalog.json${SEP}rib" \
   --add-data "$NATIVE_ROOT/src/rib/messages.json${SEP}rib" \
   --add-data "$NATIVE_ROOT/src/rib/top_packages.txt${SEP}rib" \
+  --add-data "$NATIVE_ROOT/src/rib/top_packages_npm.txt${SEP}rib" \
+  --add-data "$NATIVE_ROOT/src/rib/top_packages_crates.txt${SEP}rib" \
+  --add-data "$NATIVE_ROOT/src/rib/top_packages_go.txt${SEP}rib" \
   --collect-all copier \
   --collect-all send2trash \
   --collect-all jinja2_ansible_filters \

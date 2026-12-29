@@ -91,6 +91,12 @@ export interface CatalogPackage {
   area: LocalizedText;
   kind: "runtime" | "dev";
   reason: LocalizedText;
+  /** The backend language the package belongs to. */
+  ecosystem: "python" | "node" | "rust" | "go";
+  /** Install name; set for every language but Python. */
+  package?: string;
+  /** Rust only. */
+  features?: string[];
 }
 
 export interface PresetSettings {

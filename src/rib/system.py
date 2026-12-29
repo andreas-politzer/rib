@@ -150,6 +150,22 @@ def template_revision(template_dir: Path) -> str:
     return digest.hexdigest()[:7] if files else "none"
 
 
+def _lookup(language: str, requirement: str) -> tuple[list[str], tuple[str, ...]]:
+    """The command that asks for a package, and what its output says when there is none."""
+    if language == "node":
+        return ["npm", "view", requirement, "name"], ("e404", "404 not found")
+    if language == "rust":
+        return ["cargo", "info", requirement], ("could not find",)
+    query = requirement if "@" in requirement else f"{requirement}@latest"
+    return ["go", "list", "-m", query], (
+        "404 not found",
+        "410 gone",
+        "repository not found",
+        "unrecognized import path",
+        "unknown revision",
+    )
+
+
 class SystemEnvironment:
     """Answers the questions of `check_draft` from the real machine."""
 
@@ -331,6 +347,44 @@ class SystemEnvironment:
         # but not started. The check only runs when the draft asks for an image push.
         result = self._command(["docker", "info", "--format", "{{.ServerVersion}}"])
         return result is not None and result.returncode == 0
+
+    def missing_package(self, language: str, requirements: list[str]) -> str | None:
+        """The first of the extra packages of a Node, Rust or Go project that its
+        registry does not know, asked with the language's own program (so the person's
+        registry settings apply). No program, no network or an unclear answer is None,
+        so this never blocks on a guess."""
+        env = dict(os.environ)
+        env["PATH"] = os.pathsep.join([*search_path_extras(), env.get("PATH", "")])
+        for requirement in requirements:
+            argv, missing_signs = _lookup(language, requirement)
+            found = self._which(argv[0])
+            if found is None:
+                return None
+            try:
+                with tempfile.TemporaryDirectory(prefix="rib-check-") as cwd:
+                    done = self._run(
+                        [found, *argv[1:]],
+                        capture_output=True,
+                        text=True,
+                        timeout=RESOLVE_TIMEOUT_SECONDS,
+                        check=False,
+                        shell=False,
+                        env=env,
+                        cwd=cwd,
+                    )
+            except (OSError, subprocess.SubprocessError):
+                return None
+            if done.returncode == 0:
+                # npm answers a version that does not exist with nothing at all.
+                if language == "node" and not done.stdout.strip():
+                    return requirement
+                continue
+            output = f"{done.stdout}\n{done.stderr}".lower()
+            if "dial tcp" in output:
+                return None
+            if any(sign in output for sign in missing_signs):
+                return requirement
+        return None
 
     def unresolvable_requirements(
         self, requirements: list[str], python_version: str

@@ -73,7 +73,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - `docker_push` mit `ghcr` verlangt `github.create = true`, mit `dockerhub` ein gültiges `docker_hub_user` (`details.field = "docker_hub_user"`), sonst `invalid_draft`.
 - Bei `invalid_draft` zu den Docker-Feldern trägt `details` zusätzlich `reason_key`, einen Nachrichtenschlüssel aus `messages.json` (`draft.docker_needs_dockerfile`, `draft.docker_ghcr_needs_github`, `draft.docker_hub_user_required`, `draft.docker_hub_user_invalid`, `draft.docker_targets_invalid`, `draft.option_needs_python`, `draft.option_needs_backend`, `draft.option_needs_frontend`). Die App zeigt den übersetzten Text und fällt ohne Schlüssel auf `details.reason` (Englisch) zurück.
 - Ein Image-Name im Hub ist `<docker_hub_user>/<slug>:latest`, bei ghcr.io `ghcr.io/<konto>/<repo>:latest` (wie bisher). Die lokale Marke ist `<slug>:latest`. Nie Passwörter oder Token: die Engine nutzt nur die vorhandene Anmeldung von Docker.
-- Seit 0.18.0 gehört jeder Baustein zu seiner Sprache (Abschnitt 1.9). Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, dazu `catalog_packages`, `suggested_extra_packages`, `extra_packages`. Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit deckt nur Python ab. Das Dockerfile und alle Docker-Felder (`dockerfile`, `docker_build`, `docker_push`, `docker_hub_user`) gelten seit 0.8.0 für beide Teile (Abschnitt 1.6).
+- Seit 0.18.0 gehört jeder Baustein zu seiner Sprache (Abschnitt 1.9). Ohne `python` müssen die Python-Optionen leer oder `false` sein: `template_options.python_version`, `addons`, `precommit`, dazu (bis 0.19.0) `catalog_packages`, `suggested_extra_packages`, `extra_packages`; die Pakete gelten seit 0.20.0 für jedes Backend (Abschnitt 1.11). Verstoß: `invalid_draft`, `details.field` nennt das Feld, `details.reason_key` ist `draft.option_needs_python`. `ci` und `agents_md` gelten für beide Teile (CI mit einem Auftrag je Teil, AGENTS.md und README mit einem Abschnitt je Teil). Pre-commit deckt nur Python ab. Das Dockerfile und alle Docker-Felder (`dockerfile`, `docker_build`, `docker_push`, `docker_hub_user`) gelten seit 0.8.0 für beide Teile (Abschnitt 1.6).
 
 - **Keine Vorauswahl in der App:** `get_options.defaults.ecosystems` ist `[]`. Ein frisches Formular hat keinen Teil angehakt; die App zeigt dann "Wähle mindestens einen Teil", sperrt „Weiter zur Prüfung“ und ruft `check_draft` und `update_draft` erst auf, wenn mindestens ein Teil gewählt ist. Die Engine verlangt weiterhin mindestens einen Eintrag in `ecosystems` (leer ist `invalid_draft`); die leere Liste ist nur ein Zustand im Formular und wird nie gesendet. Entwürfe aus dem Chat haben immer mindestens einen Teil (Schema-Standard `["python"]`).
 - Was die App bei `ecosystems: ["frontend"]` sendet (ausgeblendete Python-Felder, damit beim Umschalten kein Fehler entsteht):
@@ -185,7 +185,7 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 
 - `get_options` liefert `backends`: Liste von `{ id, label, detail, node_min }` in fester Reihenfolge. Die Oberfläche zeigt sie als Gruppe „Backend“, aus der höchstens eine gewählt ist.
 - **Bausteine** stehen weiter in `template_options.addons`; `ecosystem` sagt, zu welcher Sprache sie gehören. Ohne diese Sprache: `invalid_draft` mit `details.reason_key` = `draft.option_needs_<sprache>`.
-- **Nur Python:** `python_version`, `precommit`, `catalog_packages`, `suggested_extra_packages`, `extra_packages`.
+- **Nur Python:** `python_version`, `precommit`. Die Paketfelder gelten seit 0.20.0 für jedes Backend (Abschnitt 1.11).
 - **`node`:** `package.json` (ESM, npm), `tsconfig.json`, `biome.json`, `src/`, `tests/` (Vitest). Node führt die `.ts`-Dateien selbst aus, es gibt keinen Build. Ohne Frontend verlangt das Projekt Node `^22.18.0 || ^24.12.0 || >=26`, mit Frontend das höhere der beiden Minima.
 - **Baustein `hono`:** `src/app.ts` mit `/health`, `src/server.ts`, ein Test ohne offenen Port, die Pakete `hono` und `@hono/node-server`, die Skripte `api` und `dev`. Mit `dockerfile` startet das Image die API.
 - **Schritte:** `install_packages` führt `npm install` aus, `verify_project` `npm run lint`, `npm run typecheck`, `npm test`. Keine neuen Schrittnamen.
@@ -213,6 +213,17 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Docker** ist zum Anlegen nicht nötig. Die Fertig-Seite nennt `docker compose up -d`.
 - **Projektkarte:** `extras` kann `postgres` enthalten.
 - **Nachrüsten:** nur über 5.18/5.19 (`options`), nicht über 5.8, weil ein Treiber installiert wird.
+
+### 1.11 Pakete bei allen Backend-Sprachen (seit 0.20.0)
+
+`catalog_packages`, `suggested_extra_packages` und `extra_packages` gelten für jedes Backend. Ohne Backend müssen sie leer sein (`draft.option_needs_backend`).
+
+- **Katalog:** jeder Eintrag von `get_options.catalog` hat `ecosystem` (`python`, `node`, `rust`, `go`). Die Oberfläche zeigt nur die Einträge des gewählten Backends. IDs: Python wie bisher, sonst mit Vorsatz `npm:`, `crate:`, `go:`. Außer bei Python gibt `package` den Installationsnamen an (bei Go der Modulpfad), bei Rust zusätzlich optional `features`. Eine ID der falschen Sprache: `unknown_package`.
+- **Eigene Namen:** Node `name` oder `@scope/name`, Rust Crate-Name, Go Modulpfad; jeweils optional `@version` (Go: `@v1.2.3`). Nie Links, Optionen oder Pfade.
+- **Installieren:** Node `npm install`, dann die Pakete (`--save-dev` für `dev`); bringt ein eigenes Paket keine Typen mit und gibt es `@types/...`, wird das mit installiert. Rust `cargo add` je Katalogpaket mit seinen `features`, eigene zusammen. Go `go get` **nach** einem etwaigen `go mod tidy` (Postgres), danach nur `go mod download`, weil `tidy` ungenutzte Pakete wieder entfernen würde.
+- **Bestätigungsseite:** Eintrag `packages` (bei Node, Rust, Go nur, wenn etwas gewählt ist). Eigene Namen werden mit `npm view`, `cargo info` bzw. `go list -m` nachgefragt; unbekannt: `packages.unresolvable` / `packages.unresolvable_suggest`. Ohne Programm oder Netz blockiert nichts.
+- **Manifest und Aktualisieren:** Bei Node und Rust behält das Manifest für `package.json` bzw. `Cargo.toml` die Prüfsumme der Vorlage, wenn Pakete gewählt sind. Die Datei gilt damit als geändert: „Neuerungen übernehmen“ ersetzt sie nie, Nachrüsten ergänzt sie. `go.mod` wird ohnehin nie ersetzt.
+- **Nachrüsten** bietet selbst keine Paketauswahl an. Bei Rust bekommt ein Katalogpaket, das auch die Vorlage braucht (z. B. `tokio`), nur die fehlenden `features`.
 
 ## 2. Statusobjekte
 
@@ -268,7 +279,7 @@ Antwort:
 | `frontend_addons` | Bausteine des Frontends: `id`, `label`, `detail`, `adds`, `frameworks`, `node_min` (Abschnitt 1.5) |
 | `frontend_frameworks` | Rahmenwerke des Frontends: `id`, `label`, `node_min` (Mindestversion von Node, aus den Versionen der Vorlage) |
 | `desktop` | Text des Teils `desktop`: `label`, `detail`, `adds`, `rust_min` (Mindestversion von Rust, Abschnitt 1.8) |
-| `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz) |
+| `catalog` | Pakete nach Bereichen: `id`, `name`, `area`, `kind` (`runtime` oder `dev`), `reason` (ein Satz), seit 0.20.0 `ecosystem`, außer bei Python `package`, bei Rust optional `features` |
 | `presets` | Rezepte: `id`, `name`, `description`, `settings` |
 | `always_included` | Liste der immer enthaltenen Bausteine mit je einem Satz Klartext. Jeder Eintrag trägt `parts`: die Projektteile (`python`, `frontend`), zu denen er gehört. Die App zeigt nur die Einträge, deren `parts` einen gewählten Teil enthalten |
 | `limits` | Längen- und Mengengrenzen aus Abschnitt 1 |
@@ -326,7 +337,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `discard_draft` | Entwurf verwerfen | `draft_id` |
 | `derive_names` | Namen aus Abschnitt 4 | `project_name` |
 | `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel). Der Status kann auch `blocked` sein, dann nennt `reason` den Grund (`parent_is_file`, `name_too_long`); in `check_draft` stehen dann die Schlüssel `target.parent_is_file` / `target.name_too_long` (Status `error`), und `generate` bricht mit `target_unusable` ab. Die Antwort hat zusätzlich `reason` und `creates_parent` (`true`, wenn der Ordner über dem Ziel noch nicht existiert und beim Erzeugen angelegt wird; es wird nie vorher etwas angelegt). In `check_draft` steht dann der Schlüssel `target.free_new_parent` mit `path` und `parent` statt `target.free` (Status bleibt `ok`) |
-| `suggest_packages` | Paketnamen zum Vervollständigen aus einer Offline-Liste der 8.000 meistgeladenen PyPI-Projekte (Stand Dezember 2026, kein Netz). Antwort: `suggestions`, höchstens 8 Namen, meistgeladene zuerst. Unter 3 Zeichen kommt eine leere Liste | `prefix` |
+| `suggest_packages` | Paketnamen zum Vervollständigen aus einer Offline-Liste der 8.000 meistgeladenen PyPI-Projekte (Stand Dezember 2026, kein Netz). Antwort: `suggestions`, höchstens 8 Namen, meistgeladene zuerst. Unter 3 Zeichen kommt eine leere Liste. Seit 0.20.0 optional `ecosystem` (`python` ist der Standard, `node`, `rust`, `go`) mit je eigener Liste (npm: 5.000, crates.io: 4.000 meistgeladene, Go: von Hand gepflegt; bei Go findet auch der Kurzname wie `cobra`) | `prefix`; optional `ecosystem` |
 | `check_draft` | Daten der Bestätigungsseite | `draft`, `target_dir`; optional `draft_id`: gehört der Entwurf zu einem wieder geöffneten Lauf mit fehlgeschlagener Paketinstallation und sind die Dateien gleich geblieben, ist der Zielordner dieses Laufs erlaubt (Eintrag `target` mit `status` `ok` und Schlüssel `target.continue`, Parameter `path`) |
 | `generate` | Erzeugung starten | `draft_id`, `target_dir` |
 | `resume` | ab dem letzten fertigen Schritt fortsetzen | `draft_id`; optional `docker_hub_user` und `docker_push` (Liste `ghcr`/`dockerhub`, leer = nicht hochladen). Nur wenn der Lauf beim Hochladen des Images stehen geblieben ist (`failed_step` = `push_docker_image`, zum Beispiel nach `docker_push_denied`); die Engine prüft wie bei der Bestätigungsseite und übernimmt die Werte, bevor es weitergeht. Sonst `resume_not_possible`, bei falschen Werten `invalid_draft` (mit `details.field` und `reason_key`), und es ändert sich nichts |

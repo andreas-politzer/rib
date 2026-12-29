@@ -31,7 +31,10 @@ import type {
   PushProjectResponse,
 } from "../types/contract";
 import {
+  filterValidBackendAddonIds,
+  filterValidCatalogPackageIds,
   filterValidFrontendAddonIds,
+  getActiveBackend,
   getDefaultFrontendFramework,
   hasBackendEcosystem,
   normalizeEcosystems,
@@ -761,6 +764,7 @@ export function applyProjectEquipmentToDraft(
       )
     : [];
 
+  const activeBackend = getActiveBackend(ecosystems);
   const merged: Draft = {
     ...structuredClone(emptyDefaults),
     ecosystems,
@@ -775,7 +779,15 @@ export function applyProjectEquipmentToDraft(
           : options.defaults.python_version
         : null,
       addons:
-        backendOn && Array.isArray(eqTpl?.addons) ? [...eqTpl.addons] : [],
+        backendOn && Array.isArray(eqTpl?.addons)
+          ? Array.isArray(options.addons) && options.addons.length > 0
+            ? filterValidBackendAddonIds(
+                eqTpl.addons,
+                activeBackend,
+                options.addons
+              )
+            : [...eqTpl.addons]
+          : [],
       ci: Boolean(eqTpl?.ci),
       dockerfile: Boolean(eqTpl?.dockerfile),
       agents_md: Boolean(eqTpl?.agents_md),
@@ -787,11 +799,17 @@ export function applyProjectEquipmentToDraft(
       desktop_identifier: null,
     },
     catalog_packages:
-      pyOn && Array.isArray(equipment.catalog_packages)
-        ? [...equipment.catalog_packages]
+      backendOn && Array.isArray(equipment.catalog_packages)
+        ? Array.isArray(options.catalog) && options.catalog.length > 0
+          ? filterValidCatalogPackageIds(
+              equipment.catalog_packages,
+              activeBackend,
+              options.catalog
+            )
+          : [...equipment.catalog_packages]
         : [],
     extra_packages:
-      pyOn && Array.isArray(equipment.extra_packages)
+      backendOn && Array.isArray(equipment.extra_packages)
         ? [...equipment.extra_packages]
         : [],
     suggested_extra_packages: [],

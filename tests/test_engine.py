@@ -1,5 +1,6 @@
 import io
 import json
+from collections import Counter
 
 import pytest
 
@@ -29,6 +30,9 @@ class FakeEnv:
 
     def gh_authenticated(self):
         return True
+
+    def missing_package(self, language, requirements):
+        return None
 
     def unresolvable_requirements(self, requirements, python_version):
         return None
@@ -251,7 +255,10 @@ def test_get_options_is_bilingual_and_complete(engine):
     reply = call(engine, "get_options")
     assert reply["default_language"] == "en" and reply["languages"] == ["en", "de"]
     assert reply["template_revision"] == "rev-1"
-    assert len(reply["catalog"]) == 20 and len(reply["always_included"]) == 17
+    by_language = Counter(entry["ecosystem"] for entry in reply["catalog"])
+    assert by_language == {"python": 20, "node": 15, "rust": 16, "go": 11}
+    assert len({entry["id"] for entry in reply["catalog"]}) == len(reply["catalog"])
+    assert len(reply["always_included"]) == 17
     assert all(item["parts"] for item in reply["always_included"])
     assert set(reply["catalog"][0]["reason"]) == {"en", "de"}
     assert all(preset["revision"] == "rev-1" for preset in reply["presets"])

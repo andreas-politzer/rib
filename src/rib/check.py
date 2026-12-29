@@ -14,12 +14,14 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from . import catalog
+from .backends import backend_of
 from .draft import validate_draft
 from .errors import RibError
 from .frontend import at_least, parse_version
 from .messages import text
 from .names import Names, derive_names, hub_reference
 from .osenv import MACOS, WINDOWS, app_labels
+from .packages import base_name
 from .render import render_fingerprint
 from .suggest import did_you_mean
 
@@ -74,6 +76,8 @@ class Environment(Protocol):
 
     # registry -> user name or None; {} signed in nowhere; None cannot be told
     def docker_logins(self) -> dict[str, str | None] | None: ...
+
+    def missing_package(self, language: str, requirements: list[str]) -> str | None: ...
 
     def unresolvable_requirements(
         self, requirements: list[str], python_version: str
@@ -241,8 +245,17 @@ def _count(node: dict[str, Any]) -> tuple[int, int]:
     return files, folders
 
 
+def _has_packages_item(draft: dict[str, Any]) -> bool:
+    """Always for Python; for the other backends when packages were chosen."""
+    if "python" in draft["ecosystems"]:
+        return True
+    return bool(draft["catalog_packages"] or draft["extra_packages"])
+
+
 def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     chosen = draft["catalog_packages"]
+    backend = backend_of(draft["ecosystems"])
+    language = backend.id if backend is not None else "python"
     runtime = [name for name in chosen if env.catalog.get(name) == "runtime"]
     dev = [name for name in chosen if env.catalog.get(name) == "dev"]
     extra = {
@@ -251,12 +264,32 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
         "inactive_suggestions": list(draft["suggested_extra_packages"]),
     }
     outside = draft["extra_packages"]
+    if outside and language != "python":
+        unknown = env.missing_package(language, outside)
+        if unknown:
+            name = base_name(language, unknown)
+            close = did_you_mean(name, language=language)
+            extra["extra"] = list(outside)
+            extra["did_you_mean"] = close
+            extra["unknown_package"] = name
+            return _item(
+                "packages",
+                "error",
+                "packages.unresolvable_suggest" if close else "packages.unresolvable",
+                extra,
+                reason=f"{unknown} was not found in the package registry",
+                suggestions=", ".join(close),
+                count=len(chosen) + len(outside),
+            )
     if outside:
         extra["extra"] = list(outside)
-        reason = env.unresolvable_requirements(
-            [*runtime, *outside],
-            draft["template_options"].get("python_version") or catalog.DEFAULT_PYTHON,
-        )
+        reason = None
+        if language == "python":
+            reason = env.unresolvable_requirements(
+                [*runtime, *outside],
+                draft["template_options"].get("python_version")
+                or catalog.DEFAULT_PYTHON,
+            )
         if reason:
             unknown = re.match(r"(\S+) was not found in the package registry", reason)
             close = did_you_mean(unknown.group(1)) if unknown else []
@@ -621,7 +654,7 @@ def check_draft(
         _template_item(draft, env),
         *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),
-        *([_packages_item(draft, env)] if "python" in draft["ecosystems"] else []),
+        *([_packages_item(draft, env)] if _has_packages_item(draft) else []),
         *(
             _backend_item(language, env)
             for language in ("node", "rust", "go")

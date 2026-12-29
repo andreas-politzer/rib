@@ -2,6 +2,7 @@
   "catalog": [
     {
       "id": "pandas",
+      "ecosystem": "python",
       "name": "pandas",
       "area": {
         "en": "Data and ML",
@@ -15,6 +16,7 @@
     },
     {
       "id": "numpy",
+      "ecosystem": "python",
       "name": "NumPy",
       "area": {
         "en": "Data and ML",
@@ -28,6 +30,7 @@
     },
     {
       "id": "duckdb",
+      "ecosystem": "python",
       "name": "DuckDB",
       "area": {
         "en": "Data and ML",
@@ -41,6 +44,7 @@
     },
     {
       "id": "scikit-learn",
+      "ecosystem": "python",
       "name": "scikit-learn",
       "area": {
         "en": "Data and ML",
@@ -54,6 +58,7 @@
     },
     {
       "id": "matplotlib",
+      "ecosystem": "python",
       "name": "Matplotlib",
       "area": {
         "en": "Graphics",
@@ -67,6 +72,7 @@
     },
     {
       "id": "seaborn",
+      "ecosystem": "python",
       "name": "seaborn",
       "area": {
         "en": "Graphics",
@@ -80,6 +86,7 @@
     },
     {
       "id": "altair",
+      "ecosystem": "python",
       "name": "Altair",
       "area": {
         "en": "Graphics",
@@ -93,6 +100,7 @@
     },
     {
       "id": "plotly",
+      "ecosystem": "python",
       "name": "Plotly",
       "area": {
         "en": "Graphics",
@@ -106,6 +114,7 @@
     },
     {
       "id": "fastapi",
+      "ecosystem": "python",
       "name": "FastAPI",
       "area": {
         "en": "Web and Python UI",
@@ -119,6 +128,7 @@
     },
     {
       "id": "uvicorn",
+      "ecosystem": "python",
       "name": "Uvicorn",
       "area": {
         "en": "Web and Python UI",
@@ -132,6 +142,7 @@
     },
     {
       "id": "streamlit",
+      "ecosystem": "python",
       "name": "Streamlit",
       "area": {
         "en": "Web and Python UI",
@@ -145,6 +156,7 @@
     },
     {
       "id": "httpx",
+      "ecosystem": "python",
       "name": "httpx",
       "area": {
         "en": "Networking and data",
@@ -158,6 +170,7 @@
     },
     {
       "id": "httpx2",
+      "ecosystem": "python",
       "name": "httpx2",
       "area": {
         "en": "Networking and data",
@@ -171,6 +184,7 @@
     },
     {
       "id": "requests",
+      "ecosystem": "python",
       "name": "requests",
       "area": {
         "en": "Networking and data",
@@ -184,6 +198,7 @@
     },
     {
       "id": "pydantic",
+      "ecosystem": "python",
       "name": "Pydantic",
       "area": {
         "en": "Networking and data",
@@ -197,6 +212,7 @@
     },
     {
       "id": "python-dotenv",
+      "ecosystem": "python",
       "name": "python-dotenv",
       "area": {
         "en": "Everyday and media",
@@ -210,6 +226,7 @@
     },
     {
       "id": "ipykernel",
+      "ecosystem": "python",
       "name": "ipykernel",
       "area": {
         "en": "Everyday and media",
@@ -223,6 +240,7 @@
     },
     {
       "id": "beautifulsoup4",
+      "ecosystem": "python",
       "name": "Beautiful Soup",
       "area": {
         "en": "Everyday and media",
@@ -236,6 +254,7 @@
     },
     {
       "id": "pillow",
+      "ecosystem": "python",
       "name": "Pillow",
       "area": {
         "en": "Everyday and media",
@@ -249,6 +268,7 @@
     },
     {
       "id": "mcp",
+      "ecosystem": "python",
       "name": "mcp",
       "area": {
         "en": "AI tools",
@@ -258,6 +278,659 @@
       "reason": {
         "en": "The official Python SDK for MCP servers and clients.",
         "de": "Das offizielle Python-SDK für MCP-Server und -Clients."
+      }
+    },
+    {
+      "id": "npm:zod",
+      "ecosystem": "node",
+      "name": "zod",
+      "package": "zod",
+      "area": {
+        "en": "Reading and checking data",
+        "de": "Daten lesen und prüfen"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Check that data has the right shape.",
+        "de": "Prüfen, ob Daten die richtige Form haben."
+      }
+    },
+    {
+      "id": "npm:csv-parse",
+      "ecosystem": "node",
+      "name": "csv-parse",
+      "package": "csv-parse",
+      "area": {
+        "en": "Reading and checking data",
+        "de": "Daten lesen und prüfen"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read CSV files.",
+        "de": "CSV-Dateien lesen."
+      }
+    },
+    {
+      "id": "npm:yaml",
+      "ecosystem": "node",
+      "name": "yaml",
+      "package": "yaml",
+      "area": {
+        "en": "Reading and checking data",
+        "de": "Daten lesen und prüfen"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read and write YAML files.",
+        "de": "YAML-Dateien lesen und schreiben."
+      }
+    },
+    {
+      "id": "npm:dotenv",
+      "ecosystem": "node",
+      "name": "dotenv",
+      "package": "dotenv",
+      "area": {
+        "en": "Settings and logs",
+        "de": "Einstellungen und Logs"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Load settings from a .env file.",
+        "de": "Einstellungen aus einer .env-Datei laden."
+      }
+    },
+    {
+      "id": "npm:pino",
+      "ecosystem": "node",
+      "name": "pino",
+      "package": "pino",
+      "area": {
+        "en": "Settings and logs",
+        "de": "Einstellungen und Logs"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Fast, structured log messages.",
+        "de": "Schnelle, strukturierte Protokollmeldungen."
+      }
+    },
+    {
+      "id": "npm:pino-pretty",
+      "ecosystem": "node",
+      "name": "pino-pretty",
+      "package": "pino-pretty",
+      "area": {
+        "en": "Settings and logs",
+        "de": "Einstellungen und Logs"
+      },
+      "kind": "dev",
+      "reason": {
+        "en": "Readable logs while developing.",
+        "de": "Gut lesbare Logs beim Entwickeln."
+      }
+    },
+    {
+      "id": "npm:undici",
+      "ecosystem": "node",
+      "name": "undici",
+      "package": "undici",
+      "area": {
+        "en": "Networking and sign-in",
+        "de": "Netzwerk und Anmeldung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Fetch data from other servers.",
+        "de": "Daten von anderen Servern holen."
+      }
+    },
+    {
+      "id": "npm:cheerio",
+      "ecosystem": "node",
+      "name": "cheerio",
+      "package": "cheerio",
+      "area": {
+        "en": "Networking and sign-in",
+        "de": "Netzwerk und Anmeldung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read content out of web pages.",
+        "de": "Inhalte aus Webseiten auslesen."
+      }
+    },
+    {
+      "id": "npm:jose",
+      "ecosystem": "node",
+      "name": "jose",
+      "package": "jose",
+      "area": {
+        "en": "Networking and sign-in",
+        "de": "Netzwerk und Anmeldung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Create and check sign-in tokens (JWT).",
+        "de": "Anmelde-Token (JWT) erstellen und prüfen."
+      }
+    },
+    {
+      "id": "npm:drizzle-orm",
+      "ecosystem": "node",
+      "name": "drizzle-orm",
+      "package": "drizzle-orm",
+      "area": {
+        "en": "Database",
+        "de": "Datenbank"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Work with the database in TypeScript.",
+        "de": "Mit der Datenbank in TypeScript arbeiten."
+      }
+    },
+    {
+      "id": "npm:drizzle-kit",
+      "ecosystem": "node",
+      "name": "drizzle-kit",
+      "package": "drizzle-kit",
+      "area": {
+        "en": "Database",
+        "de": "Datenbank"
+      },
+      "kind": "dev",
+      "reason": {
+        "en": "Create and apply changes to the database tables.",
+        "de": "Änderungen an den Tabellen erstellen und anwenden."
+      }
+    },
+    {
+      "id": "npm:commander",
+      "ecosystem": "node",
+      "name": "commander",
+      "package": "commander",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Build command line commands.",
+        "de": "Befehle für die Kommandozeile bauen."
+      }
+    },
+    {
+      "id": "npm:date-fns",
+      "ecosystem": "node",
+      "name": "date-fns",
+      "package": "date-fns",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Calculate with dates and format them.",
+        "de": "Mit Daten rechnen und sie formatieren."
+      }
+    },
+    {
+      "id": "npm:nanoid",
+      "ecosystem": "node",
+      "name": "nanoid",
+      "package": "nanoid",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Make short unique ids.",
+        "de": "Kurze eindeutige IDs erzeugen."
+      }
+    },
+    {
+      "id": "npm:p-limit",
+      "ecosystem": "node",
+      "name": "p-limit",
+      "package": "p-limit",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Limit how much runs at the same time.",
+        "de": "Begrenzen, wie viel gleichzeitig läuft."
+      }
+    },
+    {
+      "id": "crate:serde",
+      "ecosystem": "rust",
+      "name": "serde",
+      "package": "serde",
+      "area": {
+        "en": "Data",
+        "de": "Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Turn data into other formats and back.",
+        "de": "Daten in Formate umwandeln und zurück."
+      },
+      "features": [
+        "derive"
+      ]
+    },
+    {
+      "id": "crate:serde_json",
+      "ecosystem": "rust",
+      "name": "serde_json",
+      "package": "serde_json",
+      "area": {
+        "en": "Data",
+        "de": "Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read and write JSON.",
+        "de": "JSON lesen und schreiben."
+      }
+    },
+    {
+      "id": "crate:csv",
+      "ecosystem": "rust",
+      "name": "csv",
+      "package": "csv",
+      "area": {
+        "en": "Data",
+        "de": "Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read and write CSV files.",
+        "de": "CSV-Dateien lesen und schreiben."
+      }
+    },
+    {
+      "id": "crate:toml",
+      "ecosystem": "rust",
+      "name": "toml",
+      "package": "toml",
+      "area": {
+        "en": "Data",
+        "de": "Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read and write TOML files.",
+        "de": "TOML-Dateien lesen und schreiben."
+      }
+    },
+    {
+      "id": "crate:anyhow",
+      "ecosystem": "rust",
+      "name": "anyhow",
+      "package": "anyhow",
+      "area": {
+        "en": "Errors and logs",
+        "de": "Fehler und Logs"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Simple error handling for programs.",
+        "de": "Einfache Fehlerbehandlung für Programme."
+      }
+    },
+    {
+      "id": "crate:thiserror",
+      "ecosystem": "rust",
+      "name": "thiserror",
+      "package": "thiserror",
+      "area": {
+        "en": "Errors and logs",
+        "de": "Fehler und Logs"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Define your own error types.",
+        "de": "Eigene Fehlerarten festlegen."
+      }
+    },
+    {
+      "id": "crate:tracing",
+      "ecosystem": "rust",
+      "name": "tracing",
+      "package": "tracing",
+      "area": {
+        "en": "Errors and logs",
+        "de": "Fehler und Logs"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Structured log messages.",
+        "de": "Strukturierte Protokollmeldungen."
+      }
+    },
+    {
+      "id": "crate:tracing-subscriber",
+      "ecosystem": "rust",
+      "name": "tracing-subscriber",
+      "package": "tracing-subscriber",
+      "area": {
+        "en": "Errors and logs",
+        "de": "Fehler und Logs"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Show the messages from tracing.",
+        "de": "Die Meldungen von tracing ausgeben."
+      },
+      "features": [
+        "env-filter"
+      ]
+    },
+    {
+      "id": "crate:tokio",
+      "ecosystem": "rust",
+      "name": "tokio",
+      "package": "tokio",
+      "area": {
+        "en": "Networking and speed",
+        "de": "Netzwerk und Tempo"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Run many tasks at once (async).",
+        "de": "Viele Aufgaben gleichzeitig ausführen (async)."
+      },
+      "features": [
+        "macros",
+        "rt-multi-thread"
+      ]
+    },
+    {
+      "id": "crate:reqwest",
+      "ecosystem": "rust",
+      "name": "reqwest",
+      "package": "reqwest",
+      "area": {
+        "en": "Networking and speed",
+        "de": "Netzwerk und Tempo"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Fetch data from other servers.",
+        "de": "Daten von anderen Servern holen."
+      },
+      "features": [
+        "json"
+      ]
+    },
+    {
+      "id": "crate:rayon",
+      "ecosystem": "rust",
+      "name": "rayon",
+      "package": "rayon",
+      "area": {
+        "en": "Networking and speed",
+        "de": "Netzwerk und Tempo"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Spread work over all processor cores.",
+        "de": "Arbeit auf alle Prozessorkerne verteilen."
+      }
+    },
+    {
+      "id": "crate:sqlx",
+      "ecosystem": "rust",
+      "name": "sqlx",
+      "package": "sqlx",
+      "area": {
+        "en": "Database",
+        "de": "Datenbank"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Send SQL queries to a database.",
+        "de": "SQL-Abfragen an eine Datenbank schicken."
+      },
+      "features": [
+        "runtime-tokio",
+        "postgres"
+      ]
+    },
+    {
+      "id": "crate:clap",
+      "ecosystem": "rust",
+      "name": "clap",
+      "package": "clap",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Build command line commands.",
+        "de": "Befehle für die Kommandozeile bauen."
+      },
+      "features": [
+        "derive"
+      ]
+    },
+    {
+      "id": "crate:chrono",
+      "ecosystem": "rust",
+      "name": "chrono",
+      "package": "chrono",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Work with dates and times.",
+        "de": "Mit Datum und Uhrzeit arbeiten."
+      }
+    },
+    {
+      "id": "crate:uuid",
+      "ecosystem": "rust",
+      "name": "uuid",
+      "package": "uuid",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Make unique ids.",
+        "de": "Eindeutige IDs erzeugen."
+      },
+      "features": [
+        "v4"
+      ]
+    },
+    {
+      "id": "crate:regex",
+      "ecosystem": "rust",
+      "name": "regex",
+      "package": "regex",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Search text with patterns.",
+        "de": "Text mit Mustern durchsuchen."
+      }
+    },
+    {
+      "id": "go:cobra",
+      "ecosystem": "go",
+      "name": "cobra",
+      "package": "github.com/spf13/cobra",
+      "area": {
+        "en": "Command line and settings",
+        "de": "Kommandozeile und Einstellungen"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Build command line commands.",
+        "de": "Befehle für die Kommandozeile bauen."
+      }
+    },
+    {
+      "id": "go:godotenv",
+      "ecosystem": "go",
+      "name": "godotenv",
+      "package": "github.com/joho/godotenv",
+      "area": {
+        "en": "Command line and settings",
+        "de": "Kommandozeile und Einstellungen"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Load settings from a .env file.",
+        "de": "Einstellungen aus einer .env-Datei laden."
+      }
+    },
+    {
+      "id": "go:yaml",
+      "ecosystem": "go",
+      "name": "yaml",
+      "package": "go.yaml.in/yaml/v3",
+      "area": {
+        "en": "Command line and settings",
+        "de": "Kommandozeile und Einstellungen"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Read and write YAML files.",
+        "de": "YAML-Dateien lesen und schreiben."
+      }
+    },
+    {
+      "id": "go:chi",
+      "ecosystem": "go",
+      "name": "chi",
+      "package": "github.com/go-chi/chi/v5",
+      "area": {
+        "en": "Web and sign-in",
+        "de": "Web und Anmeldung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Define the addresses of a web server.",
+        "de": "Die Adressen eines Webservers festlegen."
+      }
+    },
+    {
+      "id": "go:validator",
+      "ecosystem": "go",
+      "name": "validator",
+      "package": "github.com/go-playground/validator/v10",
+      "area": {
+        "en": "Web and sign-in",
+        "de": "Web und Anmeldung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Check that input is valid.",
+        "de": "Prüfen, ob Eingaben gültig sind."
+      }
+    },
+    {
+      "id": "go:jwt",
+      "ecosystem": "go",
+      "name": "jwt",
+      "package": "github.com/golang-jwt/jwt/v5",
+      "area": {
+        "en": "Web and sign-in",
+        "de": "Web und Anmeldung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Create and check sign-in tokens (JWT).",
+        "de": "Anmelde-Token (JWT) erstellen und prüfen."
+      }
+    },
+    {
+      "id": "go:zerolog",
+      "ecosystem": "go",
+      "name": "zerolog",
+      "package": "github.com/rs/zerolog",
+      "area": {
+        "en": "Logs and tests",
+        "de": "Logs und Tests"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Fast, structured log messages.",
+        "de": "Schnelle, strukturierte Protokollmeldungen."
+      }
+    },
+    {
+      "id": "go:testify",
+      "ecosystem": "go",
+      "name": "testify",
+      "package": "github.com/stretchr/testify",
+      "area": {
+        "en": "Logs and tests",
+        "de": "Logs und Tests"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Shorter and clearer tests.",
+        "de": "Kürzere und klarere Tests."
+      }
+    },
+    {
+      "id": "go:uuid",
+      "ecosystem": "go",
+      "name": "uuid",
+      "package": "github.com/google/uuid",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Make unique ids.",
+        "de": "Eindeutige IDs erzeugen."
+      }
+    },
+    {
+      "id": "go:decimal",
+      "ecosystem": "go",
+      "name": "decimal",
+      "package": "github.com/shopspring/decimal",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Calculate exactly, for example with money.",
+        "de": "Genau rechnen, zum Beispiel mit Geld."
+      }
+    },
+    {
+      "id": "go:sync",
+      "ecosystem": "go",
+      "name": "sync",
+      "package": "golang.org/x/sync",
+      "area": {
+        "en": "Tools",
+        "de": "Werkzeuge"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Run tasks side by side and collect errors.",
+        "de": "Aufgaben nebeneinander ausführen und Fehler sammeln."
       }
     }
   ],

@@ -13,6 +13,7 @@ from typing import Any, NoReturn
 from .backends import BACKENDS, PYTHON, addon_backend, backend_of
 from .errors import RibError
 from .names import default_desktop_identifier, derive_names
+from .packages import base_name, belongs, valid_extra
 
 MAX_TEXT = 2000
 MAX_DESCRIPTION = 200
@@ -121,7 +122,6 @@ _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
 _IDENTIFIER_PART = re.compile(r"^[a-z]([a-z0-9-]*[a-z0-9])?$")
 TAURI_DEFAULT_IDENTIFIER = "com.tauri.dev"
 MAX_IDENTIFIER = 100
-_EXTRA_PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$")
 _REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 _HUB_NAME = re.compile(r"^[a-z0-9]{4,30}$")
 
@@ -410,6 +410,29 @@ def _python_fields_unused(
             )
 
 
+def _packages_match(
+    language: str | None, chosen: list[str], others: dict[str, list[str]]
+) -> None:
+    """Packages need a backend, and a catalog id belongs to its language (contract 1.11)."""
+    if language is None:
+        for field, value in {"catalog_packages": chosen, **others}.items():
+            if value:
+                _fail(
+                    "invalid_draft",
+                    field,
+                    "needs a backend part",
+                    "draft.option_needs_backend",
+                )
+        return
+    for item in chosen:
+        if not belongs(item, language):
+            _fail(
+                "unknown_package",
+                "catalog_packages",
+                f"'{item}' is not a package of the {language} part",
+            )
+
+
 def _addons_match(addons: list[str], ecosystems: list[str]) -> None:
     """Every add-on belongs to the backend language of the project."""
     for addon in addons:
@@ -436,19 +459,17 @@ def _catalog_packages(value: Any, catalog_ids: Collection[str] | None) -> list[s
 
 
 def _extra_packages(
-    value: Any, field: str = "suggested_extra_packages", limit: int = MAX_EXTRA_PACKAGES
+    value: Any,
+    language: str,
+    field: str = "suggested_extra_packages",
+    limit: int = MAX_EXTRA_PACKAGES,
 ) -> list[str]:
     items = _string_list(value, field, limit)
     seen: set[str] = set()
     for item in items:
-        if (
-            "://" in item
-            or item.startswith("git+")
-            or "--" in item
-            or not _EXTRA_PACKAGE.match(item)
-        ):
+        if not valid_extra(language, item):
             _fail("invalid_draft", field, f"'{item}' is not a plain package name")
-        base = re.split(r"[\[<>=!~]", item, maxsplit=1)[0].lower().replace("_", "-")
+        base = base_name(language, item)
         if field == "extra_packages" and base in seen:
             _fail("invalid_draft", field, f"'{base}' is listed twice")
         seen.add(base)
@@ -616,20 +637,20 @@ def validate_draft(
         template_options["addons"],
         _catalog_packages(draft.get("catalog_packages"), catalog_ids),
     )
-    suggested = _extra_packages(draft.get("suggested_extra_packages"))
+    backend = backend_of(ecosystems)
+    language = backend.id if backend is not None else "python"
+    suggested = _extra_packages(draft.get("suggested_extra_packages"), language)
     extra = _extra_packages(
-        draft.get("extra_packages"), "extra_packages", MAX_ACTIVE_EXTRA
+        draft.get("extra_packages"), language, "extra_packages", MAX_ACTIVE_EXTRA
     )
     folders = _folders(draft.get("folders"))
     if "python" not in ecosystems:
-        _python_fields_unused(
-            template_options,
-            {
-                "catalog_packages": catalog_packages,
-                "suggested_extra_packages": suggested,
-                "extra_packages": extra,
-            },
-        )
+        _python_fields_unused(template_options, {})
+    _packages_match(
+        backend.id if backend is not None else None,
+        catalog_packages,
+        {"suggested_extra_packages": suggested, "extra_packages": extra},
+    )
     _addons_match(template_options["addons"], ecosystems)
     if template_options["postgres"] and backend_of(ecosystems) is None:
         _fail(

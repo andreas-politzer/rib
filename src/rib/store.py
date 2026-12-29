@@ -16,11 +16,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from . import catalog
+from .backends import backend_of
 from .draft import TOP_LEVEL_FIELDS, validate_draft
 from .errors import RibError
 from .fsutil import atomic_write_text
 from .messages import text
 from .oslock import exclusive, process_alive
+from .packages import base_name
 
 OPEN = "open"
 RUNNING = "running"
@@ -123,7 +126,10 @@ class DraftStore:
         warnings = []
         outside = []
         for name in checked["suggested_extra_packages"]:
-            base = re.split(r"[\[<>=!~]", name, maxsplit=1)[0].lower().replace("_", "-")
+            backend = backend_of(checked["ecosystems"])
+            language = backend.id if backend is not None else "python"
+            key = base_name(language, name)
+            base = catalog.catalog_names(language).get(key, key)
             if self.catalog_ids is not None and base in self.catalog_ids:
                 warnings.append(
                     f"Package '{name}' is in the catalog. Put '{base}' into "

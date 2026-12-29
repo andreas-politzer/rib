@@ -25,7 +25,7 @@ import json
 import shutil
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -306,10 +306,23 @@ def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str,
     return data
 
 
-def _cargo_additions(project_text: str, old: str, new: str) -> list[list[str]] | None:
+def _chosen_crates(manifest: Mapping[str, Any]) -> set[str]:
+    """The crates Rib added from the catalog when it created the project."""
+    ids = (manifest.get("options") or {}).get("catalog_packages") or []
+    return {
+        item.removeprefix("crate:")
+        for item in ids
+        if isinstance(item, str) and item.startswith("crate:")
+    }
+
+
+def _cargo_additions(
+    project_text: str, old: str, new: str, chosen: Collection[str] = ()
+) -> list[list[str]] | None:
     """The `cargo add` arguments for the dependencies the template adds between `old`
     and `new`, for a `Cargo.toml` the user changed. None where that cannot be done
-    safely: another part of the file differs, or a dependency is set differently."""
+    safely: another part of the file differs, or a dependency is set differently. A
+    crate in `chosen` was put there by Rib: it only gets the features it lacks."""
     try:
         have, before, after = (tomllib.loads(part) for part in (project_text, old, new))
     except tomllib.TOMLDecodeError:
@@ -330,8 +343,16 @@ def _cargo_additions(project_text: str, old: str, new: str) -> list[list[str]] |
         for name, spec in now.items():
             if name in was or mine.get(name) == spec:
                 continue
-            if name in mine:
+            if name in mine and name not in chosen:
                 return None
+            if name in mine:
+                have_spec = mine[name] if isinstance(mine[name], dict) else {}
+                wanted = [] if isinstance(spec, str) else spec.get("features", [])
+                missing = [f for f in wanted if f not in have_spec.get("features", [])]
+                if missing:
+                    dev = ["--dev"] if table == "dev-dependencies" else []
+                    commands.append([*dev, name, "--features", ",".join(missing)])
+                continue
             version = spec if isinstance(spec, str) else spec["version"]
             argv = ["--dev"] if table == "dev-dependencies" else []
             argv.append(f"{name}@{version}")
@@ -602,6 +623,7 @@ def plan_retrofit(
                         have,
                         old_bytes.decode("utf-8", "replace"),
                         fresh.decode("utf-8", "replace"),
+                        _chosen_crates(manifest),
                     )
                     if have is not None
                     else None
@@ -979,7 +1001,9 @@ def _installs(plan: Plan) -> list[dict[str, Any]]:
         installs.append({"tool": "go", "packages": list(plan.go)})
     if plan.cargo or "Cargo.toml" in {*plan.add, *plan.replace}:
         # Without additions this only brings `Cargo.lock` up to date.
-        packages = [next(a for a in argv if "@" in a) for argv in plan.cargo]
+        packages = [
+            next(a for a in argv if not a.startswith("-")) for argv in plan.cargo
+        ]
         installs.append({"tool": "cargo", "packages": packages})
     return installs
 

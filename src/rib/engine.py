@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from . import catalog, osenv, suggest
+from .backends import BACKENDS
 from .check import Environment, check_draft, check_target, display_path
 from .clients import ClientBook
 from .docker_publish import docker_preview, hub_page_urls, push_docker_project
@@ -815,7 +816,10 @@ class Engine:
         prefix = self._field(message, "prefix", str)
         if len(prefix) > 100:
             raise _invalid("prefix is too long", field="prefix")
-        return {"suggestions": suggest.complete(prefix)}
+        language = message.get("ecosystem", "python")
+        if language not in BACKENDS:
+            raise _invalid("unknown ecosystem", field="ecosystem")
+        return {"suggestions": suggest.complete(prefix, language=language)}
 
     def _check_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         target_dir = self._field(message, "target_dir", str)

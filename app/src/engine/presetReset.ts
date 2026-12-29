@@ -8,8 +8,9 @@ import { deriveNamesFromRule } from "./mockBridge";
 
 export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft {
   const pyOn = hasPythonEcosystem(draft);
+  const backendOn = hasBackendEcosystem(draft);
   const feOn = hasFrontendEcosystem(draft);
-  const hasAnyPart = hasBackendEcosystem(draft) || feOn;
+  const hasAnyPart = backendOn || feOn;
   const hasDockerIntention =
     hasAnyPart &&
     (draft.docker_build ||
@@ -29,7 +30,7 @@ export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft 
     ...draft,
     based_on_preset: null,
     template_options: nextTemplateOptions,
-    catalog_packages: pyOn ? [...emptyDefaults.catalog_packages] : [],
+    catalog_packages: backendOn ? [...emptyDefaults.catalog_packages] : [],
     folders: [...emptyDefaults.folders],
   };
 }

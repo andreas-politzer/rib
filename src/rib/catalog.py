@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import draft as draft_rules
+from . import packages
 from .frontend import at_least
 from .messages import DEFAULT_LANGUAGE, LANGUAGES
 
@@ -28,6 +29,21 @@ def _data() -> dict[str, Any]:
 def catalog_kinds() -> dict[str, str]:
     """Catalog id -> "runtime" or "dev"."""
     return {entry["id"]: entry["kind"] for entry in _data()["catalog"]}
+
+
+def catalog_names(language: str) -> dict[str, str]:
+    """Package name in the form names are compared in -> catalog id, for one language."""
+    return {
+        packages.base_name(language, entry.get("package", entry["id"])): entry["id"]
+        for entry in _data()["catalog"]
+        if entry["ecosystem"] == language
+    }
+
+
+def catalog_entries(ids: Sequence[str]) -> list[dict[str, Any]]:
+    """The catalog entries with these ids, in the order given."""
+    by_id = {entry["id"]: entry for entry in _data()["catalog"]}
+    return [by_id[item] for item in ids if item in by_id]
 
 
 def addons() -> list[dict[str, Any]]:

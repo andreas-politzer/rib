@@ -40,6 +40,9 @@ class FakeEnv:
     def gh_authenticated(self):
         return self.gh_ok
 
+    def missing_package(self, language, requirements):
+        return next((r for r in requirements if r in self.bad_requirements), None)
+
     def unresolvable_requirements(self, requirements, python_version):
         for item in requirements:
             if item in self.bad_requirements:

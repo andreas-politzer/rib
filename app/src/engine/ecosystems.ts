@@ -1,6 +1,7 @@
 import type {
   AddOn,
   AlwaysIncludedItem,
+  CatalogPackage,
   Draft,
   Ecosystem,
   FrontendAddon,
@@ -262,6 +263,28 @@ export function filterAddonsForBackend(
   return addons.filter((a) => a.ecosystem === backend);
 }
 
+export function filterCatalogForBackend(
+  catalog: readonly CatalogPackage[],
+  backend: BackendEcosystem | null
+): CatalogPackage[] {
+  if (!backend) return [];
+  return catalog.filter((pkg) => (pkg.ecosystem ?? "python") === backend);
+}
+
+export function filterValidCatalogPackageIds(
+  packageIds: readonly string[] | null | undefined,
+  backend: BackendEcosystem | null,
+  catalog: readonly CatalogPackage[]
+): string[] {
+  if (!backend || !Array.isArray(packageIds) || packageIds.length === 0) {
+    return [];
+  }
+  const allowed = new Set(
+    filterCatalogForBackend(catalog, backend).map((pkg) => pkg.id)
+  );
+  return Array.from(new Set(packageIds)).filter((id) => allowed.has(id));
+}
+
 export function filterValidBackendAddonIds(
   addonIds: string[] | null | undefined,
   backend: BackendEcosystem | null,
@@ -294,13 +317,47 @@ export function getDefaultFrontendFramework(options?: OptionsResponse): string {
   return first || "react";
 }
 
-export function hasAnyPythonOnlySelection(draft: Draft): boolean {
-  if ((draft.template_options.addons?.length ?? 0) > 0) return true;
-  if (Boolean(draft.template_options.precommit)) return true;
-  if (draft.catalog_packages.length > 0) return true;
+export function hasNonAutoPackages(
+  draft: Pick<
+    Draft,
+    | "catalog_packages"
+    | "extra_packages"
+    | "suggested_extra_packages"
+    | "template_options"
+  >,
+  allAddons?: readonly AddOn[]
+): boolean {
+  const activeAddons = draft.template_options.addons ?? [];
+  const autoIds = new Set(
+    (allAddons ?? [])
+      .filter((a) => activeAddons.includes(a.id))
+      .flatMap((a) => a.auto_packages ?? [])
+  );
+  if (draft.catalog_packages.some((id) => !autoIds.has(id))) return true;
   if (draft.extra_packages.length > 0) return true;
   if (draft.suggested_extra_packages.length > 0) return true;
   return false;
+}
+
+export function hasAnyPythonOnlySelection(
+  draft: Draft,
+  allAddons?: readonly AddOn[]
+): boolean {
+  if ((draft.template_options.addons?.length ?? 0) > 0) return true;
+  if (Boolean(draft.template_options.precommit)) return true;
+  if (hasNonAutoPackages(draft, allAddons)) return true;
+  return false;
+}
+
+/** Unchecking a Node, Rust or Go backend: ask first if add-ons or packages would be lost. */
+export function backendRemovalLosesSelection(
+  draft: Draft,
+  allAddons?: readonly AddOn[]
+): boolean {
+  return (
+    (draft.template_options.addons?.length ?? 0) > 0 ||
+    hasNonAutoPackages(draft, allAddons)
+  );
 }
 
 export type BackendSwitchConfirmation =
@@ -313,12 +370,14 @@ export type BackendSwitchConfirmation =
       losesPythonSelection: boolean;
       losesNodeSelection: boolean;
       losesBackendAddons: boolean;
+      losesBackendPackages: boolean;
     };
 
 export function getBackendSwitchConfirmation(
   draft: Draft,
   targetBackend: BackendEcosystem,
-  activePreset: Preset | null | undefined
+  activePreset: Preset | null | undefined,
+  allAddons?: readonly AddOn[]
 ): BackendSwitchConfirmation {
   const current = normalizeEcosystems(draft.ecosystems);
   if (current.includes(targetBackend)) return { confirm: false };
@@ -332,13 +391,21 @@ export function getBackendSwitchConfirmation(
     activePreset && !presetFitsEcosystems(activePreset, nextEcosystems)
   );
   const losesPythonSelection =
-    currentBackend === "python" && hasAnyPythonOnlySelection(draft);
+    currentBackend === "python" && hasAnyPythonOnlySelection(draft, allAddons);
   const losesBackendAddons =
     currentBackend !== "python" &&
     (draft.template_options.addons?.length ?? 0) > 0;
-  const losesNodeSelection = currentBackend === "node" && losesBackendAddons;
+  const losesBackendPackages =
+    currentBackend !== "python" && hasNonAutoPackages(draft, allAddons);
+  const losesNodeSelection =
+    currentBackend === "node" && (losesBackendAddons || losesBackendPackages);
 
-  if (clearUnfitPreset || losesPythonSelection || losesBackendAddons) {
+  if (
+    clearUnfitPreset ||
+    losesPythonSelection ||
+    losesBackendAddons ||
+    losesBackendPackages
+  ) {
     return {
       confirm: true,
       from: currentBackend,
@@ -347,6 +414,7 @@ export function getBackendSwitchConfirmation(
       losesPythonSelection,
       losesNodeSelection,
       losesBackendAddons,
+      losesBackendPackages,
     };
   }
   return { confirm: false };
@@ -354,7 +422,8 @@ export function getBackendSwitchConfirmation(
 
 export function clearPythonOnlyFields(
   draft: Draft,
-  clearAddons = true
+  clearAddons = true,
+  clearPackages = clearAddons
 ): Draft {
   return {
     ...draft,
@@ -364,9 +433,11 @@ export function clearPythonOnlyFields(
       addons: clearAddons ? [] : draft.template_options.addons,
       precommit: false,
     },
-    catalog_packages: [],
-    extra_packages: [],
-    suggested_extra_packages: [],
+    catalog_packages: clearPackages ? [] : draft.catalog_packages,
+    extra_packages: clearPackages ? [] : draft.extra_packages,
+    suggested_extra_packages: clearPackages
+      ? []
+      : draft.suggested_extra_packages,
   };
 }
 
@@ -535,6 +606,9 @@ export function toggleEcosystemInDraft(
           addons: [],
           postgres: false,
         },
+        catalog_packages: [],
+        extra_packages: [],
+        suggested_extra_packages: [],
       };
     } else if (part === "frontend") {
       nextDraft = {
@@ -585,6 +659,11 @@ export function toggleEcosystemInDraft(
             draft.template_options.python_version.trim()) ||
           defaultPythonVersion,
       },
+      catalog_packages: switchingBackend ? [] : draft.catalog_packages,
+      extra_packages: switchingBackend ? [] : draft.extra_packages,
+      suggested_extra_packages: switchingBackend
+        ? []
+        : draft.suggested_extra_packages,
     };
   }
   if (isBackendEcosystem(part)) {
