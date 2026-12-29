@@ -12,7 +12,13 @@ from helpers import FakeTools
 from rib import draft as draft_module
 from rib import manifest as manifest_module
 from rib.errors import RibError
-from rib.refit import NOT_COMPARED, STATES, template_diff
+from rib.refit import (
+    NOT_COMPARED,
+    STATES,
+    plan_update,
+    template_diff,
+    update_available,
+)
 from rib.render import (
     DEFAULT_TEMPLATE_DIR,
     copier_answers,
@@ -493,3 +499,35 @@ def test_a_new_project_from_a_desktop_project_derives_its_own_identifier(tmp_pat
     assert result["dropped"] == []
     assert "desktop_identifier" not in result["draft"]["template_options"]
     assert result["draft"]["ecosystems"] == ["frontend", "desktop"]
+
+
+# --- is there anything to take over? (project_update_check) --------------------------
+
+
+def test_the_check_offers_nothing_for_a_fresh_or_only_your_own_change(engine, root):
+    project = make_project(root / "p")
+    message = {"path": str(project.resolve())}
+    assert call(engine, "project_update_check", **message)["available"] is False
+    (project / ".gitignore").write_text("mine\n", "utf-8")
+    assert call(engine, "project_update_check", **message)["available"] is False
+
+
+def test_the_check_offers_a_file_only_the_template_changed(tmp_path, template):
+    project = make_project(tmp_path / "p", template_dir=template)
+    with (template / "project" / ".gitignore.jinja").open(
+        "a", encoding="utf-8"
+    ) as file:
+        file.write("newer\n")
+    assert update_available(template, project, manifest_of(project)) is True
+
+
+def test_the_drivers_in_go_mod_are_never_taken_back(tmp_path):
+    project = make_project(tmp_path / "p", ecosystems=("go",))
+    with (project / "go.mod").open("a", encoding="utf-8") as file:
+        file.write("\nrequire example.com/driver v1.0.0\n")
+    # As after `go get` at creation: the manifest records the file with the driver.
+    data = manifest_of(project)
+    data["files"]["go.mod"] = manifest_module.file_digest(project / "go.mod")
+    with plan_update(DEFAULT_TEMPLATE_DIR, project, data) as plan:
+        assert "go.mod" not in [item["path"] for item in plan.update]
+        assert "go.mod" in plan.by_hand

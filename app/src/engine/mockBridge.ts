@@ -49,6 +49,7 @@ import type {
   ProjectGitStatus,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
+  ProjectUpdateCheckResponse,
   ProjectUpdatePreviewResponse,
   PushDockerProjectResponse,
   PushProjectResponse,
@@ -1759,6 +1760,13 @@ export async function getMockProjectTemplateDiff(
   return structuredClone(
     appMocks.project_template_diff as unknown as ProjectTemplateDiffResponse
   );
+}
+
+export async function getMockProjectUpdateCheck(
+  project: ProjectEntry
+): Promise<ProjectUpdateCheckResponse> {
+  await delay(120);
+  return { available: project.template_changed === true && project.name === "shop" };
 }
 
 export async function getMockProjectAdditionPreview(

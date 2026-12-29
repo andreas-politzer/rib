@@ -33,6 +33,7 @@ import type {
   ProjectGithubPreviewResponse,
   ProjectPushPreviewResponse,
   ProjectTemplateDiffResponse,
+  ProjectUpdateCheckResponse,
   ProjectUpdatePreviewResponse,
   PushDockerProjectResponse,
   PushProjectResponse,
@@ -204,6 +205,14 @@ export async function requestProjectTemplateDiff(
     "project_template_diff",
     { path }
   );
+}
+
+export async function requestProjectUpdateCheck(
+  path: string
+): Promise<ProjectUpdateCheckResponse> {
+  return sendEngineRequest<ProjectUpdateCheckResponse>("project_update_check", {
+    path,
+  });
 }
 
 export async function requestProjectAdditionPreview(

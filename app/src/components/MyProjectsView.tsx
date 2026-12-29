@@ -26,9 +26,11 @@ import {
   isSafeGithubUrl,
   partitionProjects,
   selectActiveProjectPath,
+  shouldShowVerifiedTemplateBadge,
   START_APP_ORDER,
   type CardActionDisabledReason,
   type CardActionItem,
+  type ProjectUpdateCheckValue,
 } from "../engine/projectsLogic";
 import {
   buildProjectCardChips,
@@ -103,6 +105,7 @@ interface MyProjectsViewProps {
   refreshNonce: number;
   externalBusyPath?: string | null;
   statusReloadSignal?: { path: string; nonce: number } | null;
+  updateAvailableByPath?: Record<string, ProjectUpdateCheckValue>;
   cardErrorsByPath?: Record<string, string>;
   onRefresh: () => void;
   onDismissError: () => void;
@@ -154,6 +157,7 @@ export function MyProjectsView({
   refreshNonce,
   externalBusyPath = null,
   statusReloadSignal = null,
+  updateAvailableByPath = {},
   cardErrorsByPath = {},
   onRefresh,
   onDismissError,
@@ -960,7 +964,7 @@ export function MyProjectsView({
                   {getUiText("projects.manifestNewerSchema", lang)}
                 </span>
               )}
-              {cardCaps.showTemplateBadge && (
+              {shouldShowVerifiedTemplateBadge(project, updateAvailableByPath) && (
                 <button
                   type="button"
                   className="project-template-badge"

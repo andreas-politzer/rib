@@ -49,6 +49,9 @@ from .tools import Tools, program
 # the template was rendered. A fresh render cannot be compared with them fairly, so
 # they are named in the answer and never reported as different.
 NOT_COMPARED = frozenset({"pyproject.toml", "README.md", "LICENSE", "AGENTS.md"})
+# `go get` writes the drivers of a new project into go.mod, so a fresh render is no fair
+# comparison and taking it over would drop them.
+HAND_ONLY = NOT_COMPARED | {"go.mod"}
 
 SAME = "same"
 TEMPLATE_NEWER = "template_newer"
@@ -212,7 +215,7 @@ def template_diff(
     counts = {state: 0 for state in (SAME, *STATES)}
     not_compared: list[str] = []
     for relative in sorted(set(base) | set(new)):
-        if relative in NOT_COMPARED:
+        if relative in HAND_ONLY:
             not_compared.append(relative)
             continue
         mine = _digest(root, relative)
@@ -787,7 +790,7 @@ def plan_update(
         skip: list[dict[str, str]] = []
         by_hand: list[str] = []
         for relative in sorted(set(base) | set(new)):
-            if relative in NOT_COMPARED:
+            if relative in HAND_ONLY:
                 by_hand.append(relative)
                 continue
             mine = _digest(root, relative)
@@ -810,6 +813,18 @@ def plan_update(
                     {"path": relative, "state": state, "reason": _SKIP_REASONS[state]}
                 )
         yield UpdatePlan(target, new, base, update, skip, by_hand, answers)
+
+
+def update_available(
+    template_dir: Path, folder: Path, manifest: Mapping[str, Any]
+) -> bool:
+    """Is there a file Rib could take over (docs/contract.md, section 5.7)? Where the
+    comparison is not possible, there is nothing to offer."""
+    try:
+        with plan_update(template_dir, folder, manifest) as plan:
+            return bool(plan.update)
+    except RibError:
+        return False
 
 
 def _invalid_files(reason: str, **details: Any) -> RibError:

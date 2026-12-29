@@ -171,6 +171,51 @@ export function showTemplateBadge(
   );
 }
 
+export type ProjectUpdateCheckValue = boolean | "error";
+
+export function shouldCheckProjectUpdate(
+  project:
+    | Pick<ProjectEntry, "manifest_state" | "template_changed">
+    | null
+    | undefined
+): boolean {
+  return showTemplateBadge(project);
+}
+
+export function shouldShowVerifiedTemplateBadge(
+  project:
+    | Pick<ProjectEntry, "path" | "manifest_state" | "template_changed">
+    | null
+    | undefined,
+  updateAvailableByPath:
+    | Readonly<Record<string, ProjectUpdateCheckValue>>
+    | null
+    | undefined
+): boolean {
+  if (!project || !shouldCheckProjectUpdate(project)) return false;
+  return updateAvailableByPath?.[project.path] === true;
+}
+
+export async function runSequentialProjectUpdateChecks(
+  projects: readonly ProjectEntry[],
+  checkOne: (project: ProjectEntry) => Promise<{ available: boolean }>,
+  onResult: (path: string, value: ProjectUpdateCheckValue) => void,
+  isStale: () => boolean
+): Promise<void> {
+  const candidates = projects.filter((p) => shouldCheckProjectUpdate(p));
+  for (const project of candidates) {
+    if (isStale()) return;
+    try {
+      const res = await checkOne(project);
+      if (isStale()) return;
+      onResult(project.path, res?.available === true);
+    } catch {
+      if (isStale()) return;
+      onResult(project.path, "error");
+    }
+  }
+}
+
 export interface ProjectCardCapabilities {
   showManifestWarning: "unreadable" | "newer_schema" | null;
   showNonRibNote: boolean;

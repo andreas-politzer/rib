@@ -49,6 +49,7 @@ from .refit import (
     add_to_project,
     addition_preview,
     template_diff,
+    update_available,
     update_from_template,
     update_preview,
 )
@@ -189,6 +190,7 @@ class Engine:
             "check_update": self._check_update,
             "dismiss_update": self._dismiss_update,
             "project_template_diff": self._project_template_diff,
+            "project_update_check": self._project_update_check,
             "project_addition_preview": self._project_addition_preview,
             "project_update_preview": self._project_update_preview,
             "project_retrofit_preview": self._project_retrofit_preview,
@@ -539,6 +541,10 @@ class Engine:
     def _project_template_diff(self, message: dict[str, Any]) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
         return template_diff(self.template_dir, folder, manifest)
+
+    def _project_update_check(self, message: dict[str, Any]) -> dict[str, Any]:
+        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        return {"available": update_available(self.template_dir, folder, manifest)}
 
     @staticmethod
     def _optional_flag(message: dict[str, Any], name: str, default: bool) -> bool:

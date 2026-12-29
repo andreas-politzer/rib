@@ -208,19 +208,15 @@ export function TemplateDiffModal({
         <div className="modal-footer">
           {project.manifest_state === "ok" && !loading && !errorMessage && (
             <>
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={!canTakeOver}
-                title={
-                  !canTakeOver
-                    ? getUiText("update.noTakeableFilesHint", lang)
-                    : undefined
-                }
-                onClick={onOpenUpdateFromTemplate}
-              >
-                {getUiText("update.openBtn", lang)}
-              </button>
+              {canTakeOver && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={onOpenUpdateFromTemplate}
+                >
+                  {getUiText("update.openBtn", lang)}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-secondary"

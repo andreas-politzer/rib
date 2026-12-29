@@ -117,9 +117,12 @@ import {
   PR_BLOCKED_REASONS,
   resolveAlreadyListedProject,
   retainCommitSelection,
+  runSequentialProjectUpdateChecks,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
+  shouldCheckProjectUpdate,
   shouldResetOnNewProjectTab,
+  shouldShowVerifiedTemplateBadge,
   shouldSwitchToNewAfterInboxLoad,
   shouldShowRemoteBranchCleanupNote,
   showBranchesAction,
@@ -3513,8 +3516,8 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const diffModalSrc = refitModalsSrc.slice(0, diffModalEndIdx);
   assert.ok(
     diffModalSrc.includes("const canTakeOver = diff ? hasTakeableDiffFiles(diff) : false;") &&
-      diffModalSrc.includes("disabled={!canTakeOver}"),
-    "TemplateDiffModal must disable the take-over button whenever hasTakeableDiffFiles(diff) is false"
+      diffModalSrc.includes("{canTakeOver && ("),
+    "TemplateDiffModal must hide the take-over button whenever hasTakeableDiffFiles(diff) is false"
   );
   assert.ok(
     ribCssSrc.includes(".btn-secondary:disabled"),
@@ -9187,6 +9190,133 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       toolsSrcCmd.includes('getUiText("commands.frontendHeading", lang)') &&
       toolsSrcCmd.includes('getUiText("commands.frontendIntro", lang)'),
     "CommandsModal must partition main/frontend commands, copy raw command strings, and render the frontend section"
+  );
+
+  // =========================================================================
+  // 0.19.0: Verified template update badge via sequential project_update_check
+  // =========================================================================
+  const changedOkProj = {
+    path: "/tmp/a",
+    manifest_state: "ok",
+    template_changed: true,
+  };
+  const unchangedProj = {
+    path: "/tmp/b",
+    manifest_state: "ok",
+    template_changed: false,
+  };
+  const unreadableProj = {
+    path: "/tmp/c",
+    manifest_state: "unreadable",
+    template_changed: true,
+  };
+
+  assert.equal(shouldCheckProjectUpdate(changedOkProj), true);
+  assert.equal(shouldCheckProjectUpdate(unchangedProj), false);
+  assert.equal(shouldCheckProjectUpdate(unreadableProj), false);
+
+  // Badge hidden while unknown, on false, and on error; shown only on true
+  assert.equal(shouldShowVerifiedTemplateBadge(changedOkProj, {}), false);
+  assert.equal(
+    shouldShowVerifiedTemplateBadge(changedOkProj, { "/tmp/a": false }),
+    false
+  );
+  assert.equal(
+    shouldShowVerifiedTemplateBadge(changedOkProj, { "/tmp/a": "error" }),
+    false
+  );
+  assert.equal(
+    shouldShowVerifiedTemplateBadge(changedOkProj, { "/tmp/a": true }),
+    true
+  );
+  assert.equal(
+    shouldShowVerifiedTemplateBadge(unchangedProj, { "/tmp/b": true }),
+    false
+  );
+  assert.equal(
+    shouldShowVerifiedTemplateBadge(unreadableProj, { "/tmp/c": true }),
+    false
+  );
+
+  // Strictly sequential execution, error resilience, and skipping non-candidates
+  const seqOrder = [];
+  let inFlight = 0;
+  let maxConcurrent = 0;
+  const seqResults = {};
+  await runSequentialProjectUpdateChecks(
+    [
+      changedOkProj,
+      unchangedProj,
+      unreadableProj,
+      { path: "/tmp/d", manifest_state: "ok", template_changed: true },
+      { path: "/tmp/e", manifest_state: "ok", template_changed: true },
+    ],
+    async (proj) => {
+      inFlight += 1;
+      maxConcurrent = Math.max(maxConcurrent, inFlight);
+      seqOrder.push(proj.path);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight -= 1;
+      if (proj.path === "/tmp/d") throw new Error("boom");
+      return { available: proj.path === "/tmp/e" };
+    },
+    (path, val) => {
+      seqResults[path] = val;
+    },
+    () => false
+  );
+  assert.equal(maxConcurrent, 1, "project_update_check must run strictly one after another");
+  assert.deepEqual(seqOrder, ["/tmp/a", "/tmp/d", "/tmp/e"]);
+  assert.deepEqual(seqResults, {
+    "/tmp/a": false,
+    "/tmp/d": "error",
+    "/tmp/e": true,
+  });
+
+  // Stale answers from an outdated list are dropped and loop stops
+  let stale = false;
+  const staleResults = {};
+  const staleVisited = [];
+  await runSequentialProjectUpdateChecks(
+    [
+      changedOkProj,
+      { path: "/tmp/d", manifest_state: "ok", template_changed: true },
+    ],
+    async (proj) => {
+      staleVisited.push(proj.path);
+      await new Promise((r) => setTimeout(r, 5));
+      // Simulate list reload completing while first check is in flight
+      stale = true;
+      return { available: true };
+    },
+    (path, val) => {
+      staleResults[path] = val;
+    },
+    () => stale
+  );
+  assert.deepEqual(staleVisited, ["/tmp/a"]);
+  assert.deepEqual(staleResults, {}, "Stale update check answer must be dropped");
+
+  // Wiring checks: Diff modal hides "Neuerungen übernehmen" when !canTakeOver; App.tsx wires sequential check
+  const refitModalsSrcUpdateCheck = readFileSync(
+    resolve(appRoot, "src/components/RefitModals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    refitModalsSrcUpdateCheck.includes("{canTakeOver && (") &&
+      !refitModalsSrcUpdateCheck.includes("disabled={!canTakeOver}"),
+    "TemplateDiffModal must hide the 'Neuerungen übernehmen' button when there is nothing to take over"
+  );
+  const appSrcUpdateCheck = readFileSync(
+    resolve(appRoot, "src/App.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    appSrcUpdateCheck.includes("requestProjectUpdateCheck(project.path)") &&
+      appSrcUpdateCheck.includes("getMockProjectUpdateCheck(project)") &&
+      appSrcUpdateCheck.includes("runSequentialProjectUpdateChecks(") &&
+      appSrcUpdateCheck.includes("triggerProjectUpdateChecks(safeList);"),
+    "App.tsx must run sequential project_update_check on every loaded project list"
   );
 }
 

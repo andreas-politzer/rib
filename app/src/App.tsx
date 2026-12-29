@@ -84,12 +84,14 @@ import {
   hasUnsavedFormChanges,
   invalidateProjectsLoad,
   parsePublishBridgeError,
+  runSequentialProjectUpdateChecks,
   shouldAutoLoadProjects,
   shouldResetOnNewProjectTab,
   shouldSwitchToNewAfterInboxLoad,
   upsertProjectInList,
   type ProjectsLoadState,
   type ProjectsLoadTracker,
+  type ProjectUpdateCheckValue,
 } from "./engine/projectsLogic";
 import {
   getRefitReasonKey,
@@ -157,6 +159,7 @@ import {
   getMockProjects,
   getMockProjectStatus,
   getMockProjectTemplateDiff,
+  getMockProjectUpdateCheck,
   getMockProjectUpdatePreview,
   getMockSettings,
   hideMockProject,
@@ -215,6 +218,7 @@ import {
   requestProjectPushPreview,
   requestProjectRetrofitPreview,
   requestProjectTemplateDiff,
+  requestProjectUpdateCheck,
   requestProjectUpdatePreview,
   requestPushDockerProject,
   requestPushProject,
@@ -499,6 +503,10 @@ export function App() {
     useState<ProjectsLoadState>("idle");
   const [projectsError, setProjectsError] = useState<string | null>(null);
   const [projectsRefreshNonce, setProjectsRefreshNonce] = useState(0);
+  const [updateAvailableByPath, setUpdateAvailableByPath] = useState<
+    Record<string, ProjectUpdateCheckValue>
+  >({});
+  const updateCheckGenRef = useRef(0);
   const [droppedEquipmentNotice, setDroppedEquipmentNotice] = useState<
     ProjectAsDraftDroppedItem[]
   >([]);
@@ -2260,6 +2268,26 @@ export function App() {
     setProjectsLoadState(projectsLoadTrackerRef.current.state);
   }
 
+  const triggerProjectUpdateChecks = useCallback(
+    (nextProjects: ProjectEntry[]) => {
+      const gen = updateCheckGenRef.current + 1;
+      updateCheckGenRef.current = gen;
+      setUpdateAvailableByPath({});
+      void runSequentialProjectUpdateChecks(
+        nextProjects,
+        (project) =>
+          liveTauri
+            ? requestProjectUpdateCheck(project.path)
+            : getMockProjectUpdateCheck(project),
+        (path, value) => {
+          setUpdateAvailableByPath((prev) => ({ ...prev, [path]: value }));
+        },
+        () => updateCheckGenRef.current !== gen
+      );
+    },
+    [liveTauri]
+  );
+
   const loadProjects = useCallback(
     async (bumpNonce = false, silent = false): Promise<ProjectEntry[] | null> => {
       const started = beginProjectsLoad(projectsLoadTrackerRef.current, silent);
@@ -2288,6 +2316,7 @@ export function App() {
           return null;
         }
         setProjects(safeList);
+        triggerProjectUpdateChecks(safeList);
         if (bumpNonce) {
           setProjectsRefreshNonce((n) => n + 1);
         }
@@ -2308,7 +2337,7 @@ export function App() {
         return null;
       }
     },
-    [liveTauri, lang]
+    [liveTauri, lang, triggerProjectUpdateChecks]
   );
 
   useEffect(() => {
@@ -4789,6 +4818,7 @@ export function App() {
                         : null
           }
           statusReloadSignal={statusReloadSignal}
+          updateAvailableByPath={updateAvailableByPath}
           cardErrorsByPath={cardErrorsByPath}
           onRefresh={() => void loadProjects(true)}
           onDismissError={() => setProjectsError(null)}

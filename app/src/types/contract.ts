@@ -359,6 +359,11 @@ export interface ProjectCommand {
   command: string;
 }
 
+/** Answer to `project_update_check`: is there a file Rib could take over? */
+export interface ProjectUpdateCheckResponse {
+  available: boolean;
+}
+
 export interface ProjectEntry {
   path: string;
   display_path: string;
