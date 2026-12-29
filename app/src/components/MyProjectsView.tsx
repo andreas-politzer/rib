@@ -21,6 +21,7 @@ import {
   getProjectGitPills,
   getSafeDockerHubLinks,
   getUploadGithubTarget,
+  hasProjectCommands,
   isActiveProjectCard,
   isSafeGithubUrl,
   partitionProjects,
@@ -131,6 +132,7 @@ interface MyProjectsViewProps {
   onOpenPush: (project: ProjectEntry) => void;
   onOpenCreateGithub: (project: ProjectEntry) => void;
   onOpenCheckProject: (project: ProjectEntry) => void;
+  onOpenCommands: (project: ProjectEntry) => void;
   onOpenBranches: (project: ProjectEntry) => void;
   onOpenCreatePr: (project: ProjectEntry) => void;
   onOpenSaveAsSetup: (project: ProjectEntry) => void;
@@ -175,6 +177,7 @@ export function MyProjectsView({
   onOpenPush,
   onOpenCreateGithub,
   onOpenCheckProject,
+  onOpenCommands,
   onOpenBranches,
   onOpenCreatePr,
   onOpenSaveAsSetup,
@@ -1194,6 +1197,17 @@ export function MyProjectsView({
               <span>{getUiText("projects.btnActions", lang)}</span>
               <span aria-hidden="true">▾</span>
             </button>
+
+            {hasProjectCommands(project) && (
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={actionsDisabled}
+                onClick={() => onOpenCommands(project)}
+              >
+                {getUiText("projects.btnCommands", lang)}
+              </button>
+            )}
           </div>
         </div>
 

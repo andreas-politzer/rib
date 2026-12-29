@@ -8,7 +8,7 @@ import pytest
 import yaml
 from helpers import FakeTools, open_draft, result_of, run
 
-from rib import projects
+from rib import cheatsheet, projects
 from rib.tools import CommandResult
 
 
@@ -118,6 +118,13 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "removable": False,
         "docker_hub_urls": [],
         "template_changed": True,
+        "commands": cheatsheet.commands(
+            (root / "shop").resolve(),
+            "Shop",
+            ["python", "frontend"],
+            ["api"],
+            [],
+        ),
     }
 
 
@@ -202,6 +209,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "removable": False,
         "docker_hub_urls": [],
         "template_changed": None,
+        "commands": [],
     }
 
 
@@ -1160,3 +1168,12 @@ def test_a_removed_git_folder_disappears_from_the_list(engine, tmp_path):
     call(engine, "add_project", path=str(folder))
     (folder / ".git").rmdir()
     assert listed(engine) == []
+
+
+def test_an_entry_carries_the_commands_of_its_project(engine, root):
+    make_project(root / "alpha", "Alpha", ecosystems=("go",), postgres=True)
+    make_project(root / "newer", "Newer", schema=99)
+    entries = {entry["name"]: entry for entry in listed(engine)}
+    ids = [item["id"] for item in entries["alpha"]["commands"]]
+    assert "db_start" in ids
+    assert entries["newer"]["commands"] == []

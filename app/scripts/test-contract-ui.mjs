@@ -107,9 +107,13 @@ import {
   getDivergedExtraHintKey,
   getIncludedEarlierBranches,
   getMainBranchUnpushedKey,
+  getProjectCommandLabelKey,
+  hasProjectCommands,
   normalizeProjectPath,
   parsePublishBridgeError,
+  partitionProjectCommands,
   partitionProjects,
+  PROJECT_COMMAND_IDS,
   PR_BLOCKED_REASONS,
   resolveAlreadyListedProject,
   retainCommitSelection,
@@ -9083,6 +9087,106 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     appSrc19.includes("backendEnabled && Boolean(draft.template_options.postgres)") &&
       appSrc19.includes('getUiText("sec4.dockerPostgresNote", lang)'),
     "Tab 3 Docker section must show sec4.dockerPostgresNote only when backendEnabled and postgres are active"
+  );
+
+  // =========================================================================
+  // 0.19.0: Per-project command cheat sheet ("Befehle" / "Commands")
+  // =========================================================================
+  assert.equal(PROJECT_COMMAND_IDS.length, 18);
+  for (const id of PROJECT_COMMAND_IDS) {
+    const keyNormal = getProjectCommandLabelKey(id, false);
+    const keyWithCompose = getProjectCommandLabelKey(id, true);
+    assert.ok(
+      uiStrings.en[keyNormal] && uiStrings.de[keyNormal],
+      `ProjectCommandId '${id}' must have a label in EN and DE (${keyNormal})`
+    );
+    assert.ok(
+      uiStrings.en[keyWithCompose] && uiStrings.de[keyWithCompose],
+      `ProjectCommandId '${id}' (with compose_up) must have a label in EN and DE (${keyWithCompose})`
+    );
+  }
+  // With compose_up, "start" clarifies it is the alternative without Docker
+  assert.equal(
+    getProjectCommandLabelKey("start", false),
+    "commands.label.start"
+  );
+  assert.equal(
+    getProjectCommandLabelKey("start", true),
+    "commands.label.startWithoutDocker"
+  );
+  assert.ok(
+    uiStrings.de["commands.label.startWithoutDocker"].includes("ohne Docker") &&
+      uiStrings.en["commands.label.startWithoutDocker"].includes("without Docker")
+  );
+  // frontend_* non-folder ids reuse the unprefixed labels
+  assert.equal(
+    getProjectCommandLabelKey("frontend_start", true),
+    "commands.label.start"
+  );
+  assert.equal(
+    getProjectCommandLabelKey("frontend_test", false),
+    "commands.label.test"
+  );
+
+  // Button visibility: hidden when commands is missing or empty, visible when non-empty
+  assert.equal(hasProjectCommands(null), false);
+  assert.equal(hasProjectCommands({ commands: undefined }), false);
+  assert.equal(hasProjectCommands({ commands: [] }), false);
+  assert.equal(
+    hasProjectCommands({
+      commands: [{ id: "folder", command: "cd ~/Developer/demo" }],
+    }),
+    true
+  );
+
+  // Partition preserves exact typing order and detects compose_up
+  const sampleCommands = [
+    { id: "folder", command: "cd ~/Developer/demo" },
+    { id: "compose_up", command: "docker compose up -d" },
+    { id: "start", command: "go run ./cmd/api" },
+    { id: "test", command: "go test ./..." },
+    { id: "frontend_folder", command: "cd frontend" },
+    { id: "frontend_install", command: "npm install" },
+    { id: "frontend_start", command: "npm run dev" },
+  ];
+  const partitioned = partitionProjectCommands(sampleCommands);
+  assert.equal(partitioned.hasComposeUp, true);
+  assert.deepEqual(
+    partitioned.main.map((c) => c.id),
+    ["folder", "compose_up", "start", "test"]
+  );
+  assert.deepEqual(
+    partitioned.frontend.map((c) => c.id),
+    ["frontend_folder", "frontend_install", "frontend_start"]
+  );
+  assert.equal(
+    partitionProjectCommands([{ id: "folder", command: "cd ~/Developer/x" }])
+      .hasComposeUp,
+    false
+  );
+
+  // Wiring checks
+  const myProjectsSrcCmd = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  const toolsSrcCmd = readFileSync(
+    resolve(appRoot, "src/components/ProjectToolsModals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjectsSrcCmd.includes("hasProjectCommands(project)") &&
+      myProjectsSrcCmd.includes('getUiText("projects.btnCommands", lang)') &&
+      myProjectsSrcCmd.includes("onOpenCommands(project)"),
+    "MyProjectsView must render the Commands button only when commands is non-empty"
+  );
+  assert.ok(
+    toolsSrcCmd.includes("export function CommandsModal") &&
+      toolsSrcCmd.includes("partitionProjectCommands(") &&
+      toolsSrcCmd.includes("copyTextToClipboard(cmdText)") &&
+      toolsSrcCmd.includes('getUiText("commands.frontendHeading", lang)') &&
+      toolsSrcCmd.includes('getUiText("commands.frontendIntro", lang)'),
+    "CommandsModal must partition main/frontend commands, copy raw command strings, and render the frontend section"
   );
 }
 

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import catalog, osenv
+from . import catalog, cheatsheet, osenv
 from .backends import addon_backend
 from .check import display_path
 from .draft import (
@@ -296,6 +296,7 @@ def _entry(
         "hidden": hidden,
         "removable": removable,
         "template_changed": _template_changed(manifest, current_revision),
+        "commands": cheatsheet.for_entry(folder, manifest, info),
     }
 
 

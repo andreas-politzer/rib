@@ -18,6 +18,8 @@ import type {
   PrBlockedReason,
   ProjectAsDraftDroppedItem,
   ProjectAsDraftEquipment,
+  ProjectCommand,
+  ProjectCommandId,
   ProjectCommitPreviewResponse,
   ProjectEntry,
   ProjectGithubPreviewResponse,
@@ -1621,4 +1623,80 @@ export function getConfirmShortcutLabel(platform?: string | null): string {
     return "⌘↵";
   }
   return "Ctrl+↵";
+}
+
+// --- Per-project command cheat sheet ("Befehle" / "Commands") ---
+
+export const PROJECT_COMMAND_IDS: readonly ProjectCommandId[] = [
+  "folder",
+  "install",
+  "env_file",
+  "db_start",
+  "compose_up",
+  "env_load",
+  "start",
+  "window",
+  "test",
+  "lint",
+  "compose_down",
+  "docker_build",
+  "frontend_folder",
+  "frontend_install",
+  "frontend_start",
+  "frontend_window",
+  "frontend_test",
+  "frontend_lint",
+];
+
+export function hasProjectCommands(
+  project: Pick<ProjectEntry, "commands"> | null | undefined
+): boolean {
+  return Array.isArray(project?.commands) && project.commands.length > 0;
+}
+
+export function partitionProjectCommands(
+  commands: readonly ProjectCommand[] | null | undefined
+): {
+  main: ProjectCommand[];
+  frontend: ProjectCommand[];
+  hasComposeUp: boolean;
+} {
+  if (!Array.isArray(commands) || commands.length === 0) {
+    return { main: [], frontend: [], hasComposeUp: false };
+  }
+  const main: ProjectCommand[] = [];
+  const frontend: ProjectCommand[] = [];
+  let hasComposeUp = false;
+  for (const cmd of commands) {
+    if (cmd.id === "compose_up") hasComposeUp = true;
+    if (cmd.id.startsWith("frontend_")) {
+      frontend.push(cmd);
+    } else {
+      main.push(cmd);
+    }
+  }
+  return { main, frontend, hasComposeUp };
+}
+
+export function getProjectCommandLabelKey(
+  id: ProjectCommandId,
+  hasComposeUp: boolean
+): string {
+  if (id === "start" && hasComposeUp) {
+    return "commands.label.startWithoutDocker";
+  }
+  switch (id) {
+    case "frontend_install":
+      return "commands.label.install";
+    case "frontend_start":
+      return "commands.label.start";
+    case "frontend_window":
+      return "commands.label.window";
+    case "frontend_test":
+      return "commands.label.test";
+    case "frontend_lint":
+      return "commands.label.lint";
+    default:
+      return `commands.label.${id}`;
+  }
 }

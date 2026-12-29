@@ -4428,7 +4428,8 @@
           "hidden": false,
           "removable": false,
           "template_changed": null,
-          "docker_hub_urls": []
+          "docker_hub_urls": [],
+          "commands": []
         },
         {
           "path": "/Users/max/Developer/daten-notizbuch",
@@ -4448,7 +4449,29 @@
           "hidden": false,
           "removable": true,
           "template_changed": true,
-          "docker_hub_urls": []
+          "docker_hub_urls": [],
+          "commands": [
+            {
+              "id": "folder",
+              "command": "cd /Users/max/Developer/daten-notizbuch"
+            },
+            {
+              "id": "install",
+              "command": "uv sync"
+            },
+            {
+              "id": "start",
+              "command": "uv run daten-notizbuch"
+            },
+            {
+              "id": "test",
+              "command": "uv run pytest"
+            },
+            {
+              "id": "lint",
+              "command": "uv run ruff check ."
+            }
+          ]
         },
         {
           "path": "/Volumes/Extern/probelauf",
@@ -4468,7 +4491,29 @@
           "hidden": true,
           "removable": true,
           "template_changed": false,
-          "docker_hub_urls": []
+          "docker_hub_urls": [],
+          "commands": [
+            {
+              "id": "folder",
+              "command": "cd /Volumes/Extern/probelauf"
+            },
+            {
+              "id": "install",
+              "command": "uv sync"
+            },
+            {
+              "id": "start",
+              "command": "uv run probelauf"
+            },
+            {
+              "id": "test",
+              "command": "uv run pytest"
+            },
+            {
+              "id": "lint",
+              "command": "uv run ruff check ."
+            }
+          ]
         },
         {
           "path": "/Users/max/Developer/shop",
@@ -4499,6 +4544,52 @@
           "template_changed": true,
           "docker_hub_urls": [
             "https://hub.docker.com/r/mockuser/shop"
+          ],
+          "commands": [
+            {
+              "id": "folder",
+              "command": "cd /Users/max/Developer/shop"
+            },
+            {
+              "id": "install",
+              "command": "uv sync"
+            },
+            {
+              "id": "start",
+              "command": "uv run shop-api"
+            },
+            {
+              "id": "test",
+              "command": "uv run pytest"
+            },
+            {
+              "id": "lint",
+              "command": "uv run ruff check ."
+            },
+            {
+              "id": "docker_build",
+              "command": "docker build -t shop ."
+            },
+            {
+              "id": "frontend_folder",
+              "command": "cd frontend"
+            },
+            {
+              "id": "frontend_install",
+              "command": "npm install"
+            },
+            {
+              "id": "frontend_start",
+              "command": "npm run dev"
+            },
+            {
+              "id": "frontend_test",
+              "command": "npm test"
+            },
+            {
+              "id": "frontend_lint",
+              "command": "npm run lint"
+            }
           ]
         }
       ]
@@ -4700,7 +4791,29 @@
       "hidden": false,
       "removable": true,
       "template_changed": false,
-      "docker_hub_urls": []
+      "docker_hub_urls": [],
+      "commands": [
+        {
+          "id": "folder",
+          "command": "cd /Volumes/Extern/probelauf"
+        },
+        {
+          "id": "install",
+          "command": "uv sync"
+        },
+        {
+          "id": "start",
+          "command": "uv run probelauf"
+        },
+        {
+          "id": "test",
+          "command": "uv run pytest"
+        },
+        {
+          "id": "lint",
+          "command": "uv run ruff check ."
+        }
+      ]
     },
     "hide_project": {
       "_mock": true,
@@ -4731,7 +4844,53 @@
       "hidden": true,
       "removable": false,
       "template_changed": true,
-      "docker_hub_urls": []
+      "docker_hub_urls": [],
+      "commands": [
+        {
+          "id": "folder",
+          "command": "cd /Users/max/Developer/shop"
+        },
+        {
+          "id": "install",
+          "command": "uv sync"
+        },
+        {
+          "id": "start",
+          "command": "uv run shop-api"
+        },
+        {
+          "id": "test",
+          "command": "uv run pytest"
+        },
+        {
+          "id": "lint",
+          "command": "uv run ruff check ."
+        },
+        {
+          "id": "docker_build",
+          "command": "docker build -t shop ."
+        },
+        {
+          "id": "frontend_folder",
+          "command": "cd frontend"
+        },
+        {
+          "id": "frontend_install",
+          "command": "npm install"
+        },
+        {
+          "id": "frontend_start",
+          "command": "npm run dev"
+        },
+        {
+          "id": "frontend_test",
+          "command": "npm test"
+        },
+        {
+          "id": "frontend_lint",
+          "command": "npm run lint"
+        }
+      ]
     },
     "project_template_diff": {
       "_mock": true,

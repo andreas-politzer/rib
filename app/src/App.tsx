@@ -119,6 +119,7 @@ import {
 import {
   BranchesModal,
   CheckProjectModal,
+  CommandsModal,
   MergeIntoDefaultModal,
   PullRequestModal,
   type MergeRunError,
@@ -602,6 +603,8 @@ export function App() {
     project: ProjectEntry;
     reloadNonce: number;
   } | null>(null);
+  const [commandsModalProject, setCommandsModalProject] =
+    useState<ProjectEntry | null>(null);
   const [saveProjectAsRecipeProject, setSaveProjectAsRecipeProject] =
     useState<ProjectEntry | null>(null);
 
@@ -4832,6 +4835,7 @@ export function App() {
           onOpenPush={handleOpenPush}
           onOpenCreateGithub={handleOpenCreateGithub}
           onOpenCheckProject={(p) => void handleRunCheckProject(p)}
+          onOpenCommands={(p) => setCommandsModalProject(p)}
           onOpenBranches={handleOpenBranches}
           onOpenCreatePr={handleOpenCreatePr}
           onOpenSaveAsSetup={(p) => setSaveProjectAsRecipeProject(p)}
@@ -6489,7 +6493,8 @@ export function App() {
             !checkProjectModal &&
             !pullRequestModal &&
             !mergeModal &&
-            !branchesModal
+            !branchesModal &&
+            !commandsModalProject
           }
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
@@ -6831,6 +6836,14 @@ export function App() {
               setUpdateModal(null);
             }
           }}
+        />
+      )}
+
+      {commandsModalProject && (
+        <CommandsModal
+          lang={lang}
+          project={commandsModalProject}
+          onClose={() => setCommandsModalProject(null)}
         />
       )}
 

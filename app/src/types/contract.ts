@@ -333,6 +333,32 @@ export type ProjectManifestState = "ok" | "none" | "unreadable" | "newer_schema"
 
 export type ProjectSource = "scan" | "remembered" | "added";
 
+export type ProjectCommandId =
+  | "folder"
+  | "install"
+  | "env_file"
+  | "db_start"
+  | "compose_up"
+  | "env_load"
+  | "start"
+  | "window"
+  | "test"
+  | "lint"
+  | "compose_down"
+  | "docker_build"
+  | "frontend_folder"
+  | "frontend_install"
+  | "frontend_start"
+  | "frontend_window"
+  | "frontend_test"
+  | "frontend_lint";
+
+/** One command of a project, in typing order. Rib shows it and never runs it. */
+export interface ProjectCommand {
+  id: ProjectCommandId;
+  command: string;
+}
+
 export interface ProjectEntry {
   path: string;
   display_path: string;
@@ -349,6 +375,7 @@ export interface ProjectEntry {
   hidden: boolean;
   removable?: boolean;
   template_changed: boolean | null;
+  commands?: ProjectCommand[];
   /** Public Docker Hub pages remembered after an upload (Contract 5.15). */
   docker_hub_urls: string[];
 }

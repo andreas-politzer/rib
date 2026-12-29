@@ -4,6 +4,7 @@ import {
   canConfirmMergeIntoDefault,
   canConfirmPullRequest,
   canOfferPushAfterMerge,
+  copyTextToClipboard,
   formatCommitDate,
   getBranchActionLabelKey,
   getBranchErrorReasonKey,
@@ -14,8 +15,10 @@ import {
   getMainBranchUnpushedKey,
   getMergeBlockedReasonKey,
   getPrBlockedReasonKey,
+  getProjectCommandLabelKey,
   isConfirmShortcutEvent,
   isSafeGithubUrl,
+  partitionProjectCommands,
   summarizeCheckProjectResult,
 } from "../engine/projectsLogic";
 import { isTauriRuntime, openExternalLink } from "../engine/tauriBridge";
@@ -30,6 +33,7 @@ import type {
   Language,
   ListBranchesResponse,
   MergeIntoDefaultResponse,
+  ProjectCommand,
   ProjectEntry,
   ProjectMergePreviewResponse,
   ProjectPrPreviewResponse,
@@ -1337,6 +1341,158 @@ export function BranchesModal({
             onClick={onClose}
           >
             {getUiText("branches.closeBtn", lang)}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+interface CommandsModalProps {
+  lang: Language;
+  project: ProjectEntry;
+  onClose: () => void;
+}
+
+export function CommandsModal({ lang, project, onClose }: CommandsModalProps) {
+  const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
+  const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    closeBtnRef.current?.focus();
+    return () => {
+      prevFocusRef.current?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const { main, frontend, hasComposeUp } = partitionProjectCommands(
+    project.commands
+  );
+
+  function handleCopy(rowKey: string, cmdText: string) {
+    void copyTextToClipboard(cmdText).then((ok) => {
+      if (ok) {
+        setCopyFailedKey(null);
+        setCopiedIdx(rowKey);
+        window.setTimeout(() => {
+          setCopiedIdx((cur) => (cur === rowKey ? null : cur));
+        }, 1800);
+      } else {
+        setCopiedIdx(null);
+        setCopyFailedKey(rowKey);
+      }
+    });
+  }
+
+  function renderCommandList(items: ProjectCommand[], prefix: string) {
+    return (
+      <ul className="commands-list">
+        {items.map((item, idx) => {
+          const rowKey = `${prefix}-${item.id}-${idx}`;
+          const labelKey = getProjectCommandLabelKey(
+            item.id,
+            hasComposeUp
+          ) as UiKey;
+          const isCopied = copiedIdx === rowKey;
+          const isFailed = copyFailedKey === rowKey;
+          return (
+            <li key={rowKey} className="command-row">
+              <div className="command-row-label">
+                {getUiText(labelKey, lang)}
+              </div>
+              <div className="command-row-line">
+                <code className="command-row-code mono-inline">
+                  {item.command}
+                </code>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm command-copy-btn"
+                  onClick={() => handleCopy(rowKey, item.command)}
+                >
+                  {getUiText(
+                    isCopied ? "publish.copiedBtn" : "publish.copyBtn",
+                    lang
+                  )}
+                </button>
+              </div>
+              {isFailed && (
+                <p className="refit-warning-note" role="alert">
+                  {getUiText("publish.copyFailedNote", lang)}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="commands-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="modal-card refit-modal-card branches-modal-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 id="commands-modal-title" className="modal-title">
+            {getUiText("commands.title", lang, { name: project.name })}
+          </h2>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="link-btn refit-modal-close"
+            aria-label={getUiText("commands.closeBtn", lang)}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body refit-modal-body">
+          <p className="refit-muted-note">{getUiText("commands.intro", lang)}</p>
+
+          {main.length > 0 && renderCommandList(main, "main")}
+
+          {frontend.length > 0 && (
+            <div className="commands-frontend-section">
+              <h3 className="commands-section-heading">
+                {getUiText("commands.frontendHeading", lang)}
+              </h3>
+              <p className="refit-muted-note">
+                {getUiText("commands.frontendIntro", lang)}
+              </p>
+              {renderCommandList(frontend, "fe")}
+            </div>
+          )}
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn-primary" onClick={onClose}>
+            {getUiText("commands.closeBtn", lang)}
           </button>
         </div>
       </div>
