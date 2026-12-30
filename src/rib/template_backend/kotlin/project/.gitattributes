@@ -1,0 +1,4 @@
+# The Gradle starter runs on every system: keep its line endings.
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

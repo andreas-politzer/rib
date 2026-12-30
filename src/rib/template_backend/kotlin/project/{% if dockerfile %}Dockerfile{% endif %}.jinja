@@ -1,0 +1,11 @@
+FROM eclipse-temurin:{{ java_version }}-jdk AS build
+WORKDIR /app
+COPY . .
+RUN sh ./gradlew installDist --no-daemon
+
+FROM eclipse-temurin:{{ java_version }}-jre
+COPY --from=build /app/build/install/{{ slug }}/lib /app/lib
+USER nobody
+{% if "ktor" in addons %}ENV HOST=0.0.0.0
+EXPOSE {{ api_port }}
+{% endif %}CMD ["java", "--enable-native-access=ALL-UNNAMED", "-cp", "/app/lib/*", "{{ 'app.api.ApiMainKt' if 'ktor' in addons else 'app.MainKt' }}"]

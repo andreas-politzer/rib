@@ -1,0 +1,36 @@
+# Rib template of the Kotlin backend (Copier). Like the other templates it only
+# renders files: no tasks, no migrations, no Jinja extensions.
+_min_copier_version: "9.17.2"
+_subdirectory: project
+_templates_suffix: .jinja
+_exclude:
+  - ".DS_Store"
+
+project_name:
+  type: str
+slug:
+  type: str
+description:
+  type: str
+  default: ""
+addons:
+  type: yaml
+  default: []
+dockerfile:
+  type: bool
+  default: false
+postgres:
+  type: bool
+  default: false
+frontend:
+  type: bool
+  default: false
+frontend_dir:
+  type: str
+  default: ""
+java_version:
+  type: str
+  default: "25"
+api_port:
+  type: str
+  default: "8000"

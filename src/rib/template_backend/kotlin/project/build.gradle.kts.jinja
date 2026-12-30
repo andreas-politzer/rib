@@ -1,0 +1,43 @@
+plugins {
+    kotlin("jvm") version "2.5.0"
+    application
+    id("com.diffplug.spotless") version "8.9.0"
+}
+
+kotlin {
+    jvmToolchain({{ java_version }})
+}
+
+dependencies {
+    testImplementation(kotlin("test"))
+{% if "ktor" in addons %}    implementation("io.ktor:ktor-server-core:3.6.3")
+    implementation("io.ktor:ktor-server-netty:3.6.3")
+    implementation("org.slf4j:slf4j-simple:2.0.20")
+    testImplementation("io.ktor:ktor-server-test-host:3.6.3")
+{% endif %}{% if postgres %}    implementation("org.postgresql:postgresql:42.7.15")
+{% endif %}}
+
+application {
+    mainClass = "app.MainKt"
+    // Netty (used by Ktor) loads native code; Java asks for this to be allowed.
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+spotless {
+    kotlin {
+        ktlint("1.8.0")
+    }
+}
+{% if "ktor" in addons %}
+tasks.register<JavaExec>("api") {
+    group = "application"
+    description = "Serves the HTTP API."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "app.api.ApiMainKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}
+{% endif %}

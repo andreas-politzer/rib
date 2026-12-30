@@ -43,6 +43,7 @@ _PART_NAMES = {
     "rust": "Rust",
     "go": "Go",
     "java": "Java",
+    "kotlin": "Kotlin",
     "frontend": "frontend",
     "desktop": "desktop app",
 }

@@ -618,11 +618,12 @@ def test_no_install_command_without_the_package_manager(tmp_path):
         (None, "backend.java_missing"),
     ],
 )
-def test_java_checks_the_jdk(tmp_path, javac, code):
+@pytest.mark.parametrize("language", ["java", "kotlin"])
+def test_java_checks_the_jdk(tmp_path, javac, code, language):
     env = FakeEnv(tmp_path / "Developer", javac=javac)
     env.project_root.mkdir()
     result = check_draft(
-        {"project_name": "Mein Tool", "ecosystems": ["java"]},
+        {"project_name": "Mein Tool", "ecosystems": [language]},
         str(env.project_root / "mein-tool"),
         env,
     )

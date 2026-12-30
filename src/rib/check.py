@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from . import catalog
-from .backends import backend_of
+from .backends import JVM, backend_of
 from .draft import validate_draft
 from .errors import RibError
 from .frontend import at_least, parse_version
@@ -199,7 +199,12 @@ def _addons_item(draft: dict[str, Any]) -> dict[str, Any]:
     options = draft["template_options"]
     addons = options["addons"]
     language = next(
-        (n for n in ("node", "rust", "go", "java") if n in draft["ecosystems"]), None
+        (
+            n
+            for n in ("node", "rust", "go", "java", "kotlin")
+            if n in draft["ecosystems"]
+        ),
+        None,
     )
     if language:
         docker = "docker_" if options["dockerfile"] else ""
@@ -397,7 +402,7 @@ def _backend_item(language: str, env: Environment) -> dict[str, Any]:
         return _rust_backend_item(env)
     if language == "go":
         return _go_backend_item(env)
-    if language == "java":
+    if language in JVM:
         return _java_backend_item(env)
     required = catalog.backend_node_min(language)
     node = env.node_version()
@@ -712,7 +717,7 @@ def check_draft(
         *([_packages_item(draft, env)] if _has_packages_item(draft) else []),
         *(
             _backend_item(language, env)
-            for language in ("node", "rust", "go", "java")
+            for language in ("node", "rust", "go", *JVM)
             if language in draft["ecosystems"]
         ),
         *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),

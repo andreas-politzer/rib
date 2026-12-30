@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import manifest, osenv
-from .backends import GO_POSTGRES, PYTHON_POSTGRES, backend_of, expand_check
+from .backends import GO_POSTGRES, JVM, PYTHON_POSTGRES, backend_of, expand_check
 from .catalog import catalog_entries
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
@@ -475,7 +475,7 @@ class Runner:
         if "go" in draft["ecosystems"]:
             self._install_go_packages(draft, target)
             return
-        if "java" in draft["ecosystems"]:
+        if any(name in draft["ecosystems"] for name in JVM):
             # Gradle fetches itself and the libraries on the first build.
             gradle = ["gradlew", "classes", "testClasses", "--console=plain"]
             argv = expand_check(gradle, target)

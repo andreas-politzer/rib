@@ -1286,6 +1286,19 @@
       },
       "node_min": null,
       "java_min": "25"
+    },
+    {
+      "id": "kotlin",
+      "label": {
+        "en": "Kotlin",
+        "de": "Kotlin"
+      },
+      "detail": {
+        "en": "A Kotlin backend with Gradle, kotlin.test and ktlint",
+        "de": "Ein Kotlin-Backend mit Gradle, kotlin.test und ktlint"
+      },
+      "node_min": null,
+      "java_min": "25"
     }
   ],
   "addons": [
@@ -1395,6 +1408,23 @@
       "adds": {
         "en": "Adds a second program (Javalin with a /health route and a test) and a README section. Start it with ./gradlew api. With Docker, the image starts the API.",
         "de": "Fügt ein zweites Programm hinzu (Javalin mit einer /health-Route und Test) und einen README-Abschnitt. Start mit ./gradlew api. Mit Docker startet das Image die API."
+      }
+    },
+    {
+      "id": "ktor",
+      "ecosystem": "kotlin",
+      "label": {
+        "en": "API service (Ktor)",
+        "de": "API-Dienst (Ktor)"
+      },
+      "detail": {
+        "en": "A small web API with Ktor",
+        "de": "Eine kleine Web-API mit Ktor"
+      },
+      "auto_packages": [],
+      "adds": {
+        "en": "Adds a second program (Ktor with a /health route and a test) and a README section. Start it with ./gradlew api. With Docker, the image starts the API.",
+        "de": "Fügt ein zweites Programm hinzu (Ktor mit einer /health-Route und Test) und einen README-Abschnitt. Start mit ./gradlew api. Mit Docker startet das Image die API."
       }
     }
   ],

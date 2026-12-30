@@ -88,9 +88,21 @@ JAVA = Backend(
     manifest_schema=3,
 )
 
+KOTLIN = Backend(
+    id="kotlin",
+    addons=("ktor",),
+    api_addon="ktor",
+    template="kotlin",
+    checks=(("gradle check", ("gradlew", "check", "--console=plain")),),
+    manifest_schema=3,
+)
+
 BACKENDS: dict[str, Backend] = {
-    entry.id: entry for entry in (PYTHON, NODE, RUST, GO, JAVA)
+    entry.id: entry for entry in (PYTHON, NODE, RUST, GO, JAVA, KOTLIN)
 }
+
+# The backends that run on the Java platform and are built with Gradle.
+JVM = ("java", "kotlin")
 
 # Folders next to a Go backend whose Go files are not the project's.
 _NOT_GO_FOLDERS = frozenset({"frontend", "node_modules", "vendor"})

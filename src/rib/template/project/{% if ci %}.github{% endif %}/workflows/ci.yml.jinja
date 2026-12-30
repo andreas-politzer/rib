@@ -46,7 +46,7 @@ jobs:
       - run: test -z "$(gofmt -l $(git ls-files '*.go'))"
       - run: go vet ./...
       - run: go test ./...
-{% endif %}{% if java %}  backend:
+{% endif %}{% if java or kotlin %}  backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

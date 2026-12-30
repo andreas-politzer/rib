@@ -86,6 +86,7 @@ ADDON_AUTO_PACKAGES: dict[str, tuple[str, ...]] = {
     "axum": (),
     "nethttp": (),
     "javalin": (),
+    "ktor": (),
 }
 LEGACY_KINDS: dict[str, tuple[str, ...]] = {
     "app": (),

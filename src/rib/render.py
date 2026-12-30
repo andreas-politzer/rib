@@ -119,6 +119,7 @@ def copier_answers(
         "go_min": backend_go_min(),
         "go_module": go_module(names.slug),
         "java": "java" in ecosystems,
+        "kotlin": "kotlin" in ecosystems,
         "java_version": backend_java_min(),
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),

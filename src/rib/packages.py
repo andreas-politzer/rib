@@ -14,6 +14,7 @@ ID_PREFIX = {
     "rust": "crate:",
     "go": "go:",
     "java": "mvn:",
+    "kotlin": "mvn:",
 }
 
 _VERSION = r"[0-9][0-9A-Za-z.\-+]*"
@@ -25,6 +26,7 @@ EXTRA_PATTERNS = {
     "go": rf"^[a-z0-9][a-z0-9.\-]*\.[a-z]{{2,}}(/[A-Za-z0-9._~\-]+)+(@v{_VERSION})?$",
     # Java has no own names yet (stage "packages" of 0.21.0): nothing matches.
     "java": r"(?!)",
+    "kotlin": r"(?!)",
 }
 
 

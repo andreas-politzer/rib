@@ -22,7 +22,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-{% endif %}{% if java %}  - package-ecosystem: gradle
+{% endif %}{% if java or kotlin %}  - package-ecosystem: gradle
     directory: /
     schedule:
       interval: weekly
@@ -34,7 +34,7 @@ updates:
     directory: /{{ frontend_dir + "/" if frontend_dir else "" }}src-tauri
     schedule:
       interval: weekly
-{% endif %}{% if dockerfile and (python or node or rust or go or java) %}  - package-ecosystem: docker
+{% endif %}{% if dockerfile and (python or node or rust or go or java or kotlin) %}  - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly

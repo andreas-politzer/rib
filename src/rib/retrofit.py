@@ -36,6 +36,7 @@ from . import catalog
 from .backends import (
     BACKENDS,
     GO_POSTGRES,
+    JVM,
     PYTHON_POSTGRES,
     addon_backend,
     backend_of,
@@ -657,7 +658,7 @@ def plan_retrofit(
                 continue
             if (
                 relative == "build.gradle.kts"
-                and new_answers.get("java")
+                and any(new_answers.get(name) for name in JVM)
                 and _digest(root, relative) != before[relative]
             ):
                 have = _read_text(root / relative)
@@ -896,7 +897,7 @@ def tool_items(
     status `error` block the run."""
     items: list[dict[str, Any]] = []
     template = _template(manifest)
-    for language in ("node", "rust", "go", "java"):
+    for language in ("node", "rust", "go", *JVM):
         if language in _ecosystems(manifest) and (
             changes.addons or "postgres" in changes.options
         ):

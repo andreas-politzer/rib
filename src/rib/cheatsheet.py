@@ -10,10 +10,11 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+from .backends import JVM
 from .errors import RibError
 from .names import derive_names
 
-BACKENDS = ("python", "node", "rust", "go", "java")
+BACKENDS = ("python", "node", "rust", "go", "java", "kotlin")
 FRONTEND_FOLDER = "frontend"
 ENV_LOAD = "set -a; source .env; set +a"
 ENV_FILE = "cp -n .env.example .env"
@@ -57,9 +58,13 @@ def _backend(language: str, addons: list[str], slug: str) -> dict[str, str]:
             "test": "cargo test",
             "lint": "cargo clippy --all-targets -- -D warnings",
         }
-    if language == "java":
+    if language in JVM:
         return {
-            "start": "./gradlew api" if "javalin" in addons else "./gradlew run",
+            "start": (
+                "./gradlew api"
+                if "javalin" in addons or "ktor" in addons
+                else "./gradlew run"
+            ),
             "test": "./gradlew test",
             "lint": "./gradlew spotlessCheck",
         }

@@ -64,6 +64,9 @@ go:
 java:
   type: bool
   default: false
+kotlin:
+  type: bool
+  default: false
 go_min:
   type: str
   default: "1.25"
