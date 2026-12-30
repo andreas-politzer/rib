@@ -147,10 +147,14 @@ import {
 } from "../src/engine/projectsLogic.ts";
 import {
   APP_UPDATE_ERROR_CODES,
+  applyChatReadsProjectsToggle,
+  applySaveSettingsFlow,
+  buildChatReadsProjectsPayload,
   buildSavedSettingsPayload,
   classifyManualUpdateResult,
   computeUpdateProgressPercent,
   getAppUpdateErrorKey,
+  isChatReadsProjectsSwitchDisabled,
   isSelfUpdateLocked,
   shouldShowSelfUpdateButton,
   shouldShowUpdateBanner,
@@ -10088,6 +10092,203 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     getUiText("settings.chatReadsProjectsHint", "de"),
     "Ein mit Rib verbundener Chat sieht Projektnamen, Teile und den Git-Stand. Keine Pfade, Adressen oder Dateiinhalte. Standardmäßig aus."
   );
+
+  // ConnectChatModal immediate toggle behaviour:
+  // 1. Disabled until settings are loaded and while saving
+  assert.equal(isChatReadsProjectsSwitchDisabled(false, false), true);
+  assert.equal(isChatReadsProjectsSwitchDisabled(false, true), true);
+  assert.equal(isChatReadsProjectsSwitchDisabled(true, true), true);
+  assert.equal(isChatReadsProjectsSwitchDisabled(true, false), false);
+
+  // 2. Payload changes only chat_reads_projects (keeps language, project_root, check_updates)
+  const initialConnectSettings = {
+    ...baseNoChatFlag,
+    language: "de",
+    project_root: "~/CustomRoot",
+    editor: "codium",
+    terminal: "warp",
+    default_apps: ["warp", "editor"],
+    check_updates: false,
+    chat_reads_projects: false,
+  };
+  const toggledPayload = buildChatReadsProjectsPayload(
+    initialConnectSettings,
+    true
+  );
+  assert.deepEqual(toggledPayload, {
+    ...initialConnectSettings,
+    chat_reads_projects: true,
+  });
+
+  // 3. Successful toggle persists once and syncs with SettingsModal payload in both directions
+  const persistedPayloads = [];
+  const toggleOk = await applyChatReadsProjectsToggle(
+    initialConnectSettings,
+    true,
+    async (next) => {
+      persistedPayloads.push(next);
+    },
+    (err) => String(err)
+  );
+  assert.equal(toggleOk.ok, true);
+  assert.equal(persistedPayloads.length, 1);
+  assert.equal(toggleOk.settings.chat_reads_projects, true);
+  assert.equal(toggleOk.settings.language, "de");
+  assert.equal(toggleOk.settings.project_root, "~/CustomRoot");
+  // Settings dialog saving other fields keeps the toggled value
+  const afterSettingsSave = buildSavedSettingsPayload(toggleOk.settings, {
+    project_root: toggleOk.settings.project_root,
+    editor: "code",
+    terminal: toggleOk.settings.terminal,
+    default_apps: toggleOk.settings.default_apps,
+    check_updates: toggleOk.settings.check_updates,
+    chat_reads_projects: toggleOk.settings.chat_reads_projects,
+  });
+  assert.equal(afterSettingsSave.chat_reads_projects, true);
+
+  // 4. Failed save rolls back to the real value and returns formatted error
+  const toggleFail = await applyChatReadsProjectsToggle(
+    initialConnectSettings,
+    true,
+    async () => {
+      throw new Error("disk_readonly");
+    },
+    (err) => `Save failed: ${err.message}`
+  );
+  assert.equal(toggleFail.ok, false);
+  assert.equal(
+    toggleFail.settings.chat_reads_projects,
+    false,
+    "Failed toggle must keep the previous real value"
+  );
+  if (!toggleFail.ok) {
+    assert.equal(toggleFail.errorMessage, "Save failed: disk_readonly");
+  }
+
+  // 5. ConnectChatModal placement: visible even while loading/error, above "Other programs"
+  const connectModalSrc = readFileSync(
+    resolve(appRoot, "src/components/ConnectChatModal.tsx"),
+    "utf8"
+  );
+  const switchIdx = connectModalSrc.indexOf(
+    'getUiText("settings.chatReadsProjectsLabel", lang)'
+  );
+  const listEndIdx = connectModalSrc.indexOf('className="connect-client-list"');
+  const otherIdx = connectModalSrc.indexOf('className="connect-other-section"');
+  assert.ok(
+    listEndIdx > 0 && switchIdx > listEndIdx && otherIdx > switchIdx,
+    "chat_reads_projects switch must sit below the client list and above Other programs"
+  );
+  assert.ok(
+    connectModalSrc.includes("isChatReadsProjectsSwitchDisabled(") &&
+      connectModalSrc.includes("chatReadsError"),
+    "ConnectChatModal must disable switch while loading/saving and show save errors"
+  );
+  const appSrcConnectSwitch = readFileSync(
+    resolve(appRoot, "src/App.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    appSrcConnectSwitch.includes("chatReadsProjects={Boolean(settings.chat_reads_projects)}") &&
+      appSrcConnectSwitch.includes("chatReadsProjectsReady={settingsLoaded}") &&
+      appSrcConnectSwitch.includes("onToggleChatReadsProjects={handleToggleChatReadsProjects}") &&
+      appSrcConnectSwitch.includes("applySaveSettingsFlow(") &&
+      appSrcConnectSwitch.includes("if (res.rootChanged)"),
+    "App.tsx must wire ConnectChatModal to settingsLoaded + handleToggleChatReadsProjects and handleSaveSettings via applySaveSettingsFlow"
+  );
+
+  // 6. handleSaveSettings flow: get_options must always run after save_settings
+  //    even when only editor or terminal changes (regression guard)
+  const fakeFreshOptions = {
+    ...mocks.app.get_options,
+    app_labels: { ...mocks.app.get_options.app_labels, editor: "Cursor", warp: "iTerm2" },
+    defaults: { ...mocks.app.get_options.defaults, target_parent: "/Users/me/NewRoot" },
+  };
+  for (const fieldChange of [
+    { editor: "cursor" },
+    { terminal: "iterm2" },
+  ]) {
+    let saveCalls = 0;
+    let optionsCalls = 0;
+    const flowRes = await applySaveSettingsFlow(
+      initialConnectSettings,
+      { ...initialConnectSettings, ...fieldChange },
+      true,
+      async () => {
+        saveCalls += 1;
+      },
+      async () => {
+        optionsCalls += 1;
+        return fakeFreshOptions;
+      },
+      (err) => String(err)
+    );
+    assert.equal(saveCalls, 1);
+    assert.equal(
+      optionsCalls,
+      1,
+      `get_options must run when only ${Object.keys(fieldChange)[0]} changes`
+    );
+    assert.equal(flowRes.saved, true);
+    assert.equal(flowRes.rootChanged, false);
+    assert.equal(flowRes.freshOptions, fakeFreshOptions);
+    assert.equal(flowRes.errorMessage, null);
+  }
+
+  // If get_options fails after save_settings succeeded: saved=true AND error surfaced
+  let optionsFailedCalls = 0;
+  const flowOptsFail = await applySaveSettingsFlow(
+    initialConnectSettings,
+    { ...initialConnectSettings, editor: "code" },
+    true,
+    async () => {},
+    async () => {
+      optionsFailedCalls += 1;
+      throw new Error("options_timeout");
+    },
+    (err) => `Options error: ${err.message}`
+  );
+  assert.equal(optionsFailedCalls, 1);
+  assert.equal(
+    flowOptsFail.saved,
+    true,
+    "Settings must remain saved when get_options fails afterwards"
+  );
+  assert.equal(flowOptsFail.cleaned.editor, "code");
+  assert.equal(flowOptsFail.freshOptions, null);
+  assert.equal(flowOptsFail.errorMessage, "Options error: options_timeout");
+
+  // If save_settings itself fails: saved=false and get_options is not called
+  let skippedOptionsCalls = 0;
+  const flowSaveFail = await applySaveSettingsFlow(
+    initialConnectSettings,
+    { ...initialConnectSettings, editor: "code" },
+    true,
+    async () => {
+      throw new Error("write_failed");
+    },
+    async () => {
+      skippedOptionsCalls += 1;
+      return fakeFreshOptions;
+    },
+    (err) => `Save error: ${err.message}`
+  );
+  assert.equal(flowSaveFail.saved, false);
+  assert.equal(skippedOptionsCalls, 0);
+  assert.equal(flowSaveFail.errorMessage, "Save error: write_failed");
+
+  // Changing project_root sets rootChanged=true and picks target_parent from fresh options
+  const flowRootChanged = await applySaveSettingsFlow(
+    initialConnectSettings,
+    { ...initialConnectSettings, project_root: "~/NewRoot" },
+    true,
+    async () => {},
+    async () => fakeFreshOptions,
+    (err) => String(err)
+  );
+  assert.equal(flowRootChanged.saved, true);
+  assert.equal(flowRootChanged.rootChanged, true);
+  assert.equal(flowRootChanged.nextDefaultParent, "/Users/me/NewRoot");
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.

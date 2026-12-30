@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { isChatReadsProjectsSwitchDisabled } from "../engine/updateLogic";
 import { getUiText } from "../i18n/uiStrings";
 import type {
   ChatClientInfo,
@@ -25,6 +26,11 @@ interface RowFeedback {
 
 interface ConnectChatModalProps {
   lang: Language;
+  chatReadsProjects: boolean;
+  chatReadsProjectsReady: boolean;
+  onToggleChatReadsProjects: (
+    enabled: boolean
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onListClients: () => Promise<
     | { ok: true; data: ListClientsResponse }
     | { ok: false; error: ClientErrorInfo }
@@ -36,6 +42,9 @@ interface ConnectChatModalProps {
 
 export function ConnectChatModal({
   lang,
+  chatReadsProjects,
+  chatReadsProjectsReady,
+  onToggleChatReadsProjects,
   onListClients,
   onConnectClient,
   onDisconnectClient,
@@ -54,6 +63,24 @@ export function ConnectChatModal({
 
   const [otherOpen, setOtherOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [chatReadsSaving, setChatReadsSaving] = useState(false);
+  const [chatReadsError, setChatReadsError] = useState<string | null>(null);
+
+  async function handleToggleChatReads(nextValue: boolean) {
+    if (isChatReadsProjectsSwitchDisabled(chatReadsProjectsReady, chatReadsSaving)) {
+      return;
+    }
+    setChatReadsSaving(true);
+    setChatReadsError(null);
+    try {
+      const outcome = await onToggleChatReadsProjects(nextValue);
+      if (!outcome.ok) {
+        setChatReadsError(outcome.error);
+      }
+    } finally {
+      setChatReadsSaving(false);
+    }
+  }
 
   const fetchClients = useCallback(async () => {
     const res = await onListClients();
@@ -362,6 +389,33 @@ export function ConnectChatModal({
               })}
             </div>
           )}
+
+          <div className="field settings-update-field">
+            <div className="settings-update-row">
+              <label className="settings-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={chatReadsProjects}
+                  disabled={isChatReadsProjectsSwitchDisabled(
+                    chatReadsProjectsReady,
+                    chatReadsSaving
+                  )}
+                  onChange={(e) => void handleToggleChatReads(e.target.checked)}
+                />
+                <span>
+                  {getUiText("settings.chatReadsProjectsLabel", lang)}
+                </span>
+              </label>
+            </div>
+            <span className="field-hint">
+              {getUiText("settings.chatReadsProjectsHint", lang)}
+            </span>
+            {chatReadsError && (
+              <div className="blocking-banner" role="alert">
+                {chatReadsError}
+              </div>
+            )}
+          </div>
 
           <div className="connect-other-section">
             <button

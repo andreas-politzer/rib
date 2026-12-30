@@ -4,6 +4,7 @@ import type {
   AppUpdateErrorCode,
   CheckUpdateResponse,
   EditorChoice,
+  OptionsResponse,
   Platform,
   UpdateProgress,
 } from "../types/contract";
@@ -88,6 +89,121 @@ export function buildSavedSettingsPayload(
       typeof form.chat_reads_projects === "boolean"
         ? form.chat_reads_projects
         : Boolean(current.chat_reads_projects ?? false),
+  };
+}
+
+export function buildChatReadsProjectsPayload(
+  current: AppSettings,
+  enabled: boolean
+): AppSettings {
+  return {
+    ...current,
+    default_apps: current.default_apps.filter((a) => a !== "docker"),
+    chat_reads_projects: Boolean(enabled),
+  };
+}
+
+export function isChatReadsProjectsSwitchDisabled(
+  settingsLoaded: boolean,
+  saving: boolean
+): boolean {
+  return !settingsLoaded || saving;
+}
+
+export type ChatReadsToggleResult =
+  | { ok: true; settings: AppSettings }
+  | { ok: false; settings: AppSettings; errorMessage: string };
+
+export async function applyChatReadsProjectsToggle(
+  current: AppSettings,
+  enabled: boolean,
+  persist: (next: AppSettings) => Promise<void>,
+  formatError: (err: unknown) => string
+): Promise<ChatReadsToggleResult> {
+  const next = buildChatReadsProjectsPayload(current, enabled);
+  try {
+    await persist(next);
+    return { ok: true, settings: next };
+  } catch (err) {
+    return {
+      ok: false,
+      settings: current,
+      errorMessage: formatError(err),
+    };
+  }
+}
+
+export interface SaveSettingsFlowResult {
+  saved: boolean;
+  cleaned: AppSettings;
+  rootChanged: boolean;
+  languageChanged: boolean;
+  nextDefaultParent: string;
+  freshOptions: OptionsResponse | null;
+  errorMessage: string | null;
+}
+
+export async function applySaveSettingsFlow(
+  prev: AppSettings,
+  next: AppSettings,
+  liveTauri: boolean,
+  saveSettings: (cleaned: AppSettings) => Promise<void>,
+  fetchOptions: () => Promise<OptionsResponse>,
+  formatError: (err: unknown) => string
+): Promise<SaveSettingsFlowResult> {
+  const cleaned: AppSettings = {
+    ...next,
+    default_apps: next.default_apps.filter((a) => a !== "docker"),
+  };
+  const rootChanged = cleaned.project_root !== prev.project_root;
+  const languageChanged = cleaned.language !== prev.language;
+  let nextDefaultParent = cleaned.project_root;
+  let freshOptions: OptionsResponse | null = null;
+
+  if (liveTauri) {
+    try {
+      await saveSettings(cleaned);
+    } catch (err) {
+      return {
+        saved: false,
+        cleaned,
+        rootChanged,
+        languageChanged,
+        nextDefaultParent,
+        freshOptions: null,
+        errorMessage: formatError(err),
+      };
+    }
+
+    try {
+      const opts = await fetchOptions();
+      if (opts && Array.isArray(opts.catalog)) {
+        freshOptions = opts;
+        if (opts.defaults?.target_parent) {
+          nextDefaultParent = opts.defaults.target_parent;
+        }
+      }
+    } catch (err) {
+      return {
+        saved: true,
+        cleaned,
+        rootChanged,
+        languageChanged,
+        nextDefaultParent,
+        freshOptions: null,
+        errorMessage: formatError(err),
+      };
+    }
+  }
+
+  return {
+    saved: true,
+    cleaned,
+    rootChanged,
+    languageChanged,
+    nextDefaultParent,
+    freshOptions,
+    errorMessage: null,
   };
 }
 

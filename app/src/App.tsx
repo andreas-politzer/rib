@@ -104,6 +104,8 @@ import {
   type RefitRunKind,
 } from "./engine/refitLogic";
 import {
+  applyChatReadsProjectsToggle,
+  applySaveSettingsFlow,
   isSelfUpdateLocked,
   shouldShowUpdateBanner,
   shouldShowUpdateNotice,
@@ -363,6 +365,9 @@ export function App() {
   );
   const [settings, setSettings] = useState<AppSettings>(() =>
     getMockSettings()
+  );
+  const [settingsLoaded, setSettingsLoaded] = useState<boolean>(
+    () => !tauriRuntime
   );
   const [lang, setLang] = useState<Language>(settings.language);
 
@@ -851,6 +856,7 @@ export function App() {
       ]);
       setOptions(optRes);
       setSettings(setRes);
+      setSettingsLoaded(true);
       setLang(setRes.language);
       setParentDir(optRes.defaults.target_parent || setRes.project_root);
       setParentDirEdited(false);
@@ -1032,8 +1038,6 @@ export function App() {
       project_root: chosenRoot,
       default_apps: settings.default_apps.filter((a) => a !== "docker"),
     };
-    setSettings(nextSettings);
-    setParentDirEdited(false);
     if (liveTauri) {
       try {
         await sendEngineRequest("save_settings", { ...nextSettings });
@@ -1042,6 +1046,8 @@ export function App() {
         return;
       }
     }
+    setSettings(nextSettings);
+    setParentDirEdited(false);
     await runCheckTarget(`${chosenRoot}/${derived.folder_name}`, chosenRoot);
     setReviewRefreshNonce((n) => n + 1);
   }, [
@@ -2285,45 +2291,68 @@ export function App() {
     }
   }
 
-  async function handleSaveSettings(next: AppSettings) {
-    const cleaned: AppSettings = {
-      ...next,
-      default_apps: next.default_apps.filter((a) => a !== "docker"),
-    };
-    setSettings(cleaned);
-    setLang(cleaned.language);
-    let nextDefaultParent = cleaned.project_root;
-    if (liveTauri) {
-      try {
-        await sendEngineRequest("save_settings", { ...cleaned });
-        const freshOpts =
-          await sendEngineRequest<OptionsResponse>("get_options");
-        if (freshOpts && Array.isArray(freshOpts.catalog)) {
-          setOptions(freshOpts);
-          if (freshOpts.defaults?.target_parent) {
-            nextDefaultParent = freshOpts.defaults.target_parent;
-          }
+  async function handleToggleChatReadsProjects(
+    enabled: boolean
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    const result = await applyChatReadsProjectsToggle(
+      settings,
+      enabled,
+      async (next) => {
+        if (liveTauri) {
+          await sendEngineRequest("save_settings", { ...next });
         }
-      } catch (err) {
-        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
-        return;
-      }
-    }
-    const newRoot = cleaned.project_root.replace(/\/+$/, "");
-    const curParent = parentDir.trim().replace(/\/+$/, "");
-    const curInsideNewRoot =
-      Boolean(curParent) &&
-      !curParent.includes("..") &&
-      (curParent === newRoot || curParent.startsWith(`${newRoot}/`));
-    if (!parentDirEdited || !curInsideNewRoot) {
-      setParentDir(nextDefaultParent);
-      setParentDirEdited(false);
-    }
-    projectsLoadTrackerRef.current = invalidateProjectsLoad(
-      projectsLoadTrackerRef.current,
-      "idle"
+      },
+      (err) => translateBridgeOrEngineError(err as BridgeError, lang)
     );
-    setProjectsLoadState(projectsLoadTrackerRef.current.state);
+    if (!result.ok) {
+      return { ok: false, error: result.errorMessage };
+    }
+    setSettings(result.settings);
+    return { ok: true };
+  }
+
+  async function handleSaveSettings(next: AppSettings) {
+    const res = await applySaveSettingsFlow(
+      settings,
+      next,
+      liveTauri,
+      async (cleaned) => {
+        await sendEngineRequest("save_settings", { ...cleaned });
+      },
+      () => sendEngineRequest<OptionsResponse>("get_options"),
+      (err) => translateBridgeOrEngineError(err as BridgeError, lang)
+    );
+    if (!res.saved) {
+      if (res.errorMessage) showToast(res.errorMessage);
+      return;
+    }
+    setSettings(res.cleaned);
+    if (res.languageChanged) {
+      setLang(res.cleaned.language);
+    }
+    if (res.freshOptions) {
+      setOptions(res.freshOptions);
+    }
+    if (res.errorMessage) {
+      showToast(res.errorMessage);
+    }
+    if (res.rootChanged) {
+      const newRoot = res.cleaned.project_root.replace(/\/+$/, "");
+      const curParent = parentDir.trim().replace(/\/+$/, "");
+      const curInsideNewRoot =
+        Boolean(curParent) &&
+        !curParent.includes("..") &&
+        (curParent === newRoot || curParent.startsWith(`${newRoot}/`));
+      if (!parentDirEdited || !curInsideNewRoot) {
+        setParentDir(res.nextDefaultParent);
+        setParentDirEdited(false);
+      }
+      projectsLoadTrackerRef.current = invalidateProjectsLoad(
+        projectsLoadTrackerRef.current,
+        "idle"
+      );
+      setProjectsLoadState(projectsLoadTrackerRef.current.state);
+    }
   }
 
   const triggerProjectUpdateChecks = useCallback(
@@ -6755,6 +6784,9 @@ export function App() {
       {connectModalOpen && (
         <ConnectChatModal
           lang={lang}
+          chatReadsProjects={Boolean(settings.chat_reads_projects)}
+          chatReadsProjectsReady={settingsLoaded}
+          onToggleChatReadsProjects={handleToggleChatReadsProjects}
           onListClients={handleListClients}
           onConnectClient={handleConnectClient}
           onDisconnectClient={handleDisconnectClient}
