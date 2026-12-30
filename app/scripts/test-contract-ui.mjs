@@ -9990,6 +9990,106 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
 }
 
+// =====================================================================
+// 0.22.0 (Contract 3.4): Settings switch chat_reads_projects
+// =====================================================================
+{
+  const baseNoChatFlag = {
+    project_root: "~/Developer",
+    editor: "auto",
+    terminal: "auto",
+    default_apps: ["warp", "editor"],
+    python_versions: ["3.12", "3.13"],
+    language: "en",
+    check_updates: true,
+  };
+
+  // Saving other settings when chat_reads_projects is absent must keep it false
+  const savedDefault = buildSavedSettingsPayload(baseNoChatFlag, {
+    project_root: "~/Code",
+    editor: "code",
+    terminal: "warp",
+    default_apps: ["warp"],
+    check_updates: false,
+  });
+  assert.equal(
+    savedDefault.chat_reads_projects,
+    false,
+    "Saving other settings must never switch chat_reads_projects on"
+  );
+
+  // Explicit false -> true and true -> false transitions
+  const savedEnabled = buildSavedSettingsPayload(
+    { ...baseNoChatFlag, chat_reads_projects: false },
+    {
+      project_root: "~/Developer",
+      editor: "auto",
+      terminal: "auto",
+      default_apps: ["warp"],
+      check_updates: true,
+      chat_reads_projects: true,
+    }
+  );
+  assert.equal(savedEnabled.chat_reads_projects, true);
+
+  const savedDisabled = buildSavedSettingsPayload(
+    { ...baseNoChatFlag, chat_reads_projects: true },
+    {
+      project_root: "~/Developer",
+      editor: "auto",
+      terminal: "auto",
+      default_apps: ["warp"],
+      check_updates: true,
+      chat_reads_projects: false,
+    }
+  );
+  assert.equal(savedDisabled.chat_reads_projects, false);
+
+  // Omitting chat_reads_projects in form preserves existing true value
+  const savedPreserved = buildSavedSettingsPayload(
+    { ...baseNoChatFlag, chat_reads_projects: true },
+    {
+      project_root: "~/Code",
+      editor: "auto",
+      terminal: "auto",
+      default_apps: [],
+      check_updates: true,
+    }
+  );
+  assert.equal(savedPreserved.chat_reads_projects, true);
+
+  // Wiring checks in Modals.tsx and exact EN/DE strings in uiStrings.ts
+  const modalsSrcChat = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrcChat.includes(
+      "const [chatReadsProjects, setChatReadsProjects] = useState<boolean>(\n    Boolean(settings.chat_reads_projects)\n  );"
+    ) &&
+      modalsSrcChat.includes('getUiText("settings.chatReadsProjectsLabel", lang)') &&
+      modalsSrcChat.includes('getUiText("settings.chatReadsProjectsHint", lang)') &&
+      modalsSrcChat.includes("chat_reads_projects: chatReadsProjects,"),
+    "SettingsModal must wire chat_reads_projects with default false and pass it on save"
+  );
+  assert.equal(
+    getUiText("settings.chatReadsProjectsLabel", "en"),
+    "Allow chats to read my project list"
+  );
+  assert.equal(
+    getUiText("settings.chatReadsProjectsLabel", "de"),
+    "Chats dürfen meine Projektliste lesen"
+  );
+  assert.equal(
+    getUiText("settings.chatReadsProjectsHint", "en"),
+    "A chat connected to Rib sees project names, parts and Git state. No paths, addresses or file contents. Off by default."
+  );
+  assert.equal(
+    getUiText("settings.chatReadsProjectsHint", "de"),
+    "Ein mit Rib verbundener Chat sieht Projektnamen, Teile und den Git-Stand. Keine Pfade, Adressen oder Dateiinhalte. Standardmäßig aus."
+  );
+}
+
 // Unchecking a non-Python backend asks first; the package area shows for every backend.
 {
   const base = {

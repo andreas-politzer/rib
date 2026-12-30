@@ -99,6 +99,9 @@ export function SettingsModal({
   const [checkUpdates, setCheckUpdates] = useState<boolean>(
     settings.check_updates ?? true
   );
+  const [chatReadsProjects, setChatReadsProjects] = useState<boolean>(
+    Boolean(settings.chat_reads_projects)
+  );
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [manualUpdateOutcome, setManualUpdateOutcome] =
     useState<ManualUpdateOutcome | null>(null);
@@ -442,6 +445,24 @@ export function SettingsModal({
               </div>
             )}
           </div>
+
+          <div className="field settings-update-field">
+            <div className="settings-update-row">
+              <label className="settings-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={chatReadsProjects}
+                  onChange={(e) => setChatReadsProjects(e.target.checked)}
+                />
+                <span>
+                  {getUiText("settings.chatReadsProjectsLabel", lang)}
+                </span>
+              </label>
+            </div>
+            <span className="field-hint">
+              {getUiText("settings.chatReadsProjectsHint", lang)}
+            </span>
+          </div>
         </div>
 
         <div className="modal-footer">
@@ -459,6 +480,7 @@ export function SettingsModal({
                   terminal,
                   default_apps: defaultApps,
                   check_updates: checkUpdates,
+                  chat_reads_projects: chatReadsProjects,
                 })
               );
               onClose();

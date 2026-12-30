@@ -70,6 +70,7 @@ export interface SettingsFormDraft {
   terminal: string;
   default_apps: AppChoice[];
   check_updates: boolean;
+  chat_reads_projects?: boolean;
 }
 
 export function buildSavedSettingsPayload(
@@ -83,6 +84,10 @@ export function buildSavedSettingsPayload(
     terminal: form.terminal || "auto",
     default_apps: form.default_apps.filter((a) => a !== "docker"),
     check_updates: Boolean(form.check_updates),
+    chat_reads_projects:
+      typeof form.chat_reads_projects === "boolean"
+        ? form.chat_reads_projects
+        : Boolean(current.chat_reads_projects ?? false),
   };
 }
 
