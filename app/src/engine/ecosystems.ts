@@ -859,6 +859,7 @@ export function resetDraftForNextProject(draft: Draft): Draft {
       ...draft.github,
       repo_name: "",
       description: "",
+      license: null,
     },
   };
 }

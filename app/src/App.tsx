@@ -56,6 +56,9 @@ import {
   applyDockerStage,
   applyGithubCreateToDraft,
   deriveDockerStage,
+  getLicenseSelectValue,
+  isLicenseChoiceRequired,
+  parseLicenseSelectValue,
   toggleDockerPushTarget,
   type DockerStage,
 } from "./engine/dockerStage";
@@ -270,7 +273,6 @@ import type {
   GetProjectStatusResponse,
   InboxDraftSummary,
   Language,
-  LicenseOption,
   ListClientsResponse,
   ListProjectsResponse,
   LoadedDraft,
@@ -5782,6 +5784,54 @@ export function App() {
                   />
                 </label>
 
+                {(() => {
+                  const licenseRequired = isLicenseChoiceRequired(draft.github);
+                  return (
+                    <label className="field">
+                      <span className="field-label">
+                        {getUiText("sec1.license", lang)}
+                      </span>
+                      <select
+                        className="input"
+                        value={getLicenseSelectValue(
+                          draft.github.license,
+                          licenseRequired
+                        )}
+                        onChange={(e) => {
+                          const val = parseLicenseSelectValue(e.target.value);
+                          setDraft((prev) => ({
+                            ...prev,
+                            github: { ...prev.github, license: val },
+                          }));
+                        }}
+                      >
+                        {licenseRequired ? (
+                          <option value="">
+                            {getUiText("sec1.licensePleaseChoose", lang)}
+                          </option>
+                        ) : (
+                          <option value="">
+                            {getUiText("sec1.licenseNoneDefault", lang)}
+                          </option>
+                        )}
+                        <option value="MIT">MIT</option>
+                        <option value="Apache-2.0">Apache-2.0</option>
+                        <option value="GPL-3.0">GPL-3.0</option>
+                        {licenseRequired && (
+                          <option value="none">
+                            {getUiText("sec1.licenseNoLicense", lang)}
+                          </option>
+                        )}
+                      </select>
+                      {licenseRequired && (
+                        <span className="field-hint">
+                          {getUiText("sec1.licensePublicHint", lang)}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })()}
+
                 <div className="expand-block">
                   <button
                     type="button"
@@ -6377,7 +6427,6 @@ export function App() {
                                 github: {
                                   ...prev.github,
                                   visibility: "private",
-                                  license: null,
                                   push: true,
                                 },
                               }))
@@ -6414,33 +6463,6 @@ export function App() {
                         <div className="public-box-notice">
                           {getUiText("sec4.publicNotice", lang)}
                         </div>
-                        <label className="field">
-                          <span className="field-label">
-                            {getUiText("sec4.license", lang)}
-                          </span>
-                          <select
-                            className="input"
-                            value={draft.github.license ?? ""}
-                            onChange={(e) => {
-                              const val = (e.target.value ||
-                                null) as LicenseOption;
-                              setDraft((prev) => ({
-                                ...prev,
-                                github: { ...prev.github, license: val },
-                              }));
-                            }}
-                          >
-                            <option value="">
-                              {getUiText("sec4.licenseSelect", lang)}
-                            </option>
-                            <option value="MIT">MIT</option>
-                            <option value="Apache-2.0">Apache-2.0</option>
-                            <option value="GPL-3.0">GPL-3.0</option>
-                            <option value="none">
-                              {getUiText("sec4.licenseNone", lang)}
-                            </option>
-                          </select>
-                        </label>
                       </div>
                     )}
 

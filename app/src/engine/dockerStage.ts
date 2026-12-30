@@ -1,4 +1,4 @@
-import type { DockerPushTarget, Draft } from "../types/contract";
+import type { DockerPushTarget, Draft, LicenseOption } from "../types/contract";
 
 export type DockerStage = "none" | "file" | "build" | "push";
 
@@ -90,4 +90,35 @@ export function applyGithubCreateToDraft(draft: Draft, create: boolean): Draft {
       ? draft.docker_push
       : draft.docker_push.filter((t) => t !== "ghcr"),
   };
+}
+
+export function isLicenseChoiceRequired(
+  github: Pick<Draft["github"], "create" | "visibility">
+): boolean {
+  return Boolean(github.create && github.visibility === "public");
+}
+
+export function getLicenseSelectValue(
+  license: LicenseOption,
+  requiresChoice: boolean
+): string {
+  if (requiresChoice) {
+    return license ?? "";
+  }
+  if (license === null || license === "none") {
+    return "";
+  }
+  return license;
+}
+
+export function parseLicenseSelectValue(raw: string): LicenseOption {
+  if (
+    raw === "MIT" ||
+    raw === "Apache-2.0" ||
+    raw === "GPL-3.0" ||
+    raw === "none"
+  ) {
+    return raw;
+  }
+  return null;
 }

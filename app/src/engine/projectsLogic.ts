@@ -1024,7 +1024,9 @@ export function hasUnsavedFormChanges(
   if (
     draft.github.create !== emptyDefaults.github.create ||
     draft.github.visibility !== emptyDefaults.github.visibility ||
-    draft.github.push !== emptyDefaults.github.push
+    draft.github.push !== emptyDefaults.github.push ||
+    (draft.github.description ?? "").trim().length > 0 ||
+    (draft.github.license ?? null) !== (emptyDefaults.github.license ?? null)
   ) {
     return true;
   }

@@ -47,6 +47,7 @@
             "paragraphs": [
               "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und bei Python die Python-Version. Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
               "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional passt du den README-Text an (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
+              "Lizenz: Jedes Projekt kann eine Lizenzdatei bekommen (MIT, Apache-2.0 oder GPL-3.0), auch ohne GitHub; voreingestellt ist keine. Bei MIT steht dein Git-Benutzername als Inhaber darin. Wird das Repository öffentlich, musst du bewusst wählen, auch „Keine Lizenz“ zählt.",
               "Liegt der gewählte Ordner außerhalb deiner Projektwurzel, fragt Rib, ob er die neue Projektwurzel werden soll."
             ]
           },
@@ -60,7 +61,7 @@
           {
             "heading": "Reiter 3: GitHub, Docker & Öffnen",
             "paragraphs": [
-              "GitHub: Repository anlegen (privat ist Standard; bei öffentlich wählst du eine Lizenz oder ausdrücklich keine) und auf Wunsch den ersten Commit gleich hochladen.",
+              "GitHub: Repository anlegen (privat ist Standard; ein öffentliches braucht die Lizenzwahl aus Reiter 1) und auf Wunsch den ersten Commit gleich hochladen.",
               "Docker: vier Stufen von „Aus“ bis „Bauen & hochladen“ (mehr dazu im Block Docker).",
               "Danach öffnen: Welche Programme (Terminal, Editor, Dateimanager) nach dem Erzeugen aufgehen."
             ]
@@ -459,6 +460,7 @@
             "paragraphs": [
               "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder and, for Python, the Python version. Rib derives the folder and package name from the name and shows both.",
               "The short description becomes the GitHub description and the default for the README. Optionally you adjust the README text (up to 2000 characters) and add empty extra folders with .gitkeep.",
+              "Licence: every project can get a licence file (MIT, Apache-2.0 or GPL-3.0), also without GitHub; none is preselected. With MIT your Git user name is written in as the holder. If the repository is public you have to choose deliberately; \"No license\" counts too.",
               "If the chosen folder lies outside your project root, Rib asks whether it should become the new project root."
             ]
           },
@@ -472,7 +474,7 @@
           {
             "heading": "Tab 3: GitHub, Docker & Open",
             "paragraphs": [
-              "GitHub: create a repository (private is the default; for public you choose a licence or expressly none) and, if you like, upload the first commit right away.",
+              "GitHub: create a repository (private is the default; a public one needs the licence choice on tab 1) and, if you like, upload the first commit right away.",
               "Docker: four steps from Off to Build & upload (more in the Docker block).",
               "Open afterwards: which programs (terminal, editor, file manager) open after creation."
             ]

@@ -44,6 +44,12 @@ import {
   handleDialogEscapeStack,
   shouldIgnoreEscapeTarget,
 } from "../src/engine/dialogEscape.ts";
+import {
+  applyGithubCreateToDraft,
+  getLicenseSelectValue,
+  isLicenseChoiceRequired,
+  parseLicenseSelectValue,
+} from "../src/engine/dockerStage.ts";
 import { isBlockedByOutsideFix as realIsBlockedByOutsideFix } from "../src/engine/dockerPoll.ts";
 import {
   FOLDER_CREATED_REOPENABLE_STEPS,
@@ -5230,7 +5236,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(nextDraft.extra_packages, ["rich"]);
   assert.deepEqual(nextDraft.folders, ["data"]);
   assert.equal(nextDraft.github.create, true);
-  assert.equal(nextDraft.github.license, "MIT");
+  assert.equal(nextDraft.github.license, null);
   assert.equal(nextDraft.docker_build, true);
   assert.deepEqual(nextDraft.apps_to_open, ["warp", "editor"]);
 
@@ -10515,6 +10521,143 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       myProjectsSrcSort.includes("saveProjectSortOrder(next)"),
     "MyProjectsView must gate dropdown on hasAnyProjectCreatedAt and persist sort order"
   );
+}
+
+// =====================================================================
+// 0.23.0: License available for every project (Tab 1)
+// =====================================================================
+{
+  // 1. Deliberate choice required ONLY when github.create && visibility === "public"
+  assert.equal(isLicenseChoiceRequired({ create: false, visibility: "private" }), false);
+  assert.equal(isLicenseChoiceRequired({ create: false, visibility: "public" }), false);
+  assert.equal(isLicenseChoiceRequired({ create: true, visibility: "private" }), false);
+  assert.equal(isLicenseChoiceRequired({ create: true, visibility: "public" }), true);
+
+  // 2. Select value mapping & parsing
+  assert.equal(getLicenseSelectValue(null, false), "");
+  assert.equal(getLicenseSelectValue("none", false), "");
+  assert.equal(getLicenseSelectValue("MIT", false), "MIT");
+  assert.equal(getLicenseSelectValue("Apache-2.0", false), "Apache-2.0");
+  assert.equal(getLicenseSelectValue("GPL-3.0", false), "GPL-3.0");
+  assert.equal(getLicenseSelectValue(null, true), "");
+  assert.equal(getLicenseSelectValue("none", true), "none");
+  assert.equal(getLicenseSelectValue("MIT", true), "MIT");
+
+  assert.equal(parseLicenseSelectValue(""), null);
+  assert.equal(parseLicenseSelectValue("MIT"), "MIT");
+  assert.equal(parseLicenseSelectValue("Apache-2.0"), "Apache-2.0");
+  assert.equal(parseLicenseSelectValue("GPL-3.0"), "GPL-3.0");
+  assert.equal(parseLicenseSelectValue("none"), "none");
+  assert.equal(parseLicenseSelectValue("unknown"), null);
+
+  // 3. License survives with github.create: false in sanitizeDraftForEngine & applyGithubCreateToDraft
+  const localMitDraft = {
+    ecosystems: ["python"],
+    based_on_preset: null,
+    project_name: "local-lic",
+    readme_intro: "",
+    template_options: {
+      python_version: "3.13",
+      addons: [],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: false,
+      dependabot: false,
+      postgres: false,
+      frontend_framework: null,
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "local-lic",
+      visibility: "private",
+      description: "My tool",
+      license: "MIT",
+      push: true,
+    },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+  assert.equal(sanitizeDraftForEngine(localMitDraft).github.license, "MIT");
+
+  const turnedOffGithub = applyGithubCreateToDraft(
+    {
+      ...localMitDraft,
+      github: { ...localMitDraft.github, create: true, visibility: "public", license: "Apache-2.0" },
+    },
+    false
+  );
+  assert.equal(turnedOffGithub.github.create, false);
+  assert.equal(
+    turnedOffGithub.github.license,
+    "Apache-2.0",
+    "Turning GitHub off must not reset license"
+  );
+
+  // 4. Cleared wherever short description is cleared (resetDraftForNextProject, applyProjectEquipmentToDraft)
+  const resetNext = resetDraftForNextProject(localMitDraft);
+  assert.equal(resetNext.github.description, "");
+  assert.equal(
+    resetNext.github.license,
+    null,
+    "resetDraftForNextProject must clear license together with description"
+  );
+
+  // 5. hasUnsavedFormChanges detects a chosen license even with github.create: false
+  const emptyLicDraft = {
+    ...structuredClone(localMitDraft),
+    ecosystems: [],
+    project_name: "",
+    github: {
+      create: false,
+      repo_name: "",
+      visibility: "private",
+      description: "",
+      license: null,
+      push: true,
+    },
+  };
+  assert.equal(
+    hasUnsavedFormChanges(
+      { ...emptyLicDraft, github: { ...emptyLicDraft.github, license: "GPL-3.0" } },
+      emptyLicDraft,
+      null,
+      false
+    ),
+    true,
+    "Choosing a license with github.create false must count as an unsaved form change"
+  );
+
+  // 6. Placement & wiring in App.tsx (Tab 1 below description, removed from Tab 3 public-box, private click keeps license)
+  const appSrcLic = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const descIdx = appSrcLic.indexOf('getUiText("sec1.description", lang)');
+  const licIdx = appSrcLic.indexOf('getUiText("sec1.license", lang)');
+  const readmeIdx = appSrcLic.indexOf('getUiText("sec1.readmeToggle", lang)');
+  assert.ok(
+    descIdx > 0 && licIdx > descIdx && readmeIdx > licIdx,
+    "License dropdown must be on Tab 1 directly below short description and above README intro"
+  );
+  assert.ok(
+    !appSrcLic.includes('getUiText("sec4.license", lang)') &&
+      appSrcLic.includes('getUiText("sec4.publicNotice", lang)'),
+    "Tab 3 public-box must keep publicNotice and no longer render the license dropdown"
+  );
+  assert.ok(
+    !appSrcLic.includes('visibility: "private",\n                                  license: null,'),
+    "Switching visibility to private must not reset license"
+  );
+  assert.equal(getUiText("sec1.license", "en"), "License");
+  assert.equal(getUiText("sec1.license", "de"), "Lizenz");
+  assert.equal(getUiText("sec1.licensePleaseChoose", "de"), "Bitte wählen");
+  assert.equal(getUiText("sec1.licenseNoLicense", "de"), "Keine Lizenz");
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.
