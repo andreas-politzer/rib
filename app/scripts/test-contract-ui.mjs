@@ -7,10 +7,12 @@ import {
   buildPostgresStartCommand,
   canSelectDesktopEcosystem,
   canSendDraftToEngine,
+  changeFrontendFrameworkInDraft,
   deriveDesktopIdentifier,
   ECOSYSTEM_ORDER,
   filterAddonsForBackend,
   filterCatalogForBackend,
+  filterFrontendCatalogForFramework,
   filterValidCatalogPackageIds,
   getActiveBackend,
   backendRemovalLosesSelection,
@@ -18,6 +20,7 @@ import {
   hasBackendEcosystem,
   getCiHintSpec,
   hasDesktopEcosystem,
+  hasFrontendPackages,
   hasNodeEcosystem,
   BACKEND_ECOSYSTEMS,
   isValidDesktopIdentifier,
@@ -10749,6 +10752,162 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
         !getUiText("modal.switchFromPythonText", lang).includes("Pre-commit hooks will be reset")
     );
   }
+}
+
+// =====================================================================
+// 0.23.0 (Contract 1.13): Frontend packages (catalog + extra)
+// =====================================================================
+{
+  const mockCatalog = mocks.app.get_options.catalog;
+  const mockFeAddons = mocks.app.get_options.frontend_addons;
+
+  // 1. Frontend catalog entries never leak into any backend list
+  for (const backend of BACKEND_ECOSYSTEMS) {
+    const backendPkgs = filterCatalogForBackend(mockCatalog, backend);
+    assert.ok(
+      backendPkgs.every((p) => p.ecosystem !== "frontend" && !p.id.startsWith("web:")),
+      `Backend catalog for "${backend}" must never include frontend packages`
+    );
+  }
+
+  // 2. Framework filtering: react gets zustand/lucide-react, vue gets pinia/lucide-vue, svelte gets lucide-svelte; all get web:zod
+  const reactPkgs = filterFrontendCatalogForFramework(mockCatalog, "react").map((p) => p.id);
+  const vuePkgs = filterFrontendCatalogForFramework(mockCatalog, "vue").map((p) => p.id);
+  const sveltePkgs = filterFrontendCatalogForFramework(mockCatalog, "svelte").map((p) => p.id);
+  assert.ok(reactPkgs.includes("web:zod") && reactPkgs.includes("web:zustand") && !reactPkgs.includes("web:pinia"));
+  assert.ok(vuePkgs.includes("web:zod") && vuePkgs.includes("web:pinia") && !vuePkgs.includes("web:zustand"));
+  assert.ok(sveltePkgs.includes("web:zod") && sveltePkgs.includes("web:lucide-svelte") && !sveltePkgs.includes("web:pinia"));
+  assert.deepEqual(filterFrontendCatalogForFramework(mockCatalog, null), []);
+
+  // Prefix stripping for web:
+  assert.equal(resolveCatalogPackageName("web:zustand", mockCatalog), "zustand");
+  assert.equal(resolveCatalogPackageName("web:custom-fe", []), "custom-fe");
+
+  // 3. Framework switch drops incompatible frontend catalog packages, keeps shared ones
+  const feDraft = {
+    ecosystems: ["frontend"],
+    based_on_preset: null,
+    project_name: "fe-only",
+    readme_intro: "",
+    template_options: {
+      python_version: null,
+      addons: [],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: false,
+      dependabot: false,
+      postgres: false,
+      frontend_framework: "react",
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    frontend_catalog_packages: ["web:zod", "web:zustand"],
+    frontend_extra_packages: ["nanoid@^5"],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "",
+      visibility: "private",
+      description: "",
+      license: null,
+      push: true,
+    },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+  assert.equal(hasFrontendPackages(feDraft), true);
+  assert.deepEqual(sanitizeDraftForEngine(feDraft).frontend_catalog_packages, ["web:zod", "web:zustand"]);
+  assert.deepEqual(sanitizeDraftForEngine(feDraft).frontend_extra_packages, ["nanoid@^5"]);
+
+  const switchedToVue = changeFrontendFrameworkInDraft(
+    feDraft,
+    "vue",
+    mockFeAddons,
+    mockCatalog
+  );
+  assert.deepEqual(
+    switchedToVue.frontend_catalog_packages,
+    ["web:zod"],
+    "Switching React -> Vue must drop web:zustand and keep web:zod"
+  );
+  assert.deepEqual(switchedToVue.frontend_extra_packages, ["nanoid@^5"]);
+
+  // 4. Removing frontend clears both frontend package fields
+  const removedFe = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(feDraft, "frontend", "3.13", "react")
+  );
+  assert.deepEqual(removedFe.frontend_catalog_packages, []);
+  assert.deepEqual(removedFe.frontend_extra_packages, []);
+  assert.equal(hasFrontendPackages(removedFe), false);
+
+  // 5. Unsaved changes & applyProjectEquipmentToDraft preserve frontend packages
+  const emptyFeBase = {
+    ...structuredClone(feDraft),
+    ecosystems: [],
+    project_name: "",
+    frontend_catalog_packages: [],
+    frontend_extra_packages: [],
+  };
+  assert.equal(
+    hasUnsavedFormChanges(
+      { ...emptyFeBase, frontend_catalog_packages: ["web:zod"] },
+      emptyFeBase,
+      null,
+      false
+    ),
+    true
+  );
+  const fromFeEquipment = applyProjectEquipmentToDraft(
+    {
+      ecosystems: ["frontend"],
+      template_options: {
+        python_version: null,
+        addons: [],
+        ci: true,
+        dockerfile: false,
+        agents_md: true,
+        dependabot: false,
+        postgres: false,
+        frontend_framework: "vue",
+        frontend_addons: [],
+      },
+      catalog_packages: [],
+      extra_packages: [],
+      frontend_catalog_packages: ["web:zod", "web:pinia", "web:zustand"],
+      frontend_extra_packages: ["axios"],
+      folders: [],
+    },
+    emptyFeBase,
+    {
+      defaults: { python_version: "3.13", frontend_framework: "react" },
+      addons: mocks.app.get_options.addons,
+      catalog: mockCatalog,
+      frontend_addons: mockFeAddons,
+    }
+  );
+  assert.deepEqual(fromFeEquipment.frontend_catalog_packages, ["web:zod", "web:pinia"]);
+  assert.deepEqual(fromFeEquipment.frontend_extra_packages, ["axios"]);
+
+  // 6. Wiring checks in ReviewPanel.tsx, App.tsx, Modals.tsx
+  const reviewSrcFe = readFileSync(resolve(appRoot, "src/components/ReviewPanel.tsx"), "utf8");
+  assert.ok(
+    reviewSrcFe.includes('item.id === "frontend_packages"') &&
+      reviewSrcFe.includes("onApplyFrontendPackageSuggestion"),
+    "ReviewPanel must render frontend_packages like packages and wire did_you_mean"
+  );
+  const appSrcFe = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrcFe.includes('getUiText("sec3.frontendPackagesTitle", lang)') &&
+      appSrcFe.includes('type: "disable_frontend"') &&
+      appSrcFe.includes("backendEnabled || frontendEnabled"),
+    "App.tsx must show stacked frontend packages, confirm on frontend removal, and show tab.blocks for frontend-only"
+  );
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.

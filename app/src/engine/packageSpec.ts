@@ -168,7 +168,7 @@ export function hasDuplicateExtraPackage(
   );
 }
 
-const KNOWN_CATALOG_PREFIX_RE = /^(?:npm|crate|go|java|kotlin):/;
+const KNOWN_CATALOG_PREFIX_RE = /^(?:npm|crate|go|java|kotlin|web):/;
 
 export function resolveCatalogPackageName(
   id: string,

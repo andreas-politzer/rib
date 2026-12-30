@@ -175,7 +175,27 @@ def draft_schema(
                     "ever installed."
                 ),
                 "type": "array",
-                "items": {"enum": sorted(catalog_ids)},
+                "items": {
+                    "enum": sorted(
+                        i for i in catalog_ids if i not in rules.FRONTEND_PACKAGES
+                    )
+                },
+                "uniqueItems": True,
+                "maxItems": rules.MAX_CATALOG_PACKAGES,
+                "default": [],
+            },
+            "frontend_catalog_packages": {
+                "description": (
+                    "Packages for the frontend part from the curated catalog, by id "
+                    "(entries with ecosystem 'frontend'). Each entry lists the "
+                    "frameworks it works with. Needs the frontend part."
+                ),
+                "type": "array",
+                "items": {
+                    "enum": sorted(
+                        i for i in catalog_ids if i in rules.FRONTEND_PACKAGES
+                    )
+                },
                 "uniqueItems": True,
                 "maxItems": rules.MAX_CATALOG_PACKAGES,
                 "default": [],

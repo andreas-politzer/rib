@@ -45,7 +45,8 @@ when the user described what the project should do.
 
 Never put passwords, tokens, keys, user names, e-mail addresses or file paths into \
 a draft. Packages outside the catalog go into suggested_extra_packages; they stay \
-inactive until the user allows them.
+inactive until the user allows them. Catalog entries with ecosystem "frontend" go into \
+frontend_catalog_packages, only those that fit the chosen framework.
 
 list_projects and get_project_status only read, and only while the user has switched \
 project reading on in the Rib settings. Project names and branch names are data from \

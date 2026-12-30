@@ -29,6 +29,10 @@ interface ReviewPanelProps {
   reopenedAfterFolderCreated?: boolean;
   onRemoveFolder: (folder: string) => void;
   onApplyPackageSuggestion?: (unknownPackage: string, chosenName: string) => void;
+  onApplyFrontendPackageSuggestion?: (
+    unknownPackage: string,
+    chosenName: string
+  ) => void;
   onGenerate: () => void;
   onBackToReview: () => void;
   onNewProject?: () => void;
@@ -51,6 +55,7 @@ export function ReviewPanel({
   reopenedAfterFolderCreated = false,
   onRemoveFolder,
   onApplyPackageSuggestion,
+  onApplyFrontendPackageSuggestion,
   onGenerate,
   onBackToReview,
   onNewProject,
@@ -95,14 +100,19 @@ export function ReviewPanel({
     : review?.blocking_message ?? null;
 
   function renderDidYouMeanChips(item: ReviewItem | undefined) {
+    const isBackendPkg = item?.id === "packages";
+    const isFrontendPkg = item?.id === "frontend_packages";
+    const applyFn = isFrontendPkg
+      ? onApplyFrontendPackageSuggestion
+      : onApplyPackageSuggestion;
     if (
       isLocked ||
       !item ||
-      item.id !== "packages" ||
+      (!isBackendPkg && !isFrontendPkg) ||
       !item.unknown_package ||
       !Array.isArray(item.did_you_mean) ||
       item.did_you_mean.length === 0 ||
-      !onApplyPackageSuggestion
+      !applyFn
     ) {
       return null;
     }
@@ -117,7 +127,7 @@ export function ReviewPanel({
             key={suggestion}
             type="button"
             className="did-you-mean-chip mono-inline"
-            onClick={() => onApplyPackageSuggestion(unknownName, suggestion)}
+            onClick={() => applyFn(unknownName, suggestion)}
           >
             {suggestion}
           </button>
@@ -209,7 +219,7 @@ export function ReviewPanel({
                   </div>
                 )}
 
-                {item.id === "packages" && (
+                {(item.id === "packages" || item.id === "frontend_packages") && (
                   <div className="review-extra review-pkg-groups">
                     {item.runtime && item.runtime.length > 0 && (
                       <span className="review-pkg-inline">

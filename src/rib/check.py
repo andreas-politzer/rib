@@ -260,6 +260,39 @@ def _has_packages_item(draft: dict[str, Any]) -> bool:
     return bool(draft["catalog_packages"] or draft["extra_packages"])
 
 
+def _frontend_packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
+    chosen = draft["frontend_catalog_packages"]
+    outside = draft["frontend_extra_packages"]
+    extra: dict[str, Any] = {"runtime": list(chosen), "dev": []}
+    count = len(chosen) + len(outside)
+    if not outside:
+        return _item("frontend_packages", "ok", "packages.count", extra, count=count)
+    extra["extra"] = list(outside)
+    unknown = env.missing_package("node", outside)
+    if unknown:
+        name = base_name("node", unknown)
+        close = did_you_mean(name, language="node")
+        extra["did_you_mean"] = close
+        extra["unknown_package"] = name
+        return _item(
+            "frontend_packages",
+            "error",
+            "packages.unresolvable_suggest" if close else "packages.unresolvable",
+            extra,
+            reason=f"{unknown} was not found in the package registry",
+            suggestions=", ".join(close),
+            count=count,
+        )
+    return _item(
+        "frontend_packages",
+        "warning",
+        "packages.count_extra",
+        extra,
+        count=count,
+        outside=len(outside),
+    )
+
+
 def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     chosen = draft["catalog_packages"]
     backend = backend_of(draft["ecosystems"])
@@ -717,6 +750,11 @@ def check_draft(
         *([_addons_item(draft)] if draft["template_options"]["addons"] else []),
         _filetree_item(draft, names, env),
         *([_packages_item(draft, env)] if _has_packages_item(draft) else []),
+        *(
+            [_frontend_packages_item(draft, env)]
+            if draft["frontend_catalog_packages"] or draft["frontend_extra_packages"]
+            else []
+        ),
         *(
             _backend_item(language, env)
             for language in ("node", "rust", "go", *JVM)

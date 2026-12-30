@@ -304,6 +304,16 @@ def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str,
     return data
 
 
+def _has_frontend_packages(manifest: Mapping[str, Any]) -> bool:
+    """Did Rib add packages to the frontend's `package.json`? Then it differs from the
+    template without the user having touched it, and new entries are merged in."""
+    options = manifest.get("options") or {}
+    return bool(
+        options.get("frontend_catalog_packages")
+        or options.get("frontend_extra_packages")
+    )
+
+
 def _chosen_crates(manifest: Mapping[str, Any]) -> set[str]:
     """The crates Rib added from the catalog when it created the project."""
     ids = (manifest.get("options") or {}).get("catalog_packages") or []
@@ -580,6 +590,7 @@ def plan_retrofit(
             folder_of_frontend=str(new_answers.get("frontend_dir") or ""),
         )
         parts_added = bool(changes.ecosystems)
+        frontend_package = f"{plan.folder_of_frontend}/package.json".lstrip("/")
         for relative in sorted(after):
             if relative in before and before[relative] == after[relative]:
                 continue
@@ -630,10 +641,9 @@ def plan_retrofit(
                     plan.merge[relative] = merged
                 continue
             if (
-                relative == "package.json"
-                and new_answers.get("node")
-                and _digest(root, relative) != before[relative]
-            ):
+                (relative == "package.json" and new_answers.get("node"))
+                or (relative == frontend_package and _has_frontend_packages(manifest))
+            ) and _digest(root, relative) != before[relative]:
                 have = _read_text(root / relative)
                 merged = (
                     _with_package_entries(

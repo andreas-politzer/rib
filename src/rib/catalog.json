@@ -1262,6 +1262,192 @@
         "en": "Test code that does several things at once.",
         "de": "Gleichzeitig laufenden Code testen."
       }
+    },
+    {
+      "id": "web:zod",
+      "ecosystem": "frontend",
+      "name": "zod",
+      "package": "zod",
+      "frameworks": [
+        "react",
+        "vue",
+        "svelte"
+      ],
+      "area": {
+        "en": "Data",
+        "de": "Daten"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Check that data has the right shape.",
+        "de": "Prüfen, ob Daten die richtige Form haben."
+      }
+    },
+    {
+      "id": "web:date-fns",
+      "ecosystem": "frontend",
+      "name": "date-fns",
+      "package": "date-fns",
+      "frameworks": [
+        "react",
+        "vue",
+        "svelte"
+      ],
+      "area": {
+        "en": "Dates",
+        "de": "Datum"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Format and calculate dates.",
+        "de": "Daten formatieren und berechnen."
+      }
+    },
+    {
+      "id": "web:clsx",
+      "ecosystem": "frontend",
+      "name": "clsx",
+      "package": "clsx",
+      "frameworks": [
+        "react",
+        "vue",
+        "svelte"
+      ],
+      "area": {
+        "en": "Styling",
+        "de": "Gestaltung"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Join CSS class names depending on state.",
+        "de": "CSS-Klassennamen je nach Zustand zusammensetzen."
+      }
+    },
+    {
+      "id": "web:zustand",
+      "ecosystem": "frontend",
+      "name": "zustand",
+      "package": "zustand",
+      "frameworks": [
+        "react"
+      ],
+      "area": {
+        "en": "State",
+        "de": "Zustand"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Share state between components.",
+        "de": "Zustand zwischen Komponenten teilen."
+      }
+    },
+    {
+      "id": "web:react-hook-form",
+      "ecosystem": "frontend",
+      "name": "react-hook-form",
+      "package": "react-hook-form",
+      "frameworks": [
+        "react"
+      ],
+      "area": {
+        "en": "Forms",
+        "de": "Formulare"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Forms with checks and little code.",
+        "de": "Formulare mit Prüfungen und wenig Code."
+      }
+    },
+    {
+      "id": "web:lucide-react",
+      "ecosystem": "frontend",
+      "name": "lucide-react",
+      "package": "lucide-react",
+      "frameworks": [
+        "react"
+      ],
+      "area": {
+        "en": "Icons",
+        "de": "Symbole"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "A large set of icons.",
+        "de": "Eine große Sammlung an Symbolen."
+      }
+    },
+    {
+      "id": "web:pinia",
+      "ecosystem": "frontend",
+      "name": "pinia",
+      "package": "pinia",
+      "frameworks": [
+        "vue"
+      ],
+      "area": {
+        "en": "State",
+        "de": "Zustand"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Share state between components.",
+        "de": "Zustand zwischen Komponenten teilen."
+      }
+    },
+    {
+      "id": "web:lucide-vue",
+      "ecosystem": "frontend",
+      "name": "@lucide/vue",
+      "package": "@lucide/vue",
+      "frameworks": [
+        "vue"
+      ],
+      "area": {
+        "en": "Icons",
+        "de": "Symbole"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "A large set of icons.",
+        "de": "Eine große Sammlung an Symbolen."
+      }
+    },
+    {
+      "id": "web:vueuse",
+      "ecosystem": "frontend",
+      "name": "@vueuse/core",
+      "package": "@vueuse/core",
+      "frameworks": [
+        "vue"
+      ],
+      "area": {
+        "en": "Helpers",
+        "de": "Helfer"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "Ready-made functions for the browser.",
+        "de": "Fertige Funktionen für den Browser."
+      }
+    },
+    {
+      "id": "web:lucide-svelte",
+      "ecosystem": "frontend",
+      "name": "@lucide/svelte",
+      "package": "@lucide/svelte",
+      "frameworks": [
+        "svelte"
+      ],
+      "area": {
+        "en": "Icons",
+        "de": "Symbole"
+      },
+      "kind": "runtime",
+      "reason": {
+        "en": "A large set of icons.",
+        "de": "Eine große Sammlung an Symbolen."
+      }
     }
   ],
   "presets": [

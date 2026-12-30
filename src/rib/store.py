@@ -114,6 +114,15 @@ class DraftStore:
         checked = validate_draft(
             draft, catalog_ids=self.catalog_ids, preset_ids=self.preset_ids
         )
+        if source == "chat" and checked["frontend_extra_packages"]:
+            raise RibError(
+                "invalid_draft",
+                "frontend_extra_packages: can only be set in the app",
+                {
+                    "field": "frontend_extra_packages",
+                    "reason": "can only be set in the app",
+                },
+            )
         if source == "chat" and checked["extra_packages"]:
             raise RibError(
                 "invalid_draft",
@@ -185,6 +194,12 @@ class DraftStore:
                     checked = {
                         **checked,
                         "extra_packages": record["draft"].get("extra_packages", []),
+                        # Not where the chat removed the frontend part.
+                        "frontend_extra_packages": (
+                            record["draft"].get("frontend_extra_packages", [])
+                            if "frontend" in checked["ecosystems"]
+                            else []
+                        ),
                     }
                 record.update(
                     revision=record["revision"] + 1,

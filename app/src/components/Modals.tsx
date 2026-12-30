@@ -988,6 +988,18 @@ export function SaveRecipeModal({
                   </span>
                 </div>
               )}
+              {hasFe && (draft.frontend_catalog_packages?.length ?? 0) > 0 && (
+                <div className="recipe-scope-line">
+                  <span className="muted-tag">
+                    {getUiText("modal.recipeScopeFrontendPackages", lang)}:
+                  </span>{" "}
+                  <span className="mono-inline">
+                    {(draft.frontend_catalog_packages ?? [])
+                      .map((id) => resolveCatalogPackageName(id, catalog))
+                      .join(", ")}
+                  </span>
+                </div>
+              )}
               <div className="recipe-scope-line">
                 <span className="muted-tag">
                   {getUiText("modal.recipeScopeFolders", lang)}:

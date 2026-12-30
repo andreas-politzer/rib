@@ -54,7 +54,7 @@
           {
             "heading": "Reiter 2: Optionen & Pakete",
             "paragraphs": [
-              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Backend heißt der Reiter „2. Optionen“; Pre-commit-Hooks prüfen bei jedem Commit (Format oder Lint) und vor jedem Hochladen (Typprüfung und Tests), in jeder Sprache und auch im Frontend.",
+              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Das Frontend hat eine eigene Paketliste, passend zum Framework, und eigene npm-Namen, auch ohne Backend. Ohne Backend und Frontend-Pakete heißt der Reiter „2. Optionen“; Pre-commit-Hooks prüfen bei jedem Commit (Format oder Lint) und vor jedem Hochladen (Typprüfung und Tests), in jeder Sprache und auch im Frontend.",
               "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
             ]
           },
@@ -467,7 +467,7 @@
           {
             "heading": "Tab 2: Options & Packages",
             "paragraphs": [
-              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a backend the tab is called 2. Options; Pre-commit hooks check on every commit (format or lint) and before every upload (type check and tests), in every language and in the frontend too.",
+              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. The frontend has its own package list, fitting the framework, and your own npm names, also without a backend. Without any package list the tab is called 2. Options; Pre-commit hooks check on every commit (format or lint) and before every upload (type check and tests), in every language and in the frontend too.",
               "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."
             ]
           },

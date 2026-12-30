@@ -830,6 +830,8 @@ def test_a_generated_project_comes_back_as_its_equipment(engine, root):
         "template_options",
         "catalog_packages",
         "extra_packages",
+        "frontend_catalog_packages",
+        "frontend_extra_packages",
         "folders",
     }
     assert draft["template_options"]["ci"] is True

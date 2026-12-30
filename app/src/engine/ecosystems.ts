@@ -303,6 +303,43 @@ export function filterCatalogForBackend(
   return catalog.filter((pkg) => (pkg.ecosystem ?? "python") === backend);
 }
 
+export function filterFrontendCatalogForFramework(
+  catalog: readonly CatalogPackage[],
+  frameworkId: string | null | undefined
+): CatalogPackage[] {
+  if (!frameworkId) return [];
+  return catalog.filter((pkg) => {
+    if (pkg.ecosystem !== "frontend") return false;
+    if (!Array.isArray(pkg.frameworks) || pkg.frameworks.length === 0) {
+      return false;
+    }
+    return pkg.frameworks.includes(frameworkId);
+  });
+}
+
+export function filterValidFrontendCatalogPackageIds(
+  packageIds: readonly string[] | null | undefined,
+  frameworkId: string | null | undefined,
+  catalog: readonly CatalogPackage[]
+): string[] {
+  if (!frameworkId || !Array.isArray(packageIds) || packageIds.length === 0) {
+    return [];
+  }
+  const allowed = new Set(
+    filterFrontendCatalogForFramework(catalog, frameworkId).map((pkg) => pkg.id)
+  );
+  return Array.from(new Set(packageIds)).filter((id) => allowed.has(id));
+}
+
+export function hasFrontendPackages(
+  draft: Pick<Draft, "frontend_catalog_packages" | "frontend_extra_packages">
+): boolean {
+  return (
+    (draft.frontend_catalog_packages?.length ?? 0) > 0 ||
+    (draft.frontend_extra_packages?.length ?? 0) > 0
+  );
+}
+
 export function filterValidCatalogPackageIds(
   packageIds: readonly string[] | null | undefined,
   backend: BackendEcosystem | null,
@@ -525,13 +562,22 @@ export function filterValidFrontendAddonIds(
 export function changeFrontendFrameworkInDraft(
   draft: Draft,
   nextFramework: string,
-  availableFrontendAddons: FrontendAddon[]
+  availableFrontendAddons: FrontendAddon[],
+  catalog?: readonly CatalogPackage[]
 ): Draft {
   const nextAddons = filterValidFrontendAddonIds(
     draft.template_options.frontend_addons,
     nextFramework,
     availableFrontendAddons
   );
+  const nextFrontendCatalog =
+    Array.isArray(catalog) && catalog.length > 0
+      ? filterValidFrontendCatalogPackageIds(
+          draft.frontend_catalog_packages,
+          nextFramework,
+          catalog
+        )
+      : [...(draft.frontend_catalog_packages ?? [])];
   return {
     ...draft,
     template_options: {
@@ -539,6 +585,7 @@ export function changeFrontendFrameworkInDraft(
       frontend_framework: nextFramework,
       frontend_addons: nextAddons,
     },
+    frontend_catalog_packages: nextFrontendCatalog,
   };
 }
 
@@ -650,6 +697,8 @@ export function toggleEcosystemInDraft(
           frontend_addons: [],
           desktop_identifier: null,
         },
+        frontend_catalog_packages: [],
+        frontend_extra_packages: [],
       };
     } else {
       nextDraft = {
@@ -784,11 +833,19 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
   const rawFrontendAddons = Array.isArray(draft.template_options.frontend_addons)
     ? Array.from(new Set(draft.template_options.frontend_addons))
     : [];
+  const rawFrontendCatalog = Array.isArray(draft.frontend_catalog_packages)
+    ? Array.from(new Set(draft.frontend_catalog_packages))
+    : [];
+  const rawFrontendExtra = Array.isArray(draft.frontend_extra_packages)
+    ? Array.from(new Set(draft.frontend_extra_packages))
+    : [];
 
   const base: Draft = {
     ...(rawRecord as unknown as Draft),
     ecosystems,
     apps_to_open: draft.apps_to_open.filter((a) => a !== "docker"),
+    frontend_catalog_packages: feOn ? rawFrontendCatalog : [],
+    frontend_extra_packages: feOn ? rawFrontendExtra : [],
     template_options: {
       ...draft.template_options,
       dependabot: Boolean(draft.template_options.dependabot),

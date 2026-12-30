@@ -35,6 +35,8 @@ OPTION_KEYS = (
     "template_options",
     "catalog_packages",
     "extra_packages",
+    "frontend_catalog_packages",
+    "frontend_extra_packages",
     "folders",
 )
 

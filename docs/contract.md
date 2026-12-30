@@ -240,6 +240,20 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **`kotlin`** ist die sechste Backend-Sprache und folgt denselben Regeln: Quellen unter `src/main/kotlin/app/`, Tests mit `kotlin.test`, Formatprüfung mit ktlint über Spotless, JDK 25, Manifest-Schema 3. Baustein `ktor` (statt `javalin`, Netty), Grund beim Nachrüsten `addon_needs_kotlin`. Die Meldungen `backend.java_*` gelten für beide Sprachen. `--enable-native-access=ALL-UNNAMED` steht in `build.gradle.kts` und im Dockerfile.
 - **Pakete:** wie in 1.11. Katalog-IDs `java:…` und `kotlin:…`, `package` ist `group:artifact:version`. Eigene Namen: `group:artifact` oder `group:artifact:version`; ohne Version nimmt Rib beim Anlegen die neueste fertige Version von Maven Central (nur der Paketname geht an `repo1.maven.org`). Rib trägt die Pakete in den Block `dependencies` von `build.gradle.kts` ein (`implementation`, bei `dev` `testImplementation`); das Manifest behält für die Datei die Prüfsumme der Vorlage. „Gibt es nicht“ meldet die Bestätigungsseite nur, wenn Maven Central das sicher sagt; ohne Netz blockiert nichts, das Nachschlagen der Version schlägt dann beim Installieren fehl.
 
+### 1.13 Pakete fürs Frontend (seit 0.23.0)
+
+| Feld | Regel |
+|---|---|
+| `frontend_catalog_packages` | Katalog-IDs `web:…`, ohne Dubletten; jedes Paket muss zum `frontend_framework` passen (`unknown_package`). Darf auch ein Chat setzen |
+| `frontend_extra_packages` | eigene npm-Namen, optional `@version`, höchstens 20, **nur aus der App** (bei einem Chat `invalid_draft`; bei einem Chat-Update bleiben die der App erhalten, solange das Frontend bleibt) |
+
+- Beide Felder verlangen den Teil `frontend`, auch ohne Backend (`draft.option_needs_frontend`). Ein Frameworkwechsel lässt unpassende Katalogpakete ungültig werden; die App nimmt sie heraus.
+- **Katalog:** Einträge mit `ecosystem` `frontend` tragen zusätzlich `frameworks`. Sie gehören nie in `catalog_packages`.
+- **Installieren:** im Schritt `install_frontend` nach `npm install`; eigene Namen ohne Typen bekommen `@types/…`, falls es das gibt. Das Manifest behält für die `package.json` des Frontends die Prüfsumme der Vorlage.
+- **Bestätigungsseite:** eigener Eintrag `frontend_packages` (nur wenn etwas gewählt ist), Schlüssel wie bei `packages`; eigene Namen werden mit `npm view` nachgefragt.
+- **Setups** speichern die Katalog-IDs (nur wenn welche gewählt sind), nie eigene Namen. `project_as_draft` nimmt beide Listen aus dem Manifest.
+- **Nachrüsten** bietet keine Paketauswahl an. Hat ein Projekt Frontend-Pakete, werden neue Einträge der Vorlage in die `package.json` des Frontends eingefügt statt unter `by_hand` zu landen.
+
 ## 2. Statusobjekte
 
 ### 2.1 Zustand eines Entwurfs (`draft.status`)

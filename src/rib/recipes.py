@@ -63,6 +63,8 @@ def _same_settings(left: Any, right: Mapping[str, Any]) -> bool:
         left.get("template_options") == right["template_options"]
         and sorted(left.get("catalog_packages", []))
         == sorted(right["catalog_packages"])
+        and sorted(left.get("frontend_catalog_packages", []))
+        == sorted(right.get("frontend_catalog_packages", []))
         and sorted(left.get("folders", [])) == sorted(right["folders"])
         and sorted(left.get("ecosystems", [])) == sorted(right["ecosystems"])
     )
@@ -109,7 +111,9 @@ def _valid_file(data: Any, recipe_id: str) -> bool:
         and isinstance(data["description"], str)
         and isinstance(data["revision"], str)
         and isinstance(settings, dict)
-        and set(settings) - {"ecosystems"} == _SETTINGS_KEYS
+        and set(settings) - {"ecosystems", "frontend_catalog_packages"}
+        == _SETTINGS_KEYS
+        and isinstance(settings.get("frontend_catalog_packages", []), list)
         and _valid_ecosystems(settings.get("ecosystems", ["python"]))
         and isinstance(settings["template_options"], dict)
         and isinstance(settings["catalog_packages"], list)
@@ -198,6 +202,11 @@ class RecipeBook:
             "folders": list(draft["folders"]),
             "ecosystems": list(draft["ecosystems"]),
         }
+        # Only when chosen: an older Rib skips recipes with keys it does not know.
+        if draft["frontend_catalog_packages"]:
+            settings["frontend_catalog_packages"] = list(
+                draft["frontend_catalog_packages"]
+            )
         for other in self.user_recipes():
             if _same_settings(other.get("settings"), settings):
                 raise _fail(

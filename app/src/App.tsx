@@ -24,10 +24,12 @@ import {
   filterAlwaysIncludedForEcosystems,
   filterCatalogForBackend,
   filterFrontendAddonsForFramework,
+  filterFrontendCatalogForFramework,
   filterPresetsForEcosystems,
   filterValidBackendAddonIds,
   filterValidCatalogPackageIds,
   filterValidFrontendAddonIds,
+  filterValidFrontendCatalogPackageIds,
   formatNodeMinDisplay,
   getActiveBackend,
   getBackendSwitchConfirmation,
@@ -40,6 +42,7 @@ import {
   hasBackendEcosystem,
   hasDesktopEcosystem,
   hasFrontendEcosystem,
+  hasFrontendPackages,
   hasPlaywrightAddon,
   hasPythonEcosystem,
   isBackendEcosystem,
@@ -408,6 +411,14 @@ export function App() {
   const [pkgSuggestOpen, setPkgSuggestOpen] = useState(false);
   const [pkgSuggestIndex, setPkgSuggestIndex] = useState(-1);
   const pkgSuggestSeqRef = useRef(0);
+  const [fePkgSearch, setFePkgSearch] = useState("");
+  const [openFeAreas, setOpenFeAreas] = useState<Record<string, boolean>>({});
+  const [feExtraPkgInput, setFeExtraPkgInput] = useState("");
+  const [feExtraPkgError, setFeExtraPkgError] = useState<string | null>(null);
+  const [fePkgSuggestions, setFePkgSuggestions] = useState<string[]>([]);
+  const [fePkgSuggestOpen, setFePkgSuggestOpen] = useState(false);
+  const [fePkgSuggestIndex, setFePkgSuggestIndex] = useState(-1);
+  const fePkgSuggestSeqRef = useRef(0);
   const [userPickedPackages, setUserPickedPackages] = useState<string[]>(() =>
     deriveUserPickedPackages(
       draft.catalog_packages,
@@ -467,6 +478,7 @@ export function App() {
         clearUnfitPreset: boolean;
       }
     | { type: "disable_frontend_unfit_preset" }
+    | { type: "disable_frontend"; clearUnfitPreset: boolean }
     | { type: "restart_like_project"; project: ProjectEntry }
     | { type: "remove_project"; project: ProjectEntry }
     | { type: "unlink_remote"; project: ProjectEntry }
@@ -1317,6 +1329,85 @@ export function App() {
     return Array.from(groups.entries());
   }, [options.catalog, draft.ecosystems, pkgSearch, lang]);
 
+  // Debounced offline npm autocomplete for the frontend "add package" input (tab 2)
+  useEffect(() => {
+    const feOn = hasFrontendEcosystem(draft);
+    const { name } = splitPackageSpec(feExtraPkgInput, "node");
+    if (!feOn || isDraftLocked || name.length < 3) {
+      fePkgSuggestSeqRef.current += 1;
+      setFePkgSuggestions([]);
+      setFePkgSuggestIndex(-1);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const reqSeq = ++fePkgSuggestSeqRef.current;
+      if (!liveTauri) {
+        setFePkgSuggestions(suggestMockPackages(name, "node"));
+        setFePkgSuggestIndex(-1);
+        return;
+      }
+      if (engineStopped) {
+        setFePkgSuggestions([]);
+        setFePkgSuggestIndex(-1);
+        return;
+      }
+      sendEngineRequest<{ suggestions?: string[] }>("suggest_packages", {
+        prefix: name,
+        ecosystem: "node",
+      })
+        .then((res) => {
+          if (reqSeq !== fePkgSuggestSeqRef.current) return;
+          setFePkgSuggestions(
+            Array.isArray(res?.suggestions) ? res.suggestions.slice(0, 8) : []
+          );
+          setFePkgSuggestIndex(-1);
+        })
+        .catch(() => {
+          if (reqSeq !== fePkgSuggestSeqRef.current) return;
+          setFePkgSuggestions([]);
+          setFePkgSuggestIndex(-1);
+        });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [feExtraPkgInput, draft.ecosystems, liveTauri, engineStopped, isDraftLocked]);
+
+  const groupedFrontendPackages = useMemo(() => {
+    const feOn = hasFrontendEcosystem(draft);
+    const fwId = feOn
+      ? draft.template_options.frontend_framework ||
+        getDefaultFrontendFramework(options)
+      : null;
+    const feCatalog = filterFrontendCatalogForFramework(options.catalog, fwId);
+    const query = fePkgSearch.trim().toLowerCase();
+    const groups = new Map<string, CatalogPackage[]>();
+
+    for (const pkg of feCatalog) {
+      const areaLabel = resolveLocalized(pkg.area, lang);
+      const reasonLabel = resolveLocalized(pkg.reason, lang);
+      if (
+        query &&
+        !pkg.name.toLowerCase().includes(query) &&
+        !pkg.id.toLowerCase().includes(query) &&
+        !reasonLabel.toLowerCase().includes(query) &&
+        !areaLabel.toLowerCase().includes(query)
+      ) {
+        continue;
+      }
+      const existing = groups.get(areaLabel) ?? [];
+      existing.push(pkg);
+      groups.set(areaLabel, existing);
+    }
+    return Array.from(groups.entries());
+  }, [
+    options.catalog,
+    options.defaults.frontend_framework,
+    options.frontend_frameworks,
+    draft.ecosystems,
+    draft.template_options.frontend_framework,
+    fePkgSearch,
+    lang,
+  ]);
+
   async function handleRestartEngine() {
     if (!liveTauri) return;
     try {
@@ -1446,6 +1537,19 @@ export function App() {
               loadedBackend &&
               Array.isArray(loaded.draft.suggested_extra_packages)
                 ? loaded.draft.suggested_extra_packages
+                : [],
+            frontend_catalog_packages: loadedFeOn
+              ? filterValidFrontendCatalogPackageIds(
+                  loaded.draft.frontend_catalog_packages,
+                  typeof loadedFw === "string" && loadedFw.trim().length > 0
+                    ? loadedFw
+                    : defaultFw,
+                  options.catalog ?? []
+                )
+              : [],
+            frontend_extra_packages:
+              loadedFeOn && Array.isArray(loaded.draft.frontend_extra_packages)
+                ? loaded.draft.frontend_extra_packages
                 : [],
             apps_to_open: Array.isArray(loaded.draft.apps_to_open)
               ? loaded.draft.apps_to_open.filter((a) => a !== "docker")
@@ -1772,6 +1876,17 @@ export function App() {
         suggested_extra_packages: keepPrevExtras
           ? prev.suggested_extra_packages
           : [],
+        frontend_catalog_packages: feOn
+          ? filterValidFrontendCatalogPackageIds(
+              recipe.settings.frontend_catalog_packages,
+              resolvedFw,
+              options.catalog ?? []
+            )
+          : [],
+        frontend_extra_packages:
+          feOn && prev.ecosystems.includes("frontend")
+            ? prev.frontend_extra_packages ?? []
+            : [],
         folders: [...recipe.settings.folders],
       });
     });
@@ -1845,6 +1960,86 @@ export function App() {
     setDraft((prev) => ({
       ...prev,
       extra_packages: prev.extra_packages.filter((p) => p !== pkgSpec),
+    }));
+  }
+
+  function handleToggleFrontendCatalogPkg(id: string) {
+    if (isDraftLocked) return;
+    setDraft((prev) => {
+      const current = prev.frontend_catalog_packages ?? [];
+      const exists = current.includes(id);
+      return {
+        ...prev,
+        frontend_catalog_packages: exists
+          ? current.filter((p) => p !== id)
+          : [...current, id],
+      };
+    });
+  }
+
+  function handleAddFrontendExtraPackage() {
+    if (isDraftLocked || !hasFrontendEcosystem(draft)) return;
+    const clean = feExtraPkgInput.trim();
+    if (!clean) return;
+    const currentExtras = draft.frontend_extra_packages ?? [];
+    if (
+      !validateExtraPackageSpec(clean, "node") ||
+      currentExtras.length >= 20
+    ) {
+      setFeExtraPkgError(getUiText("sec3.addExtraInvalid.node", lang));
+      return;
+    }
+    if (hasDuplicateExtraPackage(currentExtras, clean, "node")) {
+      setFeExtraPkgError(getUiText("sec3.addExtraDuplicate", lang));
+      return;
+    }
+    setFeExtraPkgError(null);
+    setDraft((prev) => ({
+      ...prev,
+      frontend_extra_packages: [
+        ...(prev.frontend_extra_packages ?? []),
+        clean,
+      ],
+    }));
+    setFeExtraPkgInput("");
+    setFePkgSuggestions([]);
+    setFePkgSuggestOpen(false);
+    setFePkgSuggestIndex(-1);
+  }
+
+  function applyFrontendPackageSuggestion(chosenName: string) {
+    setFeExtraPkgInput((prev) =>
+      replacePackageNameInSpec(prev, chosenName, "node")
+    );
+    setFeExtraPkgError(null);
+    setFePkgSuggestions([]);
+    setFePkgSuggestOpen(false);
+    setFePkgSuggestIndex(-1);
+  }
+
+  function handleApplyFrontendPackageSuggestion(
+    unknownPackage: string,
+    chosenName: string
+  ) {
+    if (isDraftLocked) return;
+    setDraft((prev) => ({
+      ...prev,
+      frontend_extra_packages: applyDidYouMeanToExtraPackages(
+        prev.frontend_extra_packages ?? [],
+        unknownPackage,
+        chosenName,
+        "node"
+      ),
+    }));
+  }
+
+  function handleRemoveFrontendExtraPackage(pkgSpec: string) {
+    if (isDraftLocked) return;
+    setDraft((prev) => ({
+      ...prev,
+      frontend_extra_packages: (prev.frontend_extra_packages ?? []).filter(
+        (p) => p !== pkgSpec
+      ),
     }));
   }
 
@@ -2264,6 +2459,20 @@ export function App() {
               reopenedBackend &&
               Array.isArray(reopened.draft.suggested_extra_packages)
                 ? reopened.draft.suggested_extra_packages
+                : [],
+            frontend_catalog_packages: reopenedFeOn
+              ? filterValidFrontendCatalogPackageIds(
+                  reopened.draft.frontend_catalog_packages,
+                  typeof loadedFw === "string" && loadedFw.trim().length > 0
+                    ? loadedFw
+                    : defaultFw,
+                  options.catalog ?? []
+                )
+              : [],
+            frontend_extra_packages:
+              reopenedFeOn &&
+              Array.isArray(reopened.draft.frontend_extra_packages)
+                ? reopened.draft.frontend_extra_packages
                 : [],
             apps_to_open: Array.isArray(reopened.draft.apps_to_open)
               ? reopened.draft.apps_to_open.filter((a) => a !== "docker")
@@ -4199,6 +4408,9 @@ export function App() {
             ecosystems: [...draft.ecosystems],
             template_options: structuredClone(draft.template_options),
             catalog_packages: [...draft.catalog_packages],
+            frontend_catalog_packages: [
+              ...(draft.frontend_catalog_packages ?? []),
+            ],
             folders: [...draft.folders],
           },
         };
@@ -4237,6 +4449,9 @@ export function App() {
         ecosystems: [...draft.ecosystems],
         template_options: structuredClone(draft.template_options),
         catalog_packages: [...draft.catalog_packages],
+        frontend_catalog_packages: [
+          ...(draft.frontend_catalog_packages ?? []),
+        ],
         folders: [...draft.folders],
       },
     };
@@ -4458,6 +4673,14 @@ export function App() {
       setPkgSuggestOpen(false);
       setPkgSuggestIndex(-1);
       setDockerFieldErrors({});
+    } else if (part === "frontend") {
+      setFePkgSearch("");
+      setFeExtraPkgInput("");
+      setFeExtraPkgError(null);
+      setFePkgSuggestions([]);
+      setFePkgSuggestOpen(false);
+      setFePkgSuggestIndex(-1);
+      setFrontendAddonsFieldError(null);
     } else if (clearUnfitPreset) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
@@ -4494,6 +4717,15 @@ export function App() {
             backend: part,
             clearUnfitPreset: presetBecomesUnfit,
           });
+          return;
+        }
+      } else if (part === "frontend") {
+        if (presetBecomesUnfit) {
+          setConfirmDialog({ type: "disable_frontend_unfit_preset" });
+          return;
+        }
+        if (hasFrontendPackages(draft)) {
+          setConfirmDialog({ type: "disable_frontend", clearUnfitPreset: false });
           return;
         }
       } else if (presetBecomesUnfit) {
@@ -5019,14 +5251,21 @@ export function App() {
                 onClick={() => setActiveTab("blocks")}
               >
                 {getUiText(
-                  backendEnabled ? "tab.blocks" : "tab.optionsNoPackages",
+                  backendEnabled || frontendEnabled
+                    ? "tab.blocks"
+                    : "tab.optionsNoPackages",
                   lang
                 )}
-                {backendEnabled && draft.catalog_packages.length > 0 && (
-                  <span className="tab-count">
-                    {draft.catalog_packages.length}
-                  </span>
-                )}
+                {(() => {
+                  const totalPkgCount =
+                    (backendEnabled ? draft.catalog_packages.length : 0) +
+                    (frontendEnabled
+                      ? (draft.frontend_catalog_packages?.length ?? 0)
+                      : 0);
+                  return totalPkgCount > 0 ? (
+                    <span className="tab-count">{totalPkgCount}</span>
+                  ) : null;
+                })()}
               </button>
               <button
                 type="button"
@@ -5494,7 +5733,8 @@ export function App() {
                                       changeFrontendFrameworkInDraft(
                                         prev,
                                         e.target.value,
-                                        availableFrontendAddons
+                                        availableFrontendAddons,
+                                        options.catalog
                                       )
                                     )
                                   }
@@ -6363,6 +6603,226 @@ export function App() {
                 )}
                   </>
                 )}
+
+                {frontendEnabled && (
+                  <>
+                <div className="pkg-toolbar">
+                  <span className="field-label">
+                    {getUiText("sec3.frontendPackagesTitle", lang)} (
+                    {getUiText("sec3.selectedCount", lang, {
+                      count: (draft.frontend_catalog_packages ?? []).length,
+                    })}
+                    )
+                  </span>
+                  <input
+                    type="search"
+                    className="input pkg-search-inline"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={fePkgSearch}
+                    placeholder={getUiText("sec3.searchPlaceholder", lang)}
+                    onChange={(e) => setFePkgSearch(e.target.value)}
+                  />
+                </div>
+
+                <div className="pkg-categories">
+                  {groupedFrontendPackages.map(([areaName, pkgs]) => {
+                    const feSelectedIds = draft.frontend_catalog_packages ?? [];
+                    const selectedInArea = pkgs.filter((p) =>
+                      feSelectedIds.includes(p.id)
+                    ).length;
+                    const isOpen =
+                      fePkgSearch.trim().length > 0 ||
+                      openFeAreas[areaName] === true;
+
+                    return (
+                      <div key={`fe-${areaName}`} className="pkg-category-tile">
+                        <button
+                          type="button"
+                          className="pkg-category-head"
+                          onClick={() =>
+                            setOpenFeAreas((prev) => ({
+                              ...prev,
+                              [areaName]: !isOpen,
+                            }))
+                          }
+                        >
+                          <span>
+                            {isOpen ? "▾" : "▸"} {areaName}
+                          </span>
+                          {selectedInArea > 0 && (
+                            <span className="count-badge">
+                              {selectedInArea}
+                            </span>
+                          )}
+                        </button>
+
+                        {isOpen && (
+                          <div className="pkg-chip-grid">
+                            {pkgs.map((pkg) => {
+                              const active = feSelectedIds.includes(pkg.id);
+                              return (
+                                <button
+                                  key={pkg.id}
+                                  type="button"
+                                  className={`pkg-chip ${
+                                    active ? "is-active" : ""
+                                  }`}
+                                  onClick={() =>
+                                    handleToggleFrontendCatalogPkg(pkg.id)
+                                  }
+                                >
+                                  <div className="pkg-chip-top">
+                                    <span className="pkg-chip-name">
+                                      {pkg.name}
+                                    </span>
+                                    <span className="pkg-kind">{pkg.kind}</span>
+                                  </div>
+                                  <div className="pkg-chip-reason">
+                                    {resolveLocalized(pkg.reason, lang)}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="field">
+                  <span className="field-label">
+                    {getUiText("sec3.addExtraLabel.node", lang)}
+                  </span>
+                  <div className="extra-pkg-input-wrap">
+                    <div className="folder-input-row">
+                      <input
+                        type="text"
+                        className={`input mono-inline ${
+                          feExtraPkgError ? "is-input-error" : ""
+                        }`}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={feExtraPkgInput}
+                        placeholder={getUiText(
+                          "sec3.addExtraPlaceholder.node",
+                          lang
+                        )}
+                        onFocus={() => setFePkgSuggestOpen(true)}
+                        onBlur={() => {
+                          setFePkgSuggestOpen(false);
+                          setFePkgSuggestIndex(-1);
+                        }}
+                        onChange={(e) => {
+                          setFeExtraPkgInput(e.target.value);
+                          setFePkgSuggestOpen(true);
+                          if (feExtraPkgError) setFeExtraPkgError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          const listVisible =
+                            fePkgSuggestOpen &&
+                            feExtraPkgInput.trim().length > 0 &&
+                            fePkgSuggestions.length > 0;
+                          if (listVisible && e.key === "ArrowDown") {
+                            e.preventDefault();
+                            setFePkgSuggestIndex((i) =>
+                              i + 1 < fePkgSuggestions.length ? i + 1 : 0
+                            );
+                            return;
+                          }
+                          if (listVisible && e.key === "ArrowUp") {
+                            e.preventDefault();
+                            setFePkgSuggestIndex((i) =>
+                              i > 0 ? i - 1 : fePkgSuggestions.length - 1
+                            );
+                            return;
+                          }
+                          if (listVisible && e.key === "Escape") {
+                            e.preventDefault();
+                            setFePkgSuggestOpen(false);
+                            setFePkgSuggestIndex(-1);
+                            return;
+                          }
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (
+                              listVisible &&
+                              fePkgSuggestIndex >= 0 &&
+                              fePkgSuggestIndex < fePkgSuggestions.length
+                            ) {
+                              applyFrontendPackageSuggestion(
+                                fePkgSuggestions[fePkgSuggestIndex]
+                              );
+                            } else {
+                              handleAddFrontendExtraPackage();
+                            }
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={handleAddFrontendExtraPackage}
+                      >
+                        {getUiText("sec3.addExtraBtn", lang)}
+                      </button>
+                    </div>
+                    {fePkgSuggestOpen &&
+                      feExtraPkgInput.trim().length > 0 &&
+                      fePkgSuggestions.length > 0 && (
+                        <ul className="pkg-suggest-list" role="listbox">
+                          {fePkgSuggestions.map((name, idx) => (
+                            <li
+                              key={name}
+                              role="option"
+                              aria-selected={idx === fePkgSuggestIndex}
+                            >
+                              <button
+                                type="button"
+                                className={`pkg-suggest-item mono-inline ${
+                                  idx === fePkgSuggestIndex ? "is-active" : ""
+                                }`}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  applyFrontendPackageSuggestion(name);
+                                }}
+                              >
+                                {name}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                  </div>
+                  {feExtraPkgError && (
+                    <div className="outside-root-error" role="alert">
+                      {feExtraPkgError}
+                    </div>
+                  )}
+                  {(draft.frontend_extra_packages ?? []).length > 0 && (
+                    <div className="folder-chip-row">
+                      {(draft.frontend_extra_packages ?? []).map((pkgSpec) => (
+                        <span key={pkgSpec} className="extra-pkg-chip">
+                          <span className="mono-inline">{pkgSpec}</span>
+                          <button
+                            type="button"
+                            className="chip-remove"
+                            onClick={() =>
+                              handleRemoveFrontendExtraPackage(pkgSpec)
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -6728,6 +7188,9 @@ export function App() {
           reopenedAfterFolderCreated={reopenedAfterFolderCreated}
           onRemoveFolder={handleRemoveFolder}
           onApplyPackageSuggestion={handleApplyPackageSuggestion}
+          onApplyFrontendPackageSuggestion={
+            handleApplyFrontendPackageSuggestion
+          }
           onGenerate={() => void handleGenerate()}
           onBackToReview={handleBackToReview}
           onNewProject={handleStartFresh}
@@ -6995,6 +7458,21 @@ export function App() {
           onConfirm={() => {
             setConfirmDialog(null);
             applyEcosystemToggle("frontend", true);
+          }}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
+
+      {confirmDialog?.type === "disable_frontend" && (
+        <ConfirmModal
+          title={getUiText("modal.disableFrontendTitle", lang)}
+          message={getUiText("modal.disableFrontendText", lang)}
+          confirmLabel={getUiText("modal.disablePythonConfirm", lang)}
+          cancelLabel={getUiText("modal.cancel", lang)}
+          onConfirm={() => {
+            const clearPreset = confirmDialog.clearUnfitPreset;
+            setConfirmDialog(null);
+            applyEcosystemToggle("frontend", clearPreset);
           }}
           onCancel={() => setConfirmDialog(null)}
         />

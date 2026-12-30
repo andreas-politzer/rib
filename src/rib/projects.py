@@ -28,6 +28,7 @@ from .draft import (
     ECOSYSTEMS,
     FRONTEND_ADDONS,
     FRONTEND_FRAMEWORKS,
+    FRONTEND_PACKAGES,
     MAX_ACTIVE_EXTRA,
     validate_draft,
 )
@@ -968,6 +969,20 @@ def project_draft(
                 extras.append(item)
             else:
                 drop("extra_packages", item)
+    frontend_chosen: list[str] = []
+    for item in options.get("frontend_catalog_packages", []):
+        if has_frontend and effective in FRONTEND_PACKAGES.get(item, ()):
+            frontend_chosen.append(item)
+        else:
+            drop("frontend_catalog_packages", item)
+    frontend_extras: list[str] = []
+    for item in options.get("frontend_extra_packages", []):
+        if has_frontend and _accepts(
+            {"ecosystems": ["frontend"], "frontend_extra_packages": [item]}
+        ):
+            frontend_extras.append(item)
+        else:
+            drop("frontend_extra_packages", item)
     folders = []
     for item in options.get("folders", []):
         if _accepts({"folders": [item]}):
@@ -980,6 +995,8 @@ def project_draft(
         "template_options": template,
         "catalog_packages": packages,
         "extra_packages": extras,
+        "frontend_catalog_packages": frontend_chosen,
+        "frontend_extra_packages": frontend_extras,
         "folders": folders,
     }
     try:  # the whole of it must pass the same check as any draft

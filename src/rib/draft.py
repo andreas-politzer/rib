@@ -7,7 +7,7 @@ Nothing here touches the disk, Git or the network.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import Any, NoReturn
 
 from .backends import BACKENDS, PYTHON, addon_backend, backend_of
@@ -37,6 +37,20 @@ FRONTEND_ADDONS: dict[str, tuple[str, ...]] = {
     "tanstack_query": ("react", "vue", "svelte"),
     "playwright": ("react", "vue", "svelte"),
 }
+# Catalog packages of the frontend part (contract 1.12): id -> the frameworks they work
+# with. The texts live in catalog.json; a test keeps both in step.
+FRONTEND_PACKAGES: dict[str, tuple[str, ...]] = {
+    "web:zod": FRONTEND_FRAMEWORKS,
+    "web:date-fns": FRONTEND_FRAMEWORKS,
+    "web:clsx": FRONTEND_FRAMEWORKS,
+    "web:zustand": ("react",),
+    "web:react-hook-form": ("react",),
+    "web:lucide-react": ("react",),
+    "web:pinia": ("vue",),
+    "web:lucide-vue": ("vue",),
+    "web:vueuse": ("vue",),
+    "web:lucide-svelte": ("svelte",),
+}
 # The old single value `ecosystem` is still read (as ["python"]) but never written.
 LEGACY_TOP_LEVEL_FIELDS = frozenset({"ecosystem"})
 TOP_LEVEL_FIELDS = frozenset(
@@ -49,6 +63,8 @@ TOP_LEVEL_FIELDS = frozenset(
         "catalog_packages",
         "suggested_extra_packages",
         "extra_packages",
+        "frontend_catalog_packages",
+        "frontend_extra_packages",
         "folders",
         "github",
         "docker_build",
@@ -58,7 +74,7 @@ TOP_LEVEL_FIELDS = frozenset(
     }
 )
 # Only a person in the app may set these. A chat can suggest packages, never activate them.
-APP_ONLY_FIELDS = frozenset({"extra_packages"})
+APP_ONLY_FIELDS = frozenset({"extra_packages", "frontend_extra_packages"})
 TEMPLATE_FIELDS = frozenset(
     {
         "python_version",
@@ -444,6 +460,39 @@ def _packages_match(
             )
 
 
+def _frontend_packages(
+    draft: Mapping[str, Any],
+    ecosystems: list[str],
+    template_options: Mapping[str, Any],
+    catalog_ids: Collection[str] | None,
+) -> tuple[list[str], list[str]]:
+    """The packages of the frontend part: catalog ids that fit the framework, and npm
+    names the person added in the app."""
+    field = "frontend_catalog_packages"
+    chosen = _catalog_packages(draft.get(field), catalog_ids, field)
+    extra = _extra_packages(
+        draft.get("frontend_extra_packages"),
+        "node",
+        "frontend_extra_packages",
+        MAX_ACTIVE_EXTRA,
+    )
+    if "frontend" not in ecosystems:
+        for name, value in ((field, chosen), ("frontend_extra_packages", extra)):
+            if value:
+                _fail(
+                    "invalid_draft",
+                    name,
+                    "needs the frontend part",
+                    "draft.option_needs_frontend",
+                )
+        return [], []
+    framework = template_options["frontend_framework"]
+    for item in chosen:
+        if framework not in FRONTEND_PACKAGES.get(item, ()):
+            _fail("unknown_package", field, f"'{item}' is not a {framework} package")
+    return chosen, extra
+
+
 def _addons_match(addons: list[str], ecosystems: list[str]) -> None:
     """Every add-on belongs to the backend language of the project."""
     for addon in addons:
@@ -457,15 +506,17 @@ def _addons_match(addons: list[str], ecosystems: list[str]) -> None:
             )
 
 
-def _catalog_packages(value: Any, catalog_ids: Collection[str] | None) -> list[str]:
-    ids = _string_list(value, "catalog_packages", MAX_CATALOG_PACKAGES)
+def _catalog_packages(
+    value: Any,
+    catalog_ids: Collection[str] | None,
+    field: str = "catalog_packages",
+) -> list[str]:
+    ids = _string_list(value, field, MAX_CATALOG_PACKAGES)
     if len(set(ids)) != len(ids):
-        _fail("invalid_draft", "catalog_packages", "contains duplicates")
+        _fail("invalid_draft", field, "contains duplicates")
     for item in ids:
         if not item or (catalog_ids is not None and item not in catalog_ids):
-            _fail(
-                "unknown_package", "catalog_packages", f"'{item}' is not in the catalog"
-            )
+            _fail("unknown_package", field, f"'{item}' is not in the catalog")
     return ids
 
 
@@ -481,7 +532,7 @@ def _extra_packages(
         if not valid_extra(language, item):
             _fail("invalid_draft", field, f"'{item}' is not a plain package name")
         base = base_name(language, item)
-        if field == "extra_packages" and base in seen:
+        if field != "suggested_extra_packages" and base in seen:
             _fail("invalid_draft", field, f"'{base}' is listed twice")
         seen.add(base)
     return items
@@ -664,6 +715,9 @@ def validate_draft(
     extra = _extra_packages(
         draft.get("extra_packages"), language, "extra_packages", MAX_ACTIVE_EXTRA
     )
+    frontend_catalog, frontend_extra = _frontend_packages(
+        draft, ecosystems, template_options, catalog_ids
+    )
     folders = _folders(draft.get("folders"))
     if "python" not in ecosystems:
         _python_fields_unused(template_options, {})
@@ -723,6 +777,8 @@ def validate_draft(
         "catalog_packages": catalog_packages,
         "suggested_extra_packages": suggested,
         "extra_packages": extra,
+        "frontend_catalog_packages": frontend_catalog,
+        "frontend_extra_packages": frontend_extra,
         "folders": folders,
         "github": github,
         "docker_build": docker_build,

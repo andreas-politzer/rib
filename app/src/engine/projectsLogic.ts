@@ -34,6 +34,7 @@ import {
   filterValidBackendAddonIds,
   filterValidCatalogPackageIds,
   filterValidFrontendAddonIds,
+  filterValidFrontendCatalogPackageIds,
   getActiveBackend,
   getDefaultFrontendFramework,
   hasBackendEcosystem,
@@ -813,6 +814,20 @@ export function applyProjectEquipmentToDraft(
         ? [...equipment.extra_packages]
         : [],
     suggested_extra_packages: [],
+    frontend_catalog_packages:
+      feOn && Array.isArray(equipment.frontend_catalog_packages)
+        ? Array.isArray(options.catalog) && options.catalog.length > 0
+          ? filterValidFrontendCatalogPackageIds(
+              equipment.frontend_catalog_packages,
+              resolvedFw,
+              options.catalog
+            )
+          : [...equipment.frontend_catalog_packages]
+        : [],
+    frontend_extra_packages:
+      feOn && Array.isArray(equipment.frontend_extra_packages)
+        ? [...equipment.frontend_extra_packages]
+        : [],
     folders: Array.isArray(equipment.folders) ? [...equipment.folders] : [],
   };
 
@@ -1003,6 +1018,8 @@ export function hasUnsavedFormChanges(
   if (draft.catalog_packages.length > 0) return true;
   if (draft.extra_packages.length > 0) return true;
   if (draft.suggested_extra_packages.length > 0) return true;
+  if ((draft.frontend_catalog_packages?.length ?? 0) > 0) return true;
+  if ((draft.frontend_extra_packages?.length ?? 0) > 0) return true;
   if (draft.folders.length > 0) return true;
   if (draft.template_options.addons.length > 0) return true;
   if ((draft.template_options.frontend_addons?.length ?? 0) > 0) return true;

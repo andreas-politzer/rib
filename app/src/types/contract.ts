@@ -79,6 +79,9 @@ export interface Draft {
   catalog_packages: string[];
   extra_packages: string[];
   suggested_extra_packages: string[];
+  // Packages of the frontend part (1.13). The engine always sends both.
+  frontend_catalog_packages?: string[];
+  frontend_extra_packages?: string[];
   folders: string[];
   github: GithubConfig;
   docker_build: boolean;
@@ -93,8 +96,10 @@ export interface CatalogPackage {
   area: LocalizedText;
   kind: "runtime" | "dev";
   reason: LocalizedText;
-  /** The backend language the package belongs to. */
-  ecosystem: "python" | "node" | "rust" | "go" | "java" | "kotlin";
+  /** The backend language the package belongs to, or "frontend". */
+  ecosystem: "python" | "node" | "rust" | "go" | "java" | "kotlin" | "frontend";
+  /** Only "frontend": the frameworks the package works with. */
+  frameworks?: string[];
   /** Install name; set for every language but Python. */
   package?: string;
   /** Rust only. */
@@ -105,6 +110,7 @@ export interface PresetSettings {
   ecosystems?: Ecosystem[];
   template_options: TemplateOptions;
   catalog_packages: string[];
+  frontend_catalog_packages?: string[];
   folders: string[];
 }
 
@@ -442,6 +448,8 @@ export interface ProjectAsDraftEquipment {
   template_options: TemplateOptions;
   catalog_packages: string[];
   extra_packages: string[];
+  frontend_catalog_packages?: string[];
+  frontend_extra_packages?: string[];
   folders: string[];
 }
 

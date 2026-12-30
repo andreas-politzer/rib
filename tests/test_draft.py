@@ -40,6 +40,8 @@ def test_minimal_draft_gets_all_defaults():
         "catalog_packages": [],
         "suggested_extra_packages": [],
         "extra_packages": [],
+        "frontend_catalog_packages": [],
+        "frontend_extra_packages": [],
         "folders": [],
         "github": {"create": False},
         "docker_build": False,

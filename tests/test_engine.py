@@ -261,6 +261,7 @@ def test_get_options_is_bilingual_and_complete(engine):
         "node": 15,
         "rust": 16,
         "go": 11,
+        "frontend": 10,
         "java": 11,
         "kotlin": 11,
     }

@@ -31,6 +31,9 @@ export function clearPresetFromDraft(draft: Draft, emptyDefaults: Draft): Draft 
     based_on_preset: null,
     template_options: nextTemplateOptions,
     catalog_packages: backendOn ? [...emptyDefaults.catalog_packages] : [],
+    frontend_catalog_packages: feOn
+      ? [...(emptyDefaults.frontend_catalog_packages ?? [])]
+      : [],
     folders: [...emptyDefaults.folders],
   };
 }

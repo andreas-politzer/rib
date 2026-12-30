@@ -454,7 +454,9 @@ class Runner:
             self._must(
                 "install_packages", [program("npm"), "install"], target, timeout=900
             )
-            self._add_npm_packages(draft, target)
+            self._add_npm_packages(
+                draft["catalog_packages"], draft["extra_packages"], target
+            )
             return
         if "rust" in draft["ecosystems"]:
             cargo = program("cargo")
@@ -532,18 +534,24 @@ class Runner:
         )
         self._note("install_packages", "Added the packages to build.gradle.kts")
 
-    def _add_npm_packages(self, draft: dict[str, Any], target: Path) -> None:
+    def _add_npm_packages(
+        self,
+        ids: list[str],
+        extras: list[str],
+        target: Path,
+        step: str = "install_packages",
+    ) -> None:
         npm = program("npm")
-        entries = catalog_entries(draft["catalog_packages"])
+        entries = catalog_entries(ids)
         runtime = [e["package"] for e in entries if e["kind"] == "runtime"]
-        runtime += draft["extra_packages"]
+        runtime += extras
         dev = [e["package"] for e in entries if e["kind"] == "dev"]
         for names, flags in ((runtime, []), (dev, ["--save-dev"])):
             if names:
                 argv = [npm, "install", *flags, *names]
-                self._must("install_packages", argv, target, timeout=900)
+                self._must(step, argv, target, timeout=900)
         types = []
-        for requirement in draft["extra_packages"]:
+        for requirement in extras:
             name = base_name("node", requirement)
             wanted = types_package(name)
             if name.startswith("@types/") or _ships_types(target, name):
@@ -553,7 +561,7 @@ class Runner:
                 types.append(wanted)
         if types:
             argv = [npm, "install", "--save-dev", *types]
-            self._must("install_packages", argv, target, timeout=900)
+            self._must(step, argv, target, timeout=900)
 
     def _install_go_packages(self, draft: dict[str, Any], target: Path) -> None:
         go = program("go")
@@ -589,6 +597,12 @@ class Runner:
     ) -> None:
         folder = self._frontend_folder(draft, target)
         self._must("install_frontend", [program("npm"), "install"], folder, timeout=900)
+        self._add_npm_packages(
+            draft["frontend_catalog_packages"],
+            draft["frontend_extra_packages"],
+            folder,
+            step="install_frontend",
+        )
 
     def _step_verify_frontend(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
@@ -810,17 +824,20 @@ def _step_failed(step: str, result: CommandResult) -> RibError:
 
 
 def _files_with_chosen_packages(draft: dict[str, Any]) -> set[str]:
-    """The template files that the chosen packages were added to (contract 1.11).
+    """The template files that the chosen packages were added to (contract 1.11, 1.12).
     `go.mod` needs no entry: an update never replaces it."""
-    if not (draft["catalog_packages"] or draft["extra_packages"]):
-        return set()
-    if "node" in draft["ecosystems"]:
-        return {"package.json"}
-    if "rust" in draft["ecosystems"]:
-        return {"Cargo.toml"}
-    if any(name in draft["ecosystems"] for name in JVM):
-        return {"build.gradle.kts"}
-    return set()
+    found: set[str] = set()
+    if draft["catalog_packages"] or draft["extra_packages"]:
+        if "node" in draft["ecosystems"]:
+            found.add("package.json")
+        elif "rust" in draft["ecosystems"]:
+            found.add("Cargo.toml")
+        elif any(name in draft["ecosystems"] for name in JVM):
+            found.add("build.gradle.kts")
+    if draft["frontend_catalog_packages"] or draft["frontend_extra_packages"]:
+        folder = frontend_dir_of(draft["ecosystems"])
+        found.add(f"{folder}/package.json".lstrip("/"))
+    return found
 
 
 def _ships_types(root: Path, name: str) -> bool:
