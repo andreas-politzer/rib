@@ -218,7 +218,7 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 
 `catalog_packages`, `suggested_extra_packages` und `extra_packages` gelten für jedes Backend. Ohne Backend müssen sie leer sein (`draft.option_needs_backend`).
 
-- **Katalog:** jeder Eintrag von `get_options.catalog` hat `ecosystem` (`python`, `node`, `rust`, `go`). Die Oberfläche zeigt nur die Einträge des gewählten Backends. IDs: Python wie bisher, sonst mit Vorsatz `npm:`, `crate:`, `go:`. Außer bei Python gibt `package` den Installationsnamen an (bei Go der Modulpfad), bei Rust zusätzlich optional `features`. Eine ID der falschen Sprache: `unknown_package`.
+- **Katalog:** jeder Eintrag von `get_options.catalog` hat `ecosystem` (`python`, `node`, `rust`, `go`, `java`, `kotlin`). Die Oberfläche zeigt nur die Einträge des gewählten Backends. IDs: Python wie bisher, sonst mit Vorsatz `npm:`, `crate:`, `go:`. Außer bei Python gibt `package` den Installationsnamen an (bei Go der Modulpfad), bei Rust zusätzlich optional `features`. Eine ID der falschen Sprache: `unknown_package`.
 - **Eigene Namen:** Node `name` oder `@scope/name`, Rust Crate-Name, Go Modulpfad; jeweils optional `@version` (Go: `@v1.2.3`). Nie Links, Optionen oder Pfade.
 - **Installieren:** Node `npm install`, dann die Pakete (`--save-dev` für `dev`); bringt ein eigenes Paket keine Typen mit und gibt es `@types/...`, wird das mit installiert. Rust `cargo add` je Katalogpaket mit seinen `features`, eigene zusammen. Go `go get` **nach** einem etwaigen `go mod tidy` (Postgres), danach nur `go mod download`, weil `tidy` ungenutzte Pakete wieder entfernen würde.
 - **Bestätigungsseite:** Eintrag `packages` (bei Node, Rust, Go nur, wenn etwas gewählt ist). Eigene Namen werden mit `npm view`, `cargo info` bzw. `go list -m` nachgefragt; unbekannt: `packages.unresolvable` / `packages.unresolvable_suggest`. Ohne Programm oder Netz blockiert nichts.
@@ -238,7 +238,7 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Manifest:** `schema_version` 3, damit ein älteres Rib Java-Projekte nicht falsch liest.
 - **Nachrüsten:** `javalin` und Postgres in ein Java-Projekt. Eine geänderte `build.gradle.kts` wird nur um neue Abhängigkeiten und Aufgaben ergänzt; alles andere steht unter `by_hand`.
 - **`kotlin`** ist die sechste Backend-Sprache und folgt denselben Regeln: Quellen unter `src/main/kotlin/app/`, Tests mit `kotlin.test`, Formatprüfung mit ktlint über Spotless, JDK 25, Manifest-Schema 3. Baustein `ktor` (statt `javalin`, Netty), Grund beim Nachrüsten `addon_needs_kotlin`. Die Meldungen `backend.java_*` gelten für beide Sprachen. `--enable-native-access=ALL-UNNAMED` steht in `build.gradle.kts` und im Dockerfile.
-- **Pakete:** IDs mit Vorsatz `mvn:`; Katalog und eigene Namen folgen noch in diesem Release.
+- **Pakete:** wie in 1.11. Katalog-IDs `java:…` und `kotlin:…`, `package` ist `group:artifact:version`. Eigene Namen: `group:artifact` oder `group:artifact:version`; ohne Version nimmt Rib beim Anlegen die neueste fertige Version von Maven Central (nur der Paketname geht an `repo1.maven.org`). Rib trägt die Pakete in den Block `dependencies` von `build.gradle.kts` ein (`implementation`, bei `dev` `testImplementation`); das Manifest behält für die Datei die Prüfsumme der Vorlage. „Gibt es nicht“ meldet die Bestätigungsseite nur, wenn Maven Central das sicher sagt; ohne Netz blockiert nichts, das Nachschlagen der Version schlägt dann beim Installieren fehl.
 
 ## 2. Statusobjekte
 

@@ -477,6 +477,7 @@ class Runner:
             return
         if any(name in draft["ecosystems"] for name in JVM):
             # Gradle fetches itself and the libraries on the first build.
+            self._add_maven_packages(draft, target)
             gradle = ["gradlew", "classes", "testClasses", "--console=plain"]
             argv = expand_check(gradle, target)
             self._must("install_packages", argv, target, timeout=900)
@@ -497,6 +498,37 @@ class Runner:
         if runtime:
             self._must("install_packages", ["uv", "add", *runtime], target)
         self._must("install_packages", ["uv", "sync"], target)
+
+    def _add_maven_packages(self, draft: dict[str, Any], target: Path) -> None:
+        """Writes the chosen packages into `build.gradle.kts`; the build that follows
+        fetches them."""
+        entries = catalog_entries(draft["catalog_packages"])
+        lines = [(e["package"], e["kind"]) for e in entries]
+        for requirement in draft["extra_packages"]:
+            pinned = self.env.pinned_maven(requirement)
+            if pinned is None:
+                raise RibError(
+                    "step_failed",
+                    f"The newest version of {requirement} could not be looked up. "
+                    "Check the connection, or give a version: group:artifact:version.",
+                    {"step": "install_packages"},
+                )
+            lines.append((pinned, "runtime"))
+        if not lines:
+            return
+        added = "".join(
+            f"    {'testImplementation' if kind == 'dev' else 'implementation'}"
+            f'("{coordinate}")\n'
+            for coordinate, kind in lines
+        )
+        build = target / "build.gradle.kts"
+        text_before = build.read_text(encoding="utf-8")
+        start = text_before.index("dependencies {")
+        end = text_before.index("\n}", start) + 1
+        build.write_text(
+            text_before[:end] + added + text_before[end:], encoding="utf-8"
+        )
+        self._note("install_packages", "Added the packages to build.gradle.kts")
 
     def _add_npm_packages(self, draft: dict[str, Any], target: Path) -> None:
         npm = program("npm")
@@ -775,6 +807,8 @@ def _files_with_chosen_packages(draft: dict[str, Any]) -> set[str]:
         return {"package.json"}
     if "rust" in draft["ecosystems"]:
         return {"Cargo.toml"}
+    if any(name in draft["ecosystems"] for name in JVM):
+        return {"build.gradle.kts"}
     return set()
 
 

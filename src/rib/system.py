@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from . import osenv
+from . import maven, osenv
+from .backends import JVM
 from .errors import RibError
 from .names import Names
 from .render import DEFAULT_TEMPLATE_DIR, frontend_templates_root, preview_tree
@@ -356,6 +357,8 @@ class SystemEnvironment:
         registry does not know, asked with the language's own program (so the person's
         registry settings apply). No program, no network or an unclear answer is None,
         so this never blocks on a guess."""
+        if language in JVM:
+            return next((r for r in requirements if maven.missing(r)), None)
         env = dict(os.environ)
         env["PATH"] = os.pathsep.join([*search_path_extras(), env.get("PATH", "")])
         for requirement in requirements:
@@ -388,6 +391,10 @@ class SystemEnvironment:
             if any(sign in output for sign in missing_signs):
                 return requirement
         return None
+
+    def pinned_maven(self, requirement: str) -> str | None:
+        """`group:artifact:version`, with the newest release if none was given."""
+        return maven.pinned(requirement)
 
     def unresolvable_requirements(
         self, requirements: list[str], python_version: str

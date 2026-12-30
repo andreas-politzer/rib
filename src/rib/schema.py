@@ -183,7 +183,8 @@ def draft_schema(
             "suggested_extra_packages": {
                 "description": (
                     "Names of packages outside the catalog. They stay inactive; "
-                    "the user decides. No URLs, no 'git+', no options."
+                    "the user decides. No URLs, no 'git+', no options. Java and "
+                    "Kotlin: group:artifact or group:artifact:version."
                 ),
                 "type": "array",
                 "items": {

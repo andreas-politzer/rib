@@ -256,7 +256,14 @@ def test_get_options_is_bilingual_and_complete(engine):
     assert reply["default_language"] == "en" and reply["languages"] == ["en", "de"]
     assert reply["template_revision"] == "rev-1"
     by_language = Counter(entry["ecosystem"] for entry in reply["catalog"])
-    assert by_language == {"python": 20, "node": 15, "rust": 16, "go": 11}
+    assert by_language == {
+        "python": 20,
+        "node": 15,
+        "rust": 16,
+        "go": 11,
+        "java": 11,
+        "kotlin": 11,
+    }
     assert len({entry["id"] for entry in reply["catalog"]}) == len(reply["catalog"])
     assert len(reply["always_included"]) == 17
     assert all(item["parts"] for item in reply["always_included"])

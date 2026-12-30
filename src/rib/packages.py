@@ -1,7 +1,7 @@
 """How each backend language names, adds and looks up packages (contract 1.11).
 
 The catalog ids of Python are the PyPI names. The ids of the other languages carry a
-prefix (`npm:`, `crate:`, `go:`), so one id never means two packages. Pure functions.
+prefix (`npm:`, `crate:`, `go:`, `java:`, `kotlin:`), so one id never means two packages. Pure functions.
 """
 
 from __future__ import annotations
@@ -13,20 +13,24 @@ ID_PREFIX = {
     "node": "npm:",
     "rust": "crate:",
     "go": "go:",
-    "java": "mvn:",
-    "kotlin": "mvn:",
+    "java": "java:",
+    "kotlin": "kotlin:",
 }
 
 _VERSION = r"[0-9][0-9A-Za-z.\-+]*"
+# group:artifact, optionally with :version (Maven Central).
+_MAVEN = (
+    r"^[A-Za-z][A-Za-z0-9_\-]*(\.[A-Za-z0-9_\-]+)*:[A-Za-z0-9][A-Za-z0-9_.\-]*"
+    rf"(:{_VERSION})?$"
+)
 # Every pattern starts with a letter, digit or `@`, so a name is never read as an option.
 EXTRA_PATTERNS = {
     "python": r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],<>=!~]*$",
     "node": rf"^(@[a-z0-9~][a-z0-9._~\-]*/)?[a-z0-9~][a-z0-9._~\-]*(@[\^~]?{_VERSION})?$",
     "rust": rf"^[A-Za-z][A-Za-z0-9_\-]{{0,63}}(@[\^~=]?{_VERSION})?$",
     "go": rf"^[a-z0-9][a-z0-9.\-]*\.[a-z]{{2,}}(/[A-Za-z0-9._~\-]+)+(@v{_VERSION})?$",
-    # Java has no own names yet (stage "packages" of 0.21.0): nothing matches.
-    "java": r"(?!)",
-    "kotlin": r"(?!)",
+    "java": _MAVEN,
+    "kotlin": _MAVEN,
 }
 
 
@@ -41,6 +45,8 @@ def base_name(language: str, requirement: str) -> str:
     if language == "python":
         name = re.split(r"[\[<>=!~]", requirement, maxsplit=1)[0]
         return name.lower().replace("_", "-")
+    if language in ("java", "kotlin"):
+        return ":".join(requirement.split(":")[:2])
     cut = requirement.rfind("@")
     name = requirement[:cut] if cut > 0 else requirement
     if language == "go":

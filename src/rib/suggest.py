@@ -5,7 +5,8 @@
 https://hugovk.github.io/top-pypi-packages/). Typing mistakes nearly always aim at a
 well known package, so this small offline list is enough to say "did you mean ...".
 The npm list comes from the `npm-high-impact` package (MIT), the crates list holds the
-4,000 most downloaded crates of crates.io, the Go list is kept by hand.
+4,000 most downloaded crates of crates.io, the Go, Java and Kotlin lists are kept by
+hand.
 Nothing here asks the network and nothing is sent anywhere.
 """
 
@@ -26,6 +27,8 @@ _FILES = {
     "node": "top_packages_npm.txt",
     "rust": "top_packages_crates.txt",
     "go": "top_packages_go.txt",
+    "java": "top_packages_java.txt",
+    "kotlin": "top_packages_kotlin.txt",
 }
 
 
@@ -47,6 +50,9 @@ def normalize(name: str, language: str = "python") -> str:
 def _keys(name: str, language: str) -> tuple[str, ...]:
     """What a typed prefix may match. A Go module is also found by its short name
     (`cobra` finds `github.com/spf13/cobra`)."""
+    if language in ("java", "kotlin"):
+        # `guava` finds `com.google.guava:guava`.
+        return (name.lower(), name.lower().split(":")[-1])
     if language != "go":
         return (normalize(name, language),)
     parts = name.lower().split("/")

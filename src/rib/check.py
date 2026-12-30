@@ -80,6 +80,8 @@ class Environment(Protocol):
 
     def missing_package(self, language: str, requirements: list[str]) -> str | None: ...
 
+    def pinned_maven(self, requirement: str) -> str | None: ...
+
     def unresolvable_requirements(
         self, requirements: list[str], python_version: str
     ) -> str | None: ...  # the reason, or None if fine or could not be found out

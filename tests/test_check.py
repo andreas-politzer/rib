@@ -40,6 +40,9 @@ class FakeEnv:
     def gh_authenticated(self):
         return self.gh_ok
 
+    def pinned_maven(self, requirement):
+        return requirement if requirement.count(":") == 2 else f"{requirement}:9.9"
+
     def missing_package(self, language, requirements):
         return next((r for r in requirements if r in self.bad_requirements), None)
 
