@@ -21,15 +21,20 @@ import {
   getProjectGitPills,
   getSafeDockerHubLinks,
   getUploadGithubTarget,
+  hasAnyProjectCreatedAt,
   hasProjectCommands,
   isActiveProjectCard,
   isSafeGithubUrl,
+  loadProjectSortOrder,
   partitionProjects,
+  saveProjectSortOrder,
   selectActiveProjectPath,
   shouldShowVerifiedTemplateBadge,
+  sortProjects,
   START_APP_ORDER,
   type CardActionDisabledReason,
   type CardActionItem,
+  type ProjectSortOrder,
   type ProjectUpdateCheckValue,
 } from "../engine/projectsLogic";
 import {
@@ -189,6 +194,9 @@ export function MyProjectsView({
   onOpenDeleteProject,
 }: MyProjectsViewProps) {
   const [showHidden, setShowHidden] = useState(false);
+  const [sortOrder, setSortOrder] = useState<ProjectSortOrder>(() =>
+    loadProjectSortOrder()
+  );
   const [statusMap, setStatusMap] = useState<
     Record<string, ProjectGitStatus | "loading" | "error">
   >({});
@@ -225,10 +233,25 @@ export function MyProjectsView({
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
-  const { visible, hidden } = useMemo(
-    () => partitionProjects(projects),
+  const canSortByDate = useMemo(
+    () => hasAnyProjectCreatedAt(projects),
     [projects]
   );
+
+  const sortedProjects = useMemo(
+    () => sortProjects(projects, canSortByDate ? sortOrder : "name"),
+    [projects, canSortByDate, sortOrder]
+  );
+
+  const { visible, hidden } = useMemo(
+    () => partitionProjects(sortedProjects),
+    [sortedProjects]
+  );
+
+  function handleSortChange(next: ProjectSortOrder) {
+    setSortOrder(next);
+    saveProjectSortOrder(next);
+  }
 
   const duplicateNames = useMemo(
     () => findDuplicateProjectNames(showHidden ? projects : visible),
@@ -1310,6 +1333,26 @@ export function MyProjectsView({
             </p>
           </div>
           <div className="projects-panel-head-actions">
+            {canSortByDate && (
+              <select
+                className="mini-select"
+                aria-label={getUiText("projects.sortLabel", lang)}
+                title={getUiText("projects.sortLabel", lang)}
+                value={sortOrder}
+                onChange={(e) =>
+                  handleSortChange(
+                    e.target.value === "name" ? "name" : "newest"
+                  )
+                }
+              >
+                <option value="newest">
+                  {getUiText("projects.sortNewest", lang)}
+                </option>
+                <option value="name">
+                  {getUiText("projects.sortName", lang)}
+                </option>
+              </select>
+            )}
             {onReturnToResultPage && (
               <button
                 type="button"

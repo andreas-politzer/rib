@@ -123,7 +123,9 @@ import {
   getIncludedEarlierBranches,
   getMainBranchUnpushedKey,
   getProjectCommandLabelKey,
+  hasAnyProjectCreatedAt,
   hasProjectCommands,
+  loadProjectSortOrder,
   normalizeProjectPath,
   parsePublishBridgeError,
   partitionProjectCommands,
@@ -133,11 +135,13 @@ import {
   resolveAlreadyListedProject,
   retainCommitSelection,
   runSequentialProjectUpdateChecks,
+  saveProjectSortOrder,
   selectActiveProjectPath,
   shouldAutoLoadProjects,
   shouldCheckProjectUpdate,
   shouldResetOnNewProjectTab,
   shouldShowVerifiedTemplateBadge,
+  sortProjects,
   shouldSwitchToNewAfterInboxLoad,
   shouldShowRemoteBranchCleanupNote,
   showBranchesAction,
@@ -10410,6 +10414,107 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(getRetrofitRollbackFolders(["java", "frontend"]), ["node_modules"]);
   assert.deepEqual(getRetrofitRollbackFolders(["java"], ["frontend"]), ["node_modules"]);
   assert.deepEqual(getRetrofitRollbackFolders(["python", "frontend"]), ["node_modules", ".venv"]);
+}
+
+// =====================================================================
+// My projects sort dropdown (created_at descending vs Name A-Z)
+// =====================================================================
+{
+  const sampleProjects = [
+    { name: "zeta", path: "/p/zeta", created_at: 1000, hidden: false },
+    { name: "Alpha", path: "/p/alpha", created_at: null, hidden: false },
+    { name: "beta", path: "/p/beta", created_at: 2000, hidden: false },
+    { name: "gamma", path: "/p/gamma", created_at: 2000, hidden: false },
+    { name: "aardvark", path: "/p/aardvark", created_at: null, hidden: true },
+  ];
+
+  assert.equal(hasAnyProjectCreatedAt(sampleProjects), true);
+  assert.equal(
+    hasAnyProjectCreatedAt([
+      { created_at: null },
+      { created_at: null },
+    ]),
+    false
+  );
+
+  // "newest": created_at descending, ties by name, nulls at end by name
+  const byNewest = sortProjects(sampleProjects, "newest");
+  assert.deepEqual(
+    byNewest.map((p) => p.name),
+    ["beta", "gamma", "zeta", "aardvark", "Alpha"]
+  );
+  // Input array must not be mutated
+  assert.equal(sampleProjects[0].name, "zeta");
+
+  // "name": case-insensitive A-Z, same order as today
+  const byName = sortProjects(sampleProjects, "name");
+  assert.deepEqual(
+    byName.map((p) => p.name),
+    ["aardvark", "Alpha", "beta", "gamma", "zeta"]
+  );
+
+  // When no project has created_at, even "newest" falls back to name order
+  const allNull = [
+    { name: "zeta", path: "/p/zeta", created_at: null },
+    { name: "Alpha", path: "/p/alpha", created_at: null },
+  ];
+  assert.deepEqual(
+    sortProjects(allNull, "newest").map((p) => p.name),
+    ["Alpha", "zeta"]
+  );
+
+  // Hidden and visible partitions preserve the chosen sort order
+  const partitionedNewest = partitionProjects(byNewest);
+  assert.deepEqual(
+    partitionedNewest.visible.map((p) => p.name),
+    ["beta", "gamma", "zeta", "Alpha"]
+  );
+  assert.deepEqual(
+    partitionedNewest.hidden.map((p) => p.name),
+    ["aardvark"]
+  );
+
+  // localStorage persistence & try/catch safety
+  const memStore = new Map();
+  const fakeStorage = {
+    getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+    setItem: (k, v) => memStore.set(k, v),
+  };
+  assert.equal(loadProjectSortOrder(fakeStorage), "newest");
+  saveProjectSortOrder("name", fakeStorage);
+  assert.equal(loadProjectSortOrder(fakeStorage), "name");
+  saveProjectSortOrder("newest", fakeStorage);
+  assert.equal(loadProjectSortOrder(fakeStorage), "newest");
+
+  const brokenStorage = {
+    getItem: () => {
+      throw new Error("SecurityError");
+    },
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+  };
+  assert.equal(loadProjectSortOrder(brokenStorage), "newest");
+  assert.doesNotThrow(() => saveProjectSortOrder("name", brokenStorage));
+
+  // i18n strings & MyProjectsView wiring
+  assert.equal(getUiText("projects.sortNewest", "en"), "Newest first");
+  assert.equal(getUiText("projects.sortNewest", "de"), "Neueste zuerst");
+  assert.equal(getUiText("projects.sortName", "en"), "Name (A–Z)");
+  assert.equal(getUiText("projects.sortName", "de"), "Name (A–Z)");
+
+  const myProjectsSrcSort = readFileSync(
+    resolve(appRoot, "src/components/MyProjectsView.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    myProjectsSrcSort.includes("hasAnyProjectCreatedAt(projects)") &&
+      myProjectsSrcSort.includes("{canSortByDate && (") &&
+      myProjectsSrcSort.includes('sortProjects(projects, canSortByDate ? sortOrder : "name")') &&
+      myProjectsSrcSort.includes("loadProjectSortOrder()") &&
+      myProjectsSrcSort.includes("saveProjectSortOrder(next)"),
+    "MyProjectsView must gate dropdown on hasAnyProjectCreatedAt and persist sort order"
+  );
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.

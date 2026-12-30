@@ -1044,6 +1044,88 @@ function comparePlainText(a: string, b: string): number {
   return 0;
 }
 
+function compareProjectByName(
+  a: Pick<ProjectEntry, "name" | "path">,
+  b: Pick<ProjectEntry, "name" | "path">
+): number {
+  const byName = comparePlainText(a.name.toLowerCase(), b.name.toLowerCase());
+  if (byName !== 0) return byName;
+  return comparePlainText(a.path, b.path);
+}
+
+export type ProjectSortOrder = "newest" | "name";
+
+export const PROJECTS_SORT_STORAGE_KEY = "rib.myProjects.sortOrder";
+
+export function hasAnyProjectCreatedAt(
+  projects: readonly Pick<ProjectEntry, "created_at">[]
+): boolean {
+  return projects.some(
+    (p) => typeof p.created_at === "number" && Number.isFinite(p.created_at)
+  );
+}
+
+export function sortProjects<
+  T extends Pick<ProjectEntry, "name" | "path" | "created_at">,
+>(projects: readonly T[], order: ProjectSortOrder): T[] {
+  const next = [...projects];
+  const useDate = order === "newest" && hasAnyProjectCreatedAt(projects);
+  return next.sort((a, b) => {
+    if (useDate) {
+      const aTime =
+        typeof a.created_at === "number" && Number.isFinite(a.created_at)
+          ? a.created_at
+          : null;
+      const bTime =
+        typeof b.created_at === "number" && Number.isFinite(b.created_at)
+          ? b.created_at
+          : null;
+      if (aTime !== null && bTime !== null) {
+        if (bTime !== aTime) return bTime - aTime;
+      } else if (aTime !== null) {
+        return -1;
+      } else if (bTime !== null) {
+        return 1;
+      }
+    }
+    return compareProjectByName(a, b);
+  });
+}
+
+export function loadProjectSortOrder(
+  storage?: Pick<Storage, "getItem"> | null
+): ProjectSortOrder {
+  try {
+    const store =
+      storage !== undefined
+        ? storage
+        : typeof window !== "undefined"
+          ? window.localStorage
+          : null;
+    const raw = store?.getItem(PROJECTS_SORT_STORAGE_KEY);
+    return raw === "name" ? "name" : "newest";
+  } catch {
+    return "newest";
+  }
+}
+
+export function saveProjectSortOrder(
+  order: ProjectSortOrder,
+  storage?: Pick<Storage, "setItem"> | null
+): void {
+  try {
+    const store =
+      storage !== undefined
+        ? storage
+        : typeof window !== "undefined"
+          ? window.localStorage
+          : null;
+    store?.setItem(PROJECTS_SORT_STORAGE_KEY, order);
+  } catch {
+    // Ignore storage errors (private mode, quota, restricted webview)
+  }
+}
+
 export function upsertProjectInList(
   projects: ProjectEntry[],
   entry: ProjectEntry
@@ -1053,11 +1135,7 @@ export function upsertProjectInList(
     idx >= 0
       ? projects.map((p, i) => (i === idx ? entry : p))
       : [...projects, entry];
-  return next.sort((a, b) => {
-    const byName = comparePlainText(a.name.toLowerCase(), b.name.toLowerCase());
-    if (byName !== 0) return byName;
-    return comparePlainText(a.path, b.path);
-  });
+  return next.sort(compareProjectByName);
 }
 
 export function formatProjectDescription(
