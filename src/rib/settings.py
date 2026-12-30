@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from . import osenv
+from . import chatread, osenv
 from .draft import APPS
 from .errors import RibError
 from .fsutil import atomic_write_text
@@ -29,6 +29,7 @@ SETTINGS_FIELDS = (
     "python_versions",
     "language",
     "check_updates",
+    "chat_reads_projects",
 )
 _PYTHON_VERSION = re.compile(r"^\d+\.\d+$")
 
@@ -42,6 +43,7 @@ def default_settings() -> dict[str, Any]:
         "python_versions": ["3.11", "3.12", "3.13", "3.14"],
         "language": "en",
         "check_updates": True,
+        "chat_reads_projects": False,
     }
 
 
@@ -113,6 +115,9 @@ def validate_settings(raw: Any) -> dict[str, Any]:
     if not isinstance(settings["check_updates"], bool):
         raise _fail("check_updates", "must be true or false")
 
+    if not isinstance(settings["chat_reads_projects"], bool):
+        raise _fail("chat_reads_projects", "must be true or false")
+
     return {field: settings[field] for field in SETTINGS_FIELDS}
 
 
@@ -122,7 +127,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
     try:
         content = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return default_settings()
+        content = ""
     try:
         raw = yaml.safe_load(content)
     except yaml.YAMLError as error:
@@ -131,7 +136,10 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
             "the settings file is not valid YAML",
             {"reason": type(error).__name__},
         ) from error
-    return validate_settings(raw)
+    settings = validate_settings(raw)
+    # The switch for chats has its own file (chatread.py).
+    settings["chat_reads_projects"] = chatread.reading_allowed(path)
+    return settings
 
 
 def save_settings(
@@ -142,7 +150,10 @@ def save_settings(
     if not isinstance(new_values, dict):
         raise _fail("settings", "must be an object")
     settings = validate_settings({**load_settings(path), **new_values})
-    atomic_write_text(
-        path, yaml.safe_dump(settings, sort_keys=False, allow_unicode=True)
-    )
+    stored = {
+        key: value for key, value in settings.items() if key != "chat_reads_projects"
+    }
+    atomic_write_text(path, yaml.safe_dump(stored, sort_keys=False, allow_unicode=True))
+    if "chat_reads_projects" in new_values:
+        chatread.set_reading(path, settings["chat_reads_projects"])
     return settings

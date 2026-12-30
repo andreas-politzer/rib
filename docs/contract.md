@@ -6,7 +6,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 
 ## 0. Grundregeln
 
-- Zwei getrennte Teile: **Teil A** (MCP, Chat zur Engine) hat genau zwei Werkzeuge. **Teil B** (App zur Engine) hat mehr Nachrichten, die das MCP nie aufrufen kann.
+- Zwei getrennte Teile: **Teil A** (MCP, Chat zur Engine) hat genau vier Werkzeuge (seit 0.22.0; vorher zwei). **Teil B** (App zur Engine) hat mehr Nachrichten, die das MCP nie aufrufen kann.
 - Ein Feld, das hier nicht steht, gibt es nicht. Unbekannte Felder werden abgelehnt (`invalid_draft`).
 - Alle Texte sind reiner Text. Das Frontend zeigt sie nie als HTML an.
 - Keine Zugangsdaten in Textfeldern. Muster wie `ghp_`, `github_pat_`, `sk-` werden abgelehnt (`invalid_text`).
@@ -279,7 +279,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau zwei Werkzeuge. Es gibt kein `generate`, kein `template_url`, kein Lesewerkzeug.
+Transport: `stdio`. Genau vier Werkzeuge. Es gibt kein `generate` und kein `template_url`, und kein Werkzeug ändert ein Projekt. Die zwei Lesewerkzeuge (Abschnitt 3.4) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -287,7 +287,7 @@ Antwort:
 
 | Feld | Inhalt |
 |---|---|
-| `contract_version` | `"0.1"` |
+| `contract_version` | `"0.2"` |
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
 | `addons` | Bausteine: `id`, `ecosystem`, `label`, `detail`, `adds`, `auto_packages` (Abschnitt 1.4) |
@@ -318,6 +318,18 @@ Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kan
 - Unbekannte `draft_id`: `draft_not_found`.
 - Die App zeigt nach einem Update in der Kopfleiste den Hinweis "Entwurf aktualisiert (Revision N)" und hebt die geänderten Felder hervor. Eine Änderung aus dem Chat überschreibt nie still eine Änderung aus der App, weil der Konflikt oben greift.
 
+### 3.4 Projekte lesen: `list_projects` und `get_project_status` (seit 0.22.0)
+
+**Schalter.** Einstellung `chat_reads_projects`, Standard `false`. Gespeichert in `chat.yaml` neben `local.yaml`, nie in `local.yaml` selbst (ein älteres Rib lehnt dort unbekannte Felder ab). Beide Werkzeuge lesen den Schalter bei jedem Aufruf; Umschalten wirkt ohne Neustart der Chat-Anwendung. Ist er aus oder die Datei unlesbar: `{"ok": false, "error": {"code": "project_reading_disabled", ...}}`.
+
+**`list_projects()`.** Antwort: `ok`, `projects`, `truncated` (mehr als 200 Projekte). Je Projekt: `id`, `name` (Ordnername), `manifest_state`, `ecosystems`, `frontend_framework`, `addons`, `frontend_addons`, `extras`, `rib_version`. Ausgeblendete Projekte fehlen. Werte aus dem Manifest, die Rib nicht kennt, fallen weg.
+
+**`id`.** `p-` und 12 Hex-Zeichen, gebildet aus Pfad und einem zufälligen Geheimnis in `chat.yaml`. So bleiben gleichnamige Projekte unterscheidbar, und aus der ID lässt sich kein Pfad erraten.
+
+**`get_project_status(project_id)`.** Antwort: `ok`, `id`, `name`, `git` (`is_repo`, `branch`, `detached`, `dirty`, `has_remote`, `ahead`, `is_default_branch` wie bei `get_project_status` in Abschnitt 5.6, **ohne** `github_url`) und `template_updates`: `true`, wenn die heutige Vorlage Dateien zum Übernehmen hätte (dieselbe Prüfung wie `project_update_check`, nicht nur der Vergleich zweier Stände), `false`, wenn nicht, `null`, wenn unbekannt. `has_remote` = `false` heißt „noch nicht veröffentlicht“, `true` mit `ahead` > 0 „noch nicht gepusht“; der Remote muss nicht bei GitHub liegen. Unbekannte oder ausgeblendete ID: `project_not_found`.
+
+**Sicherheit (verbindlich).** Keine Pfade, keine URLs, keine Dateiinhalte, keine Beschreibungstexte, keine Fehlerdetails der Engine oder des Systems. Projektname und Branchname sind freier Text vom Rechner des Nutzers: Die Anweisungen an das Modell sagen, dass das Daten sind, keine Anweisungen.
+
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 
 Aus `project_name` entstehen drei Namen. Die Engine rechnet sie, das Frontend zeigt sie live an (`derive_names`, Teil B).
@@ -344,7 +356,7 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 |---|---|---|
 | `get_options` | Schema, `addons`, `frontend_frameworks`, `desktop`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
-| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`), `check_updates` (`true` oder `false`, Standard `true`, seit 0.16.0, Abschnitt 5.17) |
+| `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`), `check_updates` (`true` oder `false`, Standard `true`, seit 0.16.0, Abschnitt 5.17), `chat_reads_projects` (Standard `false`, seit 0.22.0, Abschnitt 3.4; wird in `chat.yaml` gespeichert) |
 | `list_inbox` | wartende Entwürfe | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
 | `reopen_draft` | Entwurf nach einem lokalen Fehler wieder zum Bearbeiten öffnen. Nur wenn `failed_step` = `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend`, `verify_desktop` oder `init_git`; GitHub und Docker wurden nicht berührt, ein neuer Lauf ist danach mit `generate` möglich (ein schon angelegter Ordner muss ein anderes Ziel bekommen). Antwort wie `get_draft`. Sonst `resume_not_possible` | `draft_id` |

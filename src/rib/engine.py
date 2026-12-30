@@ -473,6 +473,10 @@ class Engine:
     def _disconnect_client(self, message: dict[str, Any]) -> dict[str, Any]:
         return self.clients.disconnect(self._field(message, "client_id", str))
 
+    def project_book(self) -> ProjectBook:
+        """The project list, for the MCP server."""
+        return self._projects()
+
     def _projects(self, settings: dict[str, Any] | None = None) -> ProjectBook:
         settings = settings or self._settings()
         root = Path(settings["project_root"]).expanduser()

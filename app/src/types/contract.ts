@@ -165,6 +165,8 @@ export interface AppSettings {
   python_versions: string[];
   language: Language;
   check_updates: boolean;
+  /** May a chat read the project list (contract 3.4)? Off by default. */
+  chat_reads_projects?: boolean;
 }
 
 export interface InboxDraftSummary {

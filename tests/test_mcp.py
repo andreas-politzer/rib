@@ -65,10 +65,12 @@ DRAFT = {
 }
 
 
-def test_exactly_two_tools(server):
+def test_exactly_four_tools(server):
     tools = asyncio.run(server.list_tools())
     assert sorted(tool.name for tool in tools) == [
+        "get_project_status",
         "get_template_options",
+        "list_projects",
         "open_project_draft",
     ]
 

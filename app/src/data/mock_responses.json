@@ -2846,7 +2846,8 @@
         "3.14"
       ],
       "language": "en",
-      "check_updates": true
+      "check_updates": true,
+      "chat_reads_projects": false
     },
     "list_inbox": {
       "_mock": true,

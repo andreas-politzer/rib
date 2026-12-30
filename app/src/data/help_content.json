@@ -358,7 +358,7 @@
           {
             "heading": "So funktioniert es",
             "paragraphs": [
-              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Der hat genau zwei Werkzeuge: eines, das die erlaubten Optionen liest, und eines, das einen Entwurf an die App übergibt. Es gibt kein Werkzeug, das ein Projekt erzeugt, und ein Chat kann keine Pakete außerhalb des Katalogs aktivieren, nur vorschlagen.",
+              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Er kann die erlaubten Optionen lesen und einen Entwurf an die App übergeben. Wenn du in den Einstellungen „Chats dürfen meine Projektliste lesen“ einschaltest (standardmäßig aus), sieht der Chat außerdem Projektnamen, Sprachen, Bausteine und den Git-Stand, aber keine Pfade, Adressen oder Dateiinhalte. Ausgeblendete Projekte sieht er nicht. Es gibt kein Werkzeug, das ein Projekt erzeugt oder ändert, und ein Chat kann keine Pakete außerhalb des Katalogs aktivieren, nur vorschlagen.",
               "Du sagst dem Chat zum Beispiel, was für ein Projekt du willst. Der Entwurf landet im „Eingang“ der Kopfzeile. Dort lädst du ihn oder verwirfst ihn, prüfst ihn auf der Bestätigungsseite und erzeugst das Projekt selbst. Vom Chat geänderte Felder sind markiert."
             ]
           },
@@ -770,7 +770,7 @@
           {
             "heading": "How it works",
             "paragraphs": [
-              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It has exactly two tools: one that reads the allowed options and one that hands a draft to the app. There is no tool that creates a project, and a chat cannot activate packages outside the catalogue, only suggest them.",
+              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It can read the allowed options and hand a draft to the app. If you switch on “Allow chats to read my project list” in Settings (off by default), the chat also sees project names, languages, add-ons and the Git state, but no paths, addresses or file contents. It does not see hidden projects. There is no tool that creates or changes a project, and a chat cannot activate packages outside the catalogue, only suggest them.",
               "You tell the chat, for example, what kind of project you want. The draft lands in the Inbox in the header. There you load or discard it, check it on the review page and create the project yourself. Fields the chat changed are marked."
             ]
           },

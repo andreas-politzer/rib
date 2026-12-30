@@ -93,7 +93,9 @@ uv run rib new examples/draft-local.json
 
 ## Connect a chat (MCP)
 
-Rib never connects to a model itself. Your chat program starts Rib's MCP server, which has exactly two tools: `get_template_options` (read only) and `open_project_draft`. There is no tool that creates a project.
+Rib never connects to a model itself. Your chat program starts Rib's MCP server, which has four tools: `get_template_options`, `open_project_draft`, `list_projects` and `get_project_status`. There is no tool that creates or changes a project.
+
+**Reading your projects is off by default.** Switch it on under Settings, **Allow chats to read my project list**. A chat then sees project names, their parts and add-ons, and per project the branch name, whether there are uncommitted or unpushed changes and whether the template has something new. It never gets paths, GitHub addresses, file contents or descriptions, and hidden projects stay hidden. Names can be confidential too: the chat program sends what it reads to its model. Switching it off works at once.
 
 **In the app:** click **Connect chat**, pick your program and confirm. Rib adds one entry named `rib` to that program's settings, leaves everything else alone and keeps a backup copy next to the file. Supported: Claude Desktop, Claude Code and Gemini CLI. Quit and reopen the program afterwards (Claude Code: start a new session).
 
