@@ -1666,6 +1666,7 @@ export function addMockProject(
             hidden: false,
             removable: true,
             template_changed: null,
+            created_at: 1797500000,
             docker_hub_urls: [],
           }
         : {
@@ -1706,6 +1707,7 @@ export function addMockProject(
           hidden: false,
           removable: true,
           template_changed: null,
+          created_at: 1798000000,
           docker_hub_urls: [],
         }
       : {

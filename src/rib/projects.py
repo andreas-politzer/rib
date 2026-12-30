@@ -272,6 +272,20 @@ def _template_changed(
     return recorded != current
 
 
+def _created_at(folder: Path) -> int | None:
+    """When the folder was made (Unix seconds), for sorting the list. None where the
+    system does not say (Linux): a change date would move a project up after every
+    update and is not offered instead."""
+    try:
+        info = folder.stat()
+    except OSError:
+        return None
+    born = getattr(info, "st_birthtime", None)
+    if born is None and os.name == "nt":
+        born = info.st_ctime
+    return int(born) if born else None
+
+
 def _entry(
     folder: Path,
     source: str,
@@ -298,6 +312,7 @@ def _entry(
         "removable": removable,
         "template_changed": _template_changed(manifest, current_revision),
         "commands": cheatsheet.for_entry(folder, manifest, info),
+        "created_at": _created_at(folder),
     }
 
 

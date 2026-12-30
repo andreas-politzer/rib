@@ -393,6 +393,8 @@ export interface ProjectEntry {
   commands?: ProjectCommand[];
   /** Public Docker Hub pages remembered after an upload (Contract 5.15). */
   docker_hub_urls: string[];
+  /** When the folder was made, Unix seconds; null where the system does not say. */
+  created_at: number | null;
 }
 
 export interface ListProjectsResponse {

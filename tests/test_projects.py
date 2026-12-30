@@ -3,6 +3,7 @@
 import json
 import sys
 from pathlib import Path
+from unittest.mock import ANY
 
 import pytest
 import yaml
@@ -117,6 +118,7 @@ def test_an_entry_has_the_fields_of_the_contract(engine, root):
         "hidden": False,
         "removable": False,
         "docker_hub_urls": [],
+        "created_at": ANY,
         "template_changed": True,
         "commands": cheatsheet.commands(
             (root / "shop").resolve(),
@@ -208,6 +210,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
         "hidden": False,
         "removable": False,
         "docker_hub_urls": [],
+        "created_at": ANY,
         "template_changed": None,
         "commands": [],
     }
@@ -1177,3 +1180,17 @@ def test_an_entry_carries_the_commands_of_its_project(engine, root):
     ids = [item["id"] for item in entries["alpha"]["commands"]]
     assert "db_start" in ids
     assert entries["newer"]["commands"] == []
+
+
+def test_created_at_is_the_birth_of_the_folder_or_nothing(tmp_path, monkeypatch):
+    from rib import projects
+
+    class Stat:
+        st_birthtime = 1_700_000_000.9
+        st_ctime = 5.0
+
+    monkeypatch.setattr(projects.Path, "stat", lambda self, **kw: Stat())
+    assert projects._created_at(tmp_path) == 1_700_000_000
+    del Stat.st_birthtime
+    monkeypatch.setattr(projects.os, "name", "posix")
+    assert projects._created_at(tmp_path) is None

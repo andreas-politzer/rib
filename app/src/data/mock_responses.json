@@ -5506,6 +5506,7 @@
           "hidden": false,
           "removable": false,
           "template_changed": null,
+          "created_at": 1798000000,
           "docker_hub_urls": [],
           "commands": []
         },
@@ -5527,6 +5528,7 @@
           "hidden": false,
           "removable": true,
           "template_changed": true,
+          "created_at": 1797913600,
           "docker_hub_urls": [],
           "commands": [
             {
@@ -5569,6 +5571,7 @@
           "hidden": true,
           "removable": true,
           "template_changed": false,
+          "created_at": 1797827200,
           "docker_hub_urls": [],
           "commands": [
             {
@@ -5620,6 +5623,7 @@
           "hidden": false,
           "removable": false,
           "template_changed": true,
+          "created_at": 1797740800,
           "docker_hub_urls": [
             "https://hub.docker.com/r/mockuser/shop"
           ],
@@ -5869,6 +5873,7 @@
       "hidden": false,
       "removable": true,
       "template_changed": false,
+      "created_at": 1797654400,
       "docker_hub_urls": [],
       "commands": [
         {
@@ -5922,6 +5927,7 @@
       "hidden": true,
       "removable": false,
       "template_changed": true,
+      "created_at": 1797568000,
       "docker_hub_urls": [],
       "commands": [
         {
