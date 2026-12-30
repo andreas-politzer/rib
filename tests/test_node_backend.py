@@ -53,7 +53,6 @@ ALL = {"ci": True, "dockerfile": True, "agents_md": True, "dependabot": True}
     ("ecosystems", "template", "key"),
     [
         (["python", "node"], {}, "draft.one_backend"),
-        (["node"], {"precommit": True}, "draft.option_needs_python"),
         (["node"], {"addons": ["api"]}, "draft.option_needs_python"),
         (["python"], {"addons": ["hono"]}, "draft.option_needs_node"),
         (["frontend"], {"addons": ["hono"]}, "draft.option_needs_node"),

@@ -3,6 +3,7 @@ with real git."""
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -645,11 +646,63 @@ def test_a_later_failure_takes_the_new_hooks_back(engine, root, monkeypatch):
     assert git(project, "status", "--porcelain") == ""
 
 
-def test_precommit_needs_the_python_part(engine, root):
+def config(project):
+    return git(project, "config", "--default", "", "--get", "core.hooksPath")
+
+
+def test_without_python_the_hooks_are_git_hooks(engine, root):
     project = committed_project(root, ecosystems=("frontend",))
-    assert "precommit" not in preview(engine, project, None)["available"]["options"]
-    reply = preview(engine, project, {"options": ["precommit"]})
-    assert reply["details"]["reason"] == "option_needs_python"
+    assert "precommit" in preview(engine, project, None)["available"]["options"]
+    result = retrofit(engine, project, {"options": ["precommit"]}, run_checks=False)
+    result = result[-1]
+    assert result["hooks"] == "installed", result
+    assert result["hooks_command"] == "git config core.hooksPath .githooks"
+    assert result["installed"] == []
+    assert config(project) == ".githooks"
+    for name in ("pre-commit", "pre-push"):
+        assert (project / ".githooks" / name).is_file()
+        if sys.platform != "win32":
+            assert (project / ".githooks" / name).stat().st_mode & 0o111
+
+
+def test_without_a_visible_executable_bit_git_is_told(engine, root):
+    project = committed_project(root, ecosystems=("frontend",))
+    git(project, "config", "core.filemode", "false")  # as on Windows
+    result = retrofit(engine, project, {"options": ["precommit"]}, run_checks=False)
+    assert result[-1]["ok"] is True
+    listed = git(
+        project, "ls-files", "-s", ".githooks/pre-commit", ".githooks/pre-push"
+    )
+    assert [line.split()[0] for line in listed.splitlines()] == ["100755", "100755"]
+
+
+@pytest.mark.parametrize("kind", ["file", "setting"])
+def test_hooks_of_the_user_are_left_alone(engine, root, kind):
+    project = committed_project(root, ecosystems=("frontend",))
+    if kind == "file":
+        (project / ".git" / "hooks").mkdir(exist_ok=True)
+        (project / ".git" / "hooks" / "commit-msg").write_text("#!/bin/sh\n", "utf-8")
+    else:
+        git(project, "config", "core.hooksPath", "mine")
+    result = retrofit(engine, project, {"options": ["precommit"]}, run_checks=False)
+    assert result[-1]["hooks"] == "failed"
+    assert (project / ".githooks" / "pre-commit").is_file()
+    assert config(project) == ("mine" if kind == "setting" else "")
+
+
+def test_a_later_failure_turns_the_git_hooks_off_again(engine, root, monkeypatch):
+    from rib import retrofit as retrofit_module
+    from rib.errors import RibError
+
+    def broken(*_args, **_kwargs):
+        raise RibError("step_failed", "no", {"step": "write_manifest"})
+
+    project = committed_project(root, ecosystems=("frontend",))
+    monkeypatch.setattr(retrofit_module, "_replace_manifest", broken)
+    error = retrofit(engine, project, {"options": ["precommit"]})[-1]
+    assert error["details"]["rolled_back"] is True
+    assert config(project) == ""
+    assert not (project / ".githooks").exists()
 
 
 def test_the_two_options_can_come_together_with_a_part(engine, root):

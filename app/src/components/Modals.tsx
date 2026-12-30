@@ -856,7 +856,7 @@ export function SaveRecipeModal({
   if (draft && hasAnyBackend && draft.template_options.postgres) {
     enabledOptions.push(getUiText("sec1.partPostgres", lang));
   }
-  if (draft && hasPy && draft.template_options.precommit) {
+  if (draft?.template_options.precommit) {
     enabledOptions.push(getUiText("sec2.optPrecommit", lang));
   }
 

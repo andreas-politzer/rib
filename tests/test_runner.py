@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from helpers import REPO_URL, open_draft, result_of, run
 
+from rib import hooks
 from rib.runner import (
     STEPS,
     image_reference,
@@ -832,6 +833,33 @@ def test_without_the_option_there_are_no_hooks(engine, tools, root):
     assert not tools.ran("uv", "run", "pre-commit")
     assert "pre-commit" not in tools.ran("uv", "add", "--dev")[0]
     assert not (root / "mein-tool" / ".pre-commit-config.yaml").exists()
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_git_hooks_without_python(engine, tools, root, monkeypatch, own):
+    # What counts as hooks of the user is tested with real Git in test_retrofit.py.
+    monkeypatch.setattr(hooks, "other_hooks", lambda _tools, _root: own)
+    draft_id = open_draft(
+        engine,
+        ecosystems=["frontend"],
+        catalog_packages=[],
+        template_options={"precommit": True},
+    )
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert result["ok"] is True
+    executable = (
+        "git",
+        "update-index",
+        "--chmod=+x",
+        ".githooks/pre-commit",
+        ".githooks/pre-push",
+    )
+    assert executable in tools.ran("git", "update-index")
+    enabled = tools.ran("git", "config", "core.hooksPath")
+    assert enabled == (
+        [] if own else [("git", "config", "core.hooksPath", ".githooks")]
+    )
+    assert any(".githooks" in warning for warning in result["warnings"]) is own
 
 
 FRONTEND_COMMANDS = [

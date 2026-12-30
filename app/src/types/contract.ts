@@ -354,6 +354,7 @@ export type ProjectCommandId =
   | "window"
   | "test"
   | "lint"
+  | "hooks"
   | "compose_down"
   | "docker_build"
   | "frontend_folder"
@@ -658,8 +659,10 @@ export interface RetrofitProjectResponse {
   by_hand: RetrofitByHandItem[];
   skipped: RefitSkippedItem[];
   installed: string[];
-  // Only with `precommit`: did `pre-commit install` work? Otherwise null (5.19).
+  // Only with `precommit`: are the hooks turned on? Otherwise null (5.19).
   hooks: "installed" | "failed" | null;
+  // The command that turns them on by hand; null when `hooks` is null.
+  hooks_command: string | null;
   checks: RetrofitCheck[];
 }
 

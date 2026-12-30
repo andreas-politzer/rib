@@ -27,7 +27,6 @@ import {
   hasSelectedRetrofitChanges,
   hasTakeableDiffFiles,
   isDiffClean,
-  PRECOMMIT_HOOKS_INSTALL_CMD,
   resolveRetrofitItemText,
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
@@ -870,13 +869,15 @@ export function AddToProjectModal({
               {hooksStatus === "failed" && (
                 <div className="update-needs-install-banner" role="alert">
                   <div>{getUiText("retrofit.hooksFailed", lang)}</div>
-                  <ToolInstallCommand
-                    item={{
-                      status: "error",
-                      install_command: PRECOMMIT_HOOKS_INSTALL_CMD,
-                    }}
-                    lang={lang}
-                  />
+                  {result.hooks_command && (
+                    <ToolInstallCommand
+                      item={{
+                        status: "error",
+                        install_command: result.hooks_command,
+                      }}
+                      lang={lang}
+                    />
+                  )}
                 </div>
               )}
 

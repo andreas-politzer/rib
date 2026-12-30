@@ -54,7 +54,7 @@
           {
             "heading": "Reiter 2: Optionen & Pakete",
             "paragraphs": [
-              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Backend heißt der Reiter „2. Optionen“; Pre-commit-Hooks gibt es nur bei Python.",
+              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Backend heißt der Reiter „2. Optionen“; Pre-commit-Hooks prüfen bei jedem Commit (Format oder Lint) und vor jedem Hochladen (Typprüfung und Tests), in jeder Sprache und auch im Frontend.",
               "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
             ]
           },
@@ -91,7 +91,7 @@
       {
         "id": "project-parts",
         "title": "Projektteile: Backend, Frontend, Desktop-App",
-        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript, Rust, Go, Java oder Kotlin. Pakete gehören zum Backend, Pre-commit zum Python-Teil, jeder Baustein zu seiner Sprache.",
+        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript, Rust, Go, Java oder Kotlin. Pakete gehören zum Backend, jeder Baustein zu seiner Sprache.",
         "sections": [
           {
             "heading": "Pakete",
@@ -294,7 +294,7 @@
             "paragraphs": [
               "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit und Postgres-Datenbank. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
-              "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Hochladen). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
+              "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hooks an und schaltet sie ein: Format oder Lint bei jedem Commit, Typprüfung und Tests vor jedem Hochladen. Mit Python nutzt das Projekt dafür das Paket pre-commit, ohne Python zwei Skripte in .githooks. Laufen dort schon eigene Hooks oder gelingt die Einrichtung nicht, lässt Rib alles, wie es ist, und zeigt den Befehl zum Selbstausführen. Nach dem Klonen schaltest du die Hooks einmal selbst ein, der Befehl steht unter „Befehle“.",
               "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (zum Beispiel Node, Rust, Go oder ein JDK), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
             ]
           }
@@ -467,7 +467,7 @@
           {
             "heading": "Tab 2: Options & Packages",
             "paragraphs": [
-              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a backend the tab is called 2. Options; pre-commit hooks exist for Python only.",
+              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a backend the tab is called 2. Options; Pre-commit hooks check on every commit (format or lint) and before every upload (type check and tests), in every language and in the frontend too.",
               "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."
             ]
           },
@@ -504,7 +504,7 @@
       {
         "id": "project-parts",
         "title": "Project parts: backend, frontend, desktop app",
-        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript, Rust, Go, Java or Kotlin. Packages belong to the backend, pre-commit to the Python part, every add-on to its language.",
+        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript, Rust, Go, Java or Kotlin. Packages belong to the backend, every add-on to its language.",
         "sections": [
           {
             "heading": "Packages",
@@ -707,7 +707,7 @@
             "paragraphs": [
               "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit and Postgres database. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
-              "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every upload). If only the hook setup fails, Rib shows the command to run yourself.",
+              "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hooks and turns them on: format or lint on every commit, type check and tests before every upload. With Python the project uses the pre-commit package for this, without Python two scripts in .githooks. If hooks of your own already run there, or the setup fails, Rib leaves things as they are and shows the command to run yourself. After cloning you turn the hooks on once; the command is under Commands.",
               "A clean Git state (everything committed) in a Git repository is required. If a tool (for example Node, Rust, Go or a JDK) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."
             ]
           }

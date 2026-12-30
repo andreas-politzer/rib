@@ -85,8 +85,17 @@ comes with the project; the first build downloads it. In the project root:
 
 On Windows, type `.\gradlew` instead of `./gradlew`.
 {% endif %}{% if frontend and not python and not node and not rust and not go and not java and not kotlin %}
-{{ frontend_commands }}{% endif %}{% if precommit %}
-Pre-commit hooks run Ruff on every commit and the tests before every push. Rib
+{{ frontend_commands }}{% endif %}{% if precommit and not python %}
+Git hooks in `.githooks/` check the format and lint on every commit, and run the
+tests before every push. They change no files and look at the files as they are on
+disk. Turn them on once in a fresh clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+{% endif %}{% if precommit and python %}
+Pre-commit hooks run Ruff on every commit and the tests before every push{% if frontend %}, and
+lint and test the frontend the same way{% endif %}. Rib
 installed them in this repository. In a fresh clone, install them once:
 
 ```bash

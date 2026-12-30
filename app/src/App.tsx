@@ -6057,7 +6057,7 @@ export function App() {
                     </label>
                   )}
 
-                  {pythonEnabled && (
+                  {hasSelectedPart && (
                     <label className="toggle-card compact-card">
                       <input
                         type="checkbox"

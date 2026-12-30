@@ -567,9 +567,6 @@ export function formatRetrofitResultHeadline(
   return lang === "de" ? `${joined} nachgerüstet` : `${joined} added`;
 }
 
-export const PRECOMMIT_HOOKS_INSTALL_CMD =
-  "uv run pre-commit install --hook-type pre-commit --hook-type pre-push";
-
 export function getRetrofitHooksStatus(
   result: Pick<RetrofitProjectResponse, "hooks"> | null | undefined
 ): "installed" | "failed" | null {

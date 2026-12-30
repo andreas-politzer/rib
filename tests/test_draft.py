@@ -117,7 +117,6 @@ def test_frontend_only_has_no_python_options():
     assert result["template_options"]["frontend_framework"] == "react"
     for options, field in (
         ({"addons": ["api"]}, "template_options.addons"),
-        ({"precommit": True}, "template_options.precommit"),
         ({"python_version": "3.12"}, "template_options.python_version"),
     ):
         details = error_of({**only, "template_options": options})

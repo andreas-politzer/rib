@@ -409,7 +409,6 @@ def _python_fields_unused(
         "template_options.addons": [
             addon for addon in template_options["addons"] if addon in PYTHON.addons
         ],
-        "template_options.precommit": template_options["precommit"],
         **other,
     }
     for field, value in fields.items():

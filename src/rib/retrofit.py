@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import catalog
+from . import catalog, hooks
 from .backends import (
     BACKENDS,
     GO_POSTGRES,
@@ -148,7 +148,6 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
     """What this project could still get, by group."""
     template = _template(manifest)
     ecosystems = _ecosystems(manifest)
-    has_python = "python" in ecosystems
     backend = backend_of(ecosystems)
     has_frontend = "frontend" in ecosystems
     framework = template.get("frontend_framework") or "react"
@@ -159,7 +158,6 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
             name
             for name in RETROFIT_OPTIONS
             if template.get(name) is not True
-            and (has_python or name != "precommit")
             and (backend is not None or name != "postgres")
         ],
         "ecosystems": [name for name in PARTS if name not in ecosystems],
@@ -228,8 +226,6 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
     if "desktop" in changes.ecosystems and "frontend" not in after:
         raise _blocked("desktop_needs_frontend")
     template = _template(manifest)
-    if "precommit" in changes.options and "python" not in ecosystems:
-        raise _blocked("option_needs_python")
     if "postgres" in changes.options and backend_of(ecosystems) is None:
         raise _blocked("option_needs_backend")
     state = available(manifest)
@@ -726,7 +722,7 @@ def plan_retrofit(
         plan.packages = [
             *_new_packages(changes),
             *([PYTHON_POSTGRES] if postgres and python else []),
-            *(["pre-commit"] if "precommit" in changes.options else []),
+            *(["pre-commit"] if "precommit" in changes.options and python else []),
         ]
         written = {*plan.add, *plan.replace, *plan.merge}
         folders = [plan.folder_of_frontend]
@@ -1034,17 +1030,27 @@ DEV_ONLY = frozenset({"pre-commit"})
 def _install_hooks(
     tools: Tools, root: Path, undo: _Undo, on_line: Callable[[str, str], None]
 ) -> str:
-    """`pre-commit install` for both hooks. A failure is no reason to take the run
+    """Turns the hooks on: `pre-commit install` with Python, else `core.hooksPath`,
+    unless the repository runs other hooks already. A failure is no reason to take the run
     back: the files and the package are fine, the user can run the command. Returns
     `installed` or `failed`. Hook files that did not exist before are remembered, so a
     later failure takes them back as well."""
+    if hooks.present(root):
+        if hooks.other_hooks(tools, root):
+            on_line(
+                "stdout", "Other Git hooks are set up here, they are left as they are"
+            )
+            return "failed"
+        on_line("stdout", "$ " + hooks.ENABLE_COMMAND)
+        if not tools.run(list(hooks.ENABLE), cwd=root, on_line=on_line, timeout=60).ok:
+            return "failed"
+        undo.hooks_path = True
+        return "installed"
     folder = root / ".git" / "hooks"
     existing = {name for name in HOOK_NAMES if (folder / name).exists()}
     # The hooks are shared by all branches, the configuration is not: a branch
     # without one (main before the merge) must still take commits.
-    argv = ["uv", "run", "pre-commit", "install", "--allow-missing-config"]
-    for name in HOOK_NAMES:
-        argv += ["--hook-type", name]
+    argv = list(hooks.PYTHON_ENABLE)
     on_line("stdout", "$ " + " ".join(argv))
     try:
         done = tools.run(argv, cwd=root, on_line=on_line, timeout=120)
@@ -1081,6 +1087,7 @@ class _Undo:
     made: list[Path] = field(default_factory=list)
     replaced: dict[Path, bytes] = field(default_factory=dict)
     hooks: list[Path] = field(default_factory=list)
+    hooks_path: bool = False  # this run set `core.hooksPath`
     manifest: bytes | None = None
     branch: str | None = None
     previous: str | None = None
@@ -1094,6 +1101,11 @@ def _roll_back(tools: Tools, folder: Path, undo: _Undo) -> bool:
             _write_replacing(path, data)
         except OSError:
             complete = False
+    if undo.hooks_path:
+        unset = tools.capture(
+            ["git", "config", "--unset", "core.hooksPath"], cwd=folder
+        )
+        complete = complete and unset.ok
     for path in reversed([*undo.hooks, *undo.created]):
         try:
             path.unlink(missing_ok=True)
@@ -1237,6 +1249,7 @@ def retrofit_project(
                     undo.created.append(target)
                     handle.write((plan.source / relative).read_bytes())
                 line(step)("stdout", f"Added {relative}")
+            hooks.make_executable(root)
             progress(step=step, status="done")
 
             step = "install_packages"
@@ -1328,7 +1341,6 @@ def retrofit_project(
                 "skipped": list(plan.skip),
                 "installed": list(dict.fromkeys(i["tool"] for i in installs)),
             }
-            hooks = hooks_state
     except RibError as error:
         error.details["rolled_back"] = _roll_back(tools, folder, undo)
         progress(step=step, status="failed")
@@ -1341,6 +1353,8 @@ def retrofit_project(
             text("error.step_failed"),
             {"step": step, "reason": type(error).__name__, "rolled_back": complete},
         ) from None
+
+    hooks.record_executable(tools, root, plan.add)
 
     checks: list[dict[str, Any]] = []
     scratch = Path(tempfile.mkdtemp(prefix="rib-cargo-"))
@@ -1379,7 +1393,14 @@ def retrofit_project(
         "branch": undo.branch,
         "previous_branch": undo.previous,
         **result_files,
-        "hooks": hooks,
+        "hooks": hooks_state,
+        "hooks_command": (
+            None
+            if hooks_state is None
+            else hooks.PYTHON_ENABLE_COMMAND
+            if answers.get("python")
+            else hooks.ENABLE_COMMAND
+        ),
         "checks": checks,
     }
 

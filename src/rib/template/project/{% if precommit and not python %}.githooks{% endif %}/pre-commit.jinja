@@ -1,0 +1,17 @@
+#!/bin/sh
+# Checks before every commit. They change no files.
+# Turn them on once in a fresh clone: git config core.hooksPath .githooks
+set -e
+cd "$(git rev-parse --show-toplevel)"
+{% if node %}npm run lint
+{% endif %}{% if rust %}cargo fmt --check
+{% endif %}{% if go %}unformatted=$(gofmt -l $(git ls-files '*.go'))
+if [ -n "$unformatted" ]; then
+  echo "Not formatted, run gofmt -w on: $unformatted"
+  exit 1
+fi
+go vet ./...
+{% endif %}{% if java or kotlin %}sh ./gradlew spotlessCheck
+{% endif %}{% if frontend %}{% if frontend_dir %}(cd {{ frontend_dir }} && npm run lint)
+{% else %}npm run lint
+{% endif %}{% endif %}

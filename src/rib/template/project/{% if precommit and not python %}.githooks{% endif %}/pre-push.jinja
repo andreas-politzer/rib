@@ -1,0 +1,17 @@
+#!/bin/sh
+# Checks before every push. They change no files.
+# Turn them on once in a fresh clone: git config core.hooksPath .githooks
+set -e
+cd "$(git rev-parse --show-toplevel)"
+# Git points the hook at this repository; tests that use Git must not inherit that.
+unset $(git rev-parse --local-env-vars)
+{% if node %}npm run typecheck
+npm test
+{% endif %}{% if rust %}cargo clippy --all-targets -- -D warnings
+cargo test
+{% endif %}{% if go %}go test ./...
+{% endif %}{% if java or kotlin %}sh ./gradlew check
+{% endif %}{% if frontend %}{% if frontend_dir %}(cd {{ frontend_dir }} && npx --no-install tsc -b && npm test)
+{% else %}npx --no-install tsc -b
+npm test
+{% endif %}{% endif %}

@@ -69,7 +69,6 @@ def test_what_the_other_files_say_about_rust(tmp_path):
     [
         (["python", "rust"], {}),
         (["node", "rust"], {}),
-        (["rust"], {"precommit": True}),
         (["rust"], {"addons": ["hono"]}),
         (["python"], {"addons": ["axum"]}),
     ],

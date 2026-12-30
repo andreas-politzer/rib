@@ -61,7 +61,6 @@ def test_what_the_other_files_say_about_go(tmp_path):
     ("ecosystems", "template"),
     [
         (["rust", "go"], {}),
-        (["go"], {"precommit": True}),
         (["go"], {"addons": ["axum"]}),
         (["node"], {"addons": ["nethttp"]}),
     ],

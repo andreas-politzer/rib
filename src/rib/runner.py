@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import manifest, osenv
+from . import hooks, manifest, osenv
 from .backends import GO_POSTGRES, JVM, PYTHON_POSTGRES, backend_of, expand_check
 from .catalog import catalog_entries
 from .check import Environment, check_draft, check_target, display_path
@@ -624,37 +624,46 @@ class Runner:
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]
     ) -> None:
         manifest.refresh_digests(target, keep=_files_with_chosen_packages(draft))
-        for argv in (
-            ["git", "init", "-b", "main"],
-            ["git", "add", "-A"],
-            ["git", "commit", "-m", "Initial commit"],
-        ):
+        hooks.make_executable(target)
+        commands = [["git", "init", "-b", "main"], ["git", "add", "-A"]]
+        if scripts := hooks.present(target):
+            # Git on Windows does not see the executable bit of the file system.
+            commands.append(["git", "update-index", "--chmod=+x", *scripts])
+        commands.append(["git", "commit", "-m", "Initial commit"])
+        for argv in commands:
             self._must("init_git", argv, target, timeout=120)
-        if draft["template_options"].get("precommit"):
-            hooks = self._run(
-                "init_git",
-                [
-                    "uv",
-                    "run",
-                    "pre-commit",
-                    "install",
-                    "--allow-missing-config",
-                    "--hook-type",
-                    "pre-commit",
-                    "--hook-type",
-                    "pre-push",
-                ],
-                target,
-                timeout=120,
+        if not draft["template_options"].get("precommit"):
+            return
+        if "python" not in draft["ecosystems"]:
+            self._turn_on_git_hooks(target)
+        else:
+            installed = self._run(
+                "init_git", list(hooks.PYTHON_ENABLE), target, timeout=120
             )
-            if hooks.ok:
+            if installed.ok:
                 self._note("init_git", "Installed the pre-commit hooks")
             else:
                 self.warnings.append(
                     "The pre-commit hooks could not be installed. Run "
-                    "`uv run pre-commit install --allow-missing-config --hook-type pre-commit "
-                    "--hook-type pre-push` in the project folder."
+                    f"`{hooks.PYTHON_ENABLE_COMMAND}` in the project folder."
                 )
+
+    def _turn_on_git_hooks(self, target: Path) -> None:
+        if hooks.other_hooks(self.tools, target):
+            self.warnings.append(
+                "Git on this computer already runs hooks of its own, so the hooks in "
+                f"`{hooks.FOLDER}` were not turned on. `{hooks.ENABLE_COMMAND}` in the "
+                "project folder replaces yours for this project."
+            )
+            return
+        enabled = self._run("init_git", list(hooks.ENABLE), target, timeout=60)
+        if enabled.ok:
+            self._note("init_git", "Turned on the Git hooks")
+        else:
+            self.warnings.append(
+                "The Git hooks could not be turned on. Run "
+                f"`{hooks.ENABLE_COMMAND}` in the project folder."
+            )
 
     def _step_create_github_repo(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]

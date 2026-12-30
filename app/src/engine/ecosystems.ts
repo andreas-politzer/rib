@@ -376,7 +376,6 @@ export function hasAnyPythonOnlySelection(
   allAddons?: readonly AddOn[]
 ): boolean {
   if ((draft.template_options.addons?.length ?? 0) > 0) return true;
-  if (Boolean(draft.template_options.precommit)) return true;
   if (hasNonAutoPackages(draft, allAddons)) return true;
   return false;
 }
@@ -463,7 +462,6 @@ export function clearPythonOnlyFields(
       ...draft.template_options,
       python_version: null,
       addons: clearAddons ? [] : draft.template_options.addons,
-      precommit: false,
     },
     catalog_packages: clearPackages ? [] : draft.catalog_packages,
     extra_packages: clearPackages ? [] : draft.extra_packages,

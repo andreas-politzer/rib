@@ -10,7 +10,8 @@
 - Test: `uv run pytest`
 - Lint and format: `uv run ruff check .` and `uv run ruff format .`
 - Types: `uv run ty check`
-{% if precommit %}- Hooks: Ruff runs on every commit, `uv run pytest -q` before every push (`.pre-commit-config.yaml`)
+{% if precommit and not python %}- Hooks: format and lint checks on every commit, tests before every push (`.githooks/`)
+{% endif %}{% if precommit and python %}- Hooks: Ruff runs on every commit, `uv run pytest -q` before every push (`.pre-commit-config.yaml`)
 {% endif %}- Add a package: `uv add <name>` (development only: `uv add --dev <name>`)
 {% endif %}{% if node %}{% if frontend %}Backend, in the project root:
 

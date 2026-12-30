@@ -223,7 +223,6 @@ import {
   groupDiffFiles,
   hasTakeableDiffFiles,
   isDiffClean,
-  PRECOMMIT_HOOKS_INSTALL_CMD,
   resolveRetrofitItemText,
   selectConsoleSource,
   selectionNeedsInstall,
@@ -2334,7 +2333,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(appliedFeOnly.ecosystems, ["frontend"]);
   assert.equal(appliedFeOnly.template_options.python_version, null);
   assert.deepEqual(appliedFeOnly.template_options.addons, []);
-  assert.equal(appliedFeOnly.template_options.precommit, false);
+  assert.equal(
+    appliedFeOnly.template_options.precommit,
+    true,
+    "precommit must be preserved for frontend-only projects"
+  );
   assert.deepEqual(appliedFeOnly.catalog_packages, []);
   assert.deepEqual(appliedFeOnly.extra_packages, []);
   assert.deepEqual(
@@ -6863,10 +6866,6 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(getRetrofitHooksStatus({ hooks: "failed" }), "failed");
   assert.equal(getRetrofitHooksStatus({ hooks: null }), null);
   assert.equal(
-    PRECOMMIT_HOOKS_INSTALL_CMD,
-    "uv run pre-commit install --hook-type pre-commit --hook-type pre-push"
-  );
-  assert.equal(
     getRetrofitReasonKey("option_needs_python"),
     "retrofit.reason.option_needs_python"
   );
@@ -6940,10 +6939,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.ok(
     refitModalsSrc17.includes("getRetrofitHooksStatus(result)") &&
-      refitModalsSrc17.includes("PRECOMMIT_HOOKS_INSTALL_CMD") &&
+      refitModalsSrc17.includes("result.hooks_command") &&
+      !refitModalsSrc17.includes("PRECOMMIT_HOOKS_INSTALL_CMD") &&
       refitModalsSrc17.includes("retrofit.hooksInstalled") &&
       refitModalsSrc17.includes("isConfirmShortcutEvent(ev)"),
-    "AddToProjectModal must wire hooks status, ToolInstallCommand for failed hooks, and Cmd+Enter"
+    "AddToProjectModal must wire hooks status, result.hooks_command for failed hooks, and Cmd+Enter"
   );
   assert.ok(
     reviewPanelSrc17b.includes("isConfirmShortcutEvent(ev)") &&
@@ -7272,7 +7272,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(getActiveBackend(switchedToNode), "node");
   assert.deepEqual(switchedToNode.template_options.addons, []);
   assert.equal(switchedToNode.template_options.python_version, null);
-  assert.equal(switchedToNode.template_options.precommit, false);
+  assert.equal(
+    switchedToNode.template_options.precommit,
+    true,
+    "precommit must survive switching from Python to Node"
+  );
   assert.deepEqual(switchedToNode.catalog_packages, []);
   assert.deepEqual(switchedToNode.extra_packages, []);
   assert.deepEqual(switchedToNode.suggested_extra_packages, []);
@@ -8230,7 +8234,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.deepEqual(toggledToRust.ecosystems, ["rust", "frontend"]);
   assert.equal(toggledToRust.template_options.python_version, null);
   assert.deepEqual(toggledToRust.template_options.addons, []);
-  assert.equal(toggledToRust.template_options.precommit, false);
+  assert.equal(
+    toggledToRust.template_options.precommit,
+    true,
+    "precommit must survive switching from Python to Rust"
+  );
   assert.deepEqual(toggledToRust.catalog_packages, []);
 
   // Switching Rust (with axum) -> Node triggers confirmation and clears axum
@@ -9135,7 +9143,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // =========================================================================
   // 0.19.0: Per-project command cheat sheet ("Befehle" / "Commands")
   // =========================================================================
-  assert.equal(PROJECT_COMMAND_IDS.length, 18);
+  assert.equal(PROJECT_COMMAND_IDS.length, 19);
   for (const id of PROJECT_COMMAND_IDS) {
     const keyNormal = getProjectCommandLabelKey(id, false);
     const keyWithCompose = getProjectCommandLabelKey(id, true);
@@ -10658,6 +10666,89 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(getUiText("sec1.license", "de"), "Lizenz");
   assert.equal(getUiText("sec1.licensePleaseChoose", "de"), "Bitte wählen");
   assert.equal(getUiText("sec1.licenseNoLicense", "de"), "Keine Lizenz");
+}
+
+// =====================================================================
+// 0.23.0: Pre-commit hooks for every language (including frontend-only)
+// =====================================================================
+{
+  // 1. precommit survives removing Python (leaving frontend-only) and switching backends
+  const pyFePrecommit = {
+    ecosystems: ["python", "frontend"],
+    based_on_preset: null,
+    project_name: "hooks-all",
+    readme_intro: "",
+    template_options: {
+      python_version: "3.13",
+      addons: [],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: true,
+      dependabot: false,
+      postgres: false,
+      frontend_framework: "react",
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "",
+      visibility: "private",
+      description: "",
+      license: null,
+      push: true,
+    },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+  const feOnlyHooks = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(pyFePrecommit, "python", "3.13", "react")
+  );
+  assert.deepEqual(feOnlyHooks.ecosystems, ["frontend"]);
+  assert.equal(
+    feOnlyHooks.template_options.precommit,
+    true,
+    "Removing Python must not reset precommit"
+  );
+  // Switching clean Python (with only precommit=true, no addons/packages) to Go must NOT require confirmation
+  assert.deepEqual(
+    getBackendSwitchConfirmation(pyFePrecommit, "go", null),
+    { confirm: false },
+    "precommit alone must not trigger backend-switch confirmation"
+  );
+
+  // 2. Command ID "hooks" is in PROJECT_COMMAND_IDS and has EN/DE labels
+  assert.ok(
+    PROJECT_COMMAND_IDS.includes("hooks"),
+    'PROJECT_COMMAND_IDS must include "hooks"'
+  );
+  assert.equal(
+    getProjectCommandLabelKey("hooks", false),
+    "commands.label.hooks"
+  );
+  assert.ok(getUiText("commands.label.hooks", "en").toLowerCase().includes("hook"));
+  assert.ok(getUiText("commands.label.hooks", "de").toLowerCase().includes("hook"));
+
+  // 3. Rewritten EN/DE texts no longer mention Ruff or Python-only for hooks
+  for (const lang of ["en", "de"]) {
+    assert.ok(!getUiText("sec2.optPrecommitHint", lang).includes("Ruff"));
+    assert.ok(!getUiText("refit.opt.precommit.desc", lang).includes("Ruff"));
+    assert.ok(
+      !getUiText("modal.disablePythonText", lang).includes("Pre-commit-Hooks werden") &&
+        !getUiText("modal.disablePythonText", lang).includes("Pre-commit hooks will be reset")
+    );
+    assert.ok(
+      !getUiText("modal.switchFromPythonText", lang).includes("Pre-commit-Hooks werden") &&
+        !getUiText("modal.switchFromPythonText", lang).includes("Pre-commit hooks will be reset")
+    );
+  }
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.

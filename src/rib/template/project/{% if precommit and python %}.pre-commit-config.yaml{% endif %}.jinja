@@ -1,0 +1,43 @@
+# Hooks run through uv, so they use the versions locked in this project.
+# Installed once with: uv run pre-commit install --allow-missing-config --hook-type pre-commit --hook-type pre-push
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: pytest
+        name: pytest
+        entry: uv run pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+{% if frontend %}      - id: frontend-lint
+        name: frontend lint
+        entry: npm --prefix {{ frontend_dir or "." }} run lint
+        language: system
+        pass_filenames: false
+        files: ^{{ frontend_dir + "/" if frontend_dir else "(src|e2e)/" }}
+      - id: frontend-typecheck
+        name: frontend typecheck
+        entry: npm --prefix {{ frontend_dir or "." }} exec --no -- tsc -b {{ frontend_dir or "." }}
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: frontend-test
+        name: frontend test
+        entry: npm --prefix {{ frontend_dir or "." }} test
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+{% endif %}

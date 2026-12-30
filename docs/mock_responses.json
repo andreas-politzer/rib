@@ -6446,7 +6446,8 @@
           "ok": true
         }
       ],
-      "hooks": null
+      "hooks": null,
+      "hooks_command": null
     },
     "project_update_preview": {
       "_mock": true,

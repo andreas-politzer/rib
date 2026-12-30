@@ -10,6 +10,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+from . import hooks
 from .backends import JVM
 from .errors import RibError
 from .names import derive_names
@@ -109,6 +110,13 @@ def commands(
         result += [(key, backend[key]) for key in ("start", "test", "lint")]
         if postgres:
             result.append(("compose_down", "docker compose down"))
+    if "precommit" in extras:
+        command = (
+            hooks.PYTHON_ENABLE_COMMAND
+            if language == "python"
+            else hooks.ENABLE_COMMAND
+        )
+        result.append(("hooks", command))
     if dockerfile and not postgres:
         result.append(("docker_build", f"docker build -t {slug} ."))
     if "frontend" in ecosystems:

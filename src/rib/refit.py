@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from . import catalog
+from . import catalog, hooks
 from .backends import GO, JAVA, JVM, NODE, RUST, expand_check
 from .branches import BRANCH, contains, merged_branches
 from .draft import validate_draft
@@ -1020,6 +1020,7 @@ def update_from_template(
                         handle.write((plan.source / relative).read_bytes())
                     line(step)("stdout", f"Added {relative}")
                 done.append(item)
+            hooks.make_executable(root)
             progress(step=step, status="done")
 
             step = "write_manifest"
