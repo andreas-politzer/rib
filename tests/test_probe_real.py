@@ -310,3 +310,27 @@ def test_a_real_project_with_python_and_frontend_passes_its_checks(tmp_path):
     assert (project / "frontend" / "package-lock.json").exists(), text
     assert "/api" in (project / "frontend" / "vite.config.ts").read_text()
     assert not (project / "package.json").exists()
+
+
+JVM_RUNS = {
+    "java plain": (["java"], []),
+    "java javalin+frontend": (["java", "frontend"], ["javalin"]),
+    "kotlin plain": (["kotlin"], []),
+    "kotlin ktor+frontend": (["kotlin", "frontend"], ["ktor"]),
+}
+
+
+@pytest.mark.parametrize("run", JVM_RUNS)
+def test_a_real_jvm_project_passes_its_checks(run, tmp_path):
+    ecosystems, addons = JVM_RUNS[run]
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": ecosystems,
+            "project_name": "Probe " + run.replace("+", " "),
+            "template_options": {"addons": addons, "ci": True, "agents_md": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / "build.gradle.kts").exists(), text
+    assert not (project / "pyproject.toml").exists()

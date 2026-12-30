@@ -15,6 +15,7 @@ on:
       - "src/rib/catalog.json"
       - "src/rib/draft.py"
       - "src/rib/backends.py"
+      - "src/rib/maven.py"
       - "src/rib/render.py"
       - ".gitattributes"
       - "tests/test_probe_real.py"
@@ -29,7 +30,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +44,11 @@ jobs:
         with:
           go-version: stable
           cache: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
 
       - name: Git identity for the first commit
         run: |

@@ -777,6 +777,32 @@
             "de": "Ein Go-Backend mit go test, go vet und gofmt"
           },
           "node_min": null
+        },
+        {
+          "id": "java",
+          "label": {
+            "en": "Java",
+            "de": "Java"
+          },
+          "detail": {
+            "en": "A Java backend with Gradle, JUnit and google-java-format",
+            "de": "Ein Java-Backend mit Gradle, JUnit und google-java-format"
+          },
+          "node_min": null,
+          "java_min": "25"
+        },
+        {
+          "id": "kotlin",
+          "label": {
+            "en": "Kotlin",
+            "de": "Kotlin"
+          },
+          "detail": {
+            "en": "A Kotlin backend with Gradle, kotlin.test and ktlint",
+            "de": "Ein Kotlin-Backend mit Gradle, kotlin.test und ktlint"
+          },
+          "node_min": null,
+          "java_min": "25"
         }
       ],
       "addons": [
@@ -869,6 +895,40 @@
           "adds": {
             "en": "Adds a second program in cmd/api (a /health route and a test) and a README section. It uses only the standard library, so no packages are added. With Docker, the image starts the API.",
             "de": "Fügt ein zweites Programm in cmd/api hinzu (eine /health-Route und ein Test) und einen README-Abschnitt. Es nutzt nur die Standardbibliothek, es kommen keine Pakete dazu. Mit Docker startet das Image die API."
+          }
+        },
+        {
+          "id": "javalin",
+          "ecosystem": "java",
+          "label": {
+            "en": "API service (Javalin)",
+            "de": "API-Dienst (Javalin)"
+          },
+          "detail": {
+            "en": "A small web API with Javalin",
+            "de": "Eine kleine Web-API mit Javalin"
+          },
+          "auto_packages": [],
+          "adds": {
+            "en": "Adds a second program (Javalin with a /health route and a test) and a README section. Start it with ./gradlew api. With Docker, the image starts the API.",
+            "de": "Fügt ein zweites Programm hinzu (Javalin mit einer /health-Route und Test) und einen README-Abschnitt. Start mit ./gradlew api. Mit Docker startet das Image die API."
+          }
+        },
+        {
+          "id": "ktor",
+          "ecosystem": "kotlin",
+          "label": {
+            "en": "API service (Ktor)",
+            "de": "API-Dienst (Ktor)"
+          },
+          "detail": {
+            "en": "A small web API with Ktor",
+            "de": "Eine kleine Web-API mit Ktor"
+          },
+          "auto_packages": [],
+          "adds": {
+            "en": "Adds a second program (Ktor with a /health route and a test) and a README section. Start it with ./gradlew api. With Docker, the image starts the API.",
+            "de": "Fügt ein zweites Programm hinzu (Ktor mit einer /health-Route und Test) und einen README-Abschnitt. Start mit ./gradlew api. Mit Docker startet das Image die API."
           }
         }
       ],
@@ -1809,6 +1869,336 @@
           "reason": {
             "en": "Run tasks side by side and collect errors.",
             "de": "Aufgaben nebeneinander ausführen und Fehler sammeln."
+          }
+        },
+        {
+          "id": "java:jackson-databind",
+          "ecosystem": "java",
+          "name": "jackson-databind",
+          "package": "com.fasterxml.jackson.core:jackson-databind:2.23.1",
+          "area": {
+            "en": "Data",
+            "de": "Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Read and write JSON.",
+            "de": "JSON lesen und schreiben."
+          }
+        },
+        {
+          "id": "java:commons-csv",
+          "ecosystem": "java",
+          "name": "commons-csv",
+          "package": "org.apache.commons:commons-csv:1.14.1",
+          "area": {
+            "en": "Data",
+            "de": "Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Read and write CSV files.",
+            "de": "CSV-Dateien lesen und schreiben."
+          }
+        },
+        {
+          "id": "java:jsoup",
+          "ecosystem": "java",
+          "name": "jsoup",
+          "package": "org.jsoup:jsoup:1.24.1",
+          "area": {
+            "en": "Data",
+            "de": "Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Read web pages and pick out content.",
+            "de": "Webseiten lesen und Inhalte herausziehen."
+          }
+        },
+        {
+          "id": "java:HikariCP",
+          "ecosystem": "java",
+          "name": "HikariCP",
+          "package": "com.zaxxer:HikariCP:7.1.0",
+          "area": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Keep database connections ready for reuse.",
+            "de": "Datenbankverbindungen bereithalten und wiederverwenden."
+          }
+        },
+        {
+          "id": "java:jdbi3-core",
+          "ecosystem": "java",
+          "name": "jdbi3-core",
+          "package": "org.jdbi:jdbi3-core:3.56.0",
+          "area": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Write SQL with less boilerplate.",
+            "de": "SQL mit weniger Schreibarbeit nutzen."
+          }
+        },
+        {
+          "id": "java:picocli",
+          "ecosystem": "java",
+          "name": "picocli",
+          "package": "info.picocli:picocli:4.7.7",
+          "area": {
+            "en": "Tools",
+            "de": "Werkzeuge"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Build command line tools.",
+            "de": "Kommandozeilen-Werkzeuge bauen."
+          }
+        },
+        {
+          "id": "java:commons-lang3",
+          "ecosystem": "java",
+          "name": "commons-lang3",
+          "package": "org.apache.commons:commons-lang3:3.22.0",
+          "area": {
+            "en": "Tools",
+            "de": "Werkzeuge"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Helpers for text, numbers and objects.",
+            "de": "Helfer für Texte, Zahlen und Objekte."
+          }
+        },
+        {
+          "id": "java:guava",
+          "ecosystem": "java",
+          "name": "guava",
+          "package": "com.google.guava:guava:33.8.0-jre",
+          "area": {
+            "en": "Tools",
+            "de": "Werkzeuge"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Extra collections and helpers from Google.",
+            "de": "Zusätzliche Sammlungen und Helfer von Google."
+          }
+        },
+        {
+          "id": "java:caffeine",
+          "ecosystem": "java",
+          "name": "caffeine",
+          "package": "com.github.ben-manes.caffeine:caffeine:3.3.1",
+          "area": {
+            "en": "Networking and speed",
+            "de": "Netzwerk und Tempo"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Cache results in memory.",
+            "de": "Ergebnisse im Speicher zwischenlagern."
+          }
+        },
+        {
+          "id": "java:assertj-core",
+          "ecosystem": "java",
+          "name": "assertj-core",
+          "package": "org.assertj:assertj-core:3.27.7",
+          "area": {
+            "en": "Logs and tests",
+            "de": "Logs und Tests"
+          },
+          "kind": "dev",
+          "reason": {
+            "en": "Readable checks in tests.",
+            "de": "Gut lesbare Prüfungen in Tests."
+          }
+        },
+        {
+          "id": "java:mockito-core",
+          "ecosystem": "java",
+          "name": "mockito-core",
+          "package": "org.mockito:mockito-core:5.25.0",
+          "area": {
+            "en": "Logs and tests",
+            "de": "Logs und Tests"
+          },
+          "kind": "dev",
+          "reason": {
+            "en": "Replace parts with stand-ins in tests.",
+            "de": "Teile in Tests durch Platzhalter ersetzen."
+          }
+        },
+        {
+          "id": "kotlin:jackson-module-kotlin",
+          "ecosystem": "kotlin",
+          "name": "jackson-module-kotlin",
+          "package": "com.fasterxml.jackson.module:jackson-module-kotlin:2.23.1",
+          "area": {
+            "en": "Data",
+            "de": "Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Read and write JSON with Kotlin classes.",
+            "de": "JSON mit Kotlin-Klassen lesen und schreiben."
+          }
+        },
+        {
+          "id": "kotlin:kotlinx-datetime",
+          "ecosystem": "kotlin",
+          "name": "kotlinx-datetime",
+          "package": "org.jetbrains.kotlinx:kotlinx-datetime:0.9.1",
+          "area": {
+            "en": "Data",
+            "de": "Daten"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Work with dates and time zones.",
+            "de": "Mit Daten und Zeitzonen arbeiten."
+          }
+        },
+        {
+          "id": "kotlin:exposed-jdbc",
+          "ecosystem": "kotlin",
+          "name": "exposed-jdbc",
+          "package": "org.jetbrains.exposed:exposed-jdbc:1.6.2",
+          "area": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Talk to a database in Kotlin instead of SQL text.",
+            "de": "Die Datenbank in Kotlin statt mit SQL-Text ansprechen."
+          }
+        },
+        {
+          "id": "kotlin:kotlinx-coroutines-core",
+          "ecosystem": "kotlin",
+          "name": "kotlinx-coroutines-core",
+          "package": "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
+          "area": {
+            "en": "Networking and speed",
+            "de": "Netzwerk und Tempo"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Do several things at once.",
+            "de": "Mehrere Dinge gleichzeitig erledigen."
+          }
+        },
+        {
+          "id": "kotlin:ktor-client-cio",
+          "ecosystem": "kotlin",
+          "name": "ktor-client-cio",
+          "package": "io.ktor:ktor-client-cio:3.6.3",
+          "area": {
+            "en": "Networking and speed",
+            "de": "Netzwerk und Tempo"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Call other web APIs.",
+            "de": "Andere Web-APIs aufrufen."
+          }
+        },
+        {
+          "id": "kotlin:clikt",
+          "ecosystem": "kotlin",
+          "name": "clikt",
+          "package": "com.github.ajalt.clikt:clikt:5.2.1",
+          "area": {
+            "en": "Tools",
+            "de": "Werkzeuge"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Build command line tools.",
+            "de": "Kommandozeilen-Werkzeuge bauen."
+          }
+        },
+        {
+          "id": "kotlin:koin-core",
+          "ecosystem": "kotlin",
+          "name": "koin-core",
+          "package": "io.insert-koin:koin-core:4.2.2",
+          "area": {
+            "en": "Tools",
+            "de": "Werkzeuge"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Wire parts of the program together.",
+            "de": "Programmteile miteinander verbinden."
+          }
+        },
+        {
+          "id": "kotlin:kotlin-logging-jvm",
+          "ecosystem": "kotlin",
+          "name": "kotlin-logging-jvm",
+          "package": "io.github.oshai:kotlin-logging-jvm:8.0.7",
+          "area": {
+            "en": "Logs and tests",
+            "de": "Logs und Tests"
+          },
+          "kind": "runtime",
+          "reason": {
+            "en": "Write log messages the Kotlin way.",
+            "de": "Log-Meldungen auf Kotlin-Art schreiben."
+          }
+        },
+        {
+          "id": "kotlin:mockk",
+          "ecosystem": "kotlin",
+          "name": "mockk",
+          "package": "io.mockk:mockk:1.14.13",
+          "area": {
+            "en": "Logs and tests",
+            "de": "Logs und Tests"
+          },
+          "kind": "dev",
+          "reason": {
+            "en": "Replace parts with stand-ins in tests.",
+            "de": "Teile in Tests durch Platzhalter ersetzen."
+          }
+        },
+        {
+          "id": "kotlin:kotest-assertions-core",
+          "ecosystem": "kotlin",
+          "name": "kotest-assertions-core",
+          "package": "io.kotest:kotest-assertions-core:6.3.0",
+          "area": {
+            "en": "Logs and tests",
+            "de": "Logs und Tests"
+          },
+          "kind": "dev",
+          "reason": {
+            "en": "Readable checks in tests.",
+            "de": "Gut lesbare Prüfungen in Tests."
+          }
+        },
+        {
+          "id": "kotlin:kotlinx-coroutines-test",
+          "ecosystem": "kotlin",
+          "name": "kotlinx-coroutines-test",
+          "package": "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0",
+          "area": {
+            "en": "Logs and tests",
+            "de": "Logs und Tests"
+          },
+          "kind": "dev",
+          "reason": {
+            "en": "Test code that does several things at once.",
+            "de": "Gleichzeitig laufenden Code testen."
           }
         }
       ],

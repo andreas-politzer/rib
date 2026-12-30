@@ -20,6 +20,8 @@ const OUTSIDE_FIX_BACKEND_KEYS = new Set([
   "backend.rust_components_missing",
   "backend.go_missing",
   "backend.go_too_old",
+  "backend.java_missing",
+  "backend.java_too_old",
 ]);
 
 const OUTSIDE_FIX_DESKTOP_KEYS = new Set([

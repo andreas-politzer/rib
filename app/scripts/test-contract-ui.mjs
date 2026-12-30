@@ -34,6 +34,7 @@ import {
 } from "../src/engine/deleteProjectLogic.ts";
 import {
   applyDidYouMeanToExtraPackages,
+  replacePackageNameInSpec,
   resolveCatalogPackageName,
   splitPackageSpec,
   validateExtraPackageSpec,
@@ -7188,6 +7189,8 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "node",
     "rust",
     "go",
+    "java",
+    "kotlin",
     "frontend",
     "desktop",
   ]);
@@ -8488,6 +8491,8 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     node: "Vitest",
     rust: "Clippy",
     go: "gofmt, go vet",
+    java: "./gradlew check",
+    kotlin: "./gradlew check",
   };
   for (const lang of ["de", "en"]) {
     const feOnlySpec = getCiHintSpec(null, true);
@@ -9687,6 +9692,302 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   }
   assert.ok(enSectionPkg.includes('"sec3.goModTidyHint":'));
   assert.ok(deSectionPkg.includes('"sec3.goModTidyHint":'));
+}
+
+// =====================================================================
+// 0.21.0 (Contract 1.12): Java (javalin) and Kotlin (ktor) backends
+// =====================================================================
+{
+  const mockCatalog = mocks.app.get_options.catalog;
+  const mockAddons = mocks.app.get_options.addons;
+
+  assert.deepEqual(BACKEND_ECOSYSTEMS, [
+    "python",
+    "node",
+    "rust",
+    "go",
+    "java",
+    "kotlin",
+  ]);
+  assert.deepEqual(
+    normalizeEcosystems(["desktop", "frontend", "java"]),
+    ["java", "frontend", "desktop"]
+  );
+  assert.deepEqual(
+    normalizeEcosystems(["frontend", "kotlin"]),
+    ["kotlin", "frontend"]
+  );
+  assert.deepEqual(
+    normalizeEcosystems(["java", "kotlin", "frontend"]),
+    ["java", "frontend"],
+    "Java and Kotlin must be mutually exclusive backends"
+  );
+  assert.deepEqual(normalizeEcosystems(undefined, "java"), ["java"]);
+  assert.deepEqual(normalizeEcosystems(undefined, "kotlin"), ["kotlin"]);
+
+  // Add-on filtering per JVM backend
+  const javaAddons = filterAddonsForBackend(mockAddons, "java");
+  const kotlinAddons = filterAddonsForBackend(mockAddons, "kotlin");
+  assert.ok(
+    javaAddons.some((a) => a.id === "javalin") &&
+      javaAddons.every((a) => a.ecosystem === "java"),
+    "Java add-ons must include javalin and no other backend's add-ons"
+  );
+  assert.ok(
+    kotlinAddons.some((a) => a.id === "ktor") &&
+      kotlinAddons.every((a) => a.ecosystem === "kotlin"),
+    "Kotlin add-ons must include ktor and no other backend's add-ons"
+  );
+
+  // Catalog filtering and prefix name resolution
+  const javaCatalog = filterCatalogForBackend(mockCatalog, "java");
+  const kotlinCatalog = filterCatalogForBackend(mockCatalog, "kotlin");
+  assert.ok(
+    javaCatalog.length > 0 && javaCatalog.every((p) => p.ecosystem === "java"),
+    "Catalog filter for java must return only java entries"
+  );
+  assert.ok(
+    kotlinCatalog.length > 0 &&
+      kotlinCatalog.every((p) => p.ecosystem === "kotlin"),
+    "Catalog filter for kotlin must return only kotlin entries"
+  );
+  assert.deepEqual(
+    filterValidCatalogPackageIds(
+      ["java:guava", "kotlin:kotlinx-datetime", "npm:zod", "fastapi"],
+      "java",
+      mockCatalog
+    ),
+    ["java:guava"]
+  );
+  assert.deepEqual(
+    filterValidCatalogPackageIds(
+      ["java:guava", "kotlin:kotlinx-datetime", "go:cobra"],
+      "kotlin",
+      mockCatalog
+    ),
+    ["kotlin:kotlinx-datetime"]
+  );
+  assert.equal(resolveCatalogPackageName("java:guava", mockCatalog), "guava");
+  assert.equal(
+    resolveCatalogPackageName("kotlin:kotlinx-datetime", mockCatalog),
+    "kotlinx-datetime"
+  );
+  assert.equal(resolveCatalogPackageName("java:custom-lib", []), "custom-lib");
+  assert.equal(
+    resolveCatalogPackageName("kotlin:custom-lib", []),
+    "custom-lib"
+  );
+
+  // Switching between Java, Kotlin and other backends
+  const jvmBase = {
+    ecosystems: ["java", "frontend"],
+    based_on_preset: null,
+    project_name: "jvm-demo",
+    readme_intro: "",
+    template_options: {
+      python_version: null,
+      addons: ["javalin"],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: false,
+      dependabot: false,
+      postgres: true,
+      frontend_framework: "react",
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: ["java:guava"],
+    extra_packages: ["com.google.code.gson:gson:2.15.0"],
+    suggested_extra_packages: [],
+    folders: [],
+    github: { create: false, repo_name: "", visibility: "private" },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: "",
+    apps_to_open: [],
+  };
+
+  const javaToKotlinConfirm = getBackendSwitchConfirmation(
+    jvmBase,
+    "kotlin",
+    null,
+    mockAddons
+  );
+  assert.equal(javaToKotlinConfirm.confirm, true);
+  if (javaToKotlinConfirm.confirm) {
+    assert.equal(javaToKotlinConfirm.from, "java");
+    assert.equal(javaToKotlinConfirm.target, "kotlin");
+    assert.equal(javaToKotlinConfirm.losesBackendAddons, true);
+    assert.equal(javaToKotlinConfirm.losesBackendPackages, true);
+  }
+  const switchedToKotlin = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(jvmBase, "kotlin", "3.13", "react")
+  );
+  assert.deepEqual(switchedToKotlin.ecosystems, ["kotlin", "frontend"]);
+  assert.deepEqual(switchedToKotlin.template_options.addons, []);
+  assert.deepEqual(switchedToKotlin.catalog_packages, []);
+  assert.deepEqual(switchedToKotlin.extra_packages, []);
+  assert.equal(
+    switchedToKotlin.template_options.postgres,
+    true,
+    "Postgres must stay checked when switching Java -> Kotlin"
+  );
+
+  // Kotlin with ktor + packages -> switching to Python confirms & clears
+  const kotlinWithData = sanitizeDraftForEngine({
+    ...switchedToKotlin,
+    template_options: {
+      ...switchedToKotlin.template_options,
+      addons: ["ktor"],
+    },
+    catalog_packages: ["kotlin:kotlinx-datetime"],
+    extra_packages: ["com.google.code.gson:gson"],
+  });
+  assert.deepEqual(kotlinWithData.template_options.addons, ["ktor"]);
+  assert.deepEqual(kotlinWithData.catalog_packages, [
+    "kotlin:kotlinx-datetime",
+  ]);
+  const kotlinToPyConfirm = getBackendSwitchConfirmation(
+    kotlinWithData,
+    "python",
+    null,
+    mockAddons
+  );
+  assert.equal(kotlinToPyConfirm.confirm, true);
+  if (kotlinToPyConfirm.confirm) {
+    assert.equal(kotlinToPyConfirm.from, "kotlin");
+    assert.equal(kotlinToPyConfirm.target, "python");
+  }
+  const switchedToPy = sanitizeDraftForEngine(
+    toggleEcosystemInDraft(kotlinWithData, "python", "3.13", "react")
+  );
+  assert.deepEqual(switchedToPy.ecosystems, ["python", "frontend"]);
+  assert.deepEqual(switchedToPy.template_options.addons, []);
+  assert.deepEqual(switchedToPy.catalog_packages, []);
+  assert.deepEqual(switchedToPy.extra_packages, []);
+
+  // Extra package validation and splitting for Java and Kotlin
+  for (const jvm of ["java", "kotlin"]) {
+    assert.equal(
+      validateExtraPackageSpec("com.google.code.gson:gson", jvm),
+      true
+    );
+    assert.equal(
+      validateExtraPackageSpec("com.google.code.gson:gson:2.15.0", jvm),
+      true
+    );
+    assert.equal(
+      validateExtraPackageSpec("org.slf4j:slf4j-api:2.0.16-alpha1", jvm),
+      true
+    );
+    assert.equal(validateExtraPackageSpec("gson", jvm), false);
+    assert.equal(
+      validateExtraPackageSpec("com.google..gson:gson", jvm),
+      false,
+      "Must reject '..' in JVM package spec"
+    );
+    assert.equal(
+      validateExtraPackageSpec("https://example.com:8080", jvm),
+      false,
+      "Must reject '://' in JVM package spec"
+    );
+    assert.equal(
+      validateExtraPackageSpec("com.google.code.gson:gson@2.15.0", jvm),
+      false,
+      "Must reject '@' version separator for JVM"
+    );
+    assert.equal(
+      validateExtraPackageSpec("com.google.code.gson:gson:v2.15.0", jvm),
+      false,
+      "Version must start with a digit"
+    );
+
+    assert.deepEqual(
+      splitPackageSpec("com.google.code.gson:gson:2.15.0", jvm),
+      { name: "com.google.code.gson:gson", suffix: ":2.15.0" }
+    );
+    assert.deepEqual(splitPackageSpec("com.google.code.gson:gson", jvm), {
+      name: "com.google.code.gson:gson",
+      suffix: "",
+    });
+    assert.deepEqual(splitPackageSpec("com.google", jvm), {
+      name: "com.google",
+      suffix: "",
+    });
+    assert.equal(
+      replacePackageNameInSpec(
+        "com.google.code.gson:gso:2.15.0",
+        "com.google.code.gson:gson",
+        jvm
+      ),
+      "com.google.code.gson:gson:2.15.0"
+    );
+    assert.deepEqual(
+      applyDidYouMeanToExtraPackages(
+        ["com.google.code.gson:gso:2.15.0"],
+        "com.google.code.gson:gso",
+        "com.google.code.gson:gson",
+        jvm
+      ),
+      ["com.google.code.gson:gson:2.15.0"]
+    );
+  }
+
+  // CI hint specs, retrofit reasons, dockerPoll outside-fix keys, and i18n keys
+  for (const jvm of ["java", "kotlin"]) {
+    assert.deepEqual(getCiHintSpec(jvm, false), {
+      kind: "backend",
+      templateKey: "sec2.optCiHintBackend",
+      checksKey: `sec2.optCiChecks.${jvm}`,
+    });
+    assert.deepEqual(getCiHintSpec(jvm, true), {
+      kind: "both",
+      templateKey: "sec2.optCiHintBackendAndFrontend",
+      checksKey: `sec2.optCiChecks.${jvm}`,
+    });
+    assert.equal(
+      getRetrofitReasonKey(`addon_needs_${jvm}`),
+      `retrofit.reason.addon_needs_${jvm}`
+    );
+  }
+  for (const key of ["backend.java_missing", "backend.java_too_old"]) {
+    assert.equal(
+      realIsBlockedByOutsideFix({
+        can_generate: false,
+        items: [{ id: "backend", status: "error", key }],
+      }),
+      true,
+      `dockerPoll must trigger auto-recheck for ${key}`
+    );
+  }
+
+  const uiSrcJvm = readFileSync(
+    resolve(appRoot, "src/i18n/uiStrings.ts"),
+    "utf8"
+  );
+  const deStartJvm = uiSrcJvm.indexOf("  de: {");
+  const enJvm = uiSrcJvm.slice(0, deStartJvm);
+  const deJvm = uiSrcJvm.slice(deStartJvm);
+  for (const jvm of ["java", "kotlin"]) {
+    for (const key of [
+      `sec2.optCiChecks.${jvm}`,
+      `sec3.addExtraLabel.${jvm}`,
+      `sec3.addExtraPlaceholder.${jvm}`,
+      `sec3.addExtraInvalid.${jvm}`,
+      `retrofit.reason.addon_needs_${jvm}`,
+    ]) {
+      assert.ok(enJvm.includes(`"${key}":`), `Missing EN key ${key}`);
+      assert.ok(deJvm.includes(`"${key}":`), `Missing DE key ${key}`);
+    }
+  }
+  const appSrcJvm = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    appSrcJvm.includes('{activeBackend === "go" && (') &&
+      !appSrcJvm.includes('activeBackend === "java"') &&
+      !appSrcJvm.includes('activeBackend === "kotlin"'),
+    "Go-only go mod tidy hint must not appear for Java or Kotlin"
+  );
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.

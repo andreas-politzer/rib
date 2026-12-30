@@ -9,13 +9,21 @@ import type {
   Preset,
 } from "../types/contract";
 
-export type BackendEcosystem = "python" | "node" | "rust" | "go";
+export type BackendEcosystem =
+  | "python"
+  | "node"
+  | "rust"
+  | "go"
+  | "java"
+  | "kotlin";
 
 export const ECOSYSTEM_ORDER: readonly Ecosystem[] = [
   "python",
   "node",
   "rust",
   "go",
+  "java",
+  "kotlin",
   "frontend",
   "desktop",
 ];
@@ -25,6 +33,8 @@ export const BACKEND_ECOSYSTEMS: readonly BackendEcosystem[] = [
   "node",
   "rust",
   "go",
+  "java",
+  "kotlin",
 ];
 
 export function isBackendEcosystem(
@@ -45,6 +55,8 @@ export function normalizeEcosystems(
         item === "node" ||
         item === "rust" ||
         item === "go" ||
+        item === "java" ||
+        item === "kotlin" ||
         item === "frontend" ||
         item === "desktop"
       ) {
@@ -71,6 +83,8 @@ export function normalizeEcosystems(
     legacyEcosystem === "node" ||
     legacyEcosystem === "rust" ||
     legacyEcosystem === "go" ||
+    legacyEcosystem === "java" ||
+    legacyEcosystem === "kotlin" ||
     legacyEcosystem === "frontend"
   ) {
     return [legacyEcosystem];
@@ -190,6 +204,24 @@ export function hasGoEcosystem(
     ? draftOrEcosystems
     : draftOrEcosystems.ecosystems;
   return list.includes("go");
+}
+
+export function hasJavaEcosystem(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  const list = Array.isArray(draftOrEcosystems)
+    ? draftOrEcosystems
+    : draftOrEcosystems.ecosystems;
+  return list.includes("java");
+}
+
+export function hasKotlinEcosystem(
+  draftOrEcosystems: Pick<Draft, "ecosystems"> | Ecosystem[]
+): boolean {
+  const list = Array.isArray(draftOrEcosystems)
+    ? draftOrEcosystems
+    : draftOrEcosystems.ecosystems;
+  return list.includes("kotlin");
 }
 
 export type CiHintSpec =

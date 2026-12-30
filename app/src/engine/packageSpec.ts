@@ -9,6 +9,8 @@ const RUST_EXTRA_PKG_RE =
   /^[A-Za-z][A-Za-z0-9_-]{0,63}(@[\^~=]?[0-9][0-9A-Za-z.+-]*)?$/;
 const GO_EXTRA_PKG_RE =
   /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(\/[A-Za-z0-9._~-]+)+(@v[0-9][0-9A-Za-z.+-]*)?$/;
+const JVM_EXTRA_PKG_RE =
+  /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*:[A-Za-z0-9][A-Za-z0-9_.-]*(:[0-9][0-9A-Za-z.+-]*)?$/;
 
 export function isLightValidPythonPackage(spec: string): boolean {
   if (!spec || /\s/.test(spec)) return false;
@@ -40,6 +42,10 @@ export function validateExtraPackageSpec(
       return RUST_EXTRA_PKG_RE.test(spec);
     case "go":
       return GO_EXTRA_PKG_RE.test(spec);
+    case "java":
+    case "kotlin":
+      if (spec.includes("..") || spec.includes("://")) return false;
+      return JVM_EXTRA_PKG_RE.test(spec);
   }
 }
 
@@ -72,6 +78,18 @@ export function splitPackageSpec(
     return {
       name: trimmed.slice(0, atIdx).trim(),
       suffix: trimmed.slice(atIdx),
+    };
+  }
+  if (backend === "java" || backend === "kotlin") {
+    const firstColon = trimmed.indexOf(":");
+    const secondColon =
+      firstColon >= 0 ? trimmed.indexOf(":", firstColon + 1) : -1;
+    if (secondColon < 0) {
+      return { name: trimmed, suffix: "" };
+    }
+    return {
+      name: trimmed.slice(0, secondColon).trim(),
+      suffix: trimmed.slice(secondColon),
     };
   }
   const atIdx = trimmed.indexOf("@");
@@ -135,7 +153,7 @@ export function applyDidYouMeanToExtraPackages(
   return next;
 }
 
-const KNOWN_CATALOG_PREFIX_RE = /^(?:npm|crate|go):/;
+const KNOWN_CATALOG_PREFIX_RE = /^(?:npm|crate|go|java|kotlin):/;
 
 export function resolveCatalogPackageName(
   id: string,

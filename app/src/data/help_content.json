@@ -11,7 +11,7 @@
           {
             "heading": "Was Rib macht",
             "paragraphs": [
-              "Du stellst ein Projekt aus Teilen zusammen (Python, Node/TypeScript, Rust oder Go, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
+              "Du stellst ein Projekt aus Teilen zusammen (Python, Node/TypeScript, Rust, Go, Java oder Kotlin, Frontend, Desktop-App), wählst Bausteine, Pakete und Optionen, und Rib erzeugt den Ordner samt Git, Prüfungen und auf Wunsch GitHub und Docker.",
               "Danach zeigt „Meine Projekte“ deine Projekte mit ihrem Git-Stand, und du kannst Neuerungen der Vorlage übernehmen, Optionen nachrüsten, committen, hochladen und ein GitHub-Repository anlegen."
             ]
           },
@@ -53,7 +53,7 @@
           {
             "heading": "Reiter 2: Optionen & Pakete",
             "paragraphs": [
-              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate oder Go-Modulpfad) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Backend heißt der Reiter „2. Optionen“; Pre-commit-Hooks gibt es nur bei Python.",
+              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Ohne Backend heißt der Reiter „2. Optionen“; Pre-commit-Hooks gibt es nur bei Python.",
               "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
             ]
           },
@@ -69,7 +69,7 @@
             "heading": "Die Bestätigungsseite",
             "paragraphs": [
               "Sie zeigt den Dateibaum und eine Liste von Prüfungen. Grün ist in Ordnung, Gelb ist eine Warnung, die nichts blockiert. Bei „Gesperrt“ ist „Projekt erzeugen“ nicht möglich, bis du es behoben hast.",
-              "Fehlt ein Programm (zum Beispiel Docker, Node, Rust oder Go), installierst du es und kommst zum Fenster zurück: Rib prüft dann von selbst neu."
+              "Fehlt ein Programm (zum Beispiel Docker, Node, Rust, Go oder ein Java-JDK), installierst du es und kommst zum Fenster zurück: Rib prüft dann von selbst neu."
             ]
           },
           {
@@ -90,12 +90,12 @@
       {
         "id": "project-parts",
         "title": "Projektteile: Backend, Frontend, Desktop-App",
-        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript, Rust oder Go. Pakete gehören zum Backend, Pre-commit zum Python-Teil, jeder Baustein zu seiner Sprache.",
+        "summary": "Ein Projekt besteht aus einem oder mehreren Teilen. Als Backend wählst du höchstens eine Sprache: Python, Node/TypeScript, Rust, Go, Java oder Kotlin. Pakete gehören zum Backend, Pre-commit zum Python-Teil, jeder Baustein zu seiner Sprache.",
         "sections": [
           {
             "heading": "Pakete",
             "paragraphs": [
-              "Jede Backend-Sprache hat eine kurze Auswahl an Paketen; eigene tippst du dazu, außer bei Python auch mit @version. Rib installiert sie mit dem Werkzeug der Sprache (uv, npm, cargo, go).",
+              "Jede Backend-Sprache hat eine kurze Auswahl an Paketen; eigene tippst du dazu, bei Node, Rust und Go auch mit @version, bei Java und Kotlin als group:artifact oder group:artifact:version. Rib installiert sie mit dem Werkzeug der Sprache (uv, npm, cargo, go); bei Java und Kotlin trägt es sie in build.gradle.kts ein, ohne Version mit der neuesten fertigen von Maven Central.",
               "Vor dem Erzeugen fragt die Bestätigungsseite nach, ob es deine eigenen Namen gibt. Ohne Werkzeug oder Netz entfällt die Prüfung und blockiert nichts. Wechselst oder entfernst du das Backend, fragt Rib, bevor gewählte Pakete verloren gehen.",
               "Go: Solange kein Code ein Modul benutzt, entfernt go mod tidy es wieder. „Nachrüsten“ bietet keine Paketauswahl."
             ]
@@ -125,9 +125,21 @@
             ]
           },
           {
+            "heading": "Java",
+            "paragraphs": [
+              "Ein Backend in Java mit Gradle, getestet mit JUnit, Format geprüft mit google-java-format. Als Baustein gibt es den API-Dienst mit Javalin. Braucht ein JDK ab Version 25; Gradle musst du nicht installieren, der Gradle-Wrapper (./gradlew) liegt im Projekt und lädt Gradle beim ersten Mal selbst. Das erste Erzeugen dauert deshalb länger."
+            ]
+          },
+          {
+            "heading": "Kotlin",
+            "paragraphs": [
+              "Ein Backend in Kotlin mit Gradle, getestet mit kotlin.test, Format geprüft mit ktlint. Als Baustein gibt es den API-Dienst mit Ktor. Braucht ein JDK ab Version 25; Gradle und Kotlin kommen über den Gradle-Wrapper (./gradlew) ins Projekt."
+            ]
+          },
+          {
             "heading": "Postgres-Datenbank",
             "paragraphs": [
-              "Für jedes Backend (Python, Node/TypeScript, Rust, Go) wählbar. Rib legt compose.yaml an, ergänzt DATABASE_URL in .env.example, installiert den Treiber und legt eine Verbindungsdatei samt Test an. Die Datenbank ist nur auf deinem Rechner erreichbar.",
+              "Für jedes Backend (Python, Node/TypeScript, Rust, Go, Java, Kotlin) wählbar. Rib legt compose.yaml an, ergänzt DATABASE_URL in .env.example, installiert den Treiber und legt eine Verbindungsdatei samt Test an. Die Datenbank ist nur auf deinem Rechner erreichbar.",
               "Beim Erzeugen muss Docker nicht laufen. Später startest du die Datenbank im Projektordner mit docker compose up -d; sie ist am Anfang leer. Ist Port 5432 belegt, setzt du POSTGRES_PORT in .env auf einen anderen Port und nimmst dieselbe Zahl in DATABASE_URL.",
               "Der Datenbank-Test läuft nur, wenn DATABASE_URL im Terminal gesetzt ist; sonst wird er übersprungen. Die Befehle dazu stehen auf der Karte unter „Befehle“."
             ]
@@ -243,7 +255,7 @@
             "paragraphs": [
               "Starten öffnet die Programme, die du in den Einstellungen festgelegt hast; „Anders starten…“ öffnet einmalig andere. Alle weiteren Aktionen stehen im Menü „Aktionen“ an der Karte: Auf GitHub anlegen, Unterschiede zur Vorlage, Nachrüsten, Projekt prüfen, Pull Request erstellen (nur auf einem eigenen Branch), Als Setup speichern, Zu Docker Hub hochladen (bei Projekten mit Dockerfile), Neues Projekt mit diesem Setup, Ausblenden, Aus der Liste entfernen und Projekt löschen. Ein Eintrag, der gerade nicht geht, ist grau und nennt darunter den Grund.",
               "„Befehle“ zeigt die Befehle für genau dieses Projekt in der Reihenfolge, in der du sie tippst, jeden mit Kopier-Knopf: in den Ordner wechseln, installieren, bei Postgres die Datenbank starten und .env laden, starten, testen, prüfen. Rib führt keinen davon aus.",
-              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Rust: Format, Clippy, Tests; Go: Format, vet, Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
+              "„Projekt prüfen“ lässt die Prüfungen des Projekts laufen (Python: Tests, Ruff, ty; Node/TypeScript: Lint, Typen, Tests; Rust: Format, Clippy, Tests; Go: Format, vet, Tests; Java und Kotlin: gradle check mit Formatprüfung und Tests; Frontend: Lint, Tests, Build; bei Desktop zusätzlich cargo check) und zeigt pro Prüfung grün oder rot. Es ändert nichts am Projekt, legt keinen Branch an und braucht kein Git. Es findet Syntax-, Stil-, Import- und Typfehler und das, was die Tests abdecken; Logikfehler ohne Test findet es nicht.",
               "„Als Setup speichern“ merkt sich Teile, Optionen und Pakete des Projekts als Setup für künftige Projekte. Name, Texte, Pfade und GitHub-Angaben werden nie gespeichert.",
               "Ausblenden nimmt ein Projekt aus der Ansicht, es bleibt in der Liste und lässt sich wieder einblenden. „Aus der Liste entfernen“ vergisst nur den Eintrag; der Ordner bleibt unverändert auf der Festplatte. Existiert ein Ordner nicht mehr, verschwindet der Eintrag einfach.",
               "„Projekt löschen“ verschiebt den Projektordner in den Papierkorb deines Systems. Rib löscht nie endgültig; du holst den Ordner dort selbst zurück oder leerst den Papierkorb selbst. Das Fenster zeigt den Pfad und warnt bei nicht committeten Änderungen, nicht hochgeladenen Commits oder fehlendem Remote; kann Rib etwas nicht feststellen, steht das so da und gilt nie als „sauber“. „In den Papierkorb“ wird erst frei, wenn du den Ordnernamen genau eingetippt hast (Groß- und Kleinschreibung zählt). Das Projekt verschwindet aus der Liste erst, wenn der Ordner wirklich im Papierkorb liegt.",
@@ -282,7 +294,7 @@
               "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit und Postgres-Datenbank. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
               "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hook-Datei an, installiert das Paket pre-commit und richtet die Git-Hooks ein (Ruff bei jedem Commit, Tests vor jedem Hochladen). Gelingt nur die Hook-Einrichtung nicht, zeigt Rib den Befehl zum Selbstausführen.",
-              "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (Node, Rust), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
+              "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (zum Beispiel Node, Rust, Go oder ein JDK), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
             ]
           }
         ],
@@ -411,7 +423,7 @@
           {
             "heading": "What Rib does",
             "paragraphs": [
-              "You put a project together from parts (Python, Node/TypeScript, Rust or Go, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
+              "You put a project together from parts (Python, Node/TypeScript, Rust, Go, Java or Kotlin, frontend, desktop app), pick add-ons, packages and options, and Rib creates the folder with Git, checks and, if you wish, GitHub and Docker.",
               "Afterwards My projects lists your projects with their Git state, and you can take over news from the template, add options later, commit, upload and create a GitHub repository."
             ]
           },
@@ -453,7 +465,7 @@
           {
             "heading": "Tab 2: Options & Packages",
             "paragraphs": [
-              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate or Go module path) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a backend the tab is called 2. Options; pre-commit hooks exist for Python only.",
+              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. Without a backend the tab is called 2. Options; pre-commit hooks exist for Python only.",
               "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."
             ]
           },
@@ -469,7 +481,7 @@
             "heading": "The review page",
             "paragraphs": [
               "It shows the file tree and a list of checks. Green is fine, yellow is a warning that blocks nothing. With Blocked, Create project is not possible until you fix it.",
-              "If a program is missing (for example Docker, Node, Rust or Go), install it and return to the window: Rib then checks again by itself."
+              "If a program is missing (for example Docker, Node, Rust, Go or a Java JDK), install it and return to the window: Rib then checks again by itself."
             ]
           },
           {
@@ -490,12 +502,12 @@
       {
         "id": "project-parts",
         "title": "Project parts: backend, frontend, desktop app",
-        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript, Rust or Go. Packages belong to the backend, pre-commit to the Python part, every add-on to its language.",
+        "summary": "A project consists of one or more parts. As a backend you choose at most one language: Python, Node/TypeScript, Rust, Go, Java or Kotlin. Packages belong to the backend, pre-commit to the Python part, every add-on to its language.",
         "sections": [
           {
             "heading": "Packages",
             "paragraphs": [
-              "Every backend language has a short selection of packages; you can type your own, for all but Python also with @version. Rib installs them with the tool of the language (uv, npm, cargo, go).",
+              "Every backend language has a short selection of packages; you can type your own, for Node, Rust and Go also with @version, for Java and Kotlin as group:artifact or group:artifact:version. Rib installs them with the tool of the language (uv, npm, cargo, go); for Java and Kotlin it writes them into build.gradle.kts, without a version with the newest finished one from Maven Central.",
               "Before creating, the review page asks whether your own names exist. Without the tool or a network the check is skipped and blocks nothing. If you switch or remove the backend, Rib asks before chosen packages are lost.",
               "Go: as long as no code uses a module, go mod tidy removes it again. Add to project has no package selection."
             ]
@@ -525,9 +537,21 @@
             ]
           },
           {
+            "heading": "Java",
+            "paragraphs": [
+              "A Java backend with Gradle, tested with JUnit, format checked with google-java-format. The add-on is an API service with Javalin. Needs a JDK 25 or newer; you do not need to install Gradle, the Gradle wrapper (./gradlew) is part of the project and downloads Gradle the first time. That is why the first creation takes longer."
+            ]
+          },
+          {
+            "heading": "Kotlin",
+            "paragraphs": [
+              "A Kotlin backend with Gradle, tested with kotlin.test, format checked with ktlint. The add-on is an API service with Ktor. Needs a JDK 25 or newer; Gradle and Kotlin come with the project through the Gradle wrapper (./gradlew)."
+            ]
+          },
+          {
             "heading": "Postgres database",
             "paragraphs": [
-              "Available for every backend (Python, Node/TypeScript, Rust, Go). Rib adds compose.yaml, DATABASE_URL in .env.example, installs the driver and adds a connection file with a test. The database is reachable on your computer only.",
+              "Available for every backend (Python, Node/TypeScript, Rust, Go, Java, Kotlin). Rib adds compose.yaml, DATABASE_URL in .env.example, installs the driver and adds a connection file with a test. The database is reachable on your computer only.",
               "Creating the project does not need Docker. Later you start the database in the project folder with docker compose up -d; it is empty at first. If port 5432 is taken, set POSTGRES_PORT in .env to another port and use the same number in DATABASE_URL.",
               "The database test runs only when DATABASE_URL is set in the terminal; otherwise it is skipped. The commands are on the card under Commands."
             ]
@@ -643,7 +667,7 @@
             "paragraphs": [
               "Start opens the programs you set in the settings; Start differently… opens other ones once. All other actions are in the Actions menu on the card: Create on GitHub, Differences from the template, Add to project, Check project, Create pull request (only on a branch of its own), Save as setup, Upload to Docker Hub (for projects with a Dockerfile), New project with this setup, Hide, Remove from list and Delete project. An entry that does not work right now is grey and says why underneath.",
               "Commands shows the commands for exactly this project in the order you type them, each with a copy button: go to the folder, install, with Postgres start the database and load .env, start, test, check. Rib runs none of them.",
-              "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; Rust: format, Clippy, tests; Go: format, vet, tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
+              "Check project runs the checks of the project (Python: tests, Ruff, ty; Node/TypeScript: lint, types, tests; Rust: format, Clippy, tests; Go: format, vet, tests; Java and Kotlin: gradle check with format check and tests; frontend: lint, tests, build; for desktop also cargo check) and shows green or red per check. It changes nothing in the project, creates no branch and needs no Git. It finds syntax, style, import and type errors and whatever the tests cover; it does not find logic errors that have no test.",
               "Save as setup remembers the parts, options and packages of the project as a setup for future projects. Name, texts, paths and GitHub details are never saved.",
               "Hide takes a project out of view, it stays in the list and can be shown again. Remove from list only forgets the entry; the folder stays unchanged on your disk. If a folder no longer exists, its entry simply disappears.",
               "Delete project moves the project folder to your system's trash. Rib never deletes permanently; you take the folder back from the trash yourself or empty the trash yourself. The dialog shows the path and warns about uncommitted changes, commits not uploaded or a missing remote; if Rib cannot find something out, it says so and never treats it as clean. Move to trash only unlocks once you have typed the folder name exactly (upper and lower case count). The project leaves the list only when the folder really is in the trash.",
@@ -682,7 +706,7 @@
               "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit and Postgres database. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
               "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hook file, installs the pre-commit package and sets up the Git hooks (Ruff on every commit, tests before every upload). If only the hook setup fails, Rib shows the command to run yourself.",
-              "A clean Git state (everything committed) in a Git repository is required. If a tool (Node, Rust, Go) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."
+              "A clean Git state (everything committed) in a Git repository is required. If a tool (for example Node, Rust, Go or a JDK) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."
             ]
           }
         ],

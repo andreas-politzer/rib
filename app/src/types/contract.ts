@@ -10,14 +10,16 @@ export type EditorChoice = "auto" | "codium" | "code" | "cursor";
 
 export type LicenseOption = "MIT" | "Apache-2.0" | "GPL-3.0" | "none" | null;
 
-export type Ecosystem = "python" | "node" | "rust" | "go" | "frontend" | "desktop";
+export type Ecosystem = "python" | "node" | "rust" | "go" | "java" | "kotlin" | "frontend" | "desktop";
 
 // A backend language (contract 1.9): a project has at most one of them.
 export interface BackendInfo {
-  id: "python" | "node" | "rust" | "go";
+  id: "python" | "node" | "rust" | "go" | "java" | "kotlin";
   label: LocalizedText;
   detail: LocalizedText;
   node_min: string | null;
+  /** Java and Kotlin only: the oldest JDK. */
+  java_min?: string;
 }
 
 export interface DesktopOptionInfo {
@@ -92,7 +94,7 @@ export interface CatalogPackage {
   kind: "runtime" | "dev";
   reason: LocalizedText;
   /** The backend language the package belongs to. */
-  ecosystem: "python" | "node" | "rust" | "go";
+  ecosystem: "python" | "node" | "rust" | "go" | "java" | "kotlin";
   /** Install name; set for every language but Python. */
   package?: string;
   /** Rust only. */
@@ -571,6 +573,8 @@ export type RetrofitBlockedReason =
   | "desktop_needs_frontend"
   | "addon_needs_python"
   | "addon_needs_node"
+  | "addon_needs_java"
+  | "addon_needs_kotlin"
   | "addon_needs_frontend"
   | "option_needs_python"
   | "option_needs_backend"

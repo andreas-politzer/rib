@@ -330,6 +330,8 @@ const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
   addon_needs_node: "retrofit.reason.addon_needs_node",
   addon_needs_rust: "retrofit.reason.addon_needs_rust",
   addon_needs_go: "retrofit.reason.addon_needs_go",
+  addon_needs_java: "retrofit.reason.addon_needs_java",
+  addon_needs_kotlin: "retrofit.reason.addon_needs_kotlin",
   addon_needs_frontend: "retrofit.reason.addon_needs_frontend",
   option_needs_python: "retrofit.reason.option_needs_python",
   option_needs_backend: "retrofit.reason.option_needs_backend",

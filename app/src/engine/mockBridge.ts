@@ -391,10 +391,24 @@ export function getMockCheckDraft(
 
     const rustOn = draft.ecosystems.includes("rust");
     const goOn = draft.ecosystems.includes("go");
-    if (hasNodeEcosystem(draft) || rustOn || goOn) {
+    const jvm = draft.ecosystems.includes("java")
+      ? "java"
+      : draft.ecosystems.includes("kotlin")
+      ? "kotlin"
+      : null;
+    if (hasNodeEcosystem(draft) || rustOn || goOn || jvm) {
       const addons = draft.template_options.addons ?? [];
       const nodeItems: ReviewResponse["items"] = [
-        goOn
+        jvm
+          ? {
+              id: "backend",
+              label: "Java",
+              status: "ok",
+              key: "backend.java_ok",
+              params: { java: "25.0.1" },
+              detail: "Java 25.0.1 is installed.",
+            }
+          : goOn
           ? {
               id: "backend",
               label: "Go",
@@ -422,7 +436,7 @@ export function getMockCheckDraft(
             },
       ];
       if (addons.length > 0) {
-        const language = goOn ? "go" : rustOn ? "rust" : "node";
+        const language = jvm ?? (goOn ? "go" : rustOn ? "rust" : "node");
         const key = draft.template_options.dockerfile
           ? `addons.list_docker_${language}`
           : `addons.list_${language}`;
@@ -432,7 +446,7 @@ export function getMockCheckDraft(
           status: "ok",
           key,
           params: { addons },
-          detail: `On top of plain ${goOn ? "Go" : rustOn ? "Rust" : "Node/TypeScript"}: ${addons.join(", ")}`,
+          detail: `On top of plain ${jvm === "java" ? "Java" : jvm === "kotlin" ? "Kotlin" : goOn ? "Go" : rustOn ? "Rust" : "Node/TypeScript"}: ${addons.join(", ")}`,
         });
       }
       if (feOn) {
