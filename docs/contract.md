@@ -21,7 +21,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 |---|---|---|---|---|
 | `ecosystems` | Liste von Texten | ja | `["python"]` | Werte `python`, `node`, `rust` (beide seit 0.18.0, Abschnitt 1.9), `frontend` und `desktop`, mindestens einer, keine Doppelten, höchstens eine Backend-Sprache. Die Engine liefert sie in der Reihenfolge `python`, `node`, `frontend`, `desktop`. `frontend` ist die Oberfläche (React, Vue oder Svelte mit TypeScript); bei Python und Frontend liegt Python im Hauptordner und das Frontend in `frontend/`, sonst liegt der jeweils einzige Teil im Hauptordner (`frontend_dir`, abgeleitet). `desktop` (seit 0.14.0, Abschnitt 1.8) ist die Desktop-Hülle (Tauri) um das Frontend und verlangt `frontend` |
 | `based_on_preset` | Text oder null | nein | null | ID eines Rezepts; Felder im Entwurf überschreiben das Rezept |
-| `project_name` | Text | ja | | 2 bis 50 Zeichen, Ableitung der Namen siehe Abschnitt 4 |
+| `project_name` | Text | ja | | 2 bis 50 Zeichen, eine Zeile (sonst `invalid_text`), Ableitung der Namen siehe Abschnitt 4 |
 | `readme_intro` | Text | nein | `""` | bis 2000 Zeichen, reiner Text |
 | `template_options` | Objekt | ja | siehe unten | |
 | `catalog_packages` | Liste von IDs | nein | `[]` | nur IDs aus dem Katalog, bis 50 |
@@ -60,7 +60,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `repo_name` | Text | abgeleitet (Abschnitt 4) | |
 | `visibility` | `"private"` oder `"public"` | `"private"` | |
 | `license` | `"MIT"`, `"Apache-2.0"`, `"GPL-3.0"`, `"none"` | null | Pflicht, wenn `visibility = public` |
-| `description` | Text | `""` | bis 200 Zeichen, ein Satz, geht an GitHub und als Vorgabe in den README-Einschub |
+| `description` | Text | `""` | bis 200 Zeichen, eine Zeile, ein Satz, geht an GitHub und als Vorgabe in den README-Einschub |
 | `push` | Wahrheitswert | `true` bei private, `false` bei public | |
 
 ### 1.2 `folders` (vorläufig)

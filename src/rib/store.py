@@ -228,7 +228,7 @@ class DraftStore:
             records = [
                 self._read(path.stem)
                 for path in self.root.glob("*.json")
-                if _DRAFT_ID.match(path.stem)
+                if _DRAFT_ID.fullmatch(path.stem)
             ]
         open_records = [record for record in records if record["status"] == OPEN]
         open_records.sort(key=lambda record: record["updated_at"], reverse=True)
@@ -424,7 +424,7 @@ class DraftStore:
             yield
 
     def _path(self, draft_id: Any) -> Path:
-        if not isinstance(draft_id, str) or not _DRAFT_ID.match(draft_id):
+        if not isinstance(draft_id, str) or not _DRAFT_ID.fullmatch(draft_id):
             raise RibError("draft_not_found", "The draft is unknown or has expired.")
         return self.root / f"{draft_id}.json"
 

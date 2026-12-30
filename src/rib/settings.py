@@ -105,7 +105,9 @@ def validate_settings(raw: Any) -> dict[str, Any]:
     if (
         not isinstance(versions, list)
         or not versions
-        or not all(isinstance(v, str) and _PYTHON_VERSION.match(v) for v in versions)
+        or not all(
+            isinstance(v, str) and _PYTHON_VERSION.fullmatch(v) for v in versions
+        )
     ):
         raise _fail("python_versions", "must be a non-empty list like 3.12")
 

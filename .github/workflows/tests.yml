@@ -1,0 +1,80 @@
+name: Tests
+
+# Every test of the engine and the app, on all three systems, for every push.
+# The probe workflows create real projects; this one runs the test suite.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: System libraries for Tauri (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+            libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf
+
+      - name: Git identity for the test repositories
+        run: |
+          git config --global user.name "Rib tests"
+          git config --global user.email "tests@example.invalid"
+
+      # Before pytest: the seam test runs the app's code against the real engine.
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Install engine
+        run: uv sync --frozen
+
+      - name: Lint and format
+        run: |
+          uv run --frozen ruff format --check .
+          uv run --frozen ruff check .
+
+      - name: Engine tests
+        run: uv run --frozen pytest -q
+
+      - name: App checks
+        working-directory: app
+        run: |
+          npm run check-sync
+          npm test
+          npx tsc --noEmit
+          npm run build
+
+      - name: App shell tests (Rust)
+        working-directory: app/src-tauri
+        run: cargo test --locked

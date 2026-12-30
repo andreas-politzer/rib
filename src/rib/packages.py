@@ -59,7 +59,7 @@ def valid_extra(language: str, requirement: str) -> bool:
         return False
     if language == "python" and "--" in requirement:
         return False
-    return re.match(EXTRA_PATTERNS[language], requirement) is not None
+    return re.fullmatch(EXTRA_PATTERNS[language], requirement) is not None
 
 
 def types_package(name: str) -> str:

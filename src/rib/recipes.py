@@ -131,7 +131,7 @@ class RecipeBook:
         """All readable recipe files. A broken file is skipped, never an error."""
         found = []
         for path in sorted(self.root.glob("*.json")):
-            if not _ID.match(path.stem):
+            if not _ID.fullmatch(path.stem):
                 continue
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -232,7 +232,7 @@ class RecipeBook:
     # --- helpers ---------------------------------------------------------------
 
     def _path(self, recipe_id: str) -> Path:
-        if not _ID.match(recipe_id):
+        if not _ID.fullmatch(recipe_id):
             raise _fail("recipe_not_found", recipe_id=recipe_id[:50])
         return self.root / f"{recipe_id}.json"
 

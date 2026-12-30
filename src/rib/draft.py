@@ -16,6 +16,7 @@ from .names import default_desktop_identifier, derive_names
 from .packages import base_name, belongs, valid_extra
 
 MAX_TEXT = 2000
+MAX_PROJECT_NAME = 50
 MAX_DESCRIPTION = 200
 MAX_ITEM_TEXT = 100
 MAX_CATALOG_PACKAGES = 50
@@ -160,6 +161,15 @@ def _text(value: Any, field: str, max_len: int) -> str:
     return value
 
 
+def _line(value: Any, field: str, max_len: int) -> str:
+    """One line of text. It becomes a heading or a single line in the new project's
+    files (README, AGENTS.md), so it must not be able to start a section of its own."""
+    text = _text(value, field, max_len)
+    if text and text.splitlines() != [text] or "\t" in text:
+        _fail("invalid_text", field, "must be a single line")
+    return text
+
+
 def _object(value: Any, field: str, allowed: frozenset[str]) -> dict[str, Any]:
     if value is None:
         return {}
@@ -297,7 +307,7 @@ def _desktop_identifier(
     parts = value.split(".")
     if (
         len(parts) < 2
-        or not all(_IDENTIFIER_PART.match(part) for part in parts)
+        or not all(_IDENTIFIER_PART.fullmatch(part) for part in parts)
         or value == TAURI_DEFAULT_IDENTIFIER
     ):
         _fail(
@@ -317,7 +327,7 @@ def _template_options(
     version = obj.get("python_version")
     if version is not None:
         version = _text(version, "template_options.python_version", 10)
-        if not _PYTHON_VERSION.match(version):
+        if not _PYTHON_VERSION.fullmatch(version):
             _fail(
                 "invalid_draft",
                 "template_options.python_version",
@@ -490,7 +500,7 @@ def _folders(value: Any) -> list[str]:
                 "folders",
                 f"'{item}' is deeper than {MAX_FOLDER_DEPTH} levels",
             )
-        if not all(_FOLDER_SEGMENT.match(part) for part in parts):
+        if not all(_FOLDER_SEGMENT.fullmatch(part) for part in parts):
             _fail(
                 "invalid_draft",
                 "folders",
@@ -507,10 +517,10 @@ def _github(value: Any, slug: str) -> dict[str, Any]:
     if not create:
         # The short description also feeds the README (when there is no intro), so it
         # stays even without a repository.
-        kept = _text(obj.get("description", ""), "github.description", MAX_DESCRIPTION)
+        kept = _line(obj.get("description", ""), "github.description", MAX_DESCRIPTION)
         return {"create": False, "description": kept} if kept else {"create": False}
     repo_name = _text(obj.get("repo_name", slug), "github.repo_name", 100)
-    if not _REPO_NAME.match(repo_name) or repo_name in {".", ".."}:
+    if not _REPO_NAME.fullmatch(repo_name) or repo_name in {".", ".."}:
         _fail("invalid_draft", "github.repo_name", "not a valid repository name")
     visibility = obj.get("visibility", "private")
     if visibility not in VISIBILITIES:
@@ -524,7 +534,7 @@ def _github(value: Any, slug: str) -> dict[str, Any]:
         _fail(
             "license_required", "github.license", "a public repository needs a license"
         )
-    description = _text(
+    description = _line(
         obj.get("description", ""), "github.description", MAX_DESCRIPTION
     )
     return {
@@ -567,7 +577,7 @@ def _docker_push(value: Any) -> list[str]:
 
 def _hub_user(value: Any) -> str:
     name = _text(value, "docker_hub_user", MAX_ITEM_TEXT).strip().lower()
-    if name and not _HUB_NAME.match(name):
+    if name and not _HUB_NAME.fullmatch(name):
         _fail(
             "invalid_draft",
             "docker_hub_user",
@@ -622,7 +632,7 @@ def validate_draft(
 
     if "project_name" not in draft:
         _fail("invalid_draft", "project_name", "is required")
-    project_name = _text(draft["project_name"], "project_name", MAX_TEXT)
+    project_name = _line(draft["project_name"], "project_name", MAX_PROJECT_NAME)
     names = derive_names(project_name)
 
     github = _github(draft.get("github"), names.repo)

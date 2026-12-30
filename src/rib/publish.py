@@ -853,7 +853,11 @@ def create_github_repo(
     account and sets it as `origin`. Nothing is pushed. A public repository needs
     `confirm_public: true` in the request."""
     name = message.get("repo_name")
-    if not isinstance(name, str) or not _REPO_NAME.match(name) or name in {".", ".."}:
+    if (
+        not isinstance(name, str)
+        or not _REPO_NAME.fullmatch(name)
+        or name in {".", ".."}
+    ):
         raise _invalid("repo_name is not a valid repository name", "repo_name")
     visibility = message.get("visibility")
     if visibility not in ("private", "public"):
