@@ -23,7 +23,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "engine", help="answer JSON lines from the app on stdin and stdout"
     )
-    commands.add_parser("mcp", help="MCP server for chats (two tools, stdio)")
+    commands.add_parser("mcp", help="MCP server for chats (four tools, stdio)")
     new = commands.add_parser(
         "new", help="review a draft file, then create the project"
     )
