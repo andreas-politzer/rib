@@ -168,6 +168,19 @@ export async function initTauriBridge(
   return cleanupAll;
 }
 
+/**
+ * One request line. A payload is often an earlier answer (get_settings), which still
+ * carries that answer's envelope. It must never replace this request's own one.
+ */
+export function requestLine(
+  type: string,
+  id: string,
+  payload: Record<string, unknown>
+): string {
+  const { v: _v, id: _id, type: _type, ok: _ok, ...body } = payload;
+  return JSON.stringify({ v: 1, id, type, ...body });
+}
+
 export async function sendEngineRequest<T>(
   type: string,
   payload: Record<string, unknown> = {},
@@ -175,7 +188,7 @@ export async function sendEngineRequest<T>(
 ): Promise<T> {
   reqCounter += 1;
   const id = `app-${reqCounter}`;
-  const message = JSON.stringify({ v: 1, id, type, ...payload });
+  const message = requestLine(type, id, payload);
 
   return new Promise<T>((resolve, reject) => {
     pending.set(id, {
