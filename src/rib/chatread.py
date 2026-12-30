@@ -65,8 +65,10 @@ def require_reading(settings_path: Path) -> str:
     if stored.get("read_projects") is not True or not isinstance(secret, str):
         raise RibError(
             "project_reading_disabled",
-            "Reading projects is switched off in the Rib settings. The user can "
-            "switch it on there; no restart is needed.",
+            "Reading projects is switched off. The user can switch it on in the Rib "
+            "app: Settings, at the bottom, 'Allow chats to read my project list' "
+            "(German: 'Chats dürfen meine Projektliste lesen'), then save. No "
+            "restart is needed.",
         )
     return secret
 

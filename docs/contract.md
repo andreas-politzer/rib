@@ -290,6 +290,7 @@ Antwort:
 | `contract_version` | `"0.2"` |
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
+| `backends` | Backend-Sprachen: `id`, `label`, `detail` (seit 0.22.0 auch im Chat) |
 | `addons` | Bausteine: `id`, `ecosystem`, `label`, `detail`, `adds`, `auto_packages` (Abschnitt 1.4) |
 | `frontend_addons` | Bausteine des Frontends: `id`, `label`, `detail`, `adds`, `frameworks`, `node_min` (Abschnitt 1.5) |
 | `frontend_frameworks` | Rahmenwerke des Frontends: `id`, `label`, `node_min` (Mindestversion von Node, aus den Versionen der Vorlage) |

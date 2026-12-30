@@ -81,15 +81,18 @@ def test_template_options_follow_the_contract(server, engine, tmp_path):
         "contract_version",
         "template_revision",
         "schema",
+        "backends",
         "addons",
         "frontend_addons",
         "frontend_frameworks",
+        "desktop",
         "catalog",
         "presets",
         "always_included",
         "limits",
     }
     assert options["contract_version"] == CONTRACT_VERSION
+    assert {b["id"] for b in options["backends"]} >= {"python", "java", "kotlin"}
     assert options["template_revision"] == "abc1234"
     # Texts for the model are plain English, never {en, de}.
     assert [addon["id"] for addon in options["addons"]] == [
