@@ -20,7 +20,7 @@ from .backends import backend_of
 
 # The newest manifest version Rib reads. A project is written with the oldest version
 # that holds it, so that an older Rib can still use it (docs/contract.md, 5.10).
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MANIFEST_PATH = Path(".rib") / "manifest.json"
 # Folders whose content Rib or the user's tools create later, never the template.
 SKIPPED_FOLDERS = frozenset(

@@ -219,6 +219,12 @@ def backend_go_min() -> str:
     return str(entry["go_min"])
 
 
+def backend_java_min() -> str:
+    """The Java release the Java backend is built for (a JDK of at least this)."""
+    entry = next(e for e in _data()["backends"] if e["id"] == "java")
+    return str(entry["java_min"])
+
+
 def rust_min() -> str:
     """The oldest Rust that the desktop part (Tauri) builds with."""
     return str(_data()["desktop"]["rust_min"])

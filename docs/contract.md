@@ -153,7 +153,7 @@ Regeln:
 Rib schreibt in jedes neue Projekt die Datei `.rib/manifest.json` (im Projektordner, auch bei Projekten mit Frontend-Unterordner) und nimmt sie in den ersten Commit auf. Sie ist die Grundlage für die spätere Projektübersicht und das Nachrüsten: Ein Rib-Projekt ist ein Ordner mit einem lesbaren Manifest. Ältere Projekte haben keines und werden nicht erkannt.
 
 Felder:
-- `schema_version` (Zahl: `1`, mit dem Teil `node`, `rust` oder `go` `2`). Rib liest bis `2` und schreibt immer die älteste Version, die das Projekt fasst, damit ein älteres Rib Python- und Frontend-Projekte weiter versteht. Spätere Versionen müssen ältere Manifeste lesen.
+- `schema_version` (Zahl: `1`, mit dem Teil `node`, `rust` oder `go` `2`, mit `java` `3`). Rib liest bis `3` und schreibt immer die älteste Version, die das Projekt fasst, damit ein älteres Rib Python- und Frontend-Projekte weiter versteht. Spätere Versionen müssen ältere Manifeste lesen.
 - `rib_version` (Text oder `null`, wenn die Paketdaten fehlen) und `template_revision` (die Revision der Vorlage beim Erzeugen).
 - `render`: Eingaben des Renderns, die nicht im Entwurf stehen (`year`, `uv_build_range`).
 - `options`: nur das, was das Projekt beschreibt: `ecosystems`, `project_name`, `readme_intro`, `template_options`, `catalog_packages`, `extra_packages`, `folders`; seit 0.12.0 bei neuen Projekten auch `description` (Kurzbeschreibung) und `license` (Lizenz-ID oder `null`, Abschnitt 5.10). Nicht darin: Repository-Name, Sichtbarkeit, Inhabername, Docker-Hub-Name, `docker_build`/`docker_push`, zu öffnende Programme, Preset.
@@ -224,6 +224,20 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Bestätigungsseite:** Eintrag `packages` (bei Node, Rust, Go nur, wenn etwas gewählt ist). Eigene Namen werden mit `npm view`, `cargo info` bzw. `go list -m` nachgefragt; unbekannt: `packages.unresolvable` / `packages.unresolvable_suggest`. Ohne Programm oder Netz blockiert nichts.
 - **Manifest und Aktualisieren:** Bei Node und Rust behält das Manifest für `package.json` bzw. `Cargo.toml` die Prüfsumme der Vorlage, wenn Pakete gewählt sind. Die Datei gilt damit als geändert: „Neuerungen übernehmen“ ersetzt sie nie, Nachrüsten ergänzt sie. `go.mod` wird ohnehin nie ersetzt.
 - **Nachrüsten** bietet selbst keine Paketauswahl an. Bei Rust bekommt ein Katalogpaket, das auch die Vorlage braucht (z. B. `tokio`), nur die fehlenden `features`.
+
+### 1.12 Java (seit 0.21.0)
+
+`java` ist die fünfte Backend-Sprache. Es gelten die Regeln aus 1.9 und 1.10.
+
+- **Vorlage:** Gradle mit Kotlin-DSL (`build.gradle.kts`), Gradle-Wrapper liegt im Projekt (`./gradlew`, unter Windows `gradlew.bat`), ein installiertes Gradle ist nicht nötig. `src/main/java/app/`, Tests mit JUnit unter `src/test/java/app/`, Formatprüfung mit Spotless.
+- **Verlangt** ein JDK 25 oder neuer (`javac`). `get_options.backends` nennt für `java` das Feld `java_min`.
+- **Baustein `javalin`:** API mit `/health` unter `app/api/`, Test ohne fest belegten Port, Start mit `./gradlew api`. Mit `dockerfile` startet das Image die API. Grund beim Nachrüsten ohne Java: `addon_needs_java`.
+- **Postgres:** JDBC-Treiber `org.postgresql:postgresql`; der Datenbanktest wird ohne `DATABASE_URL` übersprungen.
+- **Schritte:** `install_packages` führt `./gradlew classes testClasses` aus, `verify_project` `./gradlew check`; die Prüfung in 5.18 bis 5.20 heißt `gradle check`.
+- **Bestätigungsseite:** Eintrag `backend` mit `backend.java_ok` (`java`), `backend.java_missing` (`required`), `backend.java_too_old` (`found`, `required`).
+- **Manifest:** `schema_version` 3, damit ein älteres Rib Java-Projekte nicht falsch liest.
+- **Nachrüsten:** `javalin` und Postgres in ein Java-Projekt. Eine geänderte `build.gradle.kts` wird nur um neue Abhängigkeiten und Aufgaben ergänzt; alles andere steht unter `by_hand`.
+- **Pakete:** IDs mit Vorsatz `mvn:`; Katalog und eigene Namen folgen noch in diesem Release.
 
 ## 2. Statusobjekte
 
@@ -758,7 +772,7 @@ Das Frontend liegt in `frontend/`, wenn das Projekt auch Python hat, sonst im Pr
 | `addon_needs_python` | ein Python-Add-on braucht den Teil Python |
 | `option_needs_python` | `precommit` braucht den Teil Python (Pre-commit deckt nur Python ab) |
 | `option_needs_backend` | `postgres` braucht ein Backend |
-| `addon_needs_node`, `addon_needs_rust`, `addon_needs_go` | ein Baustein braucht diese Backend-Sprache |
+| `addon_needs_node`, `addon_needs_rust`, `addon_needs_go`, `addon_needs_java` | ein Baustein braucht diese Backend-Sprache |
 | `addon_needs_frontend` | ein Frontend-Add-on braucht ein Frontend (oder passt nicht zum Framework) |
 | `in_the_way` | bei einem neuen Teil liegt eine Datei oder ein Ordner im Weg (`blocked_details`: Pfade) |
 | `tools_missing` | ein nötiges Werkzeug fehlt: Node für Frontend und Frontend-Add-ons, Rust und Systemwerkzeuge für `desktop`; `blocked_details` nennt die Einträge aus `tools` mit `status` `error` |

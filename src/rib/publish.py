@@ -42,6 +42,7 @@ _PART_NAMES = {
     "node": "Node/TypeScript",
     "rust": "Rust",
     "go": "Go",
+    "java": "Java",
     "frontend": "frontend",
     "desktop": "desktop app",
 }

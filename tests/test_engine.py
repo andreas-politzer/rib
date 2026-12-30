@@ -346,7 +346,7 @@ def test_get_options_lists_the_addons_with_their_packages(engine):
     assert reply["defaults"]["addons"] == []
     assert "kinds" not in reply and "kind" not in reply["defaults"]
     addons = {addon["id"]: addon for addon in reply["addons"]}
-    assert set(addons) == {"mcp_server", "api", "hono", "axum", "nethttp"}
+    assert set(addons) == {"mcp_server", "api", "hono", "axum", "nethttp", "javalin"}
     assert addons["mcp_server"]["auto_packages"] == ["mcp"]
     assert addons["api"]["auto_packages"] == ["fastapi", "uvicorn", "httpx2"]
     assert {name: addon["ecosystem"] for name, addon in addons.items()} == {
@@ -355,12 +355,14 @@ def test_get_options_lists_the_addons_with_their_packages(engine):
         "hono": "node",
         "axum": "rust",
         "nethttp": "go",
+        "javalin": "java",
     }
     assert [entry["id"] for entry in reply["backends"]] == [
         "python",
         "node",
         "rust",
         "go",
+        "java",
     ]
     assert set(addons["mcp_server"]["label"]) == {"en", "de"}
     for addon in addons.values():

@@ -96,6 +96,7 @@ def test_template_options_follow_the_contract(server, engine, tmp_path):
         "hono",
         "axum",
         "nethttp",
+        "javalin",
     ]
     assert all(isinstance(addon["label"], str) for addon in options["addons"])
     for entry in options["catalog"]:

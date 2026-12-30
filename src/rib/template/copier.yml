@@ -61,6 +61,9 @@ rust:
 go:
   type: bool
   default: false
+java:
+  type: bool
+  default: false
 go_min:
   type: str
   default: "1.25"

@@ -78,6 +78,11 @@ class FakeEnv:
     rustc = "rustc 1.92.0 (abc 2026-01-01)"
     desktop_missing = ()
 
+    javac = "javac 25.0.1"
+
+    def javac_version(self):
+        return self.javac
+
     def go_version(self):
         return "go version go1.26.0 darwin/arm64"
 
@@ -600,3 +605,25 @@ def test_no_install_command_without_the_package_manager(tmp_path):
     assert "install_command" not in frontend_item(env)[1]
     env.has_package_manager = lambda name: name == "brew"
     assert frontend_item(env)[1]["install_command"] == "brew install node"
+
+
+@pytest.mark.parametrize(
+    ("javac", "code"),
+    [
+        ("javac 25.0.1", "backend.java_ok"),
+        ("javac 25", "backend.java_ok"),
+        ("javac 26", "backend.java_ok"),
+        ("javac 21", "backend.java_too_old"),
+        ("javac 21.0.4", "backend.java_too_old"),
+        (None, "backend.java_missing"),
+    ],
+)
+def test_java_checks_the_jdk(tmp_path, javac, code):
+    env = FakeEnv(tmp_path / "Developer", javac=javac)
+    env.project_root.mkdir()
+    result = check_draft(
+        {"project_name": "Mein Tool", "ecosystems": ["java"]},
+        str(env.project_root / "mein-tool"),
+        env,
+    )
+    assert items_by_id(result)["backend"]["key"] == code

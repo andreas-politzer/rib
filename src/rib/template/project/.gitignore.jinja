@@ -16,6 +16,8 @@ build/
 /api
 !/api/
 *.test
+{% endif %}{% if java %}.gradle/
+*.class
 {% endif %}{% if frontend and desktop %}**/src-tauri/target/
 **/src-tauri/gen/
 {% endif %}{% if frontend and 'playwright' in frontend_addons %}playwright-report/

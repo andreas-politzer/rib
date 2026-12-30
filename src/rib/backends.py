@@ -6,6 +6,7 @@ A project has at most one of them. A new language is one entry here, its texts i
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,7 +79,18 @@ GO = Backend(
     manifest_schema=2,
 )
 
-BACKENDS: dict[str, Backend] = {entry.id: entry for entry in (PYTHON, NODE, RUST, GO)}
+JAVA = Backend(
+    id="java",
+    addons=("javalin",),
+    api_addon="javalin",
+    template="java",
+    checks=(("gradle check", ("gradlew", "check", "--console=plain")),),
+    manifest_schema=3,
+)
+
+BACKENDS: dict[str, Backend] = {
+    entry.id: entry for entry in (PYTHON, NODE, RUST, GO, JAVA)
+}
 
 # Folders next to a Go backend whose Go files are not the project's.
 _NOT_GO_FOLDERS = frozenset({"frontend", "node_modules", "vendor"})
@@ -86,8 +98,14 @@ _NOT_GO_FOLDERS = frozenset({"frontend", "node_modules", "vendor"})
 
 def expand_check(argv: Sequence[str], folder: Path) -> list[str]:
     """`gofmt` walks every folder it is given, also the frontend's packages. So "."
-    becomes the Go files and folders of the backend, read when the check starts."""
+    becomes the Go files and folders of the backend, read when the check starts.
+    `gradlew` is the project's own Gradle starter, run through `sh` so that it needs
+    no executable bit, or as `gradlew.bat` on Windows."""
     command = list(argv)
+    if command[:1] == ["gradlew"]:
+        if sys.platform == "win32":
+            return [str(folder / "gradlew.bat"), *command[1:]]
+        return ["sh", "gradlew", *command[1:]]
     if command[-2:] != ["-d", "."] or Path(command[0]).stem != "gofmt":
         return command
     targets = sorted(

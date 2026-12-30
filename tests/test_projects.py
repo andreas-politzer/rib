@@ -214,7 +214,7 @@ def test_a_manifest_that_cannot_be_used_keeps_the_entry_with_fixed_values(
 
 
 def test_a_newer_schema_is_shown_but_not_read(engine, root):
-    make_project(root / "future", "Future", schema=3)
+    make_project(root / "future", "Future", schema=4)
     (entry,) = listed(engine)
     assert entry["manifest_state"] == "newer_schema"
     assert entry["name"] == "future" and entry["ecosystems"] == []
@@ -345,7 +345,7 @@ def test_add_project_resolves_a_leading_tilde(engine, tmp_path, monkeypatch):
 
 
 def test_add_project_accepts_a_newer_schema(engine, tmp_path):
-    folder = make_project(tmp_path / "x" / "p", "Future", schema=3)
+    folder = make_project(tmp_path / "x" / "p", "Future", schema=4)
     reply = call(engine, "add_project", path=str(folder))
     assert reply["ok"] is True and reply["manifest_state"] == "newer_schema"
 
@@ -916,7 +916,7 @@ def test_only_a_readable_manifest_gives_a_draft(engine, root):
     broken = root / "broken"
     (broken / ".rib").mkdir(parents=True)
     (broken / ".rib" / "manifest.json").write_text("{", "utf-8")
-    make_project(root / "future", "Future", schema=3)
+    make_project(root / "future", "Future", schema=4)
     for folder in (broken, root / "future"):
         reply = restart_draft(engine, folder)
         assert reply["code"] == "not_a_rib_project"

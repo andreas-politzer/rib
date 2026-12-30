@@ -23,7 +23,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-{% if "api" in addons or "hono" in addons or "axum" in addons or "nethttp" in addons %}    ports:
+{% if "api" in addons or "hono" in addons or "axum" in addons or "nethttp" in addons or "javalin" in addons %}    ports:
       - "127.0.0.1:${APP_PORT:-{{ api_port }}}:{{ api_port }}"
 {% endif %}{% endif %}
 volumes:

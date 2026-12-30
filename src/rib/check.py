@@ -64,6 +64,7 @@ class Environment(Protocol):
     def clippy_version(self) -> str | None: ...
     def rustfmt_version(self) -> str | None: ...
     def go_version(self) -> str | None: ...
+    def javac_version(self) -> str | None: ...  # None: no JDK is installed
 
     # What the desktop part needs from the system and the machine lacks: "xcode-select"
     # (macOS), "pkg-config" or library names (Linux). [] nothing; None cannot be told
@@ -198,7 +199,7 @@ def _addons_item(draft: dict[str, Any]) -> dict[str, Any]:
     options = draft["template_options"]
     addons = options["addons"]
     language = next(
-        (n for n in ("node", "rust", "go") if n in draft["ecosystems"]), None
+        (n for n in ("node", "rust", "go", "java") if n in draft["ecosystems"]), None
     )
     if language:
         docker = "docker_" if options["dockerfile"] else ""
@@ -396,6 +397,8 @@ def _backend_item(language: str, env: Environment) -> dict[str, Any]:
         return _rust_backend_item(env)
     if language == "go":
         return _go_backend_item(env)
+    if language == "java":
+        return _java_backend_item(env)
     required = catalog.backend_node_min(language)
     node = env.node_version()
     if node is None:
@@ -453,6 +456,58 @@ def _go_command(env: Environment, *, upgrade: bool = False) -> dict[str, Any] | 
         command = "brew upgrade go" if upgrade else "brew install go"
     elif os_name == WINDOWS and has("winget"):
         command = "winget upgrade GoLang.Go" if upgrade else "winget install GoLang.Go"
+    else:
+        return None
+    return {"install_command": command}
+
+
+def _java_backend_item(env: Environment) -> dict[str, Any]:
+    """A JDK is all it takes: Gradle comes with the project (`gradlew`)."""
+    required = catalog.backend_java_min()
+    found = env.javac_version()
+    if found is None:
+        return _item(
+            "backend",
+            "error",
+            "backend.java_missing",
+            _java_command(env),
+            required=required,
+        )
+    major = _jdk_major(found)
+    if major is not None and major < int(required):
+        return _item(
+            "backend",
+            "error",
+            "backend.java_too_old",
+            _java_command(env),
+            found=_jdk_version(found),
+            required=required,
+        )
+    return _item("backend", "ok", "backend.java_ok", java=_jdk_version(found))
+
+
+def _jdk_version(output: str) -> str:
+    """`javac 25` or `javac 21.0.4` without the program name. A first release has
+    no dots, so the usual version parsing does not fit."""
+    match = re.search(r"\d+(?:\.\d+)*", output)
+    return match.group(0) if match else output.strip()
+
+
+def _jdk_major(output: str) -> int | None:
+    match = re.search(r"\d+", output)
+    return int(match.group(0)) if match else None
+
+
+def _java_command(env: Environment) -> dict[str, Any] | None:
+    """The same command installs a missing and an outdated JDK: the release is part
+    of the package name."""
+    os_name = getattr(env, "os_name", None)
+    has = getattr(env, "has_package_manager", lambda name: True)
+    release = catalog.backend_java_min()
+    if os_name == MACOS and has("brew"):
+        command = f"brew install --cask temurin@{release}"
+    elif os_name == WINDOWS and has("winget"):
+        command = f"winget install EclipseAdoptium.Temurin.{release}.JDK"
     else:
         return None
     return {"install_command": command}
@@ -657,7 +712,7 @@ def check_draft(
         *([_packages_item(draft, env)] if _has_packages_item(draft) else []),
         *(
             _backend_item(language, env)
-            for language in ("node", "rust", "go")
+            for language in ("node", "rust", "go", "java")
             if language in draft["ecosystems"]
         ),
         *([_frontend_item(draft, env)] if "frontend" in draft["ecosystems"] else []),

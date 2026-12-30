@@ -69,6 +69,11 @@ class FakeEnv:
     rustc = "rustc 1.92.0 (abc 2026-01-01)"
     desktop_missing = ()
 
+    javac = "javac 25.0.1"
+
+    def javac_version(self):
+        return self.javac
+
     def go_version(self):
         return "go version go1.26.0 darwin/arm64"
 

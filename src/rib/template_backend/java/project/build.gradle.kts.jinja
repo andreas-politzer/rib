@@ -1,0 +1,41 @@
+plugins {
+    application
+    id("com.diffplug.spotless") version "8.9.0"
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of({{ java_version }})
+    }
+}
+
+dependencies {
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+{% if "javalin" in addons %}    implementation("io.javalin:javalin:7.3.0")
+    implementation("org.slf4j:slf4j-simple:2.0.20")
+{% endif %}{% if postgres %}    implementation("org.postgresql:postgresql:42.7.15")
+{% endif %}}
+
+application {
+    mainClass = "app.Main"
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+spotless {
+    java {
+        googleJavaFormat("2.0.0").aosp()
+    }
+}
+{% if "javalin" in addons %}
+tasks.register<JavaExec>("api") {
+    group = "application"
+    description = "Serves the HTTP API."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "app.api.ApiMain"
+}
+{% endif %}

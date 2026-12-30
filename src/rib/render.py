@@ -21,6 +21,7 @@ from rib.backends import BACKENDS, backend_of
 from rib.catalog import (
     DEFAULT_PYTHON,
     backend_go_min,
+    backend_java_min,
     backend_rust_min,
     project_node_min,
 )
@@ -117,6 +118,8 @@ def copier_answers(
         "go": "go" in ecosystems,
         "go_min": backend_go_min(),
         "go_module": go_module(names.slug),
+        "java": "java" in ecosystems,
+        "java_version": backend_java_min(),
         "frontend": "frontend" in ecosystems,
         "frontend_dir": frontend_dir_of(ecosystems),
         "frontend_framework": options.get("frontend_framework") or "react",

@@ -40,7 +40,7 @@ def draft_schema(
         "properties": {
             "ecosystems": {
                 "description": (
-                    "The parts of the project: 'python', 'node', 'rust' or 'go' (the backend "
+                    "The parts of the project: 'python', 'node', 'rust', 'go' or 'java' (the backend "
                     "language, at most one; 'node' is TypeScript on Node.js), "
                     "'frontend' (React and "
                     "TypeScript), 'desktop' (a Tauri desktop app around the "
@@ -94,6 +94,8 @@ def draft_schema(
                             "started with cargo run --bin api. "
                             "'nethttp' (only with 'go'): small API with /health on the "
                             "standard library, started with go run ./cmd/api. "
+                            "'javalin' (only with 'java'): small Javalin API with "
+                            "/health, started with ./gradlew api. "
                             "Omit for a plain backend."
                         ),
                         "type": "array",

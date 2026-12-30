@@ -8,7 +8,13 @@ from __future__ import annotations
 
 import re
 
-ID_PREFIX = {"python": "", "node": "npm:", "rust": "crate:", "go": "go:"}
+ID_PREFIX = {
+    "python": "",
+    "node": "npm:",
+    "rust": "crate:",
+    "go": "go:",
+    "java": "mvn:",
+}
 
 _VERSION = r"[0-9][0-9A-Za-z.\-+]*"
 # Every pattern starts with a letter, digit or `@`, so a name is never read as an option.
@@ -17,6 +23,8 @@ EXTRA_PATTERNS = {
     "node": rf"^(@[a-z0-9~][a-z0-9._~\-]*/)?[a-z0-9~][a-z0-9._~\-]*(@[\^~]?{_VERSION})?$",
     "rust": rf"^[A-Za-z][A-Za-z0-9_\-]{{0,63}}(@[\^~=]?{_VERSION})?$",
     "go": rf"^[a-z0-9][a-z0-9.\-]*\.[a-z]{{2,}}(/[A-Za-z0-9._~\-]+)+(@v{_VERSION})?$",
+    # Java has no own names yet (stage "packages" of 0.21.0): nothing matches.
+    "java": r"(?!)",
 }
 
 

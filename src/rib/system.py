@@ -310,6 +310,9 @@ class SystemEnvironment:
     def go_version(self) -> str | None:
         return self._tool_version(["go", "version"])
 
+    def javac_version(self) -> str | None:
+        return self._tool_version(["javac", "-version"])
+
     def desktop_system_missing(self) -> list[str] | None:
         """What the desktop part needs and this machine lacks (see `check.Environment`).
         The libraries are asked from `pkg-config`; nothing is installed or changed."""

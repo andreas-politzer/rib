@@ -1273,6 +1273,19 @@
       },
       "node_min": null,
       "go_min": "1.25"
+    },
+    {
+      "id": "java",
+      "label": {
+        "en": "Java",
+        "de": "Java"
+      },
+      "detail": {
+        "en": "A Java backend with Gradle, JUnit and google-java-format",
+        "de": "Ein Java-Backend mit Gradle, JUnit und google-java-format"
+      },
+      "node_min": null,
+      "java_min": "25"
     }
   ],
   "addons": [
@@ -1365,6 +1378,23 @@
       "adds": {
         "en": "Adds a second program in cmd/api (a /health route and a test) and a README section. It uses only the standard library, so no packages are added. With Docker, the image starts the API.",
         "de": "Fügt ein zweites Programm in cmd/api hinzu (eine /health-Route und ein Test) und einen README-Abschnitt. Es nutzt nur die Standardbibliothek, es kommen keine Pakete dazu. Mit Docker startet das Image die API."
+      }
+    },
+    {
+      "id": "javalin",
+      "ecosystem": "java",
+      "label": {
+        "en": "API service (Javalin)",
+        "de": "API-Dienst (Javalin)"
+      },
+      "detail": {
+        "en": "A small web API with Javalin",
+        "de": "Eine kleine Web-API mit Javalin"
+      },
+      "auto_packages": [],
+      "adds": {
+        "en": "Adds a second program (Javalin with a /health route and a test) and a README section. Start it with ./gradlew api. With Docker, the image starts the API.",
+        "de": "Fügt ein zweites Programm hinzu (Javalin mit einer /health-Route und Test) und einen README-Abschnitt. Start mit ./gradlew api. Mit Docker startet das Image die API."
       }
     }
   ],

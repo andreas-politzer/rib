@@ -475,6 +475,12 @@ class Runner:
         if "go" in draft["ecosystems"]:
             self._install_go_packages(draft, target)
             return
+        if "java" in draft["ecosystems"]:
+            # Gradle fetches itself and the libraries on the first build.
+            gradle = ["gradlew", "classes", "testClasses", "--console=plain"]
+            argv = expand_check(gradle, target)
+            self._must("install_packages", argv, target, timeout=900)
+            return
         kinds = self.env.catalog
         chosen = draft["catalog_packages"]
         always = (

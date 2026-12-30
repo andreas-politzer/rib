@@ -32,7 +32,13 @@
 - Test: `go test ./...`
 - Lint and format: `go vet ./...` and `go fmt ./...`
 - Add a package: `go get <module>`, then `go mod tidy`
-{% endif %}{% if frontend %}{% if python or node or rust or go %}
+{% endif %}{% if java %}{% if frontend %}Backend, in the project root:
+
+{% endif %}- Run: `./gradlew run`{% if "javalin" in addons %}; the API with `./gradlew api`{% endif %}
+- Test: `./gradlew test`
+- Check everything: `./gradlew check`; format with `./gradlew spotlessApply`
+- Add a package: add `implementation("group:artifact:version")` to `build.gradle.kts`
+{% endif %}{% if frontend %}{% if python or node or rust or go or java %}
 Frontend, in `{{ frontend_dir }}/`:
 
 {% endif %}{% if frontend_dir %}- Go to the folder first: `cd {{ frontend_dir }}`
@@ -51,6 +57,7 @@ Frontend, in `{{ frontend_dir }}/`:
 {% endif %}{% if node %}- Backend source code lives in `src/`, tests in `tests/`. Node runs the TypeScript files as they are: import own files with their `.ts` ending and use no syntax that needs a build (enums, parameter properties).
 {% endif %}{% if rust %}- Backend source code lives in `src/`, tests in `tests/` or next to the code in a `tests` module.
 {% endif %}{% if go %}- Backend source code lives in the root package and in folders such as `cmd/`, tests next to it as `*_test.go`.
+{% endif %}{% if java %}- Backend source code lives in `src/main/java/app/`, tests in `src/test/java/app/`.
 {% endif %}{% if frontend %}- Frontend source code lives in `{{ frontend_dir + "/" if frontend_dir else "" }}src/`, tests sit next to it as `*.test.{{ 'tsx' if frontend_framework == 'react' else 'ts' }}`.
 {% if "react_router" in frontend_addons %}- Pages are routes in `App.tsx` (React Router); add a `<Route>` and a `<Link>` for a new page.
 {% endif %}{% if "vue_router" in frontend_addons %}- Pages are routes in `src/router.ts` (Vue Router) with a component in `src/views/`; add a route and a `<RouterLink>` for a new page.

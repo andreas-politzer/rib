@@ -13,7 +13,7 @@ from typing import Any
 from .errors import RibError
 from .names import derive_names
 
-BACKENDS = ("python", "node", "rust", "go")
+BACKENDS = ("python", "node", "rust", "go", "java")
 FRONTEND_FOLDER = "frontend"
 ENV_LOAD = "set -a; source .env; set +a"
 ENV_FILE = "cp -n .env.example .env"
@@ -56,6 +56,12 @@ def _backend(language: str, addons: list[str], slug: str) -> dict[str, str]:
             "start": "cargo run --bin api" if "axum" in addons else "cargo run",
             "test": "cargo test",
             "lint": "cargo clippy --all-targets -- -D warnings",
+        }
+    if language == "java":
+        return {
+            "start": "./gradlew api" if "javalin" in addons else "./gradlew run",
+            "test": "./gradlew test",
+            "lint": "./gradlew spotlessCheck",
         }
     return {
         "start": "go run ./cmd/api" if "nethttp" in addons else "go run .",

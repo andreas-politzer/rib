@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import catalog
-from .backends import GO, NODE, RUST, expand_check
+from .backends import GO, JAVA, NODE, RUST, expand_check
 from .branches import BRANCH, contains, merged_branches
 from .draft import validate_draft
 from .errors import RibError
@@ -379,6 +379,8 @@ def planned_checks(answers: Mapping[str, Any]) -> list[tuple[str, list[str], str
             (name, [program(command[0]), *command[1:]], "")
             for name, command in GO.checks
         ]
+    if answers.get("java"):
+        checks += [(name, list(command), "") for name, command in JAVA.checks]
     if answers.get("frontend"):
         npm = program("npm")
         folder = str(answers.get("frontend_dir") or "")

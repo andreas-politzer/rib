@@ -31,6 +31,8 @@ _FILES = {
 
 @cache
 def _names(language: str) -> tuple[str, ...]:
+    if language not in _FILES:
+        return ()
     text = Path(__file__).with_name(_FILES[language]).read_text(encoding="utf-8")
     return tuple(line for line in text.splitlines() if line)
 

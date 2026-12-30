@@ -22,6 +22,7 @@ import copy
 import difflib
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 import tomllib
@@ -482,6 +483,48 @@ def _with_lines(project_text: str, lines: Sequence[str]) -> str | None:
     return body + "".join(line + newline for line in fresh)
 
 
+_GRADLE_DEPENDENCY = re.compile(
+    r"^\s*(implementation|testImplementation|runtimeOnly)\("
+)
+_GRADLE_TASK = re.compile(r"\ntasks\.register<JavaExec>\(.*?\n\}\n", re.DOTALL)
+
+
+def _with_gradle(project_text: str, old: str, new: str) -> str | None:
+    """The text of a `build.gradle.kts` the user changed, with the libraries and the
+    start task the template adds between `old` and `new`. None where that cannot be
+    done safely: the template changes anything else, or there is no plain
+    `dependencies {` block."""
+    old_lines = old.splitlines()
+    tasks = [t for t in _GRADLE_TASK.findall(new) if t not in old]
+    rest = new
+    for task in tasks:
+        rest = rest.replace(task, "")
+    added = [
+        line
+        for line in rest.splitlines()
+        if _GRADLE_DEPENDENCY.match(line) and line not in old_lines
+    ]
+    kept = [line for line in rest.splitlines() if line not in added]
+    if [x for x in kept if x.strip()] != [x for x in old_lines if x.strip()]:
+        return None
+    newline = "\r\n" if "\r\n" in project_text else "\n"
+    lines = project_text.replace("\r\n", "\n").split("\n")
+    have = {line.strip() for line in lines}
+    added = [line for line in added if line.strip() not in have]
+    if added:
+        try:
+            start = lines.index("dependencies {")
+            end = lines.index("}", start)
+        except ValueError:
+            return None
+        lines[end:end] = added
+    text = "\n".join(lines)
+    for task in tasks:
+        if task.strip().splitlines()[0] not in text:
+            text = text.rstrip("\n") + "\n" + task
+    return text.replace("\n", newline)
+
+
 @dataclass
 class Plan:
     source: Path  # the project with the changes (B)
@@ -597,6 +640,29 @@ def plan_retrofit(
                 have = _read_text(root / relative)
                 merged = (
                     _with_package_entries(
+                        have,
+                        old_bytes.decode("utf-8", "replace"),
+                        fresh.decode("utf-8", "replace"),
+                    )
+                    if have is not None
+                    else None
+                )
+                if merged is None:
+                    plan.by_hand.append(
+                        {"path": relative, "reason": "differs"}
+                        | _patch(relative, old_bytes, fresh)
+                    )
+                elif merged != have:
+                    plan.merge[relative] = merged
+                continue
+            if (
+                relative == "build.gradle.kts"
+                and new_answers.get("java")
+                and _digest(root, relative) != before[relative]
+            ):
+                have = _read_text(root / relative)
+                merged = (
+                    _with_gradle(
                         have,
                         old_bytes.decode("utf-8", "replace"),
                         fresh.decode("utf-8", "replace"),
@@ -830,7 +896,7 @@ def tool_items(
     status `error` block the run."""
     items: list[dict[str, Any]] = []
     template = _template(manifest)
-    for language in ("node", "rust", "go"):
+    for language in ("node", "rust", "go", "java"):
         if language in _ecosystems(manifest) and (
             changes.addons or "postgres" in changes.options
         ):
@@ -1227,11 +1293,11 @@ def retrofit_project(
             for relative in [*plan.add, *plan.replace]:
                 data["files"][relative] = plan.digests[relative]
             for relative in plan.merge:
-                # A merged package.json stays "changed by you" for later updates,
+                # A merged package.json or build file stays "changed by you" for later updates,
                 # so an update never replaces what the user added to it.
                 data["files"][relative] = (
                     plan.digests[relative]
-                    if relative == "package.json"
+                    if relative in ("package.json", "build.gradle.kts")
                     else file_digest(root / relative)
                 )
             if plan.cargo:

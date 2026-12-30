@@ -1,0 +1,15 @@
+package app.api;
+
+/** Serves the API. HOST and PORT change the address. */
+public final class ApiMain {
+    private ApiMain() {}
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+
+    public static void main(String[] args) {
+        ApiApp.create().start(env("HOST", "127.0.0.1"), Integer.parseInt(env("PORT", "{{ api_port }}")));
+    }
+}

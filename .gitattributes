@@ -10,3 +10,7 @@ src/rib/template_frontend/**/*.ico binary
 src/rib/template/**/*.png binary
 src/rib/template/**/*.icns binary
 src/rib/template/**/*.ico binary
+# The Java backend carries the Gradle starter: a jar (binary) and two scripts.
+src/rib/template_backend/java/** text eol=lf
+src/rib/template_backend/java/project/gradlew.bat text eol=crlf
+src/rib/template_backend/java/**/*.jar binary
