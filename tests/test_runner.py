@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from helpers import REPO_URL, open_draft, result_of, run
 
 from rib.runner import (
@@ -319,26 +320,31 @@ def test_docker_failure_leaves_an_image_push_pending(engine, tools, root):
     assert len(tools.ran("docker", "build")) == 1  # the build step is already done
 
 
-def test_license_text_comes_from_github(engine, tools, root):
-    draft_id = open_draft(
-        engine,
-        github={"create": True, "visibility": "public", "license": "Apache-2.0"},
-    )
+@pytest.mark.parametrize(
+    "license_id, first_words",
+    [("Apache-2.0", "Apache License"), ("GPL-3.0", "GNU GENERAL PUBLIC LICENSE")],
+)
+def test_the_license_text_ships_with_rib(engine, tools, root, license_id, first_words):
+    draft_id = open_draft(engine, github={"create": False, "license": license_id})
     result = result_of(run(engine, "generate", draft_id, root))
-    assert (root / "mein-tool" / "LICENSE").read_text() == "LICENSE TEXT\n"
+    assert first_words in (root / "mein-tool" / "LICENSE").read_text()[:200]
+    assert result["warnings"] == []
+    assert not tools.ran("gh", "api")
+
+
+def test_a_local_mit_license_names_the_git_user(engine, root):
+    draft_id = open_draft(engine, github={"create": False, "license": "MIT"})
+    result = result_of(run(engine, "generate", draft_id, root))
+    assert "Max Muster" in (root / "mein-tool" / "LICENSE").read_text()
     assert result["warnings"] == []
 
 
-def test_missing_license_text_is_only_a_warning(engine, tools, root):
-    tools.captures.pop(("gh", "api"))
-    draft_id = open_draft(
-        engine,
-        github={"create": True, "visibility": "public", "license": "GPL-3.0"},
-    )
+def test_a_mit_license_without_a_git_name_is_a_warning(engine, tools, root):
+    tools.captures.pop(("git", "config", "user.name"))
+    draft_id = open_draft(engine, github={"create": False, "license": "MIT"})
     result = result_of(run(engine, "generate", draft_id, root))
     assert result["ok"] is True
-    assert not (root / "mein-tool" / "LICENSE").exists()
-    assert "license text could not be fetched" in result["warnings"][0]
+    assert "no holder" in result["warnings"][0]
 
 
 def test_apps_open_and_missing_ones_warn(engine, env, tools, root):

@@ -59,7 +59,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `create` | Wahrheitswert | `false` | bei `false` entfallen alle folgenden Felder |
 | `repo_name` | Text | abgeleitet (Abschnitt 4) | |
 | `visibility` | `"private"` oder `"public"` | `"private"` | |
-| `license` | `"MIT"`, `"Apache-2.0"`, `"GPL-3.0"`, `"none"` | null | Pflicht, wenn `visibility = public` |
+| `license` | `"MIT"`, `"Apache-2.0"`, `"GPL-3.0"`, `"none"` | null | Lizenzdatei des Projekts, seit 0.23.0 auch mit `create: false`; Pflicht, wenn `visibility = public`. MIT kommt aus der Vorlage (Inhaber: Git-Benutzername, fehlt er, gibt es eine Warnung), Apache-2.0 und GPL-3.0 liefert Rib selbst mit, ohne `gh`. Setups (Rezepte) speichern die Lizenz nicht |
 | `description` | Text | `""` | bis 200 Zeichen, eine Zeile, ein Satz, geht an GitHub und als Vorgabe in den README-Einschub |
 | `push` | Wahrheitswert | `true` bei private, `false` bei public | |
 
@@ -96,7 +96,7 @@ Liste zusätzlicher leerer Ordner, die mit `.gitkeep` angelegt werden. Regeln: r
 - `github.visibility = "public"` verlangt `github.license`.
 - Steht ein Name aus `suggested_extra_packages` im Katalog (Vergleich über den Basisnamen, ohne Version und Extras), entfernt die Engine ihn aus den Vorschlägen und meldet in `warnings`, dass er in `catalog_packages` gehört.
 - `extra_packages` darf ein Chat nie setzen: `open_project_draft` lehnt es ab (`invalid_draft`, `details.field = "extra_packages"`). Das Modell kennt das Feld nicht (es fehlt im Schema von Teil A). Aktualisiert ein Chat einen offenen Entwurf, bleiben die `extra_packages` aus der App erhalten, auch wenn der Chat sie nicht mitschickt. Der Knopf "Allow" in der App kopiert einen Namen aus `suggested_extra_packages` nach `extra_packages` (und entfernt ihn aus den Vorschlägen), über `update_draft`.
-- Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, Pfade oder Befehle.
+- Ein Rezept enthält nie `project_name`, `readme_intro`, `github.repo_name`, `github.description`, `github.license`, Pfade oder Befehle.
 
 ### 1.4 Bausteine (`template_options.addons`)
 
@@ -161,7 +161,7 @@ Felder:
 
 Regeln:
 - **Nie etwas Maschinengebundenes:** kein absoluter Pfad, kein Benutzername, kein GitHub- oder Docker-Hub-Name, keine Remote-URL, kein Token. Die Datei wird mit ins Git eingecheckt und kann öffentlich werden.
-- Geschrieben wird sie am Ende des Schritts `create_project` (nach dem Rendern und nach einer von GitHub geholten Lizenz). Vor dem ersten Commit (`init_git`) nimmt Rib die Hashes der gelisteten Dateien noch einmal neu auf, weil `uv add` die `pyproject.toml` nach dem Rendern verändert; es kommen dabei keine Dateien hinzu.
+- Geschrieben wird sie am Ende des Schritts `create_project` (nach dem Rendern und nach der Lizenzdatei). Vor dem ersten Commit (`init_git`) nimmt Rib die Hashes der gelisteten Dateien noch einmal neu auf, weil `uv add` die `pyproject.toml` nach dem Rendern verändert; es kommen dabei keine Dateien hinzu.
 - Das Frontend-Biome ignoriert `.rib` (`"!.rib"` in `biome.json`), weil die Datei von Rib geschrieben wird.
 - Das Manifest ändert den Vertrag der Anfragen nicht. Eine Projektübersicht und ein Update, die es auswerten, kommen in späteren Versionen.
 

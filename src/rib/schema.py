@@ -228,7 +228,8 @@ def draft_schema(
                         "default": "private",
                     },
                     "license": {
-                        "description": "Required when visibility is public.",
+                        "description": "The license file of the new project, also without a repository. "
+                        "Required when visibility is public.",
                         "enum": [*rules.LICENSES, None],
                         "default": None,
                     },

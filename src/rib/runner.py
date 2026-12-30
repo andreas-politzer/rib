@@ -29,8 +29,10 @@ from .messages import text
 from .names import Names, derive_names, hub_reference
 from .packages import base_name, types_package
 from .render import (
+    BUNDLED_LICENSES,
     DEFAULT_TEMPLATE_DIR,
     FRONTEND_DIR,
+    LICENSE_DIR,
     TEMPLATE_LICENSES,
     copier_answers,
     create_project_dir,
@@ -76,7 +78,6 @@ STEP_STATES = {
 }
 GITHUB_STEPS = frozenset({"create_github_repo", "push_initial_commit"})
 ALWAYS_DEV = ("pytest", "ruff", "ty")
-GITHUB_LICENSE_KEYS = {"Apache-2.0": "apache-2.0", "GPL-3.0": "gpl-3.0"}
 OPEN_ORDER = ["docker", "finder", "editor", "warp"]
 _BLOCKING_CODES = {
     "target.exists": "target_exists",
@@ -422,8 +423,13 @@ class Runner:
         create_project_dir(self.template_dir, target, answers, draft["folders"])
         self._note("create_project", f"Created {display_path(target)}")
         license_key = draft["github"].get("license")
-        if license_key in GITHUB_LICENSE_KEYS and license_key not in TEMPLATE_LICENSES:
-            self._write_license(target, GITHUB_LICENSE_KEYS[license_key])
+        if license_key in BUNDLED_LICENSES:
+            self._write_license(target, license_key)
+        elif license_key in TEMPLATE_LICENSES and not holder:
+            self.warnings.append(
+                "Git knows no user name, so the copyright line in LICENSE has no "
+                "holder. Add your name by hand."
+            )
         manifest.write_manifest(
             target,
             manifest.build_manifest(
@@ -435,15 +441,11 @@ class Runner:
         )
         self._note("create_project", "Wrote .rib/manifest.json")
 
-    def _write_license(self, target: Path, key: str) -> None:
-        reply = self.tools.capture(["gh", "api", f"licenses/{key}", "--jq", ".body"])
-        if reply.ok and reply.stdout.strip():
-            (target / "LICENSE").write_text(reply.stdout, encoding="utf-8")
-            self._note("create_project", "Wrote LICENSE")
-        else:
-            self.warnings.append(
-                "The license text could not be fetched. Add a LICENSE file by hand."
-            )
+    def _write_license(self, target: Path, license_id: str) -> None:
+        text_of_license = (LICENSE_DIR / f"{license_id}.txt").read_text("utf-8")
+        with (target / "LICENSE").open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text_of_license)
+        self._note("create_project", "Wrote LICENSE")
 
     def _step_install_packages(
         self, draft: dict[str, Any], names: Names, target: Path, run: dict[str, Any]

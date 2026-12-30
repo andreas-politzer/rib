@@ -29,6 +29,8 @@ Each add-on installs the packages it needs and gets its own start command (`<pro
 
 **Packages.** Every backend has a short catalogue of packages on tab 2, and you can type your own: a PyPI name for Python, an npm name for Node/TypeScript, a crate for Rust, a module path for Go (Node, Rust and Go take an optional `@version`), `group:artifact` or `group:artifact:version` for Java and Kotlin, at most 20. Rib installs them with the tool of the language (`uv`, `npm`, `cargo`, `go`); for Java and Kotlin it writes them into `build.gradle.kts`, and without a version it takes the newest release on Maven Central. Before anything is created the review page asks the registry whether your own names exist; without the tool or without a network this check is skipped and blocks nothing. Switching or removing the backend asks first if chosen packages would be lost. In Go, `go mod tidy` removes a module again as long as no code imports it. Packages are chosen when a project is created; "Add to project" has no package selection.
 
+**License.** Every project can get a license file, with or without GitHub: none, MIT, Apache-2.0 or GPL-3.0. The texts ship with Rib; MIT names your Git user name as the holder. A public repository still needs a deliberate choice.
+
 **Sorting.** "My projects" shows the newest project folder first; a dropdown switches to names (A–Z) and Rib remembers the choice. Linux does not report when a folder was created, so there the list stays sorted by name.
 
 **Commands.** Every Rib project in "My projects" has a **Commands** button: the commands for exactly this project, in typing order, each with a copy button (install, database, start, tests, checks). Rib only shows them and never runs them.

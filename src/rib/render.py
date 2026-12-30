@@ -78,8 +78,10 @@ def frontend_dir_of(ecosystems: list[str]) -> str:
 
 
 # Licenses whose text the template itself carries. The others are written by
-# the engine from GitHub's license texts (see the runner).
+# the engine from the texts Rib ships in `licenses/`.
 TEMPLATE_LICENSES = frozenset({"MIT"})
+BUNDLED_LICENSES = frozenset({"Apache-2.0", "GPL-3.0"})
+LICENSE_DIR = Path(__file__).with_name("licenses")
 
 STAGING_PREFIX = ".rib-staging-"
 

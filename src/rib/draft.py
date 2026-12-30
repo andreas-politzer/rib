@@ -511,25 +511,35 @@ def _folders(value: Any) -> list[str]:
     return items
 
 
+def _license(obj: dict[str, Any]) -> str | None:
+    license_id = obj.get("license")
+    if license_id is not None and license_id not in LICENSES:
+        _fail(
+            "invalid_draft", "github.license", f"must be one of {', '.join(LICENSES)}"
+        )
+    return license_id
+
+
 def _github(value: Any, slug: str) -> dict[str, Any]:
     obj = _object(value, "github", GITHUB_FIELDS)
     create = _bool(obj, "create", False, "github")
     if not create:
-        # The short description also feeds the README (when there is no intro), so it
-        # stays even without a repository.
+        # The short description (it feeds the README) and the license belong to the
+        # project itself, so both stay without a repository.
+        local: dict[str, Any] = {"create": False}
         kept = _line(obj.get("description", ""), "github.description", MAX_DESCRIPTION)
-        return {"create": False, "description": kept} if kept else {"create": False}
+        if kept:
+            local["description"] = kept
+        if (license_id := _license(obj)) is not None:
+            local["license"] = license_id
+        return local
     repo_name = _text(obj.get("repo_name", slug), "github.repo_name", 100)
     if not _REPO_NAME.fullmatch(repo_name) or repo_name in {".", ".."}:
         _fail("invalid_draft", "github.repo_name", "not a valid repository name")
     visibility = obj.get("visibility", "private")
     if visibility not in VISIBILITIES:
         _fail("invalid_draft", "github.visibility", "must be private or public")
-    license_id = obj.get("license")
-    if license_id is not None and license_id not in LICENSES:
-        _fail(
-            "invalid_draft", "github.license", f"must be one of {', '.join(LICENSES)}"
-        )
+    license_id = _license(obj)
     if visibility == "public" and license_id is None:
         _fail(
             "license_required", "github.license", "a public repository needs a license"
