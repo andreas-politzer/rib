@@ -18,6 +18,7 @@ import {
   getRetrofitByHandReasonKey,
   getRetrofitHooksStatus,
   getRetrofitReasonKey,
+  getRetrofitRollbackFolders,
   getSkipReasonKey,
   getUpdateSkipReasonKey,
   groupDiffFiles,
@@ -1346,9 +1347,22 @@ export function AddToProjectModal({
                         </div>
                       )}
 
-                      <p className="refit-muted-note">
-                        {getUiText("retrofit.rollbackNote", lang)}
-                      </p>
+                      {(() => {
+                        const rollbackFolders = getRetrofitRollbackFolders(
+                          project.ecosystems,
+                          selectedEcosystems
+                        );
+                        if (rollbackFolders.length === 0) return null;
+                        return (
+                          <p className="refit-muted-note">
+                            {rollbackFolders.length === 1
+                              ? getUiText("retrofit.rollbackNoteSingle", lang, {
+                                  folder: rollbackFolders[0],
+                                })
+                              : getUiText("retrofit.rollbackNote", lang)}
+                          </p>
+                        );
+                      })()}
 
                       <label className="retrofit-run-checks-label">
                         <input

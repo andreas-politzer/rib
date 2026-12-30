@@ -606,3 +606,18 @@ export function hasChoiceFiles(
 ): boolean {
   return countChoiceFiles(files) > 0;
 }
+
+export function getRetrofitRollbackFolders(
+  projectEcosystems: readonly string[],
+  selectedEcosystems: readonly string[] = []
+): string[] {
+  const combined = new Set([...projectEcosystems, ...selectedEcosystems]);
+  const folders: string[] = [];
+  if (combined.has("node") || combined.has("frontend")) {
+    folders.push("node_modules");
+  }
+  if (combined.has("python")) {
+    folders.push(".venv");
+  }
+  return folders;
+}

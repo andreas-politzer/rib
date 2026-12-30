@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { registerDialogEscape } from "../engine/dialogEscape";
 import { deleteNameMatches, deleteWarnings } from "../engine/deleteProjectLogic";
 import { getUiText, type UiKey } from "../i18n/uiStrings";
 import type {
@@ -65,6 +66,11 @@ export function DeleteProjectModal({
   const [typed, setTyped] = useState("");
   const [running, setRunning] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(
+    () => registerDialogEscape(() => !running, onClose),
+    [running, onClose]
+  );
 
   useEffect(() => {
     let alive = true;

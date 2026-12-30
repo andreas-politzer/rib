@@ -153,6 +153,21 @@ export function applyDidYouMeanToExtraPackages(
   return next;
 }
 
+export function hasDuplicateExtraPackage(
+  existing: readonly string[],
+  candidate: string,
+  backend: BackendEcosystem = "python"
+): boolean {
+  const candidateName = splitPackageSpec(candidate, backend).name;
+  if (!candidateName) return false;
+  const candidateNorm = normalizePackageName(candidateName, backend);
+  return existing.some(
+    (spec) =>
+      normalizePackageName(splitPackageSpec(spec, backend).name, backend) ===
+      candidateNorm
+  );
+}
+
 const KNOWN_CATALOG_PREFIX_RE = /^(?:npm|crate|go|java|kotlin):/;
 
 export function resolveCatalogPackageName(

@@ -207,6 +207,25 @@ export async function applySaveSettingsFlow(
   };
 }
 
+export function shouldApplySaveSettingsResult(
+  reqSeq: number,
+  latestSeq: number
+): boolean {
+  return reqSeq === latestSeq;
+}
+
+export function isPathInsideRoot(
+  candidatePath: string,
+  expandedRootPath: string
+): boolean {
+  const root = expandedRootPath.trim().replace(/\/+$/, "");
+  const cur = candidatePath.trim().replace(/\/+$/, "");
+  if (!root || !cur) return false;
+  if (cur.includes("..")) return false;
+  if (root.startsWith("~") || cur.startsWith("~")) return false;
+  return cur === root || cur.startsWith(`${root}/`);
+}
+
 // --- App self-update (Contract 11.8) ---
 
 export const APP_UPDATE_ERROR_CODES: readonly AppUpdateErrorCode[] = [

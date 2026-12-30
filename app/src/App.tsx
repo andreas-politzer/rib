@@ -67,6 +67,7 @@ import {
 } from "./engine/addonPackages";
 import {
   applyDidYouMeanToExtraPackages,
+  hasDuplicateExtraPackage,
   replacePackageNameInSpec,
   splitPackageSpec,
   validateExtraPackageSpec,
@@ -106,7 +107,9 @@ import {
 import {
   applyChatReadsProjectsToggle,
   applySaveSettingsFlow,
+  isPathInsideRoot,
   isSelfUpdateLocked,
+  shouldApplySaveSettingsResult,
   shouldShowUpdateBanner,
   shouldShowUpdateNotice,
   type AppUpdateFlowState,
@@ -634,6 +637,7 @@ export function App() {
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning || refitRunning;
   const checkDraftInFlightRef = useRef(false);
+  const saveSettingsSeqRef = useRef(0);
   const langRef = useRef<Language>(lang);
   langRef.current = lang;
 
@@ -1331,7 +1335,9 @@ export function App() {
     setSettings(nextSettings);
     if (liveTauri && !engineStopped) {
       void sendEngineRequest("save_settings", { ...nextSettings }).catch(
-        () => {}
+        (err) => {
+          showToast(translateBridgeOrEngineError(err as BridgeError, nextLang));
+        }
       );
     }
   }
@@ -1777,8 +1783,7 @@ export function App() {
     if (!clean) return;
     if (
       !validateExtraPackageSpec(clean, currentBackend) ||
-      draft.extra_packages.length >= 20 ||
-      draft.extra_packages.includes(clean)
+      draft.extra_packages.length >= 20
     ) {
       setExtraPkgError(
         getUiText(
@@ -1786,6 +1791,10 @@ export function App() {
           lang
         )
       );
+      return;
+    }
+    if (hasDuplicateExtraPackage(draft.extra_packages, clean, currentBackend)) {
+      setExtraPkgError(getUiText("sec3.addExtraDuplicate", lang));
       return;
     }
     setExtraPkgError(null);
@@ -1970,7 +1979,7 @@ export function App() {
         id: "init-0",
         step: "rib",
         stream: "system",
-        text: `Starting generation for ${targetDir} ...`,
+        text: getUiText("run.startingGeneration", lang, { target: targetDir }),
       },
     ]);
     setRunResult(null);
@@ -2312,6 +2321,7 @@ export function App() {
   }
 
   async function handleSaveSettings(next: AppSettings) {
+    const reqSeq = ++saveSettingsSeqRef.current;
     const res = await applySaveSettingsFlow(
       settings,
       next,
@@ -2322,6 +2332,9 @@ export function App() {
       () => sendEngineRequest<OptionsResponse>("get_options"),
       (err) => translateBridgeOrEngineError(err as BridgeError, lang)
     );
+    if (!shouldApplySaveSettingsResult(reqSeq, saveSettingsSeqRef.current)) {
+      return;
+    }
     if (!res.saved) {
       if (res.errorMessage) showToast(res.errorMessage);
       return;
@@ -2337,12 +2350,10 @@ export function App() {
       showToast(res.errorMessage);
     }
     if (res.rootChanged) {
-      const newRoot = res.cleaned.project_root.replace(/\/+$/, "");
-      const curParent = parentDir.trim().replace(/\/+$/, "");
-      const curInsideNewRoot =
-        Boolean(curParent) &&
-        !curParent.includes("..") &&
-        (curParent === newRoot || curParent.startsWith(`${newRoot}/`));
+      const curInsideNewRoot = isPathInsideRoot(
+        parentDir,
+        res.nextDefaultParent
+      );
       if (!parentDirEdited || !curInsideNewRoot) {
         setParentDir(res.nextDefaultParent);
         setParentDirEdited(false);
@@ -3200,12 +3211,12 @@ export function App() {
         await runMockDismissUpdate(targetVersion);
       }
       setUpdateInfo(null);
-    } catch {
-      setUpdateInfo(null);
+    } catch (err) {
+      showToast(translateBridgeOrEngineError(err as BridgeError, lang));
     } finally {
       setDismissingUpdate(false);
     }
-  }, [updateInfo, dismissingUpdate, liveTauri]);
+  }, [updateInfo, dismissingUpdate, liveTauri, lang]);
 
   useEffect(() => {
     let cancelled = false;
@@ -4233,28 +4244,36 @@ export function App() {
     return { ok: true };
   }
 
-  function handleRenameRecipe(id: string, name: string, description: string) {
+  async function handleRenameRecipe(
+    id: string,
+    name: string,
+    description: string
+  ) {
     if (liveTauri) {
-      void sendEngineRequest("rename_recipe", {
-        recipe_id: id,
-        name,
-        description,
-      }).catch((err) => {
+      try {
+        await sendEngineRequest("rename_recipe", {
+          recipe_id: id,
+          name,
+          description,
+        });
+      } catch (err) {
         showToast(translateBridgeOrEngineError(err as BridgeError, lang));
-      });
+        return;
+      }
     }
     setRecipes((prev) =>
       prev.map((r) => (r.id === id ? { ...r, name, description } : r))
     );
   }
 
-  function handleDeleteRecipe(id: string) {
+  async function handleDeleteRecipe(id: string) {
     if (liveTauri) {
-      void sendEngineRequest("delete_recipe", { recipe_id: id }).catch(
-        (err) => {
-          showToast(translateBridgeOrEngineError(err as BridgeError, lang));
-        }
-      );
+      try {
+        await sendEngineRequest("delete_recipe", { recipe_id: id });
+      } catch (err) {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+        return;
+      }
     }
     setRecipes((prev) => prev.filter((r) => r.id !== id));
   }

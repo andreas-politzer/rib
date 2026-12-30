@@ -34,11 +34,16 @@ import {
 } from "../src/engine/deleteProjectLogic.ts";
 import {
   applyDidYouMeanToExtraPackages,
+  hasDuplicateExtraPackage,
   replacePackageNameInSpec,
   resolveCatalogPackageName,
   splitPackageSpec,
   validateExtraPackageSpec,
 } from "../src/engine/packageSpec.ts";
+import {
+  handleDialogEscapeStack,
+  shouldIgnoreEscapeTarget,
+} from "../src/engine/dialogEscape.ts";
 import { isBlockedByOutsideFix as realIsBlockedByOutsideFix } from "../src/engine/dockerPoll.ts";
 import {
   FOLDER_CREATED_REOPENABLE_STEPS,
@@ -155,7 +160,9 @@ import {
   computeUpdateProgressPercent,
   getAppUpdateErrorKey,
   isChatReadsProjectsSwitchDisabled,
+  isPathInsideRoot,
   isSelfUpdateLocked,
+  shouldApplySaveSettingsResult,
   shouldShowSelfUpdateButton,
   shouldShowUpdateBanner,
   shouldShowUpdateNotice,
@@ -197,6 +204,7 @@ import {
   getRetrofitByHandReasonKey,
   getRetrofitHooksStatus,
   getRetrofitReasonKey,
+  getRetrofitRollbackFolders,
   getSkipReasonKey,
   getToolInstallCommand,
   getUpdateSkipReasonKey,
@@ -10289,6 +10297,119 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.equal(flowRootChanged.saved, true);
   assert.equal(flowRootChanged.rootChanged, true);
   assert.equal(flowRootChanged.nextDefaultParent, "/Users/me/NewRoot");
+}
+
+// =====================================================================
+// Review fixes (items 1-9): state races, Escape stack, i18n, duplicates, rollback note
+// =====================================================================
+{
+  // Item 4: older save_settings / get_options sequence must be dropped
+  assert.equal(shouldApplySaveSettingsResult(1, 2), false);
+  assert.equal(shouldApplySaveSettingsResult(2, 2), true);
+
+  // Item 5: expanded path comparison only (never mix ~/... with /Users/...)
+  assert.equal(isPathInsideRoot("/Users/me/Dev", "/Users/me/Dev"), true);
+  assert.equal(isPathInsideRoot("/Users/me/Dev/sub", "/Users/me/Dev"), true);
+  assert.equal(isPathInsideRoot("/Users/me/Dev2", "/Users/me/Dev"), false);
+  assert.equal(isPathInsideRoot("/Users/me/Dev/../other", "/Users/me/Dev"), false);
+  assert.equal(isPathInsideRoot("/Users/me/Dev/sub", "~/Dev"), false);
+  assert.equal(isPathInsideRoot("~/Dev/sub", "/Users/me/Dev"), false);
+
+  // Item 6: stacked Escape handling + ignoring open dropdowns/suggestions
+  assert.equal(shouldIgnoreEscapeTarget(null, true), true);
+  assert.equal(shouldIgnoreEscapeTarget({ tagName: "SELECT" }, false), true);
+  assert.equal(
+    shouldIgnoreEscapeTarget(
+      { tagName: "INPUT", getAttribute: (n) => (n === "aria-expanded" ? "true" : null) },
+      false
+    ),
+    true
+  );
+  assert.equal(
+    shouldIgnoreEscapeTarget(
+      { tagName: "BUTTON", closest: () => ({}) },
+      false
+    ),
+    true
+  );
+  assert.equal(shouldIgnoreEscapeTarget({ tagName: "INPUT" }, false), false);
+
+  const closedOrder = [];
+  const stack = [
+    { id: 1, canClose: () => true, onClose: () => closedOrder.push("bottom") },
+    { id: 2, canClose: () => true, onClose: () => closedOrder.push("top") },
+  ];
+  assert.equal(handleDialogEscapeStack(stack, { tagName: "DIV" }, false), true);
+  assert.deepEqual(closedOrder, ["top"], "Stacked Escape must close only the top dialog");
+
+  // Busy top dialog blocks Escape and must NOT close lower dialog
+  const busyClosed = [];
+  const busyStack = [
+    { id: 1, canClose: () => true, onClose: () => busyClosed.push("bottom") },
+    { id: 2, canClose: () => false, onClose: () => busyClosed.push("top") },
+  ];
+  assert.equal(handleDialogEscapeStack(busyStack, { tagName: "DIV" }, false), false);
+  assert.deepEqual(busyClosed, []);
+
+  // Open dropdown / defaultPrevented does not close dialog
+  assert.equal(handleDialogEscapeStack(stack, { tagName: "SELECT" }, false), false);
+  assert.equal(handleDialogEscapeStack(stack, { tagName: "INPUT" }, true), false);
+
+  // Item 7: no hardcoded English strings in SaveRecipeModal / handleGenerate
+  const modalsSrcAudit = readFileSync(resolve(appRoot, "src/components/Modals.tsx"), "utf8");
+  assert.ok(
+    !modalsSrcAudit.includes('placeholder="e.g. FastAPI + DuckDB"') &&
+      !modalsSrcAudit.includes('placeholder="Short description of this setup."') &&
+      modalsSrcAudit.includes('getUiText("modal.recipeNamePlaceholder", lang)') &&
+      modalsSrcAudit.includes('getUiText("modal.recipeDescPlaceholder", lang)'),
+    "SaveRecipeModal placeholders must come from uiStrings"
+  );
+  assert.equal(getUiText("modal.recipeNamePlaceholder", "de"), "z. B. FastAPI + DuckDB");
+  assert.equal(getUiText("modal.recipeDescPlaceholder", "de"), "Kurze Beschreibung dieses Setups.");
+  assert.ok(
+    getUiText("run.startingGeneration", "de", { target: "/tmp/x" }).includes("/tmp/x")
+  );
+  const appSrcAudit = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  assert.ok(
+    !appSrcAudit.includes("Starting generation for ${targetDir}") &&
+      appSrcAudit.includes('getUiText("run.startingGeneration", lang'),
+    "Console start line must use uiStrings"
+  );
+
+  // Item 8: duplicate extra package detection with and without version across all 6 backends
+  assert.equal(hasDuplicateExtraPackage(["rich>=13"], "rich", "python"), true);
+  assert.equal(hasDuplicateExtraPackage(["rich"], "Rich[all]>=13", "python"), true);
+  assert.equal(hasDuplicateExtraPackage(["rich"], "httpx", "python"), false);
+  assert.equal(hasDuplicateExtraPackage(["zod@^3.23.0"], "zod", "node"), true);
+  assert.equal(hasDuplicateExtraPackage(["@types/node"], "@types/node@^22", "node"), true);
+  assert.equal(hasDuplicateExtraPackage(["serde_json@1.0"], "serde-json", "rust"), true);
+  assert.equal(
+    hasDuplicateExtraPackage(["github.com/google/uuid@v1.6.0"], "github.com/google/uuid", "go"),
+    true
+  );
+  assert.equal(
+    hasDuplicateExtraPackage(["com.google.code.gson:gson:2.15.0"], "com.google.code.gson:gson", "java"),
+    true
+  );
+  assert.equal(
+    hasDuplicateExtraPackage(["com.google.code.gson:gson"], "com.google.code.gson:gson:2.15.0", "kotlin"),
+    true
+  );
+  assert.equal(
+    hasDuplicateExtraPackage(["com.google.code.gson:gson"], "org.slf4j:slf4j-api", "java"),
+    false
+  );
+
+  // Item 9: rollback note folders match project language
+  assert.deepEqual(getRetrofitRollbackFolders(["java"]), []);
+  assert.deepEqual(getRetrofitRollbackFolders(["kotlin"]), []);
+  assert.deepEqual(getRetrofitRollbackFolders(["rust"]), []);
+  assert.deepEqual(getRetrofitRollbackFolders(["go"]), []);
+  assert.deepEqual(getRetrofitRollbackFolders(["python"]), [".venv"]);
+  assert.deepEqual(getRetrofitRollbackFolders(["node"]), ["node_modules"]);
+  assert.deepEqual(getRetrofitRollbackFolders(["java", "frontend"]), ["node_modules"]);
+  assert.deepEqual(getRetrofitRollbackFolders(["java"], ["frontend"]), ["node_modules"]);
+  assert.deepEqual(getRetrofitRollbackFolders(["python", "frontend"]), ["node_modules", ".venv"]);
 }
 
 // Unchecking a non-Python backend asks first; the package area shows for every backend.

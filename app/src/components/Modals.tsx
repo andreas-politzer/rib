@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { registerDialogEscape } from "../engine/dialogEscape";
 import { BACKEND_ECOSYSTEMS, hasBackendEcosystem } from "../engine/ecosystems";
 import { resolveCatalogPackageName } from "../engine/packageSpec";
 import {
@@ -106,6 +107,16 @@ export function SettingsModal({
   const [manualUpdateOutcome, setManualUpdateOutcome] =
     useState<ManualUpdateOutcome | null>(null);
 
+  const settingsBusy =
+    checkingUpdate ||
+    appUpdateState.status === "downloading" ||
+    appUpdateState.status === "applying";
+
+  useEffect(
+    () => registerDialogEscape(() => !settingsBusy, onClose),
+    [settingsBusy, onClose]
+  );
+
   const visibleApps: AppChoice[] = ["warp", "editor", "finder"];
 
   const terminalOptions =
@@ -123,7 +134,13 @@ export function SettingsModal({
 
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={getUiText("modal.settingsTitle", lang)}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <h3>{getUiText("modal.settingsTitle", lang)}</h3>
           <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
@@ -528,10 +545,32 @@ export function RecipesModal({
     setEditDesc(resolveLocalized(recipe.description, lang));
   }
 
+  useEffect(
+    () =>
+      registerDialogEscape(
+        () => true,
+        () => {
+          if (editingId !== null) {
+            setEditingId(null);
+            return;
+          }
+          if (confirmDeleteId !== null) {
+            setConfirmDeleteId(null);
+            return;
+          }
+          onClose();
+        }
+      ),
+    [editingId, confirmDeleteId, onClose]
+  );
+
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card modal-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-label={getUiText("modal.recipesTitle", lang)}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
@@ -741,15 +780,10 @@ export function SaveRecipeModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !saving) {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, saving]);
+  useEffect(
+    () => registerDialogEscape(() => !saving, onClose),
+    [saving, onClose]
+  );
 
   const hasPy = draft ? draft.ecosystems.includes("python") : false;
   const hasAnyBackend = draft ? hasBackendEcosystem(draft) : false;
@@ -853,7 +887,19 @@ export function SaveRecipeModal({
         if (!saving) onClose();
       }}
     >
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          projectName
+            ? getUiText("modal.saveProjectRecipeTitle", lang, {
+                name: projectName,
+              })
+            : getUiText("modal.saveRecipeTitle", lang)
+        }
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <h3>
             {projectName
@@ -891,7 +937,7 @@ export function SaveRecipeModal({
                 setName(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              placeholder="e.g. FastAPI + DuckDB"
+              placeholder={getUiText("modal.recipeNamePlaceholder", lang)}
             />
           </label>
           <label className="field">
@@ -903,7 +949,7 @@ export function SaveRecipeModal({
               className="input"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short description of this setup."
+              placeholder={getUiText("modal.recipeDescPlaceholder", lang)}
             />
           </label>
 
@@ -1006,9 +1052,17 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  useEffect(() => registerDialogEscape(() => true, onCancel), [onCancel]);
+
   return createPortal(
     <div className="modal-backdrop" onClick={onCancel}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <h3>{title}</h3>
           <button

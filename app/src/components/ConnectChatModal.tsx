@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { registerDialogEscape } from "../engine/dialogEscape";
 import { isChatReadsProjectsSwitchDisabled } from "../engine/updateLogic";
 import { getUiText } from "../i18n/uiStrings";
 import type {
@@ -65,6 +66,22 @@ export function ConnectChatModal({
   const [copied, setCopied] = useState(false);
   const [chatReadsSaving, setChatReadsSaving] = useState(false);
   const [chatReadsError, setChatReadsError] = useState<string | null>(null);
+
+  const connectBusy = busyClientId !== null || chatReadsSaving;
+  useEffect(
+    () =>
+      registerDialogEscape(
+        () => !connectBusy,
+        () => {
+          if (confirmClientId !== null) {
+            setConfirmClientId(null);
+            return;
+          }
+          onClose();
+        }
+      ),
+    [connectBusy, confirmClientId, onClose]
+  );
 
   async function handleToggleChatReads(nextValue: boolean) {
     if (isChatReadsProjectsSwitchDisabled(chatReadsProjectsReady, chatReadsSaving)) {
