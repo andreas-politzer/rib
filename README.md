@@ -33,6 +33,8 @@ Each add-on installs the packages it needs and gets its own start command (`<pro
 
 **License.** Every project can get a license file, with or without GitHub: none, MIT, Apache-2.0 or GPL-3.0. The texts ship with Rib; MIT names your Git user name as the holder. A public repository still needs a deliberate choice.
 
+**Projects made without Rib.** They can be in "My projects" too: open them, commit, push, create a GitHub repository, work with branches and pull requests. Everything that compares with Rib's template needs a project that Rib made: **Add to project**, the differences and updates, **Check project**, **Save as setup** and **Upload to Docker Hub**.
+
 **Sorting.** "My projects" shows the newest project folder first; a dropdown switches to names (A–Z) and Rib remembers the choice. Linux does not report when a folder was created, so there the list stays sorted by name.
 
 **Commands.** Every Rib project in "My projects" has a **Commands** button: the commands for exactly this project, in typing order, each with a copy button (install, database, start, tests, checks). Rib only shows them and never runs them.

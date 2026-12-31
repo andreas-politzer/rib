@@ -45,7 +45,7 @@
           {
             "heading": "Reiter 1: Projekt",
             "paragraphs": [
-              "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und bei Python die Python-Version. Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
+              "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und bei Python die Python-Version und bei einem Backend auf Wunsch eine Datenbank (Postgres, SQLite oder beide). Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
               "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional passt du den README-Text an (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
               "Lizenz: Jedes Projekt kann eine Lizenzdatei bekommen (MIT, Apache-2.0 oder GPL-3.0), auch ohne GitHub; voreingestellt ist keine. Bei MIT steht dein Git-Benutzername als Inhaber darin. Wird das Repository öffentlich, musst du bewusst wählen, auch „Keine Lizenz“ zählt.",
               "Liegt der gewählte Ordner außerhalb deiner Projektwurzel, fragt Rib, ob er die neue Projektwurzel werden soll."
@@ -54,7 +54,7 @@
           {
             "heading": "Reiter 2: Optionen & Pakete",
             "paragraphs": [
-              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten und Pre-commit-Hooks. Das Frontend hat eine eigene Paketliste, passend zum Framework, und eigene npm-Namen, auch ohne Backend. Ohne Backend und Frontend-Pakete heißt der Reiter „2. Optionen“; Pre-commit-Hooks prüfen bei jedem Commit (Format oder Lint) und vor jedem Hochladen (Typprüfung und Tests), in jeder Sprache und auch im Frontend.",
+              "Hier stehen Pakete zu deiner Backend-Sprache aus dem Katalog (mit Filter), eigene Pakete über „Paket hinzufügen“ (höchstens 20; PyPI-Name, npm-Name, Crate, Go-Modulpfad oder Maven-Angabe group:artifact) und die Optionen: GitHub Actions CI, AGENTS.md für Coding-Assistenten, Dependabot und Pre-commit-Hooks. Das Frontend hat eine eigene Paketliste, passend zum Framework, und eigene npm-Namen, auch ohne Backend. Ohne Backend und Frontend-Pakete heißt der Reiter „2. Optionen“; Pre-commit-Hooks prüfen bei jedem Commit (Format oder Lint) und vor jedem Hochladen (Typprüfung und Tests), in jeder Sprache und auch im Frontend.",
               "Pakete, die ein Chat außerhalb des Katalogs vorschlägt, sind aus, bis du sie mit „Erlauben“ übernimmst."
             ]
           },
@@ -466,7 +466,7 @@
           {
             "heading": "Tab 1: Project",
             "paragraphs": [
-              "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder and, for Python, the Python version. Rib derives the folder and package name from the name and shows both.",
+              "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder, for Python the Python version and, with a backend, optionally a database (Postgres, SQLite or both). Rib derives the folder and package name from the name and shows both.",
               "The short description becomes the GitHub description and the default for the README. Optionally you adjust the README text (up to 2000 characters) and add empty extra folders with .gitkeep.",
               "Licence: every project can get a licence file (MIT, Apache-2.0 or GPL-3.0), also without GitHub; none is preselected. With MIT your Git user name is written in as the holder. If the repository is public you have to choose deliberately; \"No license\" counts too.",
               "If the chosen folder lies outside your project root, Rib asks whether it should become the new project root."
@@ -475,7 +475,7 @@
           {
             "heading": "Tab 2: Options & Packages",
             "paragraphs": [
-              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants and pre-commit hooks. The frontend has its own package list, fitting the framework, and your own npm names, also without a backend. Without any package list the tab is called 2. Options; Pre-commit hooks check on every commit (format or lint) and before every upload (type check and tests), in every language and in the frontend too.",
+              "Here you find packages for your backend language from the catalogue (with a filter), your own packages via Add package (at most 20; PyPI name, npm name, crate, Go module path or Maven group:artifact) and the options: GitHub Actions CI, AGENTS.md for coding assistants, Dependabot and pre-commit hooks. The frontend has its own package list, fitting the framework, and your own npm names, also without a backend. Without any package list the tab is called 2. Options; Pre-commit hooks check on every commit (format or lint) and before every upload (type check and tests), in every language and in the frontend too.",
               "Packages a chat suggests outside the catalogue stay off until you accept them with Allow."
             ]
           },
