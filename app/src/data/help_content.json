@@ -98,7 +98,7 @@
             "paragraphs": [
               "Jede Backend-Sprache hat eine kurze Auswahl an Paketen; eigene tippst du dazu, bei Node, Rust und Go auch mit @version, bei Java und Kotlin als group:artifact oder group:artifact:version. Rib installiert sie mit dem Werkzeug der Sprache (uv, npm, cargo, go); bei Java und Kotlin trägt es sie in build.gradle.kts ein, ohne Version mit der neuesten fertigen von Maven Central.",
               "Vor dem Erzeugen fragt die Bestätigungsseite nach, ob es deine eigenen Namen gibt. Ohne Werkzeug oder Netz entfällt die Prüfung und blockiert nichts. Wechselst oder entfernst du das Backend, fragt Rib, bevor gewählte Pakete verloren gehen.",
-              "Go: Solange kein Code ein Modul benutzt, entfernt go mod tidy es wieder. „Nachrüsten“ bietet keine Paketauswahl."
+              "Go: Solange kein Code ein Modul benutzt, entfernt go mod tidy es wieder. Einzelne Pakete kannst du später mit „Nachrüsten“ ergänzen."
             ]
           },
           {
@@ -300,7 +300,7 @@
           {
             "heading": "Nachrüsten",
             "paragraphs": [
-              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit, Postgres-Datenbank und SQLite-Datenbank. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
+              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit, Postgres-Datenbank und SQLite-Datenbank. Außerdem einzelne Pakete für die vorhandenen Teile, aus dem Katalog oder mit eigenem Namen: Was das Projekt schon angibt, steht als „Enthalten“ da, und Rib entfernt und aktualisiert nichts. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
               "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hooks an und schaltet sie ein: Format oder Lint bei jedem Commit, Typprüfung und Tests vor jedem Hochladen. Mit Python nutzt das Projekt dafür das Paket pre-commit, ohne Python zwei Skripte in .githooks. Laufen dort schon eigene Hooks oder gelingt die Einrichtung nicht, lässt Rib alles, wie es ist, und zeigt den Befehl zum Selbstausführen. Nach dem Klonen schaltest du die Hooks einmal selbst ein, der Befehl steht unter „Befehle“.",
               "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (zum Beispiel Node, Rust, Go oder ein JDK), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
@@ -519,7 +519,7 @@
             "paragraphs": [
               "Every backend language has a short selection of packages; you can type your own, for Node, Rust and Go also with @version, for Java and Kotlin as group:artifact or group:artifact:version. Rib installs them with the tool of the language (uv, npm, cargo, go); for Java and Kotlin it writes them into build.gradle.kts, without a version with the newest finished one from Maven Central.",
               "Before creating, the review page asks whether your own names exist. Without the tool or a network the check is skipped and blocks nothing. If you switch or remove the backend, Rib asks before chosen packages are lost.",
-              "Go: as long as no code uses a module, go mod tidy removes it again. Add to project has no package selection."
+              "Go: as long as no code uses a module, go mod tidy removes it again. You can add single packages later with Add to project."
             ]
           },
           {
@@ -721,7 +721,7 @@
           {
             "heading": "Add to project",
             "paragraphs": [
-              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit, Postgres database and SQLite database. The preview first shows every file, every package and the checks that run afterwards.",
+              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit, Postgres database and SQLite database. Also single packages for the parts the project already has, from the catalogue or by your own name: what the project already declares is shown as Included, and Rib removes and upgrades nothing. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
               "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hooks and turns them on: format or lint on every commit, type check and tests before every upload. With Python the project uses the pre-commit package for this, without Python two scripts in .githooks. If hooks of your own already run there, or the setup fails, Rib leaves things as they are and shows the command to run yourself. After cloning you turn the hooks on once; the command is under Commands.",
               "A clean Git state (everything committed) in a Git repository is required. If a tool (for example Node, Rust, Go or a JDK) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."
