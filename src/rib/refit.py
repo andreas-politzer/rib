@@ -23,7 +23,7 @@ import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from . import catalog
@@ -867,7 +867,8 @@ def _waits_for_install(
 ) -> bool:
     """An npm check in a folder whose `package.json` is taken over cannot run yet."""
     package = f"{sub}/{PACKAGE_FILE}".lstrip("/")
-    return PurePosixPath(argv[0]).stem == "npm" and any(
+    # On Windows argv[0] is the full path of npm.cmd (see tools.program).
+    return PureWindowsPath(argv[0]).stem.lower() == "npm" and any(
         item["path"] == package for item in selection
     )
 

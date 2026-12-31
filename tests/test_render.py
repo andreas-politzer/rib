@@ -30,7 +30,7 @@ def render(tmp_path, draft, *, holder="Max Muster"):
 
 
 def files_in(root: Path) -> set[str]:
-    return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
+    return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
 
 
 def test_template_is_inert():

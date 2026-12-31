@@ -57,6 +57,7 @@ class RealTools:
                     env=self.env,
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",  # as rib.tools does; Windows would guess cp1252
                     timeout=timeout,
                     check=False,
                 )
@@ -129,6 +130,7 @@ def sh(tools, folder: Path, *args: str) -> str:
         env=tools.env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert done.returncode == 0, done.stderr

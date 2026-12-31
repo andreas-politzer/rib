@@ -2,6 +2,7 @@ import json
 import subprocess
 
 import pytest
+from helpers import bare
 
 from rib.system import SystemEnvironment, parse_gh_user, registry_logins, registry_name
 
@@ -13,7 +14,7 @@ class FakeRun:
 
     def __call__(self, argv, **kwargs):
         self.calls.append((argv, kwargs))
-        outcome = self.results.get(tuple(argv))
+        outcome = self.results.get(tuple(bare(argv)))
         if isinstance(outcome, Exception):
             raise outcome
         code, out, *err = outcome if outcome is not None else (1, "")
