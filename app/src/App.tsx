@@ -6191,7 +6191,7 @@ export function App() {
                         : activeBackend,
                     })}
                     packages={backendCatalogPackages}
-                    grouped={true}
+                    grouped={activeBackend === "python"}
                     selectedIds={draft.catalog_packages}
                     autoOwnersById={Object.fromEntries(
                       backendCatalogPackages.map((pkg) => [

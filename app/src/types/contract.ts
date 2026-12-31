@@ -567,6 +567,7 @@ export interface RetrofitChanges {
   frontend_addons?: string[];
   frontend_framework?: RetrofitFrontendFramework | null;
   desktop_identifier?: string | null;
+  license?: RetrofitLicense | null;
   /** Single packages for parts the project already has (Contract 5.18.1). */
   catalog_packages?: string[];
   extra_packages?: string[];
@@ -585,7 +586,11 @@ export interface RetrofitAvailable {
   ecosystems: RetrofitEcosystem[];
   addons: string[];
   frontend_addons: string[];
+  /** Licenses the project can get; empty when it has one (Contract 5.18.2). */
+  licenses?: RetrofitLicense[];
 }
+
+export type RetrofitLicense = "MIT" | "Apache-2.0" | "GPL-3.0";
 
 export interface RetrofitDefaults {
   frontend_framework: RetrofitFrontendFramework;
@@ -914,6 +919,8 @@ export interface ProjectGithubPreviewResponse {
   description: string;
   has_commits: boolean;
   blocked: GithubRepoBlockedReason | null;
+  /** Whether the folder holds a license file. */
+  has_license?: boolean;
 }
 
 export interface CreateGithubRepoPayload {

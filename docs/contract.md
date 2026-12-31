@@ -366,7 +366,7 @@ Leitlinie: streng nur bei Unumkehrbarem. Nachrüsten ist zurücknehmbar und läu
 | `retrofit_project(project_id, changes)` | wie 5.19 mit `run_checks` immer an. Antwort mit `job_id`, `project_id`, `state` (`running`, `done`, `failed`) |
 | `get_retrofit_status(job_id)` | wartet auf den Lauf; dieselbe Antwort |
 
-**`changes`** nur aus `options`, `ecosystems`, `addons`, `frontend_addons`, `frontend_framework`, `desktop_identifier`, `catalog_packages`, `frontend_catalog_packages`. Eigene Paketnamen (`extra_packages`, `frontend_extra_packages`) sind `invalid_request`: Installieren kann Code ausführen, den keine Rücknahme ungeschehen macht. `frontend_framework` und `desktop_identifier` sind freiwillig (Standard: `react`, Kennung aus dem Projektnamen).
+**`changes`** nur aus `options`, `ecosystems`, `addons`, `frontend_addons`, `frontend_framework`, `desktop_identifier`, `license`, `catalog_packages`, `frontend_catalog_packages`. Eigene Paketnamen (`extra_packages`, `frontend_extra_packages`) sind `invalid_request`: Installieren kann Code ausführen, den keine Rücknahme ungeschehen macht. `frontend_framework` und `desktop_identifier` sind freiwillig (Standard: `react`, Kennung aus dem Projektnamen).
 
 **Lange Läufe.** Ein Aufruf wartet höchstens 40 Sekunden und antwortet dann `running` mit `step`. Der Lauf liegt in einem Thread des MCP-Servers; schließt das Chat-Programm die Leitung, läuft er zu Ende. Wird der Prozess hart beendet, bleibt der Branch `rib-refit` mit uncommitteten Änderungen liegen (wie beim Beenden der App). Je MCP-Server läuft höchstens ein Nachrüsten (`retrofit_busy`); unbekannter Lauf: `job_not_found`.
 
@@ -845,6 +845,10 @@ Unbekannte Namen, eine leere `changes` und eine ungültige Kennung ergeben `inva
 - **Installieren:** `uv add` (`--dev` für Entwicklungspakete), `npm install` (`--save-dev`, fehlende `@types/...` wie beim Erzeugen), `cargo add` mit den `features` des Katalogs, `go get` und `go mod download`. Java und Kotlin: Rib trägt die Zeilen in den Block `dependencies {` von `build.gradle.kts` ein (`would_merge`) und baut mit `gradlew classes testClasses`; fehlt der Block, stehen sie unter `by_hand` mit `reason` = `packages`, `patch` enthält die Zeilen. Scheitert das Installieren, wird alles zurückgenommen.
 - `installs`: bei `npm` mit `packages`, wenn Pakete gewählt sind; neu `{tool: "gradle", packages: [...]}`.
 - Das Manifest merkt sich die Pakete wie beim Erzeugen. `package.json`, `Cargo.toml` und `build.gradle.kts` gelten danach als geändert, ein Aktualisieren ersetzt sie nicht.
+
+#### 5.18.2 Lizenz nachrüsten (seit 0.24.0)
+
+`changes.license` ist `MIT`, `Apache-2.0` oder `GPL-3.0`. `available.licenses` nennt die drei, solange das Manifest keine Lizenz führt und im Projektordner keine Datei liegt, deren Name mit `LICENSE`, `LICENCE`, `COPYING` oder `UNLICENSE` beginnt; sonst ist die Liste leer und die Wahl `already_enabled`. Rib legt `LICENSE` an (bei MIT mit Jahr und Git-Benutzername; ohne Namen Warnung `license.no_holder`), trägt bei Python `license = "..."` unter `[project]` ein, wenn dort noch keine steht, und merkt sich die Wahl im Manifest. Die README bleibt unberührt. `project_github_preview` nennt seit 0.24.0 `has_license`; die App weist beim Veröffentlichen als öffentlich darauf hin, wenn keine da ist.
 
 ### 5.19 Teile und Add-ons nachrüsten: Ausführen (seit 0.17.0)
 

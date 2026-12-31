@@ -7082,6 +7082,7 @@
       "visibility": "private",
       "description": "A small web shop",
       "has_commits": true,
+      "has_license": true,
       "blocked": null
     },
     "project_github_preview_blocked": {
@@ -7091,6 +7092,7 @@
       "visibility": "private",
       "description": "",
       "has_commits": true,
+      "has_license": true,
       "blocked": "gh_not_logged_in"
     },
     "unlink_remote_result": {

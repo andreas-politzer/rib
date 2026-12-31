@@ -183,8 +183,9 @@ def build_server(engine: Engine | None = None) -> MCPServer:
         """What adding something to a project would change. Writes nothing.
 
         `changes`: options, ecosystems, addons, frontend_addons, catalog_packages,
-        frontend_catalog_packages (lists of ids), and for a new frontend or desktop
-        part frontend_framework or desktop_identifier. Without `changes`: what the
+        frontend_catalog_packages (lists of ids), for a new frontend or desktop part
+        frontend_framework or desktop_identifier, and license (MIT, Apache-2.0 or
+        GPL-3.0) for a project without one. Without `changes`: what the
         project could get.
         """
         try:

@@ -355,6 +355,11 @@ export function GitHubRepoModal({
                           <div>
                             {getUiText("githubRepo.publicWarning", lang)}
                           </div>
+                          {preview.has_license === false && (
+                            <div>
+                              {getUiText("githubRepo.noLicenseNote", lang)}
+                            </div>
+                          )}
                           <label className="github-public-confirm-row">
                             <input
                               type="checkbox"

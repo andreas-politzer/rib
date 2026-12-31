@@ -710,8 +710,11 @@ def test_the_preview_of_a_new_repository(tools, tmp_path):
         "visibility": "private",
         "description": "A small tool",
         "has_commits": True,
+        "has_license": False,
         "blocked": None,
     }
+    (folder / "LICENSE").write_text("x", encoding="utf-8")
+    assert github_preview(tools, folder, None)["has_license"] is True
     assert github_preview(tools, folder, None)["description"] == ""
     two_lines = {"options": {"description": "one\ntwo"}}
     assert github_preview(tools, folder, two_lines)["description"] == ""

@@ -19,6 +19,7 @@ from typing import Any
 from .branches import contains, merged_branches
 from .catalog import addons, frontend_addons
 from .errors import RibError
+from .license import has_license_file
 from .messages import text
 from .projects import github_url
 from .tools import NOT_FOUND, TIMED_OUT, CommandResult, Tools
@@ -822,6 +823,7 @@ def github_preview(
         "visibility": "private",
         "description": description,
         "has_commits": False,
+        "has_license": has_license_file(folder),
         "blocked": None,
     }
     if not base["is_repo"]:

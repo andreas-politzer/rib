@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from . import addpackages, catalog, hooks
+from . import license as license_files
 from .backends import (
     BACKENDS,
     GO_POSTGRES,
@@ -146,6 +147,9 @@ class Changes:
     frontend_addons: list[str] = field(default_factory=list)
     frontend_framework: str | None = None
     desktop_identifier: str | None = None
+    license: str | None = None
+    # The name for the MIT copyright line, from Git; never part of the request.
+    holder: str = ""
     # Java and Kotlin: own names with their version, as looked up for a run.
     pinned: list[str] | None = None
     # Single packages for parts the project has already (contract 5.19).
@@ -171,6 +175,7 @@ class Changes:
             "frontend_addons": self.frontend_addons,
             "frontend_framework": self.frontend_framework,
             "desktop_identifier": self.desktop_identifier,
+            "license": self.license,
             "catalog_packages": self.catalog_packages,
             "extra_packages": self.extra_packages,
             "frontend_catalog_packages": self.frontend_catalog_packages,
@@ -188,6 +193,9 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
     chosen_addons = template.get("addons") or []
     chosen_front = template.get("frontend_addons") or []
     return {
+        "licenses": []
+        if manifest["options"].get("license")
+        else list(license_files.CHOICES),
         "options": [
             name
             for name in RETROFIT_OPTIONS
@@ -222,6 +230,7 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
             "frontend_addons",
             "frontend_framework",
             "desktop_identifier",
+            "license",
             *PACKAGE_FIELDS,
         }
     )
@@ -243,6 +252,10 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
         raise _invalid("desktop_identifier must be text", "desktop_identifier")
     changes.frontend_framework = framework
     changes.desktop_identifier = identifier or None
+    chosen_license = raw.get("license")
+    if chosen_license is not None and chosen_license not in license_files.CHOICES:
+        raise _invalid("license is not supported", "license")
+    changes.license = chosen_license
     if changes.desktop_identifier and not is_desktop_identifier(identifier):
         raise _invalid("desktop_identifier is not valid", "desktop_identifier")
     _read_packages(raw, changes, _ecosystems(manifest))
@@ -252,6 +265,7 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
         or changes.addons
         or changes.frontend_addons
         or changes.has_packages
+        or changes.license
     ):
         raise _invalid("nothing is chosen", "changes")
 
@@ -268,6 +282,8 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
     if set(changes.options) & set(DATABASES) and backend_of(ecosystems) is None:
         raise _blocked("option_needs_backend")
     state = available(manifest)
+    if changes.license and not state["licenses"]:
+        raise _blocked("already_enabled", license=manifest["options"]["license"])
     for addon in changes.addons:
         language = addon_backend(addon).id
         if language not in ecosystems:
@@ -377,6 +393,8 @@ def _refuse_present(
     folder: Path, manifest: Mapping[str, Any], changes: Changes
 ) -> None:
     """Rib only adds: what the project declares already cannot be chosen."""
+    if changes.license and license_files.has_license_file(folder):
+        raise _blocked("already_enabled", license="file")
     backend = backend_of(_ecosystems(manifest))
     found: list[str] = []
     if backend is not None:
@@ -408,6 +426,8 @@ def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str,
     template = options.setdefault("template_options", {})
     for name in changes.options:
         template[name] = True
+    if changes.license:
+        options["license"] = changes.license
     if changes.addons:
         template["addons"] = [*(template.get("addons") or []), *changes.addons]
     if changes.frontend_addons:
@@ -797,6 +817,29 @@ def _plan_gradle(plan: Plan, root: Path, changes: Changes) -> None:
     plan.gradle = [line.split('"')[1] for line in lines]
 
 
+def _plan_license(
+    plan: Plan, root: Path, template_dir: Path, changes: Changes, python: bool
+) -> None:
+    text_of_license = license_files.license_text(
+        template_dir, changes.license, changes.holder
+    )
+    (plan.source / "LICENSE").write_bytes(text_of_license.encode("utf-8"))
+    plan.digests["LICENSE"] = file_digest(plan.source / "LICENSE")
+    if "LICENSE" not in plan.add:
+        plan.add.append("LICENSE")
+    name = "pyproject.toml"
+    if not python or name in plan.replace:
+        return
+    have = plan.merge.get(name) or _read_text(root / name)
+    merged = (
+        license_files.with_license_line(have, changes.license)
+        if have is not None
+        else None
+    )
+    if merged is not None:
+        plan.merge[name] = merged
+
+
 def _read_text(path: Path) -> str | None:
     try:
         if path.is_symlink() or not path.is_file():
@@ -985,6 +1028,10 @@ def plan_retrofit(
         ]
         backend = backend_of(_ecosystems(manifest))
         _plan_packages(plan, root, backend.id if backend else None, changes)
+        if changes.license:
+            _plan_license(
+                plan, root, template_dir, changes, bool(new_answers.get("python"))
+            )
         written = {*plan.add, *plan.replace, *plan.merge}
         folders = [plan.folder_of_frontend]
         if new_answers.get("node"):
@@ -1098,7 +1145,7 @@ def split_by_choice(
     is listed under both. What no choice explains stays in the second answer."""
     everything = _footprint(plan)
     choices = _choices(changes)
-    if len(choices) == 1:
+    if len(choices) == 1 and not changes.license:
         kind, name = choices[0]
         return [
             {"kind": kind, "id": name, **_listing(plan, set(everything))}
@@ -1189,6 +1236,8 @@ def tool_items(
         )
     if "desktop" in changes.ecosystems:
         items.append(_desktop_item(env))
+    if changes.license == "MIT" and not changes.holder:
+        items.append(_item("license", "warning", "license.no_holder"))
     return items
 
 
@@ -1279,6 +1328,19 @@ def _present(folder: Path, manifest: Mapping[str, Any]) -> dict[str, list[str]]:
     }
 
 
+def _set_holder(tools: Tools, folder: Path, changes: Changes) -> None:
+    if changes.license == "MIT":
+        found = tools.capture(["git", "config", "user.name"], cwd=folder)
+        changes.holder = found.stdout.strip() if found.ok else ""
+
+
+def _available_in(folder: Path, manifest: Mapping[str, Any]) -> dict[str, list[str]]:
+    found = available(manifest)
+    if license_files.has_license_file(folder):
+        found["licenses"] = []
+    return found
+
+
 def retrofit_preview(
     tools: Tools,
     template_dir: Path,
@@ -1291,7 +1353,7 @@ def retrofit_preview(
     git = _git_state(tools, folder)
     template = _template(manifest)
     result: dict[str, Any] = {
-        "available": available(manifest),
+        "available": _available_in(folder, manifest),
         "defaults": {
             "frontend_framework": "react",
             "desktop_identifier": default_desktop_identifier(
@@ -1326,6 +1388,7 @@ def retrofit_preview(
         result["blocked"] = _block_reason(git, False)
         return result
     changes = checked_changes(raw_changes, manifest)
+    _set_holder(tools, folder, changes)
     result["changes"] = changes.shown()
     reason: str | None = _block_reason(git, False)
     try:
@@ -1573,6 +1636,7 @@ def retrofit_project(
         )
 
     changes = checked_changes(raw_changes, manifest)
+    _set_holder(tools, folder, changes)
     progress(steps=[{"step": step, "status": "pending"} for step in STEPS])
     progress(step="check_state", status="started")
     git = _git_state(tools, folder)

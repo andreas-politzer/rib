@@ -60,6 +60,7 @@ def test_the_preview_without_changes_lists_what_a_python_project_can_get(engine,
             "sqlite",
         ],
         "ecosystems": ["frontend", "desktop"],
+        "licenses": ["MIT", "Apache-2.0", "GPL-3.0"],
         "addons": ["mcp_server", "api"],
         "frontend_addons": [],
     }
@@ -910,3 +911,46 @@ def test_every_file_is_listed_once_at_least_and_nothing_is_invented(engine, root
     }
     api = by_choice(reply)[("addon", "api")]
     assert any(path.endswith("api.py") or "api" in path for path in api["would_add"])
+
+
+# --- a license afterwards (5.18.2) --------------------------------------------------------
+
+
+@pytest.mark.parametrize("license_id", ["MIT", "Apache-2.0", "GPL-3.0"])
+def test_a_license_is_added_once(engine, root, license_id):
+    project = committed_project(root)
+    assert preview(engine, project, None)["available"]["licenses"]
+    reply = preview(engine, project, {"license": license_id})
+    assert reply["blocked"] is None, reply
+    assert reply["would_add"] == ["LICENSE"]
+    assert "pyproject.toml" in reply["would_merge"]
+    done = retrofit(engine, project, {"license": license_id}, run_checks=False)[-1]
+    assert done.get("ok") is True, done
+    text = (project / "LICENSE").read_text("utf-8")
+    assert len(text) > 500
+    assert 'license = "' in (project / "pyproject.toml").read_text("utf-8")
+    assert manifest_of(project)["options"]["license"] == license_id
+    git(project, "add", "-A")
+    git(project, "commit", "-m", "license")
+    again = preview(engine, project, None)
+    assert again["available"]["licenses"] == []
+    blocked = preview(engine, project, {"license": "MIT"})
+    assert blocked["code"] == "refit_blocked", blocked
+    assert blocked["details"]["reason"] == "already_enabled", blocked
+
+
+def test_an_own_license_file_is_left_alone(engine, root):
+    project = committed_project(root)
+    (project / "COPYING").write_text("mine", encoding="utf-8")
+    git(project, "add", "-A")
+    git(project, "commit", "-m", "own license")
+    assert preview(engine, project, None)["available"]["licenses"] == []
+    reply = preview(engine, project, {"license": "MIT"})
+    assert reply["blocked"] == "already_enabled", reply
+    assert not (project / "LICENSE").exists()
+
+
+def test_an_unknown_license_is_refused(engine, root):
+    project = committed_project(root)
+    reply = preview(engine, project, {"license": "WTFPL"})
+    assert reply.get("code") == "invalid_request", reply

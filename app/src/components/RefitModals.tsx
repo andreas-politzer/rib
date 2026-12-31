@@ -60,6 +60,7 @@ import type {
   RetrofitChoiceFiles,
   RetrofitChoiceKind,
   RetrofitEcosystem,
+  RetrofitLicense,
   RetrofitFrontendFramework,
   RetrofitProjectResponse,
   UpdateFromTemplateResponse,
@@ -424,6 +425,9 @@ export function AddToProjectModal({
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const [selectedOptions, setSelectedOptions] = useState<RetrofitOption[]>([]);
+  const [selectedLicense, setSelectedLicense] = useState<RetrofitLicense | "">(
+    ""
+  );
   const [selectedEcosystems, setSelectedEcosystems] = useState<
     RetrofitEcosystem[]
   >([]);
@@ -500,6 +504,7 @@ export function AddToProjectModal({
   const changesPayload = useMemo(
     () =>
       buildRetrofitChangesPayload({
+        license: selectedLicense || null,
         options: selectedOptions,
         ecosystems: selectedEcosystems,
         addons: selectedAddons,
@@ -513,6 +518,7 @@ export function AddToProjectModal({
         frontendExtraPackages: selectedFrontendExtraPackages,
       }),
     [
+      selectedLicense,
       selectedOptions,
       selectedEcosystems,
       selectedAddons,
@@ -1318,6 +1324,38 @@ export function AddToProjectModal({
                           );
                         })}
                       </div>
+                    </div>
+                  )}
+
+                  {(preview.available.licenses?.length ?? 0) > 0 && (
+                    <div className="retrofit-group">
+                      <label className="field">
+                        <span className="field-label">
+                          {getUiText("retrofit.group.license", lang)}
+                        </span>
+                        <select
+                          className="input"
+                          disabled={running}
+                          value={selectedLicense}
+                          onChange={(e) =>
+                            setSelectedLicense(
+                              e.target.value as RetrofitLicense | ""
+                            )
+                          }
+                        >
+                          <option value="">
+                            {getUiText("retrofit.license.none", lang)}
+                          </option>
+                          {preview.available.licenses?.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="field-hint">
+                          {getUiText("retrofit.license.hint", lang)}
+                        </span>
+                      </label>
                     </div>
                   )}
 

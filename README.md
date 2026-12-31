@@ -183,7 +183,7 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done (0.21.0): Java and Kotlin as further backend languages, each with an API add-on (Javalin, Ktor), Postgres and package selection.
 - Done (0.22.0): a connected chat can read your project list and each project's state, if you switch it on (off by default).
 - Done (0.23.0): a license file for every project, pre-commit hooks for every backend language and the frontend, packages for the frontend, single packages in "Add to project", SQLite next to Postgres, and a clearer restart step after an app update.
-- Done (0.24.0): a connected chat can add parts and catalog packages to a project, on a branch of its own.
+- Done (0.24.0): a connected chat can add parts and catalog packages to a project, on a branch of its own. A project without a license can get one with "Add to project", and Rib says so before such a project becomes public.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 

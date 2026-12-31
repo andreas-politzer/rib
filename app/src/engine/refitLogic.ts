@@ -432,7 +432,8 @@ export function hasAvailableRetrofitItems(
     available.options.length > 0 ||
     available.ecosystems.length > 0 ||
     available.addons.length > 0 ||
-    available.frontend_addons.length > 0
+    available.frontend_addons.length > 0 ||
+    (available.licenses?.length ?? 0) > 0
   );
 }
 
@@ -441,6 +442,7 @@ export function hasSelectedRetrofitChanges(
 ): boolean {
   if (!changes) return false;
   return (
+    Boolean(changes.license) ||
     (changes.options?.length ?? 0) > 0 ||
     (changes.ecosystems?.length ?? 0) > 0 ||
     (changes.addons?.length ?? 0) > 0 ||
@@ -453,6 +455,7 @@ export function hasSelectedRetrofitChanges(
 }
 
 export interface BuildRetrofitChangesInput {
+  license?: RetrofitChanges["license"];
   options: RetrofitOption[];
   ecosystems: RetrofitEcosystem[];
   addons: string[];
@@ -470,6 +473,9 @@ export function buildRetrofitChangesPayload(
   input: BuildRetrofitChangesInput
 ): RetrofitChanges {
   const payload: RetrofitChanges = {};
+  if (input.license) {
+    payload.license = input.license;
+  }
   if (input.options.length > 0) {
     payload.options = [...input.options];
   }

@@ -25,6 +25,7 @@ CHAT_CHANGES = (
     "frontend_addons",
     "frontend_framework",
     "desktop_identifier",
+    "license",
     "catalog_packages",
     "frontend_catalog_packages",
 )
