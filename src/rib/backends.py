@@ -15,6 +15,9 @@ from pathlib import Path
 # name theirs in the template).
 PYTHON_POSTGRES = "psycopg[binary]"
 GO_POSTGRES = "github.com/jackc/pgx/v5@v5.13.0"
+# The driver of the SQLite option in Go; the other languages bring it along or name it
+# in their template.
+GO_SQLITE = "modernc.org/sqlite@v1.64.0"
 
 
 @dataclass(frozen=True)

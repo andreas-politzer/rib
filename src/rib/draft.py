@@ -85,6 +85,7 @@ TEMPLATE_FIELDS = frozenset(
         "precommit",
         "dependabot",
         "postgres",
+        "sqlite",
         "frontend_framework",
         "frontend_addons",
         "desktop_identifier",
@@ -377,6 +378,7 @@ def _template_options(
         "precommit": _bool(obj, "precommit", False, "template_options"),
         "dependabot": _bool(obj, "dependabot", False, "template_options"),
         "postgres": _bool(obj, "postgres", False, "template_options"),
+        "sqlite": _bool(obj, "sqlite", False, "template_options"),
         "frontend_framework": framework,
         "desktop_identifier": _desktop_identifier(obj, ecosystems, slug),
     }
@@ -727,13 +729,14 @@ def validate_draft(
         {"suggested_extra_packages": suggested, "extra_packages": extra},
     )
     _addons_match(template_options["addons"], ecosystems)
-    if template_options["postgres"] and backend_of(ecosystems) is None:
-        _fail(
-            "invalid_draft",
-            "template_options.postgres",
-            "needs a backend part",
-            "draft.option_needs_backend",
-        )
+    for database in ("postgres", "sqlite"):
+        if template_options[database] and backend_of(ecosystems) is None:
+            _fail(
+                "invalid_draft",
+                f"template_options.{database}",
+                "needs a backend part",
+                "draft.option_needs_backend",
+            )
     if (
         backend_of(ecosystems) is not None
         and "frontend" in ecosystems

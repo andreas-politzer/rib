@@ -1,6 +1,8 @@
 .git
 .env
 .env.*
-.gradle
+{% if sqlite %}**/*.sqlite
+**/*.sqlite-*
+{% endif %}.gradle
 build
 frontend

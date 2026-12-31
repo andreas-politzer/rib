@@ -670,6 +670,7 @@ export function toggleEcosystemInDraft(
           template_options: {
             ...draft.template_options,
             postgres: false,
+            sqlite: false,
           },
         },
         true
@@ -682,6 +683,7 @@ export function toggleEcosystemInDraft(
           ...draft.template_options,
           addons: [],
           postgres: false,
+          sqlite: false,
         },
         catalog_packages: [],
         extra_packages: [],
@@ -851,6 +853,8 @@ export function sanitizeDraftForEngine(draft: Draft): Draft {
       dependabot: Boolean(draft.template_options.dependabot),
       postgres:
         (pyOn || otherBackendOn) && Boolean(draft.template_options.postgres),
+      sqlite:
+        (pyOn || otherBackendOn) && Boolean(draft.template_options.sqlite),
       frontend_framework: feOn
         ? draft.template_options.frontend_framework || "react"
         : null,

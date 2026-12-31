@@ -1,6 +1,8 @@
 .git
 .env
 .env.*
-target
+{% if sqlite %}**/*.sqlite
+**/*.sqlite-*
+{% endif %}target
 tests
 frontend

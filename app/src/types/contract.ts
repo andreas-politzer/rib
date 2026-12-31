@@ -54,6 +54,9 @@ export interface TemplateOptions {
   dependabot?: boolean;
   /** A Postgres database for the backend; needs a backend part. */
   postgres?: boolean;
+  /** A SQLite database in a local file for the backend; needs a backend part. Can be
+   * combined with `postgres`. */
+  sqlite?: boolean;
   frontend_framework: string | null;
   frontend_addons?: string[];
   desktop_identifier?: string | null;
@@ -497,7 +500,7 @@ export type RefitOption = "ci" | "dockerfile" | "agents_md";
 
 // The options of the retrofit request (contract 5.18): the three above, plus two that
 // came with 0.17.0. `precommit` also installs a package and the Git hooks.
-export type RetrofitOption = RefitOption | "dependabot" | "precommit" | "postgres";
+export type RetrofitOption = RefitOption | "dependabot" | "precommit" | "postgres" | "sqlite";
 
 export type RefitBlockedReason =
   | "not_a_repo"

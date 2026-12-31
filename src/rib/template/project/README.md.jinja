@@ -190,7 +190,15 @@ Copy `.env.example` to `.env`. If port 5432 is already in use, set `POSTGRES_POR
 ```bash
 set -a; source .env; set +a
 ```
-{% endif %}{% if frontend and (python or node or rust or go or java or kotlin) %}
+{% endif %}{% if sqlite %}
+## SQLite database
+
+A database in one local file: no server, nothing to start. The file is `data/app.sqlite` and is created on first use; Git ignores it. Set `SQLITE_PATH` in the environment to use another place. The test works on a temporary file and never touches your data.
+{% if postgres %}
+Use SQLite for data that stays with this program on one machine, such as a cache or local settings, and Postgres for data that several programs or machines share.
+{% endif %}{% if dockerfile %}
+In a container the file is lost with the container. Keep it on a volume that the container's user can write to, and point `SQLITE_PATH` there.
+{% endif %}{% endif %}{% if frontend and (python or node or rust or go or java or kotlin) %}
 ## Frontend
 
 In the folder `{{ frontend_dir }}/`.

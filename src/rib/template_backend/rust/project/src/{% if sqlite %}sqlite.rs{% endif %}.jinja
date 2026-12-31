@@ -1,0 +1,22 @@
+//! The `SQLite` database in a local file (`SQLITE_PATH`, see `.env.example`).
+
+use std::error::Error;
+use std::path::Path;
+
+use rusqlite::Connection;
+
+/// The file the program uses when `SQLITE_PATH` is not set.
+pub const DEFAULT_PATH: &str = "data/app.sqlite";
+
+/// The path from `SQLITE_PATH`, or the default.
+pub fn path() -> String {
+    std::env::var("SQLITE_PATH").unwrap_or_else(|_| DEFAULT_PATH.to_string())
+}
+
+/// Opens the database file and creates its folder.
+pub fn connect(file: impl AsRef<Path>) -> Result<Connection, Box<dyn Error>> {
+    if let Some(folder) = file.as_ref().parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    Ok(Connection::open(file)?)
+}

@@ -1,0 +1,13 @@
+// The SQLite database in a local file (SQLITE_PATH, see .env.example).
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+export function connect(
+  path = process.env.SQLITE_PATH || "data/app.sqlite",
+): DatabaseSync {
+  if (path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+  return new DatabaseSync(path);
+}

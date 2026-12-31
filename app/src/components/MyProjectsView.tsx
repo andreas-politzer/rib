@@ -595,6 +595,7 @@ export function MyProjectsView({
         dependabot: getUiText("projects.extraChip.dependabot", lang),
         precommit: getUiText("projects.extraChip.precommit", lang),
         postgres: getUiText("projects.extraChip.postgres", lang),
+        sqlite: getUiText("projects.extraChip.sqlite", lang),
       },
     };
   }, [

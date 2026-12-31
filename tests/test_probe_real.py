@@ -334,3 +334,30 @@ def test_a_real_jvm_project_passes_its_checks(run, tmp_path):
     )
     assert (project / "build.gradle.kts").exists(), text
     assert not (project / "pyproject.toml").exists()
+
+
+SQLITE_FILES = {
+    "python": "tests/test_sqlite.py",
+    "node": "tests/sqlite.test.ts",
+    "rust": "tests/sqlite.rs",
+    "go": "sqlite/sqlite_test.go",
+    "java": "src/test/java/app/sqlite/SqliteDatabaseTest.java",
+    "kotlin": "src/test/kotlin/app/sqlite/SqliteDatabaseTest.kt",
+}
+
+
+@pytest.mark.parametrize("language", SQLITE_FILES)
+@pytest.mark.parametrize("postgres", [False, True], ids=["sqlite", "both"])
+def test_a_real_project_with_sqlite_passes_its_checks(language, postgres, tmp_path):
+    """The SQLite test runs for real; the Postgres test is skipped without a server."""
+    project, text = _run(
+        tmp_path,
+        {
+            "ecosystems": [language],
+            "project_name": f"Probe {language} sqlite",
+            "template_options": {"sqlite": True, "postgres": postgres, "ci": True},
+            "apps_to_open": [],
+        },
+    )
+    assert (project / SQLITE_FILES[language]).is_file(), text
+    assert not list(project.rglob("*.sqlite")), text

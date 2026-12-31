@@ -1775,7 +1775,8 @@
         "de": "Ein Rust-Backend mit Cargo, rustfmt und Clippy"
       },
       "node_min": null,
-      "rust_min": "1.85"
+      "rust_min": "1.85",
+      "sqlite_rust_min": "1.89"
     },
     {
       "id": "go",

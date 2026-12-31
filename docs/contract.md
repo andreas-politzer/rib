@@ -48,6 +48,7 @@ Beispielantworten zu jeder Nachricht: `docs/mock_responses.json`.
 | `precommit` | Wahrheitswert | `false` |
 | `dependabot` | Wahrheitswert | `false` (legt `.github/dependabot.yml` an: wöchentliche Pull Requests für neue Versionen; je ein Eintrag für `github-actions` (mit `ci`), `uv` (Python), `npm` (Frontend), `cargo` (Desktop) und `docker` (mit `dockerfile`); gilt für alle Teile) |
 | `postgres` | Wahrheitswert | `false` (seit 0.19.0; eine Postgres-Datenbank, für jede Backend-Sprache, Abschnitt 1.10. Ohne Backend: `invalid_draft`, `reason_key` `draft.option_needs_backend`) |
+| `sqlite` | Wahrheitswert | `false` (seit 0.23.0; eine SQLite-Datenbank in einer Datei, für jede Backend-Sprache, Abschnitt 1.10.1. Ohne Backend: `invalid_draft`, `reason_key` `draft.option_needs_backend`) |
 | `frontend_framework` | Text oder null | `null` (mit `frontend`: `"react"`) |
 | `frontend_addons` | Liste von Texten, IDs aus `frontend_addons` (Abschnitt 1.5) | `[]` |
 | `desktop_identifier` | Text oder null | `null` (mit `desktop`: aus dem Namen abgeleitet, Abschnitt 1.8) |
@@ -213,6 +214,16 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Docker** ist zum Anlegen nicht nötig. Die Fertig-Seite nennt `docker compose up -d`.
 - **Projektkarte:** `extras` kann `postgres` enthalten.
 - **Nachrüsten:** nur über 5.18/5.19 (`options`), nicht über 5.8, weil ein Treiber installiert wird.
+
+#### 1.10.1 SQLite-Datenbank (seit 0.23.0)
+
+`template_options.sqlite` ist unabhängig von `postgres`: eines, beide oder keines. SQLite hat immer eigene Namen, auch allein.
+
+- **Dateien:** je Sprache eine Verbindungsdatei (`sqlite.py`, `src/sqlite.ts`, `sqlite/sqlite.go`, `src/sqlite.rs`, `app/sqlite/SqliteDatabase`) und ein Test, der auf einer temporären Datei läuft; `SQLITE_PATH` in `.env.example` (ohne die Variable: `data/app.sqlite`); `*.sqlite` in `.gitignore` und `.dockerignore`; ein Abschnitt im README. Keine `compose.yaml`. Das Programm legt den Ordner der Datei selbst an.
+- **Treiber:** Python `sqlite3` und Node `node:sqlite` (eingebaut; Node meldet dabei „experimental“), Rust `rusqlite` mit `bundled` (braucht Rust 1.89 statt 1.85), Go `modernc.org/sqlite` (ohne C-Compiler), Java und Kotlin `org.xerial:sqlite-jdbc`.
+- **Mit `postgres`:** Das README sagt in zwei Sätzen, wofür welche Datenbank gedacht ist.
+- **Projektkarte:** `extras` kann `sqlite` enthalten.
+- **Nachrüsten:** wie `postgres` über 5.18/5.19 (`options`).
 
 ### 1.11 Pakete bei allen Backend-Sprachen (seit 0.20.0)
 
@@ -758,7 +769,7 @@ Ziel: Ein bestehendes Projekt bekommt Teile (`frontend`, `desktop`), Python-Add-
 
 | Feld | Inhalt |
 |---|---|
-| `available` | was das Projekt noch nicht hat, gruppiert: `options` (in der Reihenfolge `ci`, `dockerfile`, `agents_md`, `dependabot`, `precommit`, `postgres`; `precommit` nur bei einem Projekt mit Python, `postgres` nur bei einem Projekt mit Backend), `ecosystems`, `addons`, `frontend_addons` |
+| `available` | was das Projekt noch nicht hat, gruppiert: `options` (in der Reihenfolge `ci`, `dockerfile`, `agents_md`, `dependabot`, `precommit`, `postgres`, `sqlite`; `precommit` nur bei einem Projekt mit Python, `postgres` und `sqlite` nur bei einem Projekt mit Backend), `ecosystems`, `addons`, `frontend_addons` |
 | `defaults` | `frontend_framework`, `desktop_identifier` (Vorschläge für die Eingabefelder) und `existing_frontend_framework` (das Framework, falls das Projekt schon ein Frontend hat, sonst `null`) |
 | `changes` | die geprüften Änderungen, wie Rib sie versteht |
 | `would_add` | Pfade neuer Dateien |
@@ -798,7 +809,7 @@ Das Frontend liegt in `frontend/`, wenn das Projekt auch Python hat, sonst im Pr
 | `needs_move` | nicht unterstützt: Python zu einem reinen Frontend-Projekt (der Ordner müsste umgebaut werden); dazu: Framework wechseln, Teile oder Add-ons entfernen |
 | `desktop_needs_frontend` | `desktop` setzt ein Frontend voraus (vorhanden oder in derselben Anfrage) |
 | `addon_needs_python` | ein Python-Add-on braucht den Teil Python |
-| `option_needs_backend` | `postgres` braucht ein Backend |
+| `option_needs_backend` | `postgres` oder `sqlite` braucht ein Backend |
 | `addon_needs_node`, `addon_needs_rust`, `addon_needs_go`, `addon_needs_java`, `addon_needs_kotlin` | ein Baustein braucht diese Backend-Sprache |
 | `addon_needs_frontend` | ein Frontend-Add-on braucht ein Frontend (oder passt nicht zum Framework) |
 | `in_the_way` | bei einem neuen Teil liegt eine Datei oder ein Ordner im Weg (`blocked_details`: Pfade) |

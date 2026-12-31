@@ -465,10 +465,12 @@ def _frontend_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
     )
 
 
-def _backend_item(language: str, env: Environment) -> dict[str, Any]:
+def _backend_item(
+    language: str, env: Environment, sqlite: bool = False
+) -> dict[str, Any]:
     """The tools of a Node or Rust backend. An unreadable version never blocks."""
     if language == "rust":
-        return _rust_backend_item(env)
+        return _rust_backend_item(env, sqlite)
     if language == "go":
         return _go_backend_item(env)
     if language in JVM:
@@ -587,8 +589,8 @@ def _java_command(env: Environment) -> dict[str, Any] | None:
     return {"install_command": command}
 
 
-def _rust_backend_item(env: Environment) -> dict[str, Any]:
-    required = catalog.backend_rust_min()
+def _rust_backend_item(env: Environment, sqlite: bool = False) -> dict[str, Any]:
+    required = catalog.sqlite_rust_min() if sqlite else catalog.backend_rust_min()
     cargo, rustc = env.cargo_version(), env.rustc_version()
     if cargo is None or rustc is None:
         return _item("backend", "error", "backend.rust_missing", required=required)
@@ -790,7 +792,7 @@ def check_draft(
             else []
         ),
         *(
-            _backend_item(language, env)
+            _backend_item(language, env, bool(draft["template_options"].get("sqlite")))
             for language in ("node", "rust", "go", *JVM)
             if language in draft["ecosystems"]
         ),

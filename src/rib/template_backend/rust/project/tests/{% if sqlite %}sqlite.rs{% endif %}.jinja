@@ -1,0 +1,13 @@
+use {{ crate_name }}::sqlite::connect;
+
+#[test]
+fn the_database_file_answers() {
+    let folder = std::env::temp_dir().join(format!("sqlite-test-{}", std::process::id()));
+    let connection = connect(folder.join("data").join("test.sqlite")).unwrap();
+    let one: i32 = connection
+        .query_row("select 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(one, 1);
+    drop(connection);
+    std::fs::remove_dir_all(folder).unwrap();
+}

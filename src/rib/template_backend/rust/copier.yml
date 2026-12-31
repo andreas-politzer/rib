@@ -34,3 +34,9 @@ rust_min:
 api_port:
   type: str
   default: "8000"
+sqlite:
+  type: bool
+  default: false
+sqlite_rust_min:
+  type: str
+  default: "1.89"

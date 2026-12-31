@@ -22,6 +22,9 @@ dockerfile:
 postgres:
   type: bool
   default: false
+sqlite:
+  type: bool
+  default: false
 frontend:
   type: bool
   default: false

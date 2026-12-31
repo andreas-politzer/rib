@@ -1,6 +1,8 @@
 .git
 .env
 .env.*
-node_modules
+{% if sqlite %}**/*.sqlite
+**/*.sqlite-*
+{% endif %}node_modules
 tests
 dist

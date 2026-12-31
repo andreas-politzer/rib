@@ -37,6 +37,7 @@ from . import addpackages, catalog, hooks
 from .backends import (
     BACKENDS,
     GO_POSTGRES,
+    GO_SQLITE,
     JVM,
     PYTHON_POSTGRES,
     addon_backend,
@@ -190,7 +191,7 @@ def available(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
             name
             for name in RETROFIT_OPTIONS
             if template.get(name) is not True
-            and (backend is not None or name != "postgres")
+            and (backend is not None or name not in DATABASES)
         ],
         "ecosystems": [name for name in PARTS if name not in ecosystems],
         "addons": [
@@ -261,7 +262,7 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
     if "desktop" in changes.ecosystems and "frontend" not in after:
         raise _blocked("desktop_needs_frontend")
     template = _template(manifest)
-    if "postgres" in changes.options and backend_of(ecosystems) is None:
+    if set(changes.options) & set(DATABASES) and backend_of(ecosystems) is None:
         raise _blocked("option_needs_backend")
     state = available(manifest)
     for addon in changes.addons:
@@ -307,6 +308,8 @@ PACKAGE_FIELDS = (
     "frontend_catalog_packages",
     "frontend_extra_packages",
 )
+# The options that add a database; both need a backend and can be combined.
+DATABASES = ("postgres", "sqlite")
 MAX_PACKAGES = 50
 
 
@@ -966,8 +969,12 @@ def plan_retrofit(
             raise _blocked("in_the_way", paths=[item["path"] for item in plan.skip])
         postgres = "postgres" in changes.options
         python = bool(new_answers.get("python"))
-        if postgres and new_answers.get("go"):
-            plan.go = [GO_POSTGRES]
+        if new_answers.get("go"):
+            plan.go = [
+                driver
+                for name, driver in (("postgres", GO_POSTGRES), ("sqlite", GO_SQLITE))
+                if name in changes.options
+            ]
         plan.packages = [
             *_new_packages(changes),
             *([PYTHON_POSTGRES] if postgres and python else []),
@@ -1148,11 +1155,12 @@ def tool_items(
     for language in ("node", "rust", "go", *JVM):
         if language in _ecosystems(manifest) and (
             changes.addons
-            or "postgres" in changes.options
+            or set(changes.options) & set(DATABASES)
             or changes.catalog_packages
             or changes.extra_packages
         ):
-            items.append(_backend_item(language, env))
+            sqlite = "sqlite" in changes.options or bool(template.get("sqlite"))
+            items.append(_backend_item(language, env, sqlite))
     if (
         "frontend" in changes.ecosystems
         or changes.frontend_addons

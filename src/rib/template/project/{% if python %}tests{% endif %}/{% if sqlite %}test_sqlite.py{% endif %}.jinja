@@ -1,0 +1,8 @@
+from contextlib import closing
+
+from {{ package }}.sqlite import connect
+
+
+def test_the_database_file_answers(tmp_path):
+    with closing(connect(str(tmp_path / "data" / "test.sqlite"))) as connection:
+        assert connection.execute("select 1").fetchone() == (1,)

@@ -1,4 +1,6 @@
 .git
 .env
 .env.*
-frontend
+{% if sqlite %}**/*.sqlite
+**/*.sqlite-*
+{% endif %}frontend

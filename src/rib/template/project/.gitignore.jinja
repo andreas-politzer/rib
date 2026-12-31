@@ -2,7 +2,10 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
-.DS_Store
+{% if sqlite %}# The SQLite database file.
+*.sqlite
+*.sqlite-*
+{% endif %}.DS_Store
 .pytest_cache/
 .ruff_cache/
 dist/

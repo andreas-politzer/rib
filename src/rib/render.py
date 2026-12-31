@@ -24,6 +24,7 @@ from rib.catalog import (
     backend_java_min,
     backend_rust_min,
     project_node_min,
+    sqlite_rust_min,
 )
 from rib.draft import addons_of
 from rib.errors import RibError
@@ -113,10 +114,12 @@ def copier_answers(
         "precommit": bool(options.get("precommit")),
         "dependabot": bool(options.get("dependabot")),
         "postgres": bool(options.get("postgres")),
+        "sqlite": bool(options.get("sqlite")),
         "python": "python" in ecosystems,
         "node": "node" in ecosystems,
         "rust": "rust" in ecosystems,
         "rust_min": backend_rust_min(),
+        "sqlite_rust_min": sqlite_rust_min(),
         "go": "go" in ecosystems,
         "go_min": backend_go_min(),
         "go_module": go_module(names.slug),

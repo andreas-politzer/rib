@@ -34,6 +34,7 @@ def test_minimal_draft_gets_all_defaults():
             "precommit": False,
             "dependabot": False,
             "postgres": False,
+            "sqlite": False,
             "frontend_framework": None,
             "desktop_identifier": None,
         },

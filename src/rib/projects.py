@@ -63,6 +63,7 @@ TEMPLATE_FLAGS = (
     "precommit",
     "dependabot",
     "postgres",
+    "sqlite",
 )
 _OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 _REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -187,7 +188,7 @@ def _display_text(value: Any, limit: int) -> str:
 EXTRAS = ("ci", "dockerfile", "agents_md", "dependabot")
 # Options that `retrofit_project` can switch on: the files of `EXTRAS` plus one that also
 # needs a package and a Git hook, and one that needs a driver (docs/contract.md, 5.18).
-RETROFIT_OPTIONS = (*EXTRAS, "precommit", "postgres")
+RETROFIT_OPTIONS = (*EXTRAS, "precommit", "postgres", "sqlite")
 
 
 def _describe(data: dict[str, Any]) -> dict[str, Any] | None:

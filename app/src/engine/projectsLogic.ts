@@ -795,6 +795,7 @@ export function applyProjectEquipmentToDraft(
       precommit: Boolean(eqTpl?.precommit),
       dependabot: Boolean(eqTpl?.dependabot),
       postgres: backendOn && Boolean(eqTpl?.postgres),
+      sqlite: backendOn && Boolean(eqTpl?.sqlite),
       frontend_framework: resolvedFw,
       frontend_addons: validFeAddons,
       desktop_identifier: null,
@@ -1033,6 +1034,8 @@ export function hasUnsavedFormChanges(
       Boolean(emptyDefaults.template_options.dependabot) ||
     Boolean(draft.template_options.postgres) !==
       Boolean(emptyDefaults.template_options.postgres) ||
+    Boolean(draft.template_options.sqlite) !==
+      Boolean(emptyDefaults.template_options.sqlite) ||
     draft.template_options.precommit !==
       emptyDefaults.template_options.precommit
   ) {

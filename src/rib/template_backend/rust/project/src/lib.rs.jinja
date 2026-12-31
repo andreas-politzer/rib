@@ -1,5 +1,6 @@
 {% if postgres %}pub mod db;
-
+{% endif %}{% if sqlite %}pub mod sqlite;
+{% endif %}{% if postgres or sqlite %}
 {% endif %}/// The greeting the program prints.
 pub fn greeting(name: &str) -> String {
     format!("Hello from {name}!")

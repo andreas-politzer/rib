@@ -49,6 +49,9 @@ dependabot:
 postgres:
   type: bool
   default: false
+sqlite:
+  type: bool
+  default: false
 python:
   type: bool
   default: true

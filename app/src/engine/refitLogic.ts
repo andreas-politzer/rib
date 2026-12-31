@@ -148,6 +148,7 @@ export const REFIT_EXTRA_ORDER: readonly RetrofitOption[] = [
   "dependabot",
   "precommit",
   "postgres",
+  "sqlite",
 ];
 
 export interface ProjectChipLabels {

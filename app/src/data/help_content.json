@@ -146,6 +146,14 @@
             ]
           },
           {
+            "heading": "SQLite-Datenbank",
+            "paragraphs": [
+              "Für jedes Backend wählbar, allein oder zusammen mit Postgres. Die Datenbank ist eine einzelne Datei; es gibt keinen Server und nichts zu starten. Rib legt eine Verbindungsdatei samt Test an und ergänzt SQLITE_PATH in .env.example.",
+              "Ohne SQLITE_PATH liegt die Datei unter data/app.sqlite. Sie entsteht beim ersten Öffnen und wird nicht committet. Der Test arbeitet mit einer temporären Datei.",
+              "SQLite eignet sich für Daten, die bei diesem Programm auf einem Rechner bleiben, Postgres für Daten, die mehrere Programme oder Rechner teilen. Node meldet beim Benutzen, dass SQLite noch „experimental“ ist. Rust-Projekte brauchen dafür Rust 1.89 oder neuer."
+            ]
+          },
+          {
             "heading": "Frontend",
             "paragraphs": [
               "Eine Oberfläche für den Browser mit React, Vue oder Svelte (TypeScript), gebaut mit Vite, getestet mit Vitest, geprüft mit Biome. Braucht Node.js ab Version 22.22.2 und npm; die Bestätigungsseite prüft das vorher.",
@@ -247,7 +255,7 @@
             "heading": "Was in der Liste steht",
             "paragraphs": [
               "Rib sucht Projekte mit Manifest direkt in deiner Projektwurzel und eine Ebene darunter. Mit „Projekt hinzufügen“ nimmst du außerdem jeden anderen Git-Ordner auf; solche Projekte ohne Rib-Manifest haben nur „Starten“ und die Git-Funktionen. Die Ordnerauswahl gibt es nur in der Desktop-App.",
-              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Postgres, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
+              "Eine Karte zeigt Name, Kurzbeschreibung, Teile, Chips für Optionen (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Postgres, SQLite, Desktop) und die Rib-Version, mit der das Projekt erzeugt wurde. Die Kurzbeschreibung kommt aus dem Manifest und fehlt bei älteren Projekten.",
               "Der Git-Stand lautet „Sauber“, „Nicht committet“ oder „Nicht auf GitHub (n)“; ein Klick darauf öffnet das Committen oder das Hochladen. Ein Klick auf den Branch-Namen (☰) öffnet die Arbeitsstände. „Neuerungen möglich“ erscheint nur, wenn die heutige Vorlage eine Datei hat, die Rib übernehmen kann."
             ]
           },
@@ -292,7 +300,7 @@
           {
             "heading": "Nachrüsten",
             "paragraphs": [
-              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit und Postgres-Datenbank. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
+              "Rüstet ein bestehendes Projekt nach: Frontend oder Desktop-App als neuen Teil, Backend-Bausteine, Frontend-Bausteine und die Optionen GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit, Postgres-Datenbank und SQLite-Datenbank. Die Vorschau zeigt vorher jede Datei, jedes Paket und die Prüfungen danach.",
               "Alles geschieht auf einem eigenen Branch (rib-refit). Rib legt neue Dateien an und ersetzt nur Dateien, die du nie verändert hast. Was du selbst geändert hast, bleibt unberührt und steht mit dem Unterschied unter „Von Hand übernehmen“. README, LICENSE und AGENTS.md nimmt Rib nie selbst. Scheitert ein Schritt, nimmt Rib zurück, was es in diesem Lauf getan hat.",
               "Dependabot legt .github/dependabot.yml an: GitHub öffnet dann wöchentlich einen Pull Request, wenn ein Paket eine neue Version hat. Pre-commit legt die Hooks an und schaltet sie ein: Format oder Lint bei jedem Commit, Typprüfung und Tests vor jedem Hochladen. Mit Python nutzt das Projekt dafür das Paket pre-commit, ohne Python zwei Skripte in .githooks. Laufen dort schon eigene Hooks oder gelingt die Einrichtung nicht, lässt Rib alles, wie es ist, und zeigt den Befehl zum Selbstausführen. Nach dem Klonen schaltest du die Hooks einmal selbst ein, der Befehl steht unter „Befehle“.",
               "Voraussetzung ist ein sauberer Git-Stand (alles committet) in einem Git-Repository. Fehlt ein Werkzeug (zum Beispiel Node, Rust, Go oder ein JDK), nennt Rib es und, wo möglich, einen Installationsbefehl zum Kopieren; Rib führt ihn nie selbst aus. Committen machst du danach selbst; in die Hauptversion kommt das Ergebnis über die Arbeitsstände."
@@ -559,6 +567,14 @@
             ]
           },
           {
+            "heading": "SQLite database",
+            "paragraphs": [
+              "Available for every backend, on its own or together with Postgres. The database is a single file; there is no server and nothing to start. Rib adds a connection file with a test and puts SQLITE_PATH into .env.example.",
+              "Without SQLITE_PATH the file is data/app.sqlite. It is created on first use and is not committed. The test works on a temporary file.",
+              "Use SQLite for data that stays with this program on one machine, and Postgres for data that several programs or machines share. Node reports that its SQLite is still experimental. Rust projects need Rust 1.89 or newer for it."
+            ]
+          },
+          {
             "heading": "Frontend",
             "paragraphs": [
               "A browser interface with React, Vue or Svelte (TypeScript), built with Vite, tested with Vitest, checked with Biome. Needs Node.js 22.22.2 or newer and npm; the review page checks this first.",
@@ -660,7 +676,7 @@
             "heading": "What the list contains",
             "paragraphs": [
               "Rib looks for projects with a manifest directly in your project root and one level below. With Add project you can also include any other Git folder; such projects without a Rib manifest only have Start and the Git functions. The folder picker exists only in the desktop app.",
-              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Postgres, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
+              "A card shows name, short description, parts, chips for options (CI, Docker, AGENTS.md, Dependabot, Pre-commit, Postgres, SQLite, Desktop) and the Rib version the project was created with. The short description comes from the manifest and is missing for older projects.",
               "The Git state reads Clean, Not committed or Not on GitHub (n); a click on it opens commit or upload. A click on the branch name (☰) opens the branches window. Updates possible appears only when today's template has a file that Rib can take over."
             ]
           },
@@ -705,7 +721,7 @@
           {
             "heading": "Add to project",
             "paragraphs": [
-              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit and Postgres database. The preview first shows every file, every package and the checks that run afterwards.",
+              "Adds to an existing project: a frontend or desktop app as a new part, backend add-ons, frontend add-ons and the options GitHub Actions CI, Dockerfile, AGENTS.md, Dependabot, Pre-commit, Postgres database and SQLite database. The preview first shows every file, every package and the checks that run afterwards.",
               "Everything happens on a branch of its own (rib-refit). Rib creates new files and replaces only files you never changed. Whatever you changed yourself stays untouched and is listed with its difference under To apply by hand. Rib never takes README, LICENSE or AGENTS.md itself. If a step fails, Rib takes back what it did in that run.",
               "Dependabot adds .github/dependabot.yml: GitHub then opens a pull request every week when a package has a new version. Pre-commit adds the hooks and turns them on: format or lint on every commit, type check and tests before every upload. With Python the project uses the pre-commit package for this, without Python two scripts in .githooks. If hooks of your own already run there, or the setup fails, Rib leaves things as they are and shows the command to run yourself. After cloning you turn the hooks on once; the command is under Commands.",
               "A clean Git state (everything committed) in a Git repository is required. If a tool (for example Node, Rust, Go or a JDK) is missing, Rib names it and, where possible, an install command you can copy; Rib never runs it itself. You commit afterwards; the branches window brings the result into the main version."

@@ -1,0 +1,15 @@
+"""The SQLite database in a local file (SQLITE_PATH, see .env.example)."""
+
+import os
+import sqlite3
+from pathlib import Path
+
+DEFAULT_PATH = "data/app.sqlite"
+
+
+def connect(path: str | None = None) -> sqlite3.Connection:
+    """Opens the database file and creates its folder. The caller closes it."""
+    target = path or os.environ.get("SQLITE_PATH") or DEFAULT_PATH
+    if target != ":memory:":
+        Path(target).parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(target)

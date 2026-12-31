@@ -9108,9 +9108,9 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   const appSrc19 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   assert.ok(
     !appSrc19.includes('partId === "desktop" ? "is-full-row" : ""') &&
-      appSrc19.includes('getUiText("sec1.partPostgres", lang)') &&
+      appSrc19.includes('getUiText("sec1.partDatabase", lang)') &&
       appSrc19.includes("postgresStartHint={"),
-    "App.tsx must place Postgres and Desktop side by side without is-full-row and wire postgresStartHint"
+    "App.tsx must place Database and Desktop side by side without is-full-row and wire postgresStartHint"
   );
   const consoleSrc19 = readFileSync(
     resolve(appRoot, "src/components/ConsoleDrawer.tsx"),
@@ -11052,6 +11052,205 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       refitSrc.includes('preview.blocked === "package_not_found"') &&
       refitSrc.includes('preview.blocked === "already_enabled"'),
     "AddToProjectModal must reuse PackagePicker and wire present_packages, gradle/npm installs, new-frontend hint, and package blocked details"
+  );
+}
+
+// Contract 1.10.1: SQLite database option (independent of Postgres)
+{
+  const baseDraft = {
+    project_name: "my-tool",
+    ecosystems: ["python"],
+    template_options: {
+      python_version: "3.12",
+      addons: [],
+      ci: true,
+      dockerfile: false,
+      agents_md: true,
+      precommit: false,
+      dependabot: false,
+      postgres: false,
+      sqlite: false,
+      frontend_framework: null,
+      frontend_addons: [],
+      desktop_identifier: null,
+    },
+    catalog_packages: [],
+    extra_packages: [],
+    suggested_extra_packages: [],
+    frontend_catalog_packages: [],
+    frontend_extra_packages: [],
+    folders: [],
+    github: {
+      create: false,
+      repo_name: "my-tool",
+      visibility: "private",
+      license: null,
+      description: "",
+      push: false,
+    },
+    docker_build: false,
+    docker_push: [],
+    docker_hub_user: null,
+    apps_to_open: [],
+  };
+
+  // 1. Independent of postgres: none, sqlite-only, postgres-only, both
+  const sqliteOnly = sanitizeDraftForEngine({
+    ...baseDraft,
+    template_options: { ...baseDraft.template_options, sqlite: true },
+  });
+  assert.equal(sqliteOnly.template_options.sqlite, true);
+  assert.equal(sqliteOnly.template_options.postgres, false);
+
+  const bothDb = sanitizeDraftForEngine({
+    ...baseDraft,
+    ecosystems: ["rust"],
+    template_options: {
+      ...baseDraft.template_options,
+      postgres: true,
+      sqlite: true,
+    },
+  });
+  assert.equal(bothDb.template_options.postgres, true);
+  assert.equal(bothDb.template_options.sqlite, true);
+
+  // Without backend, sqlite is stripped
+  const frontendOnlySqlite = sanitizeDraftForEngine({
+    ...baseDraft,
+    ecosystems: ["frontend"],
+    template_options: {
+      ...baseDraft.template_options,
+      sqlite: true,
+      frontend_framework: "react",
+    },
+  });
+  assert.equal(frontendOnlySqlite.template_options.sqlite, false);
+
+  // Removing backend clears sqlite; switching backend keeps sqlite
+  const removedBackend = toggleEcosystemInDraft(sqliteOnly, "python");
+  assert.equal(removedBackend.template_options.sqlite, false);
+  const switchedBackend = toggleEcosystemInDraft(sqliteOnly, "go");
+  assert.equal(switchedBackend.template_options.sqlite, true);
+
+  // 2. Equipment import & unsaved-changes detection
+  const fromEquip = applyProjectEquipmentToDraft(
+    {
+      ecosystems: ["java"],
+      template_options: {
+        ...baseDraft.template_options,
+        postgres: true,
+        sqlite: true,
+      },
+      catalog_packages: [],
+      extra_packages: [],
+      folders: [],
+    },
+    baseDraft,
+    mocks.app.get_options
+  );
+  assert.equal(fromEquip.template_options.sqlite, true);
+  assert.equal(fromEquip.template_options.postgres, true);
+
+  assert.equal(
+    hasUnsavedFormChanges(
+      {
+        ...baseDraft,
+        ecosystems: [],
+        template_options: { ...baseDraft.template_options, sqlite: true },
+      },
+      { ...baseDraft, ecosystems: [] },
+      null,
+      false
+    ),
+    true,
+    "hasUnsavedFormChanges must detect template_options.sqlite change"
+  );
+
+  // 3. Project card chips (sqlite alone and combined with postgres)
+  const extraChipLabels = {
+    ci: "CI",
+    dockerfile: "Dockerfile",
+    agents_md: "AGENTS.md",
+    dependabot: "Dependabot",
+    precommit: "Pre-commit",
+    postgres: "Postgres",
+    sqlite: "SQLite",
+  };
+  const bothChips = buildProjectCardChips(
+    {
+      manifest_state: "ok",
+      ecosystems: ["python"],
+      frontend_framework: null,
+      addons: [],
+      frontend_addons: [],
+      extras: ["postgres", "sqlite"],
+    },
+    {
+      python: "Python",
+      backends: { python: "Python" },
+      frontend: "Frontend",
+      frameworks: {},
+      addons: {},
+      frontendAddons: {},
+      extras: extraChipLabels,
+    }
+  );
+  assert.deepEqual(bothChips, ["Python", "Postgres", "SQLite"]);
+
+  // 4. Retrofit payload accepts sqlite independently
+  const sqliteRefit = buildRetrofitChangesPayload({
+    options: ["sqlite"],
+    ecosystems: [],
+    addons: [],
+    frontendAddons: [],
+    frontendFramework: null,
+    desktopIdentifier: "",
+    existingFrontendFramework: null,
+  });
+  assert.deepEqual(sqliteRefit, { options: ["sqlite"] });
+  assert.equal(hasSelectedRetrofitChanges(sqliteRefit), true);
+
+  // 5. UI strings (DE/EN) and wiring checks (merged Database card, no Postgres-only hints for SQLite)
+  assert.equal(getUiText("sec1.partDatabase", "de"), "Datenbank");
+  assert.equal(getUiText("sec1.partDatabase", "en"), "Database");
+  assert.equal(
+    getUiText("sec1.partDatabasePostgresDesc", "de"),
+    "Server, läuft lokal mit Docker."
+  );
+  assert.equal(
+    getUiText("sec1.partDatabaseSqliteDesc", "de"),
+    "Eine lokale Datei, ohne Server."
+  );
+  assert.equal(
+    getUiText("sec1.partDatabasePostgresDesc", "en"),
+    "A server, runs locally with Docker."
+  );
+  assert.equal(
+    getUiText("sec1.partDatabaseSqliteDesc", "en"),
+    "A local file, no server."
+  );
+  assert.equal(getUiText("sec1.partSqlite", "de"), "SQLite-Datenbank");
+  assert.equal(getUiText("sec1.partSqlite", "en"), "SQLite database");
+  assert.ok(
+    uiStrings.de["sec1.partDatabaseNeedsBackend"] &&
+      uiStrings.en["sec1.partDatabaseNeedsBackend"] &&
+      uiStrings.de["refit.opt.sqlite.label"] &&
+      uiStrings.en["refit.opt.sqlite.label"] &&
+      uiStrings.de["refit.opt.sqlite.desc"] &&
+      uiStrings.en["refit.opt.sqlite.desc"] &&
+      uiStrings.de["projects.extraChip.sqlite"] &&
+      uiStrings.en["projects.extraChip.sqlite"]
+  );
+  const appSrcSqlite = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const modalsSrcSqlite = readFileSync(resolve(appRoot, "src/components/Modals.tsx"), "utf8");
+  assert.ok(
+    appSrcSqlite.includes('getUiText("sec1.partDatabase", lang)') &&
+      appSrcSqlite.includes("const databaseEnabled = postgresEnabled || sqliteEnabled;") &&
+      appSrcSqlite.includes('"sec1.partDatabasePostgresDesc"') &&
+      appSrcSqlite.includes('"sec1.partDatabaseSqliteDesc"') &&
+      modalsSrcSqlite.includes('getUiText("sec1.partSqlite", lang)') &&
+      !appSrcSqlite.includes("draft.template_options.sqlite) && (\n                    <p className=\"field-hint\">\n                      {getUiText(\"sec4.dockerPostgresNote\""),
+    "App.tsx must render one merged Database card with independent Postgres/SQLite checkboxes, and SaveRecipeModal must list SQLite"
   );
 }
 

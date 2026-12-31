@@ -53,6 +53,7 @@ _FLAG_NAMES = {
     "precommit": "pre-commit",
     "dependabot": "Dependabot",
     "postgres": "Postgres",
+    "sqlite": "SQLite",
     "agents_md": "AGENTS.md",
 }
 

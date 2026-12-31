@@ -20,7 +20,14 @@ from pathlib import Path
 from typing import Any
 
 from . import hooks, manifest, osenv
-from .backends import GO_POSTGRES, JVM, PYTHON_POSTGRES, backend_of, expand_check
+from .backends import (
+    GO_POSTGRES,
+    GO_SQLITE,
+    JVM,
+    PYTHON_POSTGRES,
+    backend_of,
+    expand_check,
+)
 from .catalog import catalog_entries
 from .check import Environment, check_draft, check_target, display_path
 from .draft import docker_targets, hub_user_name
@@ -566,16 +573,23 @@ class Runner:
     def _install_go_packages(self, draft: dict[str, Any], target: Path) -> None:
         go = program("go")
         step = "install_packages"
-        if draft["template_options"].get("postgres"):
-            self._must(step, [go, "get", GO_POSTGRES], target, timeout=900)
-            # Tidy lists the driver as a direct dependency. It runs before the chosen
+        options = draft["template_options"]
+        drivers = [
+            driver
+            for name, driver in (("postgres", GO_POSTGRES), ("sqlite", GO_SQLITE))
+            if options.get(name)
+        ]
+        if drivers:
+            for driver in drivers:
+                self._must(step, [go, "get", driver], target, timeout=900)
+            # Tidy lists the drivers as direct dependencies. It runs before the chosen
             # packages are added: nothing imports those yet, so tidy would remove them.
             self._must(step, [go, "mod", "tidy"], target, timeout=900)
         chosen = [e["package"] for e in catalog_entries(draft["catalog_packages"])]
         chosen += draft["extra_packages"]
         if chosen:
             self._must(step, [go, "get", *chosen], target, timeout=900)
-        if chosen or not draft["template_options"].get("postgres"):
+        if chosen or not drivers:
             self._must(step, [go, "mod", "download"], target, timeout=900)
 
     def _step_verify_project(

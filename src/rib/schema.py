@@ -167,6 +167,15 @@ def draft_schema(
                             "file and a test. Needs a backend part."
                         ),
                     },
+                    "sqlite": {
+                        **boolean,
+                        "description": (
+                            "A SQLite database in a local file for the backend: "
+                            "SQLITE_PATH in .env.example, a connection file and a "
+                            "test. No server. Needs a backend part; can be combined "
+                            "with postgres."
+                        ),
+                    },
                 },
             },
             "catalog_packages": {

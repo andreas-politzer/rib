@@ -5396,48 +5396,93 @@ export function App() {
                               : getUiText("sec1.partDesktopNeedsFrontend", lang);
                       const postgresEnabled =
                         backendEnabled && Boolean(draft.template_options.postgres);
-                      const isPostgresDisabled = !backendEnabled;
+                      const sqliteEnabled =
+                        backendEnabled && Boolean(draft.template_options.sqlite);
+                      const databaseEnabled = postgresEnabled || sqliteEnabled;
+                      const isDatabaseDisabled = !backendEnabled;
                       return (
                         <Fragment key={partId}>
                           {partId === "desktop" && (
                             <div
                               className={`toggle-card ecosystem-part-card ${
-                                postgresEnabled ? "is-active" : ""
-                              } ${isPostgresDisabled ? "is-disabled" : ""}`}
+                                databaseEnabled ? "is-active" : ""
+                              } ${isDatabaseDisabled ? "is-disabled" : ""}`}
                             >
-                              <label className="ecosystem-part-toggle-row">
-                                <input
-                                  type="checkbox"
-                                  checked={postgresEnabled}
-                                  disabled={isPostgresDisabled}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    setDraft((prev) =>
-                                      sanitizeDraftForEngine({
-                                        ...prev,
-                                        template_options: {
-                                          ...prev.template_options,
-                                          postgres: checked,
-                                        },
-                                      })
-                                    );
-                                    setReviewRefreshNonce((n) => n + 1);
-                                  }}
-                                />
-                                <div className="ecosystem-part-body">
-                                  <div className="toggle-title">
-                                    {getUiText("sec1.partPostgres", lang)}
-                                  </div>
-                                  <div className="toggle-hint">
-                                    {getUiText(
-                                      isPostgresDisabled
-                                        ? "sec1.partPostgresNeedsBackend"
-                                        : "sec1.partPostgresDesc",
-                                      lang
-                                    )}
-                                  </div>
+                              <div className="toggle-title">
+                                {getUiText("sec1.partDatabase", lang)}
+                              </div>
+                              {isDatabaseDisabled && (
+                                <div className="toggle-hint">
+                                  {getUiText(
+                                    "sec1.partDatabaseNeedsBackend",
+                                    lang
+                                  )}
                                 </div>
-                              </label>
+                              )}
+                              <div className="database-option-list">
+                                <label className="ecosystem-part-toggle-row">
+                                  <input
+                                    type="checkbox"
+                                    checked={postgresEnabled}
+                                    disabled={isDatabaseDisabled}
+                                    onChange={(e) => {
+                                      const checked = e.target.checked;
+                                      setDraft((prev) =>
+                                        sanitizeDraftForEngine({
+                                          ...prev,
+                                          template_options: {
+                                            ...prev.template_options,
+                                            postgres: checked,
+                                          },
+                                        })
+                                      );
+                                      setReviewRefreshNonce((n) => n + 1);
+                                    }}
+                                  />
+                                  <span className="ecosystem-part-body">
+                                    <span className="database-option-name">
+                                      Postgres
+                                    </span>
+                                    <span className="toggle-hint">
+                                      {getUiText(
+                                        "sec1.partDatabasePostgresDesc",
+                                        lang
+                                      )}
+                                    </span>
+                                  </span>
+                                </label>
+                                <label className="ecosystem-part-toggle-row">
+                                  <input
+                                    type="checkbox"
+                                    checked={sqliteEnabled}
+                                    disabled={isDatabaseDisabled}
+                                    onChange={(e) => {
+                                      const checked = e.target.checked;
+                                      setDraft((prev) =>
+                                        sanitizeDraftForEngine({
+                                          ...prev,
+                                          template_options: {
+                                            ...prev.template_options,
+                                            sqlite: checked,
+                                          },
+                                        })
+                                      );
+                                      setReviewRefreshNonce((n) => n + 1);
+                                    }}
+                                  />
+                                  <span className="ecosystem-part-body">
+                                    <span className="database-option-name">
+                                      SQLite
+                                    </span>
+                                    <span className="toggle-hint">
+                                      {getUiText(
+                                        "sec1.partDatabaseSqliteDesc",
+                                        lang
+                                      )}
+                                    </span>
+                                  </span>
+                                </label>
+                              </div>
                             </div>
                           )}
                           <div

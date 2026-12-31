@@ -222,6 +222,12 @@ def backend_rust_min() -> str:
     return str(entry["rust_min"])
 
 
+def sqlite_rust_min() -> str:
+    """The oldest Rust the SQLite driver of the Rust backend builds with."""
+    entry = next(e for e in _data()["backends"] if e["id"] == "rust")
+    return str(entry["sqlite_rust_min"])
+
+
 def backend_go_min() -> str:
     """The oldest Go the Go backend builds with (the `ignore` directive)."""
     entry = next(e for e in _data()["backends"] if e["id"] == "go")
