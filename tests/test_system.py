@@ -311,7 +311,7 @@ def test_node_and_npm_versions_are_read_and_cached(tmp_path):
     assert env.node_version() == "v22.12.0"
     assert env.npm_version() == "10.9.2"
     env.node_version()
-    assert [call[0] for call in run.calls].count(["node", "--version"]) == 1
+    assert [bare(call[0]) for call in run.calls].count(["node", "--version"]) == 1
 
 
 def test_missing_node_is_none(tmp_path):
