@@ -6,7 +6,7 @@ A local project bootstrapper. Rib combines project scaffolding, a preview before
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.23.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.24.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -54,16 +54,16 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.23.0_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.23.0_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.23.0_amd64.deb` |
-| Linux, other distributions | `Rib_0.23.0_amd64.AppImage` |
-| Windows 10 and 11 | `Rib_0.23.0_x64-setup.exe` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.24.0_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.24.0_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.24.0_amd64.deb` |
+| Linux, other distributions | `Rib_0.24.0_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.24.0_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer, a Node/TypeScript backend Node.js 22.18 or newer, a Rust backend Rust 1.85 or newer with Clippy and rustfmt, a Go backend Go 1.25 or newer, a Java or Kotlin backend a JDK 25 or newer (Gradle comes with the project); the review page checks this. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Updates (from 0.18.1; in 0.18.0 the Mac app cannot find new versions):** in the settings, **Update now** downloads the new version, checks its signature and installs it after you press **Restart Rib**. Nothing is installed without your click. The Linux `.deb` cannot replace itself; there you get the download link. If you have 0.18.0 or older, download this version by hand once.
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.23.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.23.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.24.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.24.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
 - Beta. If your system is not listed, build from source (below).
 
