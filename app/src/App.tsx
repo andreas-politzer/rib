@@ -270,6 +270,7 @@ import type {
   Ecosystem,
   GetProjectStatusResponse,
   InboxDraftSummary,
+  RetrofitProposal,
   Language,
   ListClientsResponse,
   ListProjectsResponse,
@@ -378,6 +379,7 @@ export function App() {
   const [inbox, setInbox] = useState<InboxDraftSummary[]>(() =>
     liveTauri ? [] : getMockInbox()
   );
+  const [proposals, setProposals] = useState<RetrofitProposal[]>([]);
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxWrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -556,6 +558,7 @@ export function App() {
     running: boolean;
     result: RetrofitProjectResponse | null;
     error: string | null;
+    proposal?: RetrofitProposal;
   } | null>(null);
   const [retrofitMockMode, setRetrofitMockMode] = useState<
     "default" | "blocked" | "inconclusive"
@@ -833,9 +836,11 @@ export function App() {
     try {
       const res = await sendEngineRequest<{
         drafts?: InboxDraftSummary[];
+        retrofits?: RetrofitProposal[];
       }>("list_inbox");
       if (Array.isArray(res.drafts)) {
         setInbox(res.drafts);
+          setProposals(res.retrofits ?? []);
       }
     } catch {
       // ignore transient polling errors
@@ -848,7 +853,10 @@ export function App() {
       const [optRes, setRes, inboxRes, recRes] = await Promise.all([
         sendEngineRequest<OptionsResponse>("get_options"),
         sendEngineRequest<AppSettings>("get_settings"),
-        sendEngineRequest<{ drafts?: InboxDraftSummary[] }>("list_inbox"),
+        sendEngineRequest<{
+          drafts?: InboxDraftSummary[];
+          retrofits?: RetrofitProposal[];
+        }>("list_inbox"),
         sendEngineRequest<{ recipes?: Preset[] }>("list_recipes"),
       ]);
       setOptions(optRes);
@@ -857,7 +865,10 @@ export function App() {
       setLang(setRes.language);
       setParentDir(optRes.defaults.target_parent || setRes.project_root);
       setParentDirEdited(false);
-      if (Array.isArray(inboxRes.drafts)) setInbox(inboxRes.drafts);
+      if (Array.isArray(inboxRes.drafts)) {
+        setInbox(inboxRes.drafts);
+        setProposals(inboxRes.retrofits ?? []);
+      }
       if (Array.isArray(recRes.recipes)) {
         const merged = recRes.recipes.map((r) => {
           const withSettings = optRes.presets.find((p) => p.id === r.id);
@@ -1445,6 +1456,39 @@ export function App() {
     } catch (err) {
       showToast(translateBridgeOrEngineError(err as BridgeError, lang));
     }
+  }
+
+  async function handleLoadProposal(proposal: RetrofitProposal) {
+    if (isRunning || refitRunning) {
+      showToast(tError("draft_locked", lang));
+      return;
+    }
+    setInboxOpen(false);
+    const list = (await loadProjects(false, true)) ?? projects;
+    const project = list.find((p) => p.path === proposal.path);
+    if (!project || project.manifest_state !== "ok") {
+      showToast(getUiText("header.inboxProjectGone", lang));
+      return;
+    }
+    handleSwitchView("projects");
+    handleOpenAddOptions(project);
+    setAddOptionsModal((prev) => (prev ? { ...prev, proposal } : prev));
+  }
+
+  async function handleDiscardProposal(proposalId: string) {
+    if (liveTauri) {
+      try {
+        await sendEngineRequest("discard_retrofit_proposal", {
+          proposal_id: proposalId,
+        });
+      } catch (err) {
+        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
+        return;
+      }
+    }
+    setProposals((prev) =>
+      prev.filter((item) => item.proposal_id !== proposalId)
+    );
   }
 
   async function handleDiscardInboxDraft(draftId: string) {
@@ -4164,6 +4208,10 @@ export function App() {
             ? { ...prev, running: false, result: res, error: null }
             : prev
         );
+        const used = proposals.find((item) => item.path === project.path);
+        if (used) {
+          void handleDiscardProposal(used.proposal_id);
+        }
         setStatusReloadSignal((prev) => ({
           path: project.path,
           nonce: (prev?.nonce ?? 0) + 1,
@@ -4201,6 +4249,7 @@ export function App() {
       formatRefitError,
       applyRefitRunEvent,
       loadProjects,
+      proposals,
     ]
   );
 
@@ -4360,9 +4409,9 @@ export function App() {
       draft.docker_push.includes("dockerhub")
   );
 
-  const waitingInboxCount = inbox.filter(
-    (item) => item.draft_id !== activeDraftId
-  ).length;
+  const waitingInboxCount =
+    inbox.filter((item) => item.draft_id !== activeDraftId).length +
+    proposals.length;
 
   const hasSelectedPart = draft.ecosystems.length > 0;
   const pythonEnabled = hasPythonEcosystem(draft);
@@ -4676,7 +4725,40 @@ export function App() {
                       ×
                     </button>
                   </div>
-                  {inbox.length === 0 ? (
+                  {proposals.map((item) => (
+                    <div key={item.proposal_id} className="inbox-row">
+                      <div className="inbox-info">
+                        <div className="inbox-name">
+                          <strong>{item.project_name}</strong>{" "}
+                          <span className="badge-subtle">
+                            {getUiText("projects.btnAddOptions", lang)}
+                          </span>
+                        </div>
+                        <div className="inbox-changed">
+                          {Object.values(item.changes).flat().join(", ")}
+                        </div>
+                      </div>
+                      <div className="inbox-actions">
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          onClick={() => void handleLoadProposal(item)}
+                        >
+                          {getUiText("header.inboxLoad", lang)}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          onClick={() =>
+                            void handleDiscardProposal(item.proposal_id)
+                          }
+                        >
+                          {getUiText("header.inboxDiscard", lang)}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {inbox.length === 0 && proposals.length === 0 ? (
                     <div className="inbox-empty">
                       {getUiText("header.inboxEmpty", lang)}
                     </div>
@@ -7191,6 +7273,8 @@ export function App() {
 
       {addOptionsModal && (
         <AddToProjectModal
+          key={addOptionsModal.proposal?.proposal_id ?? "manual"}
+          initialChanges={addOptionsModal.proposal?.changes}
           lang={lang}
           platform={options.platform}
           project={addOptionsModal.project}

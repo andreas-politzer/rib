@@ -253,6 +253,33 @@ export function ConnectChatModal({
         </div>
 
         <div className="modal-body">
+          <div className="field settings-update-field">
+            <div className="settings-update-row">
+              <label className="settings-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={chatReadsProjects}
+                  disabled={isChatReadsProjectsSwitchDisabled(
+                    chatReadsProjectsReady,
+                    chatReadsSaving
+                  )}
+                  onChange={(e) => void handleToggleChatReads(e.target.checked)}
+                />
+                <span>
+                  {getUiText("settings.chatReadsProjectsLabel", lang)}
+                </span>
+              </label>
+            </div>
+            <span className="field-hint">
+              {getUiText("settings.chatReadsProjectsHint", lang)}
+            </span>
+            {chatReadsError && (
+              <div className="blocking-banner" role="alert">
+                {chatReadsError}
+              </div>
+            )}
+          </div>
+
           {loading && (
             <div className="connect-loading">
               {getUiText("connect.loading", lang)}
@@ -406,33 +433,6 @@ export function ConnectChatModal({
               })}
             </div>
           )}
-
-          <div className="field settings-update-field">
-            <div className="settings-update-row">
-              <label className="settings-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={chatReadsProjects}
-                  disabled={isChatReadsProjectsSwitchDisabled(
-                    chatReadsProjectsReady,
-                    chatReadsSaving
-                  )}
-                  onChange={(e) => void handleToggleChatReads(e.target.checked)}
-                />
-                <span>
-                  {getUiText("settings.chatReadsProjectsLabel", lang)}
-                </span>
-              </label>
-            </div>
-            <span className="field-hint">
-              {getUiText("settings.chatReadsProjectsHint", lang)}
-            </span>
-            {chatReadsError && (
-              <div className="blocking-banner" role="alert">
-                {chatReadsError}
-              </div>
-            )}
-          </div>
 
           <div className="connect-other-section">
             <button

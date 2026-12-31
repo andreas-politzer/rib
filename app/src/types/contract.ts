@@ -188,6 +188,14 @@ export interface InboxDraftSummary {
   changed_fields: string[];
 }
 
+export interface RetrofitProposal {
+  proposal_id: string;
+  path: string;
+  project_name: string;
+  changes: RetrofitChanges;
+  created_at: string;
+}
+
 export interface LoadedDraft {
   draft_id: string;
   revision: number;

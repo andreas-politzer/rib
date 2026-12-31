@@ -101,11 +101,11 @@ uv run rib new examples/draft-local.json
 
 ## Connect a chat (MCP)
 
-Rib never connects to a model itself. Your chat program starts Rib's MCP server, which has seven tools: `get_template_options`, `open_project_draft`, `list_projects`, `get_project_status`, `preview_retrofit`, `retrofit_project` and `get_retrofit_status`. No tool creates a new project: that stays a draft you confirm in the app.
+Rib never connects to a model itself. Your chat program starts Rib's MCP server, which has six tools: `get_template_options`, `open_project_draft`, `list_projects`, `get_project_status`, `preview_retrofit` and `propose_retrofit`. No tool creates or changes a project: a chat leaves a draft or a proposal, and you run it in the app.
 
-**Access to your existing projects is off by default.** Switch it on under Settings, **Allow chats to see and extend my projects**. A chat then sees project names, their parts and add-ons, and per project the branch name, whether there are uncommitted or unpushed changes and whether the template has something new. It never gets paths, GitHub addresses, file contents or descriptions, and hidden projects stay hidden. Names can be confidential too: the chat program sends what it reads to its model. Switching it off works at once.
+**Access to your existing projects is off by default.** Switch it on at the top of **Connect chat** (or under Settings), **Allow chats to see my projects and propose changes**. A chat then sees project names, their parts and add-ons, and per project the branch name, whether there are uncommitted or unpushed changes and whether the template has something new. It never gets paths, GitHub addresses, file contents or descriptions, and hidden projects stay hidden. Names can be confidential too: the chat program sends what it reads to its model. Switching it off works at once.
 
-With the same switch a chat can **add parts and catalog packages** to a project (the same choices as **Add to project** in the app), directly, without a second confirmation: Rib needs a clean Git state, works on a new branch `rib-refit`, takes everything back if a step fails and runs the checks afterwards. It never commits, pushes, merges or deletes, and it cannot install a package that is not in the catalog, because installing a package can run code that no rollback undoes. If you allowed reading with an earlier version, you have to switch it on once more.
+With the same switch a chat can **propose parts, catalog packages or a license** for a project (the same choices as **Add to project** in the app). The proposal appears in the **Inbox**; you open it, see the filled-in dialog and the preview, and run it yourself. A chat cannot propose a package that is not in the catalog. If you allowed reading with an earlier version, you have to switch it on once more.
 
 **In the app:** click **Connect chat**, pick your program and confirm. Rib adds one entry named `rib` to that program's settings, leaves everything else alone and keeps a backup copy next to the file. Supported: Claude Desktop, Claude Code and Gemini CLI. Quit and reopen the program afterwards (Claude Code: start a new session).
 
@@ -183,7 +183,7 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done (0.21.0): Java and Kotlin as further backend languages, each with an API add-on (Javalin, Ktor), Postgres and package selection.
 - Done (0.22.0): a connected chat can read your project list and each project's state, if you switch it on (off by default).
 - Done (0.23.0): a license file for every project, pre-commit hooks for every backend language and the frontend, packages for the frontend, single packages in "Add to project", SQLite next to Postgres, and a clearer restart step after an app update.
-- Done (0.24.0): a connected chat can add parts and catalog packages to a project, on a branch of its own. A project without a license can get one with "Add to project", and Rib says so before such a project becomes public.
+- Done (0.24.0): a connected chat can propose parts and catalog packages for a project; they wait in the inbox until you run them. A project without a license can get one with "Add to project", and Rib says so before such a project becomes public.
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).
 

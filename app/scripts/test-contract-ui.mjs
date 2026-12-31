@@ -10114,19 +10114,19 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsLabel", "en"),
-    "Allow chats to see and extend my projects"
+    "Allow chats to see my projects and propose changes"
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsLabel", "de"),
-    "Chats dürfen meine Projekte sehen und nachrüsten"
+    "Chats dürfen meine Projekte sehen und Änderungen vorschlagen"
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsHint", "en"),
-    "A chat connected to Rib sees project names, parts and Git state, and can add parts and catalog packages on a branch of its own. No commit, no upload. No paths, addresses or file contents. Off by default."
+    "Without this, a chat can neither see your projects nor propose changes. It sees names, parts and Git state, never paths, addresses or file contents. A proposal lands in the inbox; only you run it. Off by default."
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsHint", "de"),
-    "Ein mit Rib verbundener Chat sieht Projektnamen, Teile und den Git-Stand und kann Teile und Katalogpakete auf einem eigenen Branch nachrüsten. Kein Commit, kein Upload. Keine Pfade, Adressen oder Dateiinhalte. Standardmäßig aus."
+    "Ohne diesen Haken kann der Chat deine Projekte weder sehen noch Änderungen vorschlagen. Er sieht Namen, Teile und Git-Stand, nie Pfade, Adressen oder Dateiinhalte. Ein Vorschlag landet im Eingang; ausführen kannst nur du. Standardmäßig aus."
   );
 
   // ConnectChatModal immediate toggle behaviour:
@@ -10201,19 +10201,15 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     assert.equal(toggleFail.errorMessage, "Save failed: disk_readonly");
   }
 
-  // 5. ConnectChatModal placement: visible even while loading/error, above "Other programs"
-  const connectModalSrc = readFileSync(
-    resolve(appRoot, "src/components/ConnectChatModal.tsx"),
-    "utf8"
-  );
+  // 5. ConnectChatModal placement: visible even while loading/error, above the client list
   const switchIdx = connectModalSrc.indexOf(
     'getUiText("settings.chatReadsProjectsLabel", lang)'
   );
   const listEndIdx = connectModalSrc.indexOf('className="connect-client-list"');
   const otherIdx = connectModalSrc.indexOf('className="connect-other-section"');
   assert.ok(
-    listEndIdx > 0 && switchIdx > listEndIdx && otherIdx > switchIdx,
-    "chat_reads_projects switch must sit below the client list and above Other programs"
+    switchIdx > 0 && listEndIdx > switchIdx && otherIdx > listEndIdx,
+    "chat_reads_projects switch must sit above the client list"
   );
   assert.ok(
     connectModalSrc.includes("isChatReadsProjectsSwitchDisabled(") &&

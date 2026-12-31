@@ -69,12 +69,11 @@ def test_exactly_these_tools(server):
     tools = asyncio.run(server.list_tools())
     assert sorted(tool.name for tool in tools) == [
         "get_project_status",
-        "get_retrofit_status",
         "get_template_options",
         "list_projects",
         "open_project_draft",
         "preview_retrofit",
-        "retrofit_project",
+        "propose_retrofit",
     ]
 
 

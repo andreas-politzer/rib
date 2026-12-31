@@ -3068,7 +3068,12 @@
           "updated_at": "2026-12-17T13:40:00Z",
           "changed_fields": []
         }
-      ]
+      ],
+      "retrofits": []
+    },
+    "discard_retrofit_proposal": {
+      "_mock": true,
+      "ok": true
     },
     "get_draft": {
       "_mock": true,

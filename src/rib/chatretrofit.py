@@ -1,23 +1,18 @@
-"""Adding parts and catalog packages to a project from a chat (contract, section 3.5).
+"""Proposing parts and catalog packages for a project from a chat (contract, 3.5).
 
-The run happens in the chat server's process and can take minutes, longer than a chat
-application waits for one tool call. A call therefore waits for a while and then
-answers `running`; `get_retrofit_status` waits for the rest.
+A chat changes nothing in a project. It previews, and it leaves a proposal in the
+inbox; the user opens it in the app and runs it there.
 
 Nothing that comes back holds a path on this machine, an address or program output.
 """
 
 from __future__ import annotations
 
-import secrets
-import threading
 from typing import Any
 
 from .engine import Engine
 from .errors import RibError
 
-# Shorter than the time a chat application gives one tool call.
-WAIT_SECONDS = 40.0
 CHAT_CHANGES = (
     "options",
     "ecosystems",
@@ -43,20 +38,6 @@ _PREVIEW = (
     "installs",
     "blocked",
     "branch",
-    "checks",
-)
-_RESULT = (
-    "branch",
-    "previous_branch",
-    "added",
-    "replaced",
-    "merged",
-    "scripts",
-    "by_hand",
-    "skipped",
-    "installed",
-    "hooks",
-    "hooks_command",
     "checks",
 )
 # Error details that are names, ids and paths inside the project.
@@ -146,73 +127,13 @@ def preview(engine: Engine, path: str, changes: Any) -> dict[str, Any]:
     return {"ok": True, **shown}
 
 
-class Job:
-    def __init__(self, project_id: str) -> None:
-        self.id = "r-" + secrets.token_hex(6)
-        self.project_id = project_id
-        self.step: str | None = None
-        self.answer: dict[str, Any] | None = None
-        self.done = threading.Event()
-
-    def shown(self) -> dict[str, Any]:
-        head = {"job_id": self.id, "project_id": self.project_id}
-        if self.answer is None:
-            return {"ok": True, "state": "running", "step": self.step, **head}
-        state = "done" if self.answer["ok"] else "failed"
-        return {**self.answer, "state": state, **head}
-
-
-class Jobs:
-    """One run at a time, per chat server."""
-
-    def __init__(self, engine: Engine) -> None:
-        self.engine = engine
-        self._jobs: dict[str, Job] = {}
-        self._lock = threading.Lock()
-
-    def start(self, project_id: str, path: str, changes: Any) -> Job:
-        changes = checked(changes)
-        with self._lock:
-            if any(not job.done.is_set() for job in self._jobs.values()):
-                raise RibError(
-                    "retrofit_busy",
-                    "Another project is being changed. Wait for it with "
-                    "get_retrofit_status.",
-                )
-            job = Job(project_id)
-            self._jobs[job.id] = job
-        # Not a daemon: when the chat closes the pipe, the run still ends or rolls
-        # back before the process exits.
-        threading.Thread(target=self._run, args=(job, path, changes)).start()
-        return job
-
-    def find(self, job_id: str) -> Job:
-        job = self._jobs.get(job_id)
-        if job is None:
-            raise RibError("job_not_found", "No run with this id.")
-        return job
-
-    def _run(self, job: Job, path: str, changes: dict[str, Any]) -> None:
-        def emit(event: dict[str, Any]) -> None:
-            if event.get("type") == "progress" and event.get("status") == "started":
-                job.step = event.get("step")
-
-        try:
-            reply = self.engine.handle(
-                {
-                    "v": 1,
-                    "id": job.id,
-                    "type": "retrofit_project",
-                    "path": path,
-                    "changes": changes,
-                },
-                emit,
-            )[-1]
-            if reply.get("ok"):
-                job.answer = {"ok": True, **{key: reply.get(key) for key in _RESULT}}
-            else:
-                job.answer = _failure(reply)
-        finally:
-            if job.answer is None:
-                job.answer = _failure({"code": "internal_error"})
-            job.done.set()
+def propose(engine: Engine, path: str, name: str, changes: Any) -> dict[str, Any]:
+    """Check the changes like a preview and, if nothing blocks them, put them into
+    the app's inbox."""
+    if not checked(changes):
+        raise RibError("invalid_request", "changes is empty", {"field": "changes"})
+    shown = preview(engine, path, changes)
+    if not shown["ok"] or shown.get("blocked"):
+        return {**shown, "proposed": False}
+    proposal_id = engine.proposals.save(path, name, changes)
+    return {**shown, "proposed": True, "proposal_id": proposal_id}

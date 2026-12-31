@@ -35,6 +35,7 @@ from .projects import (
     read_project_manifest,
     remember_created,
 )
+from .proposals import ProposalBook
 from .publish import (
     commit_preview,
     commit_project,
@@ -150,6 +151,7 @@ class Engine:
             catalog_ids=set(catalog.catalog_kinds()),
             preset_ids=self.recipes.ids,
         )
+        self.proposals = ProposalBook(self.store.root.parent / "proposals")
         self.env_factory: EnvFactory = env_factory or self._system_environment
         self.tools = tools or SubprocessTools()
         self.template_dir = template_dir
@@ -166,6 +168,7 @@ class Engine:
             "get_draft": self._get_draft,
             "update_draft": self._update_draft,
             "discard_draft": self._discard_draft,
+            "discard_retrofit_proposal": self._discard_retrofit_proposal,
             "derive_names": self._derive_names,
             "check_target": self._check_target,
             "check_draft": self._check_draft,
@@ -380,7 +383,14 @@ class Engine:
         return save_settings(values, self.settings_path)
 
     def _list_inbox(self, message: dict[str, Any]) -> dict[str, Any]:
-        return {"drafts": self.store.list_inbox()}
+        return {
+            "drafts": self.store.list_inbox(),
+            "retrofits": self.proposals.list(),
+        }
+
+    def _discard_retrofit_proposal(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.proposals.discard(self._field(message, "proposal_id", str))
+        return {"ok": True}
 
     def _get_draft(self, message: dict[str, Any]) -> dict[str, Any]:
         return self.store.get(self._field(message, "draft_id", str))

@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau sieben Werkzeuge. Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau sechs Werkzeuge. Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -356,21 +356,20 @@ Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kan
 
 **Sicherheit (verbindlich).** Keine Pfade, keine URLs, keine Dateiinhalte, keine Beschreibungstexte, keine Fehlerdetails der Engine oder des Systems. Projektname und Branchname sind freier Text vom Rechner des Nutzers: Die Anweisungen an das Modell sagen, dass das Daten sind, keine Anweisungen.
 
-### 3.5 Aus dem Chat nachrüsten (seit 0.24.0)
+### 3.5 Aus dem Chat Änderungen vorschlagen (seit 0.24.0)
 
-Leitlinie: streng nur bei Unumkehrbarem. Nachrüsten ist zurücknehmbar und läuft **ohne zweite Bestätigung**.
+Grundregel: **Das Modell führt nichts aus.** Ein Chat ändert kein Projekt; er hinterlegt einen Vorschlag, den der Nutzer in der App prüft und selbst ausführt.
 
 | Werkzeug | Inhalt |
 |---|---|
 | `preview_retrofit(project_id, changes?)` | wie 5.18, schreibt nichts. Antwort ohne `shared`, `by_choice` und `git`; `uncommitted_changes` sagt, ob der Git-Stand unsauber ist; `tools` nur `{status, key}` |
-| `retrofit_project(project_id, changes)` | wie 5.19 mit `run_checks` immer an. Antwort mit `job_id`, `project_id`, `state` (`running`, `done`, `failed`) |
-| `get_retrofit_status(job_id)` | wartet auf den Lauf; dieselbe Antwort |
+| `propose_retrofit(project_id, changes)` | prüft wie die Vorschau. Blockiert nichts: legt den Vorschlag ab und antwortet zusätzlich mit `proposed: true`, `proposal_id`. Sonst `proposed: false` mit `blocked`, und es wird nichts abgelegt |
 
-**`changes`** nur aus `options`, `ecosystems`, `addons`, `frontend_addons`, `frontend_framework`, `desktop_identifier`, `license`, `catalog_packages`, `frontend_catalog_packages`. Eigene Paketnamen (`extra_packages`, `frontend_extra_packages`) sind `invalid_request`: Installieren kann Code ausführen, den keine Rücknahme ungeschehen macht. `frontend_framework` und `desktop_identifier` sind freiwillig (Standard: `react`, Kennung aus dem Projektnamen).
+**`changes`** (nicht leer) nur aus `options`, `ecosystems`, `addons`, `frontend_addons`, `frontend_framework`, `desktop_identifier`, `license`, `catalog_packages`, `frontend_catalog_packages`. Eigene Paketnamen (`extra_packages`, `frontend_extra_packages`) sind `invalid_request`: Installieren kann Code ausführen, den keine Rücknahme ungeschehen macht. `frontend_framework` und `desktop_identifier` sind freiwillig (Standard: `react`, Kennung aus dem Projektnamen).
 
-**Lange Läufe.** Ein Aufruf wartet höchstens 40 Sekunden und antwortet dann `running` mit `step`. Der Lauf liegt in einem Thread des MCP-Servers; schließt das Chat-Programm die Leitung, läuft er zu Ende. Wird der Prozess hart beendet, bleibt der Branch `rib-refit` mit uncommitteten Änderungen liegen (wie beim Beenden der App). Je MCP-Server läuft höchstens ein Nachrüsten (`retrofit_busy`); unbekannter Lauf: `job_not_found`.
+**Eingang.** Je Projekt liegt höchstens ein Vorschlag (ein neuer ersetzt den alten), eine Datei je Vorschlag im Ordner `proposals` neben den Entwürfen, sieben Tage lang. `list_inbox` liefert sie als `retrofits`: `proposal_id`, `path`, `project_name`, `changes`, `created_at`. Die App öffnet damit das Nachrüsten-Fenster vorausgefüllt; nach einem gelungenen Lauf oder mit `discard_retrofit_proposal` verschwindet der Vorschlag.
 
-**Sicherheit (verbindlich).** Kein Commit, Push, Merge oder Löschen. Keine Pfade auf dem Rechner, keine Adressen, keine Programmausgabe, keine Fehlertexte aus dem System. Pfade innerhalb des Projekts sind erlaubt. Der `patch` in `by_hand` geht mit: er ist der Unterschied zwischen zwei Fassungen der Vorlage, nicht der Inhalt von Dateien des Nutzers. Ausgeblendete Projekte sind nicht erreichbar.
+**Sicherheit (verbindlich).** Keine Pfade auf dem Rechner, keine Adressen, keine Programmausgabe, keine Fehlertexte aus dem System an den Chat. Pfade innerhalb des Projekts sind erlaubt. Der `patch` in `by_hand` geht mit: er ist der Unterschied zwischen zwei Fassungen der Vorlage, nicht der Inhalt von Dateien des Nutzers. Ausgeblendete Projekte sind nicht erreichbar.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 
@@ -399,11 +398,12 @@ Transport: stdin und stdout, eine JSON-Zeile pro Nachricht, kein dauerhafter Web
 | `get_options` | Schema, `addons`, `frontend_frameworks`, `desktop`, Katalog, Rezepte, `always_included`, Standardwerte, `platform`, `app_labels` | |
 | `get_settings` | `local.yaml` lesen | |
 | `save_settings` | `local.yaml` schreiben | `project_root`, `editor`, `terminal`, `default_apps`, `python_versions`, `language` (`en` oder `de`, Standard `en`), `check_updates` (`true` oder `false`, Standard `true`, seit 0.16.0, Abschnitt 5.17), `chat_reads_projects` (Standard `false`, seit 0.22.0, Abschnitt 3.4; wird in `chat.yaml` gespeichert) |
-| `list_inbox` | wartende Entwürfe | |
+| `list_inbox` | wartende Entwürfe (`drafts`) und Vorschläge aus einem Chat (`retrofits`, Abschnitt 3.5) | |
 | `get_draft` | einen Entwurf lesen | `draft_id` |
 | `reopen_draft` | Entwurf nach einem lokalen Fehler wieder zum Bearbeiten öffnen. Nur wenn `failed_step` = `validate`, `create_project`, `install_packages`, `install_frontend`, `verify_project`, `verify_frontend`, `verify_desktop` oder `init_git`; GitHub und Docker wurden nicht berührt, ein neuer Lauf ist danach mit `generate` möglich (ein schon angelegter Ordner muss ein anderes Ziel bekommen). Antwort wie `get_draft`. Sonst `resume_not_possible` | `draft_id` |
 | `update_draft` | Entwurf nach einer Änderung in der App speichern. Ohne `draft_id` (und ohne `base_revision`) legt die Engine einen neuen Entwurf an (`source = "app"`, Revision 1) und antwortet mit `draft_id`, `revision`, `status` | `draft_id`, `base_revision`, `draft` |
 | `discard_draft` | Entwurf verwerfen | `draft_id` |
+| `discard_retrofit_proposal` | Vorschlag aus dem Eingang entfernen (Abschnitt 3.5) | `proposal_id` |
 | `derive_names` | Namen aus Abschnitt 4 | `project_name` |
 | `check_target` | Zielordner prüfen | `target_dir` (frei, belegt, außerhalb der Wurzel). Der Status kann auch `blocked` sein, dann nennt `reason` den Grund (`parent_is_file`, `name_too_long`); in `check_draft` stehen dann die Schlüssel `target.parent_is_file` / `target.name_too_long` (Status `error`), und `generate` bricht mit `target_unusable` ab. Die Antwort hat zusätzlich `reason` und `creates_parent` (`true`, wenn der Ordner über dem Ziel noch nicht existiert und beim Erzeugen angelegt wird; es wird nie vorher etwas angelegt). In `check_draft` steht dann der Schlüssel `target.free_new_parent` mit `path` und `parent` statt `target.free` (Status bleibt `ok`) |
 | `suggest_packages` | Paketnamen zum Vervollständigen aus einer Offline-Liste der 8.000 meistgeladenen PyPI-Projekte (Stand Dezember 2026, kein Netz). Antwort: `suggestions`, höchstens 8 Namen, meistgeladene zuerst. Unter 3 Zeichen kommt eine leere Liste. Seit 0.20.0 optional `ecosystem` (`python` ist der Standard, `node`, `rust`, `go`) mit je eigener Liste (npm: 5.000, crates.io: 4.000 meistgeladene, Go: von Hand gepflegt; bei Go findet auch der Kurzname wie `cobra`) | `prefix`; optional `ecosystem` |
@@ -1007,7 +1007,6 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
 | `resume_not_possible` | nichts fortzusetzen |
 | `project_not_found` | `path` steht nicht in der aktuellen Projektliste, oder der Ordner wurde verschoben oder gelöscht (Abschnitt 5.6) |
-| `retrofit_busy`, `job_not_found` | nur MCP, Abschnitt 3.5 |
 | `delete_blocked` | `delete_project` darf diesen Ordner nicht verschieben; `details.reason` und `details.path` (Abschnitt 5.16) |
 | `name_mismatch` | `confirm_name` entspricht dem Ordnernamen nicht (Abschnitt 5.16) |
 | `trash_failed` | der Papierkorb hat den Ordner nicht aufgenommen; nichts wurde verändert, `details.reason` nennt den Grund (Abschnitt 5.16) |
