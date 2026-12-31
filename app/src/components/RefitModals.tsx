@@ -249,8 +249,6 @@ export function TemplateDiffModal({
 
 interface AddToProjectModalProps {
   lang: Language;
-  /** A chat's proposal: the choices the dialog opens with. */
-  initialChanges?: RetrofitChanges;
   platform?: string | null;
   project: ProjectEntry;
   availableAddons?: AddOn[];
@@ -406,7 +404,6 @@ function renderChoiceFilesGroups(files: RetrofitChoiceFiles, lang: Language) {
 
 export function AddToProjectModal({
   lang,
-  initialChanges,
   platform = null,
   project,
   availableAddons = [],
@@ -427,33 +424,30 @@ export function AddToProjectModal({
   const [previewLoading, setPreviewLoading] = useState(true);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const [selectedOptions, setSelectedOptions] = useState<RetrofitOption[]>(initialChanges?.options ?? []);
+  const [selectedOptions, setSelectedOptions] = useState<RetrofitOption[]>([]);
   const [selectedLicense, setSelectedLicense] = useState<RetrofitLicense | "">(
-    initialChanges?.license ?? ""
+    ""
   );
   const [selectedEcosystems, setSelectedEcosystems] = useState<
     RetrofitEcosystem[]
-  >(initialChanges?.ecosystems ?? []);
-  const [selectedAddons, setSelectedAddons] = useState<string[]>(initialChanges?.addons ?? []);
+  >([]);
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [selectedFrontendAddons, setSelectedFrontendAddons] = useState<
     string[]
-  >(initialChanges?.frontend_addons ?? []);
+  >([]);
   const [selectedCatalogPackages, setSelectedCatalogPackages] = useState<
     string[]
-  >(initialChanges?.catalog_packages ?? []);
+  >([]);
   const [selectedExtraPackages, setSelectedExtraPackages] = useState<string[]>(
     []
   );
   const [selectedFrontendCatalogPackages, setSelectedFrontendCatalogPackages] =
-    useState<string[]>(initialChanges?.frontend_catalog_packages ?? []);
+    useState<string[]>([]);
   const [selectedFrontendExtraPackages, setSelectedFrontendExtraPackages] =
     useState<string[]>([]);
   const [frontendFramework, setFrontendFramework] =
-    useState<RetrofitFrontendFramework>(initialChanges?.frontend_framework ?? "react");
-  const [desktopIdentifier, setDesktopIdentifier] = useState<string>(
-    initialChanges?.desktop_identifier ?? ""
-  );
-  const [defaultsLoaded, setDefaultsLoaded] = useState(false);
+    useState<RetrofitFrontendFramework>("react");
+  const [desktopIdentifier, setDesktopIdentifier] = useState<string>("");
   const [runChecks, setRunChecks] = useState<boolean>(true);
   const [collapsedChoices, setCollapsedChoices] = useState<
     Record<string, boolean>
@@ -554,11 +548,10 @@ export function AddToProjectModal({
         setPreview(res);
         if (!defaultsLoadedRef.current) {
           defaultsLoadedRef.current = true;
-          setDefaultsLoaded(true);
-          if (res.defaults?.frontend_framework && !initialChanges?.frontend_framework) {
+          if (res.defaults?.frontend_framework) {
             setFrontendFramework(res.defaults.frontend_framework);
           }
-          if (res.defaults?.desktop_identifier && !initialChanges?.desktop_identifier) {
+          if (res.defaults?.desktop_identifier) {
             setDesktopIdentifier(res.defaults.desktop_identifier);
           }
         }
@@ -642,7 +635,7 @@ export function AddToProjectModal({
     }, 220);
 
     return () => window.clearTimeout(timer);
-  }, [defaultsLoaded, project, changesPayload, hasSelection, lang]);
+  }, [project, changesPayload, hasSelection, lang]);
 
   function toggleList<T extends string>(
     setter: React.Dispatch<React.SetStateAction<T[]>>,

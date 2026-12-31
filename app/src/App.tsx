@@ -558,7 +558,6 @@ export function App() {
     running: boolean;
     result: RetrofitProjectResponse | null;
     error: string | null;
-    proposal?: RetrofitProposal;
   } | null>(null);
   const [retrofitMockMode, setRetrofitMockMode] = useState<
     "default" | "blocked" | "inconclusive"
@@ -1458,7 +1457,9 @@ export function App() {
     }
   }
 
-  async function handleLoadProposal(proposal: RetrofitProposal) {
+  // One click in the inbox runs a proposal. A window opens only if something is
+  // left to do by hand or a check failed.
+  async function handleConfirmProposal(proposal: RetrofitProposal) {
     if (isRunning || refitRunning) {
       showToast(tError("draft_locked", lang));
       return;
@@ -1471,8 +1472,46 @@ export function App() {
       return;
     }
     handleSwitchView("projects");
-    handleOpenAddOptions(project);
-    setAddOptionsModal((prev) => (prev ? { ...prev, proposal } : prev));
+    const outcome = await handleRunAddToProject(project, proposal.changes, true);
+    if (!outcome) return;
+    if ("error" in outcome) {
+      showToast(outcome.error, 9000);
+      return;
+    }
+    const { result } = outcome;
+    const needsAttention =
+      result.checks.some((check) => !check.ok) ||
+      result.by_hand.some((item) => item.reason !== "never_taken");
+    if (needsAttention) {
+      setAddOptionsModal({ project, running: false, result, error: null });
+      return;
+    }
+    showToast(
+      getUiText("header.inboxDone", lang, {
+        name: proposal.project_name,
+        branch: result.branch ?? "rib-refit",
+      }),
+      6000
+    );
+  }
+
+  function describeProposal(changes: RetrofitChanges): string {
+    const items = [
+      ...(changes.ecosystems ?? []).map((id) =>
+        getUiText(`header.inboxPart.${id}` as UiKey, lang)
+      ),
+      ...(changes.options ?? []).map((id) =>
+        getUiText(`refit.opt.${id}.label` as UiKey, lang)
+      ),
+      ...(changes.addons ?? []),
+      ...(changes.frontend_addons ?? []),
+      ...(changes.catalog_packages ?? []),
+      ...(changes.frontend_catalog_packages ?? []),
+      ...(changes.license
+        ? [getUiText("header.inboxLicense", lang, { id: changes.license })]
+        : []),
+    ];
+    return getUiText("header.inboxAdds", lang, { items: items.join(", ") });
   }
 
   async function handleDiscardProposal(proposalId: string) {
@@ -4157,8 +4196,10 @@ export function App() {
       project: ProjectEntry,
       changes: RetrofitChanges,
       runChecks: boolean
-    ) => {
-      if (isRunning || refitRunning) return;
+    ): Promise<
+      { result: RetrofitProjectResponse } | { error: string } | null
+    > => {
+      if (isRunning || refitRunning) return null;
       setRefitRunning(true);
       setRefitRunKind("add");
       setRefitSteps([]);
@@ -4217,6 +4258,7 @@ export function App() {
           nonce: (prev?.nonce ?? 0) + 1,
         }));
         void loadProjects(false, true);
+        return { result: res };
       } catch (err) {
         const bErr = err as BridgeError;
         const msg = formatRefitError(bErr);
@@ -4237,6 +4279,7 @@ export function App() {
         if (bErr.code === "refit_blocked") {
           setCardErrorsByPath((prev) => ({ ...prev, [project.path]: msg }));
         }
+        return { error: msg };
       } finally {
         setRefitRunning(false);
       }
@@ -4729,22 +4772,19 @@ export function App() {
                     <div key={item.proposal_id} className="inbox-row">
                       <div className="inbox-info">
                         <div className="inbox-name">
-                          <strong>{item.project_name}</strong>{" "}
-                          <span className="badge-subtle">
-                            {getUiText("projects.btnAddOptions", lang)}
-                          </span>
+                          <strong>{item.project_name}</strong>
                         </div>
                         <div className="inbox-changed">
-                          {Object.values(item.changes).flat().join(", ")}
+                          {describeProposal(item.changes)}
                         </div>
                       </div>
                       <div className="inbox-actions">
                         <button
                           type="button"
                           className="btn-primary btn-sm"
-                          onClick={() => void handleLoadProposal(item)}
+                          onClick={() => void handleConfirmProposal(item)}
                         >
-                          {getUiText("header.inboxLoad", lang)}
+                          {getUiText("header.inboxConfirm", lang)}
                         </button>
                         <button
                           type="button"
@@ -7273,8 +7313,6 @@ export function App() {
 
       {addOptionsModal && (
         <AddToProjectModal
-          key={addOptionsModal.proposal?.proposal_id ?? "manual"}
-          initialChanges={addOptionsModal.proposal?.changes}
           lang={lang}
           platform={options.platform}
           project={addOptionsModal.project}
@@ -7288,7 +7326,9 @@ export function App() {
           runError={addOptionsModal.error}
           onSuggestPackages={handleSuggestPackages}
           onFetchPreview={handleFetchAdditionPreview}
-          onConfirm={handleRunAddToProject}
+          onConfirm={async (project, changes, runChecks) => {
+            await handleRunAddToProject(project, changes, runChecks);
+          }}
           onClose={() => {
             if (!addOptionsModal.running) {
               setAddOptionsModal(null);
