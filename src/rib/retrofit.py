@@ -52,6 +52,7 @@ from .draft import (
     FRONTEND_ADDONS,
     FRONTEND_FRAMEWORKS,
     MAX_ACTIVE_EXTRA,
+    is_desktop_identifier,
 )
 from .errors import RibError
 from .manifest import (
@@ -242,6 +243,8 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
         raise _invalid("desktop_identifier must be text", "desktop_identifier")
     changes.frontend_framework = framework
     changes.desktop_identifier = identifier or None
+    if changes.desktop_identifier and not is_desktop_identifier(identifier):
+        raise _invalid("desktop_identifier is not valid", "desktop_identifier")
     _read_packages(raw, changes, _ecosystems(manifest))
     if not (
         changes.options

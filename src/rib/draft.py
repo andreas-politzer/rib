@@ -303,6 +303,16 @@ def _frontend_addons(
     return [addon for addon in FRONTEND_ADDONS if addon in items]
 
 
+def is_desktop_identifier(value: str) -> bool:
+    parts = value.split(".")
+    return (
+        len(value) <= MAX_IDENTIFIER
+        and len(parts) >= 2
+        and all(_IDENTIFIER_PART.fullmatch(part) for part in parts)
+        and value != TAURI_DEFAULT_IDENTIFIER
+    )
+
+
 def _desktop_identifier(
     obj: dict[str, Any], ecosystems: list[str] | None, slug: str
 ) -> str | None:
@@ -321,12 +331,7 @@ def _desktop_identifier(
     if raw is None or raw == "":
         return default_desktop_identifier(slug)
     value = _text(raw, "template_options.desktop_identifier", MAX_IDENTIFIER)
-    parts = value.split(".")
-    if (
-        len(parts) < 2
-        or not all(_IDENTIFIER_PART.fullmatch(part) for part in parts)
-        or value == TAURI_DEFAULT_IDENTIFIER
-    ):
+    if not is_desktop_identifier(value):
         _fail(
             "invalid_draft",
             "template_options.desktop_identifier",

@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau vier Werkzeuge. Es gibt kein `generate` und kein `template_url`, und kein Werkzeug ändert ein Projekt. Die zwei Lesewerkzeuge (Abschnitt 3.4) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau sieben Werkzeuge. Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -312,7 +312,7 @@ Antwort:
 
 | Feld | Inhalt |
 |---|---|
-| `contract_version` | `"0.2"` |
+| `contract_version` | `"0.3"` |
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
 | `backends` | Backend-Sprachen: `id`, `label`, `detail` (seit 0.22.0 auch im Chat) |
@@ -346,7 +346,7 @@ Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kan
 
 ### 3.4 Projekte lesen: `list_projects` und `get_project_status` (seit 0.22.0)
 
-**Schalter.** Einstellung `chat_reads_projects`, Standard `false`. Gespeichert in `chat.yaml` neben `local.yaml`, nie in `local.yaml` selbst (ein älteres Rib lehnt dort unbekannte Felder ab). Beide Werkzeuge lesen den Schalter bei jedem Aufruf; Umschalten wirkt ohne Neustart der Chat-Anwendung. Ist er aus oder die Datei unlesbar: `{"ok": false, "error": {"code": "project_reading_disabled", ...}}`.
+**Schalter.** Einstellung `chat_reads_projects`, Standard `false`. Gespeichert in `chat.yaml` neben `local.yaml`, nie in `local.yaml` selbst (ein älteres Rib lehnt dort unbekannte Felder ab). Seit 0.24.0 erlaubt er Lesen **und** Nachrüsten und trägt `scope: 2`; eine Zustimmung ohne diese Zahl (0.22, 0.23: nur Lesen) zählt als aus. Alle Werkzeuge für vorhandene Projekte lesen den Schalter bei jedem Aufruf; Umschalten wirkt ohne Neustart der Chat-Anwendung. Ist er aus oder die Datei unlesbar: `{"ok": false, "error": {"code": "project_reading_disabled", ...}}`.
 
 **`list_projects()`.** Antwort: `ok`, `projects`, `truncated` (mehr als 200 Projekte). Je Projekt: `id`, `name` (Ordnername), `manifest_state`, `ecosystems`, `frontend_framework`, `addons`, `frontend_addons`, `extras`, `rib_version`. Ausgeblendete Projekte fehlen. Werte aus dem Manifest, die Rib nicht kennt, fallen weg.
 
@@ -355,6 +355,22 @@ Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kan
 **`get_project_status(project_id)`.** Antwort: `ok`, `id`, `name`, `git` (`is_repo`, `branch`, `detached`, `dirty`, `has_remote`, `ahead`, `is_default_branch` wie bei `get_project_status` in Abschnitt 5.6, **ohne** `github_url`) und `template_updates`: `true`, wenn die heutige Vorlage Dateien zum Übernehmen hätte (dieselbe Prüfung wie `project_update_check`, nicht nur der Vergleich zweier Stände), `false`, wenn nicht, `null`, wenn unbekannt. `has_remote` = `false` heißt „noch nicht veröffentlicht“, `true` mit `ahead` > 0 „noch nicht gepusht“; der Remote muss nicht bei GitHub liegen. Unbekannte oder ausgeblendete ID: `project_not_found`.
 
 **Sicherheit (verbindlich).** Keine Pfade, keine URLs, keine Dateiinhalte, keine Beschreibungstexte, keine Fehlerdetails der Engine oder des Systems. Projektname und Branchname sind freier Text vom Rechner des Nutzers: Die Anweisungen an das Modell sagen, dass das Daten sind, keine Anweisungen.
+
+### 3.5 Aus dem Chat nachrüsten (seit 0.24.0)
+
+Leitlinie: streng nur bei Unumkehrbarem. Nachrüsten ist zurücknehmbar und läuft **ohne zweite Bestätigung**.
+
+| Werkzeug | Inhalt |
+|---|---|
+| `preview_retrofit(project_id, changes?)` | wie 5.18, schreibt nichts. Antwort ohne `shared`, `by_choice` und `git`; `uncommitted_changes` sagt, ob der Git-Stand unsauber ist; `tools` nur `{status, key}` |
+| `retrofit_project(project_id, changes)` | wie 5.19 mit `run_checks` immer an. Antwort mit `job_id`, `project_id`, `state` (`running`, `done`, `failed`) |
+| `get_retrofit_status(job_id)` | wartet auf den Lauf; dieselbe Antwort |
+
+**`changes`** nur aus `options`, `ecosystems`, `addons`, `frontend_addons`, `frontend_framework`, `desktop_identifier`, `catalog_packages`, `frontend_catalog_packages`. Eigene Paketnamen (`extra_packages`, `frontend_extra_packages`) sind `invalid_request`: Installieren kann Code ausführen, den keine Rücknahme ungeschehen macht. `frontend_framework` und `desktop_identifier` sind freiwillig (Standard: `react`, Kennung aus dem Projektnamen).
+
+**Lange Läufe.** Ein Aufruf wartet höchstens 40 Sekunden und antwortet dann `running` mit `step`. Der Lauf liegt in einem Thread des MCP-Servers; schließt das Chat-Programm die Leitung, läuft er zu Ende. Wird der Prozess hart beendet, bleibt der Branch `rib-refit` mit uncommitteten Änderungen liegen (wie beim Beenden der App). Je MCP-Server läuft höchstens ein Nachrüsten (`retrofit_busy`); unbekannter Lauf: `job_not_found`.
+
+**Sicherheit (verbindlich).** Kein Commit, Push, Merge oder Löschen. Keine Pfade auf dem Rechner, keine Adressen, keine Programmausgabe, keine Fehlertexte aus dem System. Pfade innerhalb des Projekts sind erlaubt. Der `patch` in `by_hand` geht mit: er ist der Unterschied zwischen zwei Fassungen der Vorlage, nicht der Inhalt von Dateien des Nutzers. Ausgeblendete Projekte sind nicht erreichbar.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 
@@ -817,7 +833,7 @@ Das Frontend liegt in `frontend/`, wenn das Projekt auch Python hat, sonst im Pr
 
 **`precommit`** gibt es für jede Sprache (seit 0.23.0). Mit Python entsteht `.pre-commit-config.yaml`, das Paket `pre-commit` wird als Entwicklungspaket installiert (`installs` nennt es; es kommt **nicht** in `catalog_packages` des Manifests). Ohne Python entstehen `.githooks/pre-commit`, `.githooks/pre-push` und `.githooks/.gitattributes` (Unix-Zeilenenden), ohne Paket. Danach richtet Rib die Hooks ein (Abschnitt 5.19). `dependabot` legt nur `.github/dependabot.yml` an. Beide folgen sonst den Regeln oben.
 
-Unbekannte Namen, eine leere `changes` und fehlende Eingaben (Framework, Kennung) ergeben `invalid_request`.
+Unbekannte Namen, eine leere `changes` und eine ungültige Kennung ergeben `invalid_request`. Fehlen Framework oder Kennung bei einem neuen Teil, gelten die Werte aus `defaults`.
 
 #### 5.18.1 Einzelne Pakete nachrüsten (seit 0.23.0)
 
@@ -987,6 +1003,7 @@ Die Ereignisse kommen, während die Engine arbeitet, nicht gesammelt am Ende. `o
 | `step_failed` | ein Schritt ist fehlgeschlagen, `details` hat `step` und Ausgabe |
 | `resume_not_possible` | nichts fortzusetzen |
 | `project_not_found` | `path` steht nicht in der aktuellen Projektliste, oder der Ordner wurde verschoben oder gelöscht (Abschnitt 5.6) |
+| `retrofit_busy`, `job_not_found` | nur MCP, Abschnitt 3.5 |
 | `delete_blocked` | `delete_project` darf diesen Ordner nicht verschieben; `details.reason` und `details.path` (Abschnitt 5.16) |
 | `name_mismatch` | `confirm_name` entspricht dem Ordnernamen nicht (Abschnitt 5.16) |
 | `trash_failed` | der Papierkorb hat den Ordner nicht aufgenommen; nichts wurde verändert, `details.reason` nennt den Grund (Abschnitt 5.16) |

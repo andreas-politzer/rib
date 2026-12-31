@@ -1,4 +1,4 @@
-"""Read access to the project list for a chat (docs/contract.md, section 3.4).
+"""What a chat may see and do with existing projects (docs/contract.md, 3.4, 3.5).
 
 Off unless the user switches it on. The switch lives in `chat.yaml` next to
 `local.yaml`: an older Rib refuses unknown fields in `local.yaml`, and this way it
@@ -24,6 +24,9 @@ from .projects import RETROFIT_OPTIONS
 
 FILE_NAME = "chat.yaml"
 MAX_PROJECTS = 200
+# What the switch allows. 1 (stored without a number, 0.22 and 0.23) was reading only;
+# whoever agreed to that has to agree again before a chat may change a project.
+SCOPE = 2
 ID_PATTERN = re.compile(r"^p-[0-9a-f]{12}$")
 _VERSION = re.compile(r"^\d{1,4}(\.\d{1,4}){1,3}$")
 _ADDONS = tuple(addon for backend in BACKENDS.values() for addon in backend.addons)
@@ -40,8 +43,12 @@ def _read(settings_path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _allowed(stored: dict[str, Any]) -> bool:
+    return stored.get("read_projects") is True and stored.get("scope") == SCOPE
+
+
 def reading_allowed(settings_path: Path) -> bool:
-    return _read(settings_path).get("read_projects") is True
+    return _allowed(_read(settings_path))
 
 
 def set_reading(settings_path: Path, allowed: bool) -> None:
@@ -53,7 +60,7 @@ def set_reading(settings_path: Path, allowed: bool) -> None:
         secret = secrets.token_hex(16)
     atomic_write_text(
         settings_path.parent / FILE_NAME,
-        yaml.safe_dump({"read_projects": allowed, "secret": secret}),
+        yaml.safe_dump({"read_projects": allowed, "scope": SCOPE, "secret": secret}),
     )
 
 
@@ -62,13 +69,13 @@ def require_reading(settings_path: Path) -> str:
     the switch works without restarting the chat application."""
     stored = _read(settings_path)
     secret = stored.get("secret")
-    if stored.get("read_projects") is not True or not isinstance(secret, str):
+    if not _allowed(stored) or not isinstance(secret, str):
         raise RibError(
             "project_reading_disabled",
-            "Reading projects is switched off. The user can switch it on in the Rib "
-            "app: Settings, at the bottom, 'Allow chats to read my project list' "
-            "(German: 'Chats dürfen meine Projektliste lesen'), then save. No "
-            "restart is needed.",
+            "Access to existing projects is switched off. The user can switch it on in "
+            "the Rib app: Settings, at the bottom, 'Allow chats to see and extend my "
+            "projects' (German: 'Chats dürfen meine Projekte sehen und nachrüsten'), "
+            "then save. No restart is needed.",
         )
     return secret
 

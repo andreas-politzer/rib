@@ -10114,19 +10114,19 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsLabel", "en"),
-    "Allow chats to read my project list"
+    "Allow chats to see and extend my projects"
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsLabel", "de"),
-    "Chats dürfen meine Projektliste lesen"
+    "Chats dürfen meine Projekte sehen und nachrüsten"
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsHint", "en"),
-    "A chat connected to Rib sees project names, parts and Git state. No paths, addresses or file contents. Off by default."
+    "A chat connected to Rib sees project names, parts and Git state, and can add parts and catalog packages on a branch of its own. No commit, no upload. No paths, addresses or file contents. Off by default."
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsHint", "de"),
-    "Ein mit Rib verbundener Chat sieht Projektnamen, Teile und den Git-Stand. Keine Pfade, Adressen oder Dateiinhalte. Standardmäßig aus."
+    "Ein mit Rib verbundener Chat sieht Projektnamen, Teile und den Git-Stand und kann Teile und Katalogpakete auf einem eigenen Branch nachrüsten. Kein Commit, kein Upload. Keine Pfade, Adressen oder Dateiinhalte. Standardmäßig aus."
   );
 
   // ConnectChatModal immediate toggle behaviour:

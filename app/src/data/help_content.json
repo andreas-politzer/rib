@@ -367,7 +367,7 @@
           {
             "heading": "So funktioniert es",
             "paragraphs": [
-              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Er kann die erlaubten Optionen lesen und einen Entwurf an die App übergeben. Wenn du in den Einstellungen „Chats dürfen meine Projektliste lesen“ einschaltest (standardmäßig aus), sieht der Chat außerdem Projektnamen, Sprachen, Bausteine und den Git-Stand, aber keine Pfade, Adressen oder Dateiinhalte. Ausgeblendete Projekte sieht er nicht. Es gibt kein Werkzeug, das ein Projekt erzeugt oder ändert, und ein Chat kann keine Pakete außerhalb des Katalogs aktivieren, nur vorschlagen.",
+              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Er kann die erlaubten Optionen lesen und einen Entwurf an die App übergeben. Wenn du in den Einstellungen „Chats dürfen meine Projekte sehen und nachrüsten“ einschaltest (standardmäßig aus), sieht der Chat außerdem Projektnamen, Sprachen, Bausteine und den Git-Stand, aber keine Pfade, Adressen oder Dateiinhalte. Ausgeblendete Projekte sieht er nicht. Mit demselben Schalter kann er Teile und Katalogpakete direkt nachrüsten: nur bei sauberem Git-Stand, auf dem eigenen Branch rib-refit, mit Rücknahme bei Fehlern, ohne Commit und Push. Wer das Lesen in einer früheren Version erlaubt hat, schaltet einmal neu ein. Neue Projekte erzeugt ein Chat nie selbst, und Pakete außerhalb des Katalogs kann er nicht installieren.",
               "Du sagst dem Chat zum Beispiel, was für ein Projekt du willst. Der Entwurf landet im „Eingang“ der Kopfzeile. Dort lädst du ihn oder verwirfst ihn, prüfst ihn auf der Bestätigungsseite und erzeugst das Projekt selbst. Vom Chat geänderte Felder sind markiert."
             ]
           },
@@ -788,7 +788,7 @@
           {
             "heading": "How it works",
             "paragraphs": [
-              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It can read the allowed options and hand a draft to the app. If you switch on “Allow chats to read my project list” in Settings (off by default), the chat also sees project names, languages, add-ons and the Git state, but no paths, addresses or file contents. It does not see hidden projects. There is no tool that creates or changes a project, and a chat cannot activate packages outside the catalogue, only suggest them.",
+              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It can read the allowed options and hand a draft to the app. If you switch on “Allow chats to see and extend my projects” in Settings (off by default), the chat also sees project names, languages, add-ons and the Git state, but no paths, addresses or file contents. It does not see hidden projects. With the same switch it can add parts and catalogue packages directly: only with a clean Git state, on the branch rib-refit, with rollback on failure, without commit or push. If you allowed reading with an earlier version, switch it on once more. A chat never creates a new project itself and cannot install packages outside the catalogue.",
               "You tell the chat, for example, what kind of project you want. The draft lands in the Inbox in the header. There you load or discard it, check it on the review page and create the project yourself. Fields the chat changed are marked."
             ]
           },
