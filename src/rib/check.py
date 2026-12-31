@@ -266,7 +266,13 @@ def _frontend_packages_item(draft: dict[str, Any], env: Environment) -> dict[str
     extra: dict[str, Any] = {"runtime": list(chosen), "dev": []}
     count = len(chosen) + len(outside)
     if not outside:
-        return _item("frontend_packages", "ok", "packages.count", extra, count=count)
+        return _item(
+            "frontend_packages",
+            "ok",
+            "packages.count_one" if count == 1 else "packages.count",
+            extra,
+            count=count,
+        )
     extra["extra"] = list(outside)
     unknown = env.missing_package("node", outside)
     if unknown:
@@ -286,7 +292,7 @@ def _frontend_packages_item(draft: dict[str, Any], env: Environment) -> dict[str
     return _item(
         "frontend_packages",
         "warning",
-        "packages.count_extra",
+        "packages.count_one_extra" if count == 1 else "packages.count_extra",
         extra,
         count=count,
         outside=len(outside),
@@ -305,6 +311,7 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
         "inactive_suggestions": list(draft["suggested_extra_packages"]),
     }
     outside = draft["extra_packages"]
+    count = len(chosen) + len(outside)
     if outside and language != "python":
         unknown = env.missing_package(language, outside)
         if unknown:
@@ -320,7 +327,7 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
                 extra,
                 reason=f"{unknown} was not found in the package registry",
                 suggestions=", ".join(close),
-                count=len(chosen) + len(outside),
+                count=count,
             )
     if outside:
         extra["extra"] = list(outside)
@@ -343,17 +350,23 @@ def _packages_item(draft: dict[str, Any], env: Environment) -> dict[str, Any]:
                 extra,
                 reason=reason,
                 suggestions=", ".join(close),
-                count=len(chosen) + len(outside),
+                count=count,
             )
         return _item(
             "packages",
             "warning",
-            "packages.count_extra",
+            "packages.count_one_extra" if count == 1 else "packages.count_extra",
             extra,
-            count=len(chosen) + len(outside),
+            count=count,
             outside=len(outside),
         )
-    return _item("packages", "ok", "packages.count", extra, count=len(chosen))
+    return _item(
+        "packages",
+        "ok",
+        "packages.count_one" if count == 1 else "packages.count",
+        extra,
+        count=count,
+    )
 
 
 def _folders_item(draft: dict[str, Any]) -> dict[str, Any]:

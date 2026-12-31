@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { resolveCatalogPackageName } from "../engine/packageSpec";
 import {
   getConfirmShortcutLabel,
   isConfirmShortcutEvent,
@@ -227,7 +228,7 @@ export function ReviewPanel({
                           {getUiText("review.runtime", lang)}:
                         </span>{" "}
                         <span className="mono-inline">
-                          {item.runtime.join(", ")}
+                          {item.runtime.map((id) => resolveCatalogPackageName(id, [])).join(", ")}
                         </span>
                       </span>
                     )}
@@ -237,7 +238,7 @@ export function ReviewPanel({
                           {getUiText("review.dev", lang)}:
                         </span>{" "}
                         <span className="mono-inline">
-                          {item.dev.join(", ")}
+                          {item.dev.map((id) => resolveCatalogPackageName(id, [])).join(", ")}
                         </span>
                       </span>
                     )}
