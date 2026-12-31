@@ -411,8 +411,6 @@ export function App() {
   const [pkgSuggestOpen, setPkgSuggestOpen] = useState(false);
   const [pkgSuggestIndex, setPkgSuggestIndex] = useState(-1);
   const pkgSuggestSeqRef = useRef(0);
-  const [fePkgSearch, setFePkgSearch] = useState("");
-  const [openFeAreas, setOpenFeAreas] = useState<Record<string, boolean>>({});
   const [feExtraPkgInput, setFeExtraPkgInput] = useState("");
   const [feExtraPkgError, setFeExtraPkgError] = useState<string | null>(null);
   const [fePkgSuggestions, setFePkgSuggestions] = useState<string[]>([]);
@@ -1371,41 +1369,19 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [feExtraPkgInput, draft.ecosystems, liveTauri, engineStopped, isDraftLocked]);
 
-  const groupedFrontendPackages = useMemo(() => {
+  const frontendPackages = useMemo(() => {
     const feOn = hasFrontendEcosystem(draft);
     const fwId = feOn
       ? draft.template_options.frontend_framework ||
         getDefaultFrontendFramework(options)
       : null;
-    const feCatalog = filterFrontendCatalogForFramework(options.catalog, fwId);
-    const query = fePkgSearch.trim().toLowerCase();
-    const groups = new Map<string, CatalogPackage[]>();
-
-    for (const pkg of feCatalog) {
-      const areaLabel = resolveLocalized(pkg.area, lang);
-      const reasonLabel = resolveLocalized(pkg.reason, lang);
-      if (
-        query &&
-        !pkg.name.toLowerCase().includes(query) &&
-        !pkg.id.toLowerCase().includes(query) &&
-        !reasonLabel.toLowerCase().includes(query) &&
-        !areaLabel.toLowerCase().includes(query)
-      ) {
-        continue;
-      }
-      const existing = groups.get(areaLabel) ?? [];
-      existing.push(pkg);
-      groups.set(areaLabel, existing);
-    }
-    return Array.from(groups.entries());
+    return filterFrontendCatalogForFramework(options.catalog, fwId);
   }, [
     options.catalog,
     options.defaults.frontend_framework,
     options.frontend_frameworks,
     draft.ecosystems,
     draft.template_options.frontend_framework,
-    fePkgSearch,
-    lang,
   ]);
 
   async function handleRestartEngine() {
@@ -4674,7 +4650,6 @@ export function App() {
       setPkgSuggestIndex(-1);
       setDockerFieldErrors({});
     } else if (part === "frontend") {
-      setFePkgSearch("");
       setFeExtraPkgInput("");
       setFeExtraPkgError(null);
       setFePkgSuggestions([]);
@@ -6398,6 +6373,8 @@ export function App() {
                                 <button
                                   key={pkg.id}
                                   type="button"
+                                  role="checkbox"
+                                  aria-checked={active}
                                   disabled={isAutoForAddon}
                                   className={`pkg-chip ${
                                     active ? "is-active" : ""
@@ -6405,8 +6382,16 @@ export function App() {
                                   onClick={() => handleToggleCatalogPkg(pkg.id)}
                                 >
                                   <div className="pkg-chip-top">
-                                    <span className="pkg-chip-name">
-                                      {pkg.name}
+                                    <span className="pkg-chip-title">
+                                      <span
+                                        className="pkg-chip-check"
+                                        aria-hidden="true"
+                                      >
+                                        {active ? "✓" : ""}
+                                      </span>
+                                      <span className="pkg-chip-name">
+                                        {pkg.name}
+                                      </span>
                                     </span>
                                     <span className="pkg-kind">{pkg.kind}</span>
                                   </div>
@@ -6614,80 +6599,38 @@ export function App() {
                     })}
                     )
                   </span>
-                  <input
-                    type="search"
-                    className="input pkg-search-inline"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={fePkgSearch}
-                    placeholder={getUiText("sec3.searchPlaceholder", lang)}
-                    onChange={(e) => setFePkgSearch(e.target.value)}
-                  />
                 </div>
 
-                <div className="pkg-categories">
-                  {groupedFrontendPackages.map(([areaName, pkgs]) => {
-                    const feSelectedIds = draft.frontend_catalog_packages ?? [];
-                    const selectedInArea = pkgs.filter((p) =>
-                      feSelectedIds.includes(p.id)
-                    ).length;
-                    const isOpen =
-                      fePkgSearch.trim().length > 0 ||
-                      openFeAreas[areaName] === true;
-
+                <div className="pkg-chip-grid-flat">
+                  {frontendPackages.map((pkg) => {
+                    const active = (
+                      draft.frontend_catalog_packages ?? []
+                    ).includes(pkg.id);
                     return (
-                      <div key={`fe-${areaName}`} className="pkg-category-tile">
-                        <button
-                          type="button"
-                          className="pkg-category-head"
-                          onClick={() =>
-                            setOpenFeAreas((prev) => ({
-                              ...prev,
-                              [areaName]: !isOpen,
-                            }))
-                          }
-                        >
-                          <span>
-                            {isOpen ? "▾" : "▸"} {areaName}
-                          </span>
-                          {selectedInArea > 0 && (
-                            <span className="count-badge">
-                              {selectedInArea}
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={active}
+                        className={`pkg-chip ${active ? "is-active" : ""}`}
+                        onClick={() => handleToggleFrontendCatalogPkg(pkg.id)}
+                      >
+                        <div className="pkg-chip-top">
+                          <span className="pkg-chip-title">
+                            <span
+                              className="pkg-chip-check"
+                              aria-hidden="true"
+                            >
+                              {active ? "✓" : ""}
                             </span>
-                          )}
-                        </button>
-
-                        {isOpen && (
-                          <div className="pkg-chip-grid">
-                            {pkgs.map((pkg) => {
-                              const active = feSelectedIds.includes(pkg.id);
-                              return (
-                                <button
-                                  key={pkg.id}
-                                  type="button"
-                                  className={`pkg-chip ${
-                                    active ? "is-active" : ""
-                                  }`}
-                                  onClick={() =>
-                                    handleToggleFrontendCatalogPkg(pkg.id)
-                                  }
-                                >
-                                  <div className="pkg-chip-top">
-                                    <span className="pkg-chip-name">
-                                      {pkg.name}
-                                    </span>
-                                    <span className="pkg-kind">{pkg.kind}</span>
-                                  </div>
-                                  <div className="pkg-chip-reason">
-                                    {resolveLocalized(pkg.reason, lang)}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
+                            <span className="pkg-chip-name">{pkg.name}</span>
+                          </span>
+                          <span className="pkg-kind">{pkg.kind}</span>
+                        </div>
+                        <div className="pkg-chip-reason">
+                          {resolveLocalized(pkg.reason, lang)}
+                        </div>
+                      </button>
                     );
                   })}
                 </div>

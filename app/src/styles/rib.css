@@ -845,6 +845,12 @@ body,
   padding: 0 9px 9px;
 }
 
+.pkg-chip-grid-flat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .pkg-chip {
   text-align: left;
   padding: 7px 9px;
@@ -860,10 +866,47 @@ body,
   background: rgba(59, 158, 255, 0.26);
 }
 
+.pkg-chip.is-addon-auto {
+  cursor: default;
+}
+
 .pkg-chip-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+}
+
+.pkg-chip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pkg-chip-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(190, 222, 255, 0.45);
+  background: rgba(4, 14, 38, 0.72);
+  color: #051332;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pkg-chip.is-active .pkg-chip-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.pkg-chip.is-addon-auto .pkg-chip-check {
+  opacity: 0.65;
 }
 
 .pkg-chip-name {

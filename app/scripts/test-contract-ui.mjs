@@ -10905,8 +10905,23 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(
     appSrcFe.includes('getUiText("sec3.frontendPackagesTitle", lang)') &&
       appSrcFe.includes('type: "disable_frontend"') &&
-      appSrcFe.includes("backendEnabled || frontendEnabled"),
-    "App.tsx must show stacked frontend packages, confirm on frontend removal, and show tab.blocks for frontend-only"
+      appSrcFe.includes("backendEnabled || frontendEnabled") &&
+      appSrcFe.includes('className="pkg-chip-grid-flat"') &&
+      !appSrcFe.includes("fePkgSearch") &&
+      !appSrcFe.includes("openFeAreas") &&
+      appSrcFe.includes('role="checkbox"') &&
+      appSrcFe.includes("aria-checked={active}") &&
+      appSrcFe.includes('className="pkg-chip-check"'),
+    "App.tsx must show flat frontend grid without filter/tiles, checkbox indicators with role=checkbox on .pkg-chip, and confirm on frontend removal"
+  );
+  assert.equal(getUiText("review.runtime", "en"), "In the program");
+  assert.equal(getUiText("review.runtime", "de"), "Im Programm");
+  assert.equal(getUiText("review.dev", "en"), "Development only");
+  assert.equal(getUiText("review.dev", "de"), "Nur zum Entwickeln");
+  assert.ok(
+    reviewSrcFe.includes("const hasDev = Boolean(item.dev && item.dev.length > 0);") &&
+      reviewSrcFe.includes("{hasDev && ("),
+    "ReviewPanel must omit the runtime label when there are no dev packages"
   );
 }
 

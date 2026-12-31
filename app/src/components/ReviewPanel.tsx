@@ -220,19 +220,25 @@ export function ReviewPanel({
                   </div>
                 )}
 
-                {(item.id === "packages" || item.id === "frontend_packages") && (
+                {(item.id === "packages" || item.id === "frontend_packages") && (() => {
+                  const hasDev = Boolean(item.dev && item.dev.length > 0);
+                  return (
                   <div className="review-extra review-pkg-groups">
                     {item.runtime && item.runtime.length > 0 && (
                       <span className="review-pkg-inline">
-                        <span className="muted-tag">
-                          {getUiText("review.runtime", lang)}:
-                        </span>{" "}
+                        {hasDev && (
+                          <>
+                            <span className="muted-tag">
+                              {getUiText("review.runtime", lang)}:
+                            </span>{" "}
+                          </>
+                        )}
                         <span className="mono-inline">
                           {item.runtime.map((id) => resolveCatalogPackageName(id, [])).join(", ")}
                         </span>
                       </span>
                     )}
-                    {item.dev && item.dev.length > 0 && (
+                    {hasDev && item.dev && (
                       <span className="review-pkg-inline">
                         <span className="muted-tag">
                           {getUiText("review.dev", lang)}:
@@ -264,7 +270,8 @@ export function ReviewPanel({
                         </span>
                       )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {renderDidYouMeanChips(item)}
 
