@@ -215,6 +215,8 @@ import {
   getRefitReasonKey,
   getRefitStepLabelKey,
   getRetrofitByHandReasonKey,
+  extractBlockedPackageInfo,
+  formatRetrofitPackageInvalidRequest,
   getRetrofitHooksStatus,
   getRetrofitReasonKey,
   getRetrofitRollbackFolders,
@@ -223,6 +225,7 @@ import {
   getUpdateSkipReasonKey,
   hasBlockingRetrofitToolError,
   hasChoiceFiles,
+  hasSelectedRetrofitChanges,
   groupDiffFiles,
   hasTakeableDiffFiles,
   isDiffClean,
@@ -9686,9 +9689,10 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   // 5. Wiring checks in App.tsx, Modals.tsx, uiStrings.ts
   const appSrcPkg = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
   assert.ok(
-    appSrcPkg.includes("suggestMockPackages(name, currentBackend)") &&
-      appSrcPkg.includes("ecosystem: currentBackend"),
-    "App.tsx must pass active backend to suggest_packages and suggestMockPackages"
+    appSrcPkg.includes("suggestMockPackages(prefix, ecosystem)") &&
+      appSrcPkg.includes("{ prefix, ecosystem }") &&
+      appSrcPkg.includes("extraEcosystem={activeBackend}"),
+    "App.tsx must pass active backend to suggest_packages and suggestMockPackages via PackagePicker"
   );
   assert.ok(
     appSrcPkg.includes('activeBackend === "go"') &&
@@ -10902,17 +10906,19 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
     "ReviewPanel must render frontend_packages like packages and wire did_you_mean"
   );
   const appSrcFe = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const pkgPickerSrc = readFileSync(resolve(appRoot, "src/components/PackagePicker.tsx"), "utf8");
   assert.ok(
     appSrcFe.includes('getUiText("sec3.frontendPackagesTitle", lang)') &&
       appSrcFe.includes('type: "disable_frontend"') &&
       appSrcFe.includes("backendEnabled || frontendEnabled") &&
-      appSrcFe.includes('className="pkg-chip-grid-flat"') &&
+      appSrcFe.includes("<PackagePicker") &&
       !appSrcFe.includes("fePkgSearch") &&
       !appSrcFe.includes("openFeAreas") &&
-      appSrcFe.includes('role="checkbox"') &&
-      appSrcFe.includes("aria-checked={active}") &&
-      appSrcFe.includes('className="pkg-chip-check"'),
-    "App.tsx must show flat frontend grid without filter/tiles, checkbox indicators with role=checkbox on .pkg-chip, and confirm on frontend removal"
+      pkgPickerSrc.includes('className="pkg-chip-grid-flat"') &&
+      pkgPickerSrc.includes('role="checkbox"') &&
+      pkgPickerSrc.includes("aria-checked={active}") &&
+      pkgPickerSrc.includes('className="pkg-chip-check"'),
+    "App.tsx + PackagePicker must show flat frontend grid without filter/tiles, checkbox indicators with role=checkbox on .pkg-chip, and confirm on frontend removal"
   );
   assert.equal(getUiText("review.runtime", "en"), "In the program");
   assert.equal(getUiText("review.runtime", "de"), "Im Programm");
@@ -10949,7 +10955,103 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   assert.ok(app.includes("applyEcosystemToggle(part, clearUnfitPreset);"));
   assert.match(
     app,
-    /\{backendEnabled && activeBackend && \(\s*<>\s*<div className="pkg-toolbar">/
+    /\{backendEnabled && activeBackend && \(\s*<PackagePicker/
+  );
+}
+
+// Contract 5.18.1: Single packages in "Nachrüsten" (AddToProjectModal)
+{
+  const baseInput = {
+    options: [],
+    ecosystems: [],
+    addons: [],
+    frontendAddons: [],
+    frontendFramework: null,
+    desktopIdentifier: "",
+    existingFrontendFramework: null,
+  };
+
+  // Selecting only packages produces a non-empty changes payload and allows confirmation
+  const pkgOnlyPayload = buildRetrofitChangesPayload({
+    ...baseInput,
+    catalogPackages: ["httpx"],
+    extraPackages: ["rich>=13"],
+    frontendCatalogPackages: ["web:zod"],
+    frontendExtraPackages: ["dayjs"],
+  });
+  assert.deepEqual(pkgOnlyPayload, {
+    catalog_packages: ["httpx"],
+    extra_packages: ["rich>=13"],
+    frontend_catalog_packages: ["web:zod"],
+    frontend_extra_packages: ["dayjs"],
+  });
+  assert.equal(hasSelectedRetrofitChanges(pkgOnlyPayload), true);
+  assert.equal(hasSelectedRetrofitChanges({}), false);
+  assert.equal(hasSelectedRetrofitChanges({ extra_packages: ["dayjs"] }), true);
+  assert.equal(
+    hasSelectedRetrofitChanges({ frontend_catalog_packages: ["web:zod"] }),
+    true
+  );
+
+  // Blocked reasons & by_hand reason for packages
+  assert.equal(
+    getRetrofitReasonKey("package_not_found"),
+    "retrofit.reason.package_not_found"
+  );
+  assert.equal(
+    getRetrofitByHandReasonKey("packages"),
+    "retrofit.byHandReason.packages"
+  );
+
+  // extractBlockedPackageInfo parses packages & suggestions safely
+  const blockedInfo = extractBlockedPackageInfo({
+    packages: ["requets", "nonexistent"],
+    suggestions: { requets: ["requests"], nonexistent: [] },
+  });
+  assert.deepEqual(blockedInfo.packages, ["requets", "nonexistent"]);
+  assert.deepEqual(blockedInfo.suggestions, { requets: ["requests"] });
+  assert.deepEqual(extractBlockedPackageInfo(undefined), {
+    packages: [],
+    suggestions: {},
+  });
+
+  // invalid_request with a package field produces a readable localized message
+  const invalidDe = formatRetrofitPackageInvalidRequest(
+    "invalid_request",
+    { field: "extra_packages" },
+    "bad spec",
+    "de"
+  );
+  assert.ok(invalidDe && invalidDe.includes("Eigene Backend-Pakete") && invalidDe.includes("bad spec"));
+  const invalidEn = formatRetrofitPackageInvalidRequest(
+    "invalid_request",
+    { field: "frontend_catalog_packages" },
+    "",
+    "en"
+  );
+  assert.ok(invalidEn && invalidEn.includes("Frontend catalog packages"));
+  assert.equal(
+    formatRetrofitPackageInvalidRequest(
+      "invalid_request",
+      { field: "desktop_identifier" },
+      "bad id",
+      "en"
+    ),
+    null
+  );
+
+  // AddToProjectModal reuses PackagePicker, handles present_packages, gradle & npm packages, new frontend hint
+  const refitSrc = readFileSync(resolve(appRoot, "src/components/RefitModals.tsx"), "utf8");
+  assert.ok(
+    refitSrc.includes("<PackagePicker") &&
+      refitSrc.includes("preview.present_packages?.backend") &&
+      refitSrc.includes("preview.present_packages?.frontend") &&
+      refitSrc.includes('inst.tool === "gradle"') &&
+      refitSrc.includes("retrofit.installNpmPackages") &&
+      refitSrc.includes("retrofit.newFrontendPackagesHint") &&
+      refitSrc.includes('preview.blocked === "package_not_found"') &&
+      refitSrc.includes('preview.blocked === "already_enabled"'),
+    "AddToProjectModal must reuse PackagePicker and wire present_packages, gradle/npm installs, new-frontend hint, and package blocked details"
   );
 }
 

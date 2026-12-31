@@ -223,7 +223,7 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Installieren:** Node `npm install`, dann die Pakete (`--save-dev` für `dev`); bringt ein eigenes Paket keine Typen mit und gibt es `@types/...`, wird das mit installiert. Rust `cargo add` je Katalogpaket mit seinen `features`, eigene zusammen. Go `go get` **nach** einem etwaigen `go mod tidy` (Postgres), danach nur `go mod download`, weil `tidy` ungenutzte Pakete wieder entfernen würde.
 - **Bestätigungsseite:** Eintrag `packages` (bei Node, Rust, Go nur, wenn etwas gewählt ist). Eigene Namen werden mit `npm view`, `cargo info` bzw. `go list -m` nachgefragt; unbekannt: `packages.unresolvable` / `packages.unresolvable_suggest`. Ohne Programm oder Netz blockiert nichts.
 - **Manifest und Aktualisieren:** Bei Node und Rust behält das Manifest für `package.json` bzw. `Cargo.toml` die Prüfsumme der Vorlage, wenn Pakete gewählt sind. Die Datei gilt damit als geändert: „Neuerungen übernehmen“ ersetzt sie nie, Nachrüsten ergänzt sie. `go.mod` wird ohnehin nie ersetzt.
-- **Nachrüsten** bietet selbst keine Paketauswahl an. Bei Rust bekommt ein Katalogpaket, das auch die Vorlage braucht (z. B. `tokio`), nur die fehlenden `features`.
+- **Nachrüsten** bietet seit 0.23.0 eine Paketauswahl (Abschnitt 5.18.1). Bei Rust bekommt ein Katalogpaket, das auch die Vorlage braucht (z. B. `tokio`), nur die fehlenden `features`.
 
 ### 1.12 Java und Kotlin (seit 0.21.0)
 
@@ -252,7 +252,7 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - **Installieren:** im Schritt `install_frontend` nach `npm install`; eigene Namen ohne Typen bekommen `@types/…`, falls es das gibt. Das Manifest behält für die `package.json` des Frontends die Prüfsumme der Vorlage.
 - **Bestätigungsseite:** eigener Eintrag `frontend_packages` (nur wenn etwas gewählt ist), Schlüssel wie bei `packages`; eigene Namen werden mit `npm view` nachgefragt. Nennt ein eigenes Paket in seinen `peerDependencies` nur andere Frameworks (React, Vue, Svelte) als das gewählte, ist der Eintrag `warning` mit dem Schlüssel `packages.wrong_framework` (`packages`, `framework`); erzeugt wird trotzdem.
 - **Setups** speichern die Katalog-IDs (nur wenn welche gewählt sind), nie eigene Namen. `project_as_draft` nimmt beide Listen aus dem Manifest.
-- **Nachrüsten** bietet keine Paketauswahl an. Hat ein Projekt Frontend-Pakete, werden neue Einträge der Vorlage in die `package.json` des Frontends eingefügt statt unter `by_hand` zu landen.
+- **Nachrüsten** bietet seit 0.23.0 eine Paketauswahl (Abschnitt 5.18.1). Hat ein Projekt Frontend-Pakete, werden neue Einträge der Vorlage in die `package.json` des Frontends eingefügt statt unter `by_hand` zu landen.
 
 ## 2. Statusobjekte
 
@@ -807,6 +807,17 @@ Das Frontend liegt in `frontend/`, wenn das Projekt auch Python hat, sonst im Pr
 **`precommit`** gibt es für jede Sprache (seit 0.23.0). Mit Python entsteht `.pre-commit-config.yaml`, das Paket `pre-commit` wird als Entwicklungspaket installiert (`installs` nennt es; es kommt **nicht** in `catalog_packages` des Manifests). Ohne Python entstehen `.githooks/pre-commit`, `.githooks/pre-push` und `.githooks/.gitattributes` (Unix-Zeilenenden), ohne Paket. Danach richtet Rib die Hooks ein (Abschnitt 5.19). `dependabot` legt nur `.github/dependabot.yml` an. Beide folgen sonst den Regeln oben.
 
 Unbekannte Namen, eine leere `changes` und fehlende Eingaben (Framework, Kennung) ergeben `invalid_request`.
+
+#### 5.18.1 Einzelne Pakete nachrüsten (seit 0.23.0)
+
+`changes` kennt vier weitere Listen, mit denselben Namen wie im Entwurf: `catalog_packages` und `extra_packages` (Backend des Projekts), `frontend_catalog_packages` und `frontend_extra_packages` (Frontend). Sie gelten allein oder zusammen mit den anderen Änderungen; höchstens 50 Katalog-IDs und 20 eigene Namen je Liste (wie beim Erzeugen; das Manifest behält die neuesten 20 eigenen).
+
+- **Nur für vorhandene Teile.** Der Einfachheit halber gibt es Pakete nur für Teile, die das Projekt **schon hat**: ohne Backend `option_needs_backend`, ohne Frontend `addon_needs_frontend`, auch wenn dieselbe Anfrage das Frontend erst hinzufügt. Dessen Pakete folgen in einem zweiten Durchgang.
+- **Nur hinzufügen.** Rib entfernt und aktualisiert nichts. Die Vorschau nennt in `present_packages` (`{backend: [IDs], frontend: [IDs]}`, auch ohne `changes`) die Katalogpakete, die das Projekt selbst angibt; die App zeigt sie als „schon da“. Wird ein vorhandenes Paket gewählt: `already_enabled` mit `packages`.
+- **Eigene Namen werden schon in der Vorschau geprüft** (Python mit `uv pip compile`, sonst wie auf der Bestätigungsseite): unbekannt ist `blocked` = `package_not_found` mit `blocked_details` `{packages, suggestions}`. Ohne Netz oder Programm blockiert nichts. Ein Frontend-Paket für ein anderes Framework ist nur eine Warnung in `tools` (`packages.wrong_framework`). Ungültige, doppelte oder fremde IDs und Namen: `invalid_request` mit `field`.
+- **Installieren:** `uv add` (`--dev` für Entwicklungspakete), `npm install` (`--save-dev`, fehlende `@types/...` wie beim Erzeugen), `cargo add` mit den `features` des Katalogs, `go get` und `go mod download`. Java und Kotlin: Rib trägt die Zeilen in den Block `dependencies {` von `build.gradle.kts` ein (`would_merge`) und baut mit `gradlew classes testClasses`; fehlt der Block, stehen sie unter `by_hand` mit `reason` = `packages`, `patch` enthält die Zeilen. Scheitert das Installieren, wird alles zurückgenommen.
+- `installs`: bei `npm` mit `packages`, wenn Pakete gewählt sind; neu `{tool: "gradle", packages: [...]}`.
+- Das Manifest merkt sich die Pakete wie beim Erzeugen. `package.json`, `Cargo.toml` und `build.gradle.kts` gelten danach als geändert, ein Aktualisieren ersetzt sie nicht.
 
 ### 5.19 Teile und Add-ons nachrüsten: Ausführen (seit 0.17.0)
 

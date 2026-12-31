@@ -337,6 +337,7 @@ const RETROFIT_REASON_KEY_MAP: Record<string, string> = {
   option_needs_backend: "retrofit.reason.option_needs_backend",
   in_the_way: "retrofit.reason.in_the_way",
   tools_missing: "retrofit.reason.tools_missing",
+  package_not_found: "retrofit.reason.package_not_found",
 };
 
 function pickLocalizedText(
@@ -408,6 +409,7 @@ const RETROFIT_BY_HAND_REASON_MAP: Record<RetrofitByHandReason, string> = {
   differs: "retrofit.byHandReason.differs",
   scripts: "retrofit.byHandReason.scripts",
   unreadable: "retrofit.byHandReason.unreadable",
+  packages: "retrofit.byHandReason.packages",
 };
 
 export function getRetrofitByHandReasonKey(
@@ -441,7 +443,11 @@ export function hasSelectedRetrofitChanges(
     (changes.options?.length ?? 0) > 0 ||
     (changes.ecosystems?.length ?? 0) > 0 ||
     (changes.addons?.length ?? 0) > 0 ||
-    (changes.frontend_addons?.length ?? 0) > 0
+    (changes.frontend_addons?.length ?? 0) > 0 ||
+    (changes.catalog_packages?.length ?? 0) > 0 ||
+    (changes.extra_packages?.length ?? 0) > 0 ||
+    (changes.frontend_catalog_packages?.length ?? 0) > 0 ||
+    (changes.frontend_extra_packages?.length ?? 0) > 0
   );
 }
 
@@ -453,6 +459,10 @@ export interface BuildRetrofitChangesInput {
   frontendFramework: RetrofitFrontendFramework | null;
   desktopIdentifier: string;
   existingFrontendFramework: RetrofitFrontendFramework | null;
+  catalogPackages?: string[];
+  extraPackages?: string[];
+  frontendCatalogPackages?: string[];
+  frontendExtraPackages?: string[];
 }
 
 export function buildRetrofitChangesPayload(
@@ -483,6 +493,21 @@ export function buildRetrofitChangesPayload(
     if (trimmed.length > 0) {
       payload.desktop_identifier = trimmed;
     }
+  }
+  if (input.catalogPackages && input.catalogPackages.length > 0) {
+    payload.catalog_packages = [...input.catalogPackages];
+  }
+  if (input.extraPackages && input.extraPackages.length > 0) {
+    payload.extra_packages = [...input.extraPackages];
+  }
+  if (
+    input.frontendCatalogPackages &&
+    input.frontendCatalogPackages.length > 0
+  ) {
+    payload.frontend_catalog_packages = [...input.frontendCatalogPackages];
+  }
+  if (input.frontendExtraPackages && input.frontendExtraPackages.length > 0) {
+    payload.frontend_extra_packages = [...input.frontendExtraPackages];
   }
   return payload;
 }
@@ -521,6 +546,95 @@ export function extractBlockedInTheWayPaths(
     return [single];
   }
   return [];
+}
+
+export interface BlockedPackageInfo {
+  packages: string[];
+  suggestions: Record<string, string[]>;
+}
+
+export function extractBlockedPackageInfo(
+  blockedDetails: Record<string, unknown> | undefined
+): BlockedPackageInfo {
+  if (!blockedDetails) {
+    return { packages: [], suggestions: {} };
+  }
+  const packages = Array.isArray(blockedDetails.packages)
+    ? blockedDetails.packages.filter(
+        (p): p is string => typeof p === "string" && p.trim().length > 0
+      )
+    : [];
+  const suggestions: Record<string, string[]> = {};
+  const rawSuggestions = blockedDetails.suggestions;
+  if (
+    rawSuggestions &&
+    typeof rawSuggestions === "object" &&
+    !Array.isArray(rawSuggestions)
+  ) {
+    for (const [key, val] of Object.entries(
+      rawSuggestions as Record<string, unknown>
+    )) {
+      if (Array.isArray(val)) {
+        const clean = val.filter(
+          (item): item is string =>
+            typeof item === "string" && item.trim().length > 0
+        );
+        if (clean.length > 0) {
+          suggestions[key] = clean;
+        }
+      }
+    }
+  }
+  return { packages, suggestions };
+}
+
+export const RETROFIT_PACKAGE_FIELDS = new Set([
+  "catalog_packages",
+  "extra_packages",
+  "frontend_catalog_packages",
+  "frontend_extra_packages",
+]);
+
+export function formatRetrofitPackageInvalidRequest(
+  code: string | undefined,
+  details: Record<string, unknown> | undefined,
+  message: string | undefined,
+  lang: Language
+): string | null {
+  if (code !== "invalid_request" || !details) return null;
+  const field = typeof details.field === "string" ? details.field : "";
+  if (!RETROFIT_PACKAGE_FIELDS.has(field)) return null;
+
+  const isFrontend =
+    field === "frontend_catalog_packages" ||
+    field === "frontend_extra_packages";
+  const isExtra =
+    field === "extra_packages" || field === "frontend_extra_packages";
+
+  const fieldLabel =
+    lang === "de"
+      ? isFrontend
+        ? isExtra
+          ? "Eigene Frontend-Pakete"
+          : "Frontend-Katalogpakete"
+        : isExtra
+          ? "Eigene Backend-Pakete"
+          : "Backend-Katalogpakete"
+      : isFrontend
+        ? isExtra
+          ? "Extra frontend packages"
+          : "Frontend catalog packages"
+        : isExtra
+          ? "Extra backend packages"
+          : "Backend catalog packages";
+
+  const trimmedMsg = typeof message === "string" ? message.trim() : "";
+  if (trimmedMsg.length > 0) {
+    return `${fieldLabel}: ${trimmedMsg}`;
+  }
+  return lang === "de"
+    ? `${fieldLabel}: Ungültige, doppelte oder nicht passende Paketangabe.`
+    : `${fieldLabel}: Invalid, duplicate, or unsupported package entry.`;
 }
 
 export type RetrofitCheckCategory =

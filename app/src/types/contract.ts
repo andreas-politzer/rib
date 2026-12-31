@@ -564,6 +564,17 @@ export interface RetrofitChanges {
   frontend_addons?: string[];
   frontend_framework?: RetrofitFrontendFramework | null;
   desktop_identifier?: string | null;
+  /** Single packages for parts the project already has (Contract 5.18.1). */
+  catalog_packages?: string[];
+  extra_packages?: string[];
+  frontend_catalog_packages?: string[];
+  frontend_extra_packages?: string[];
+}
+
+/** Catalog ids the project declares already (shown as present, not selectable). */
+export interface RetrofitPresentPackages {
+  backend: string[];
+  frontend: string[];
 }
 
 export interface RetrofitAvailable {
@@ -592,13 +603,15 @@ export type RetrofitBlockedReason =
   | "option_needs_python"
   | "option_needs_backend"
   | "in_the_way"
+  | "package_not_found"
   | "tools_missing";
 
 export type RetrofitByHandReason =
   | "never_taken"
   | "differs"
   | "scripts"
-  | "unreadable";
+  | "unreadable"
+  | "packages";
 
 export interface RetrofitByHandItem {
   path: string;
@@ -609,7 +622,8 @@ export interface RetrofitByHandItem {
 
 export type RetrofitInstall =
   | { tool: "uv"; packages: string[] }
-  | { tool: "npm"; folder: string }
+  | { tool: "npm"; folder: string; packages?: string[] }
+  | { tool: "gradle"; packages: string[] }
   | { tool: "cargo"; packages: string[] }
   | { tool: "go"; packages: string[] };
 
@@ -633,6 +647,7 @@ export interface ProjectRetrofitPreviewResponse {
   available: RetrofitAvailable;
   defaults: RetrofitDefaults;
   changes: RetrofitChanges;
+  present_packages: RetrofitPresentPackages;
   would_add: string[];
   would_replace: string[];
   would_merge: string[];

@@ -909,6 +909,62 @@ body,
   opacity: 0.65;
 }
 
+.pkg-chip.is-present {
+  cursor: default;
+  opacity: 0.62;
+  border-color: rgba(190, 222, 255, 0.22);
+  background: rgba(6, 20, 52, 0.45);
+}
+
+.pkg-chip.is-present .pkg-chip-check {
+  border-color: rgba(190, 222, 255, 0.4);
+  background: rgba(190, 222, 255, 0.35);
+  color: #051332;
+}
+
+.pkg-present-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: rgba(190, 222, 255, 0.16);
+  color: var(--text-secondary);
+}
+
+.retrofit-pkg-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.retrofit-pkg-suggest-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(190, 222, 255, 0.38);
+  background: rgba(59, 158, 255, 0.18);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.retrofit-pkg-suggest-btn:hover {
+  border-color: var(--accent);
+  background: rgba(59, 158, 255, 0.32);
+}
+
+.retrofit-packages-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .pkg-chip-name {
   font-weight: 600;
   font-size: 12.5px;

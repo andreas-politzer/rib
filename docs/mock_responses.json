@@ -6364,7 +6364,17 @@
         "addons": [],
         "frontend_addons": [],
         "frontend_framework": "vue",
-        "desktop_identifier": null
+        "desktop_identifier": null,
+        "catalog_packages": [],
+        "extra_packages": [],
+        "frontend_catalog_packages": [],
+        "frontend_extra_packages": []
+      },
+      "present_packages": {
+        "backend": [
+          "requests"
+        ],
+        "frontend": []
       },
       "would_add": [
         "frontend/index.html",
@@ -6488,7 +6498,17 @@
         "addons": [],
         "frontend_addons": [],
         "frontend_framework": "vue",
-        "desktop_identifier": null
+        "desktop_identifier": null,
+        "catalog_packages": [],
+        "extra_packages": [],
+        "frontend_catalog_packages": [],
+        "frontend_extra_packages": []
+      },
+      "present_packages": {
+        "backend": [
+          "requests"
+        ],
+        "frontend": []
       },
       "would_add": [
         "frontend/index.html",

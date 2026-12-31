@@ -1000,7 +1000,11 @@ def project_draft(
         "folders": folders,
     }
     try:  # the whole of it must pass the same check as any draft
-        validate_draft({**draft, "project_name": "rib-restart"}, catalog_ids=known)
+        validate_draft(
+            {**draft, "project_name": "rib-restart"},
+            catalog_ids={*known, *frontend_chosen},
+        )
     except RibError as error:
-        raise _not_a_project("manifest_unusable", **error.details) from None
+        details = {k: v for k, v in error.details.items() if k != "reason"}
+        raise _not_a_project("manifest_unusable", **details) from None
     return {"draft": draft, "dropped": dropped}

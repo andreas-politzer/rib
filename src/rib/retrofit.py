@@ -29,10 +29,11 @@ import tomllib
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from dataclasses import replace as updated
 from pathlib import Path
 from typing import Any
 
-from . import catalog, hooks
+from . import addpackages, catalog, hooks
 from .backends import (
     BACKENDS,
     GO_POSTGRES,
@@ -42,8 +43,15 @@ from .backends import (
     backend_of,
     expand_check,
 )
-from .check import _backend_item, _desktop_item, _frontend_item
-from .draft import ADDONS, ECOSYSTEMS, FRONTEND_ADDONS, FRONTEND_FRAMEWORKS
+from .catalog import catalog_entries
+from .check import _backend_item, _desktop_item, _frontend_item, _item
+from .draft import (
+    ADDONS,
+    ECOSYSTEMS,
+    FRONTEND_ADDONS,
+    FRONTEND_FRAMEWORKS,
+    MAX_ACTIVE_EXTRA,
+)
 from .errors import RibError
 from .manifest import (
     MANIFEST_PATH,
@@ -53,6 +61,7 @@ from .manifest import (
 )
 from .messages import text
 from .names import default_desktop_identifier, derive_names
+from .packages import base_name, types_package, valid_extra
 from .projects import RETROFIT_OPTIONS
 from .refit import (
     _UNREADABLE,
@@ -74,6 +83,9 @@ from .refit import (
     _write_replacing,
     planned_checks,
 )
+from .render import frontend_dir_of
+from .runner import _ships_types
+from .suggest import did_you_mean
 from .system import template_revision
 from .tools import Tools, program
 
@@ -132,6 +144,22 @@ class Changes:
     frontend_addons: list[str] = field(default_factory=list)
     frontend_framework: str | None = None
     desktop_identifier: str | None = None
+    # Java and Kotlin: own names with their version, as looked up for a run.
+    pinned: list[str] | None = None
+    # Single packages for parts the project has already (contract 5.19).
+    catalog_packages: list[str] = field(default_factory=list)
+    extra_packages: list[str] = field(default_factory=list)
+    frontend_catalog_packages: list[str] = field(default_factory=list)
+    frontend_extra_packages: list[str] = field(default_factory=list)
+
+    @property
+    def has_packages(self) -> bool:
+        return bool(
+            self.catalog_packages
+            or self.extra_packages
+            or self.frontend_catalog_packages
+            or self.frontend_extra_packages
+        )
 
     def shown(self) -> dict[str, Any]:
         return {
@@ -141,6 +169,10 @@ class Changes:
             "frontend_addons": self.frontend_addons,
             "frontend_framework": self.frontend_framework,
             "desktop_identifier": self.desktop_identifier,
+            "catalog_packages": self.catalog_packages,
+            "extra_packages": self.extra_packages,
+            "frontend_catalog_packages": self.frontend_catalog_packages,
+            "frontend_extra_packages": self.frontend_extra_packages,
         }
 
 
@@ -188,6 +220,7 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
             "frontend_addons",
             "frontend_framework",
             "desktop_identifier",
+            *PACKAGE_FIELDS,
         }
     )
     if unknown:
@@ -208,11 +241,13 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
         raise _invalid("desktop_identifier must be text", "desktop_identifier")
     changes.frontend_framework = framework
     changes.desktop_identifier = identifier or None
+    _read_packages(raw, changes, _ecosystems(manifest))
     if not (
         changes.options
         or changes.ecosystems
         or changes.addons
         or changes.frontend_addons
+        or changes.has_packages
     ):
         raise _invalid("nothing is chosen", "changes")
 
@@ -266,6 +301,94 @@ def checked_changes(raw: Any, manifest: Mapping[str, Any]) -> Changes:
     return changes
 
 
+PACKAGE_FIELDS = (
+    "catalog_packages",
+    "extra_packages",
+    "frontend_catalog_packages",
+    "frontend_extra_packages",
+)
+MAX_PACKAGES = 50
+
+
+def _read_packages(
+    raw: Mapping[str, Any], changes: Changes, ecosystems: Sequence[str]
+) -> None:
+    """Checks the chosen packages and puts them into `changes`. Packages are only for
+    parts the project has already, not for one the same request adds."""
+    values: dict[str, list[str]] = {}
+    for name in PACKAGE_FIELDS:
+        value = raw.get(name)
+        value = [] if value is None else value
+        if (
+            not isinstance(value, list)
+            or len(value) > (MAX_ACTIVE_EXTRA if "extra" in name else MAX_PACKAGES)
+            or any(not isinstance(item, str) or len(item) > 200 for item in value)
+        ):
+            raise _invalid(f"{name} must be a list of names", name)
+        values[name] = value
+    backend = backend_of(ecosystems)
+    language = backend.id if backend is not None else None
+    groups = (
+        (language, "catalog_packages", "extra_packages", "option_needs_backend"),
+        (
+            "node" if "frontend" in ecosystems else None,
+            "frontend_catalog_packages",
+            "frontend_extra_packages",
+            "addon_needs_frontend",
+        ),
+    )
+    for spoken, chosen, extra, missing in groups:
+        if not (values[chosen] or values[extra]):
+            continue
+        if spoken is None:
+            raise _blocked(missing)
+        frontend = chosen.startswith("frontend")
+        known = {
+            entry["id"]: entry
+            for entry in catalog_entries(values[chosen])
+            if (
+                entry.get("ecosystem") == "frontend"
+                if frontend
+                else entry.get("ecosystem", "python") == spoken
+            )
+        }
+        if len(known) != len(values[chosen]):
+            raise _invalid("unknown or repeated package id", chosen)
+        taken = {
+            base_name(spoken, entry.get("package", entry["id"]))
+            for entry in known.values()
+        }
+        for requirement in values[extra]:
+            name = base_name(spoken, requirement)
+            if not valid_extra(spoken, requirement) or name in taken:
+                raise _invalid("not a package name, or chosen twice", extra)
+            taken.add(name)
+    for name in PACKAGE_FIELDS:
+        setattr(changes, name, list(values[name]))
+
+
+def _refuse_present(
+    folder: Path, manifest: Mapping[str, Any], changes: Changes
+) -> None:
+    """Rib only adds: what the project declares already cannot be chosen."""
+    backend = backend_of(_ecosystems(manifest))
+    found: list[str] = []
+    if backend is not None:
+        wanted = addpackages.names_of(backend.id, changes.catalog_packages)
+        wanted += [base_name(backend.id, r) for r in changes.extra_packages]
+        if wanted:
+            have = addpackages.declared(backend.id, folder)
+            found += [name for name in wanted if name in have]
+    wanted = addpackages.names_of("node", changes.frontend_catalog_packages)
+    wanted += [base_name("node", r) for r in changes.frontend_extra_packages]
+    if wanted:
+        sub = str(_answers(manifest)[0].get("frontend_dir") or "")
+        have = addpackages.declared("node", folder / sub)
+        found += [name for name in wanted if name in have]
+    if found:
+        raise _blocked("already_enabled", packages=found)
+
+
 def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str, Any]:
     """A copy of the manifest as it will be after the changes. The files list is left
     as it is."""
@@ -293,15 +416,41 @@ def changed_manifest(manifest: Mapping[str, Any], changes: Changes) -> dict[str,
         template["desktop_identifier"] = changes.desktop_identifier or (
             default_desktop_identifier(slug)
         )
-    packages = _new_packages(changes)
-    if packages:
-        listed = options.get("catalog_packages")
-        listed = listed if isinstance(listed, list) else []
-        options["catalog_packages"] = [
-            *listed,
-            *(name for name in packages if name not in listed),
-        ]
+    added = {name: list(getattr(changes, name)) for name in PACKAGE_FIELDS}
+    added["catalog_packages"] += _new_packages(changes)
+    for key, packages in added.items():
+        if packages:
+            listed = options.get(key)
+            listed = listed if isinstance(listed, list) else []
+            options[key] = list(dict.fromkeys([*listed, *packages]))
+    _keep_readable(options, changes)
     return data
+
+
+def _keep_readable(options: dict[str, Any], changes: Changes) -> None:
+    """The own packages in the manifest must stay a valid draft, or the project could
+    not be compared any more: each name once, the newest ones, at most as many as a
+    new project allows. The project's own files keep every package."""
+    backend = backend_of(options["ecosystems"])
+    for extra, chosen, language in (
+        ("extra_packages", "catalog_packages", backend.id if backend else None),
+        ("frontend_extra_packages", "frontend_catalog_packages", "node"),
+    ):
+        added = getattr(changes, extra)
+        picked = getattr(changes, chosen)
+        if language is None or not (added or picked):
+            continue
+        listed = options.get(extra)
+        if not isinstance(listed, list):
+            continue
+        replaced = {base_name(language, item) for item in added}
+        replaced |= set(addpackages.names_of(language, picked))
+        kept = [
+            item
+            for item in listed
+            if item in added or base_name(language, item) not in replaced
+        ]
+        options[extra] = kept[-MAX_ACTIVE_EXTRA:]
 
 
 def _has_frontend_packages(manifest: Mapping[str, Any]) -> bool:
@@ -549,7 +698,97 @@ class Plan:
     npm_folders: list[str] = field(default_factory=list)
     cargo: list[list[str]] = field(default_factory=list)
     go: list[str] = field(default_factory=list)
+    npm_add: list[dict[str, Any]] = field(default_factory=list)
+    gradle: list[str] = field(default_factory=list)  # lines added to the build file
     folder_of_frontend: str = ""
+
+    @property
+    def empty(self) -> bool:
+        return not (
+            self.add
+            or self.replace
+            or self.merge
+            or self.packages
+            or self.cargo
+            or self.go
+            or self.npm_add
+        )
+
+
+def _npm_addition(
+    folder: str, ids: Sequence[str], extras: Sequence[str]
+) -> dict[str, Any] | None:
+    if not (ids or extras):
+        return None
+    entries = catalog_entries(ids)
+    return {
+        "folder": folder,
+        "runtime": [e["package"] for e in entries if e["kind"] == "runtime"]
+        + list(extras),
+        "dev": [e["package"] for e in entries if e["kind"] == "dev"],
+        "extras": list(extras),
+    }
+
+
+def _plan_packages(
+    plan: Plan, root: Path, language: str | None, changes: Changes
+) -> None:
+    """Adds the single packages (contract 5.19) to the plan."""
+    ids, extras = changes.catalog_packages, changes.extra_packages
+    frontend = _npm_addition(
+        plan.folder_of_frontend,
+        changes.frontend_catalog_packages,
+        changes.frontend_extra_packages,
+    )
+    if language == "node":
+        backend = _npm_addition("", ids, extras)
+        plan.npm_add += [backend] if backend else []
+    elif language == "python":
+        plan.packages = list(dict.fromkeys([*plan.packages, *ids, *extras]))
+    elif language == "rust":
+        for entry in catalog_entries(ids):
+            argv = ["--dev"] if entry["kind"] == "dev" else []
+            argv.append(entry["package"])
+            if entry.get("features"):
+                argv += ["--features", ",".join(entry["features"])]
+            plan.cargo.append(argv)
+        plan.cargo += [[requirement] for requirement in extras]
+    elif language == "go":
+        chosen = [e["package"] for e in catalog_entries(ids)]
+        plan.go = list(dict.fromkeys([*plan.go, *chosen, *extras]))
+    elif language in JVM and (ids or extras):
+        _plan_gradle(plan, root, changes)
+    plan.npm_add += [frontend] if frontend else []
+
+
+def _plan_gradle(plan: Plan, root: Path, changes: Changes) -> None:
+    name = addpackages.GRADLE_FILE
+    pinned = changes.extra_packages if changes.pinned is None else changes.pinned
+    lines = addpackages.gradle_lines(changes.catalog_packages, pinned)
+    if name in plan.replace:
+        text_now = _read_text(plan.source / name)
+    else:
+        text_now = plan.merge.get(name) or _read_text(root / name)
+    merged = (
+        addpackages.with_gradle_lines(text_now, lines) if text_now is not None else None
+    )
+    if merged is None:
+        body = "\n".join(lines) + "\n"
+        plan.by_hand.append(
+            {"path": name, "reason": "packages", "patch": body, "truncated": False}
+        )
+        options = plan.manifest["options"]
+        for key, chosen in (
+            ("catalog_packages", changes.catalog_packages),
+            ("extra_packages", changes.extra_packages),
+        ):
+            if chosen:
+                options[key] = [x for x in options[key] if x not in chosen]
+        return
+    if name in plan.replace:
+        plan.replace.remove(name)
+    plan.merge[name] = merged
+    plan.gradle = [line.split('"')[1] for line in lines]
 
 
 def _read_text(path: Path) -> str | None:
@@ -734,6 +973,8 @@ def plan_retrofit(
             *([PYTHON_POSTGRES] if postgres and python else []),
             *(["pre-commit"] if "precommit" in changes.options and python else []),
         ]
+        backend = backend_of(_ecosystems(manifest))
+        _plan_packages(plan, root, backend.id if backend else None, changes)
         written = {*plan.add, *plan.replace, *plan.merge}
         folders = [plan.folder_of_frontend]
         if new_answers.get("node"):
@@ -763,7 +1004,8 @@ def _without(changes: Changes, choice: Choice) -> Changes:
     a new frontend part also leaves out a new desktop part and the frontend add-ons."""
     kind, name = choice
     gone_frontend = (kind, name) == ("part", "frontend")
-    reduced = Changes(
+    reduced = updated(
+        changes,
         options=[x for x in changes.options if (kind, name) != ("option", x)],
         ecosystems=[
             x
@@ -905,10 +1147,18 @@ def tool_items(
     template = _template(manifest)
     for language in ("node", "rust", "go", *JVM):
         if language in _ecosystems(manifest) and (
-            changes.addons or "postgres" in changes.options
+            changes.addons
+            or "postgres" in changes.options
+            or changes.catalog_packages
+            or changes.extra_packages
         ):
             items.append(_backend_item(language, env))
-    if "frontend" in changes.ecosystems or changes.frontend_addons:
+    if (
+        "frontend" in changes.ecosystems
+        or changes.frontend_addons
+        or changes.frontend_catalog_packages
+        or changes.frontend_extra_packages
+    ):
         framework = (
             changes.frontend_framework
             if "frontend" in changes.ecosystems
@@ -931,6 +1181,62 @@ def tool_items(
     return items
 
 
+def _unknown_packages(
+    manifest: Mapping[str, Any], changes: Changes, env: Any
+) -> dict[str, Any] | None:
+    """The first own package name that its registry does not know, with close names.
+    Without a network or the program nothing is reported."""
+    backend = backend_of(_ecosystems(manifest))
+    for language, extras in (
+        (backend.id if backend else None, changes.extra_packages),
+        ("node", changes.frontend_extra_packages),
+    ):
+        if language is None or not extras:
+            continue
+        unknown = None
+        if language == "python":
+            reason = env.unresolvable_requirements(
+                list(extras),
+                _template(manifest).get("python_version") or catalog.DEFAULT_PYTHON,
+            )
+            if reason:
+                found = re.match(r"(\S+) was not found in the package registry", reason)
+                unknown = found.group(1) if found else extras[0]
+        else:
+            unknown = env.missing_package(language, list(extras))
+        if unknown:
+            name = base_name(language, unknown)
+            return {
+                "packages": [name],
+                "suggestions": did_you_mean(name, language=language),
+            }
+    return None
+
+
+def _framework_warning(
+    manifest: Mapping[str, Any], changes: Changes, env: Any
+) -> list[dict[str, Any]]:
+    """An own frontend package made for another framework: a warning, no block."""
+    framework = _template(manifest).get("frontend_framework") or "react"
+    other = []
+    for requirement in changes.frontend_extra_packages:
+        needs = env.peer_frameworks(requirement)
+        if needs and framework not in needs:
+            names = "/".join(name.capitalize() for name in needs)
+            other.append(f"{base_name('node', requirement)} ({names})")
+    if not other:
+        return []
+    return [
+        _item(
+            "frontend_packages",
+            "warning",
+            "packages.wrong_framework",
+            packages=", ".join(other),
+            framework=framework.capitalize(),
+        )
+    ]
+
+
 def _run_checks_for(
     answers: Mapping[str, Any], frontend_dir: str, scratch_target: Path | None
 ) -> list[tuple[str, list[str], str]]:
@@ -941,6 +1247,25 @@ def _run_checks_for(
             argv += ["--target-dir", str(scratch_target)]
         checks.append(("cargo", argv, f"{frontend_dir}/src-tauri".lstrip("/")))
     return checks
+
+
+def _present(folder: Path, manifest: Mapping[str, Any]) -> dict[str, list[str]]:
+    """The catalog packages the project has already, so the app can mark them."""
+    ecosystems = _ecosystems(manifest)
+    backend = backend_of(ecosystems)
+    frontend: list[str] = []
+    if "frontend" in ecosystems:
+        sub = frontend_dir_of(ecosystems)
+        have = addpackages.declared("node", folder / sub)
+        frontend = sorted(
+            entry["id"]
+            for entry in catalog.catalog_of("frontend")
+            if base_name("node", entry.get("package", entry["id"])) in have
+        )
+    return {
+        "backend": addpackages.present_ids(backend.id, folder) if backend else [],
+        "frontend": frontend,
+    }
 
 
 def retrofit_preview(
@@ -964,6 +1289,7 @@ def retrofit_preview(
             "existing_frontend_framework": template.get("frontend_framework"),
         },
         "changes": None,
+        "present_packages": _present(folder, manifest),
         "would_add": [],
         "would_replace": [],
         "would_merge": [],
@@ -992,6 +1318,7 @@ def retrofit_preview(
     result["changes"] = changes.shown()
     reason: str | None = _block_reason(git, False)
     try:
+        _refuse_present(folder.resolve(), manifest, changes)
         with plan_retrofit(template_dir, folder, manifest, changes) as plan:
             result["would_add"] = list(plan.add)
             result["would_replace"] = list(plan.replace)
@@ -1009,7 +1336,7 @@ def retrofit_preview(
                     plan.answers, plan.folder_of_frontend, None
                 )
             ]
-            nothing = not (plan.add or plan.replace or plan.merge)
+            nothing = plan.empty
     except RibError as error:
         if error.code != "refit_blocked":
             raise
@@ -1019,6 +1346,14 @@ def retrofit_preview(
         }
         return result
     items = tool_items(manifest, changes, env)
+    if reason is None:
+        unknown = _unknown_packages(manifest, changes, env)
+        if unknown:
+            result["blocked"] = "package_not_found"
+            result["blocked_details"] = unknown
+            result["tools"] = items
+            return result
+        items = [*items, *_framework_warning(manifest, changes, env)]
     result["tools"] = items
     if reason is None and any(item["status"] == "error" for item in items):
         reason = "tools_missing"
@@ -1075,11 +1410,40 @@ def _install_hooks(
     return "installed" if ok else "failed"
 
 
+def _add_types(
+    tools: Tools,
+    where: Path,
+    addition: Mapping[str, Any],
+    on_line: Callable[[str, str], None],
+) -> None:
+    """The `@types/...` packages for own npm packages without types, as when a project
+    is created. Missing types are no reason to take the run back."""
+    npm = program("npm")
+    types = []
+    for requirement in addition["extras"]:
+        name = base_name("node", requirement)
+        wanted = types_package(name)
+        if name.startswith("@types/") or _ships_types(where, name):
+            continue
+        found = tools.capture([npm, "view", wanted, "name"], cwd=where)
+        if found.ok and found.stdout.strip() == wanted:
+            types.append(wanted)
+    if types:
+        argv = [npm, "install", "--save-dev", *types]
+        on_line("stdout", "$ " + " ".join(argv))
+        tools.run(argv, cwd=where, on_line=on_line, timeout=CHECK_TIMEOUT)
+
+
 def _installs(plan: Plan) -> list[dict[str, Any]]:
     installs: list[dict[str, Any]] = []
     if plan.packages:
         installs.append({"tool": "uv", "packages": list(plan.packages)})
-    installs += [{"tool": "npm", "folder": folder} for folder in plan.npm_folders]
+    added = {a["folder"]: [*a["runtime"], *a["dev"]] for a in plan.npm_add}
+    for folder in dict.fromkeys([*plan.npm_folders, *added]):
+        entry: dict[str, Any] = {"tool": "npm", "folder": folder}
+        if folder in added:
+            entry["packages"] = added[folder]
+        installs.append(entry)
     if plan.go:
         installs.append({"tool": "go", "packages": list(plan.go)})
     if plan.cargo or "Cargo.toml" in {*plan.add, *plan.replace}:
@@ -1088,6 +1452,8 @@ def _installs(plan: Plan) -> list[dict[str, Any]]:
             next(a for a in argv if not a.startswith("-")) for argv in plan.cargo
         ]
         installs.append({"tool": "cargo", "packages": packages})
+    if plan.gradle:
+        installs.append({"tool": "gradle", "packages": list(plan.gradle)})
     return installs
 
 
@@ -1209,11 +1575,25 @@ def retrofit_project(
         progress(step="check_state", status="failed")
         raise _blocked("tools_missing", tools=missing)
     root = folder.resolve()
+    _refuse_present(root, manifest, changes)
+    if changes.extra_packages and any(n in _ecosystems(manifest) for n in JVM):
+        changes.pinned = []
+        for requirement in changes.extra_packages:
+            pinned = env.pinned_maven(requirement)
+            if pinned is None:
+                progress(step="check_state", status="failed")
+                raise RibError(
+                    "step_failed",
+                    f"The newest version of {requirement} could not be looked up. "
+                    "Check the connection, or give a version: group:artifact:version.",
+                    {"step": "check_state", "rolled_back": True},
+                )
+            changes.pinned.append(pinned)
     undo = _Undo(previous=git["branch"])
     step = "check_state"
     try:
         with plan_retrofit(template_dir, folder, manifest, changes) as plan:
-            if not (plan.add or plan.replace or plan.merge):
+            if plan.empty:
                 raise _blocked("nothing_to_change")
             progress(step="check_state", status="done")
 
@@ -1283,14 +1663,31 @@ def retrofit_project(
                     cargo = program("cargo")
                     commands = [([cargo, "add", *a], root) for a in plan.cargo]
                     commands.append(([cargo, "fetch"], root))
+                elif install["tool"] == "gradle":
+                    argv = expand_check(
+                        ["gradlew", "classes", "testClasses", "--console=plain"], root
+                    )
+                    commands = [(argv, root)]
                 elif install["tool"] == "go":
                     go = program("go")
                     commands = [([go, "get", name], root) for name in plan.go]
                     commands.append(([go, "mod", "download"], root))
                 else:
-                    commands = [
-                        ([program("npm"), "install"], root / install["folder"]),
-                    ]
+                    where = root / install["folder"]
+                    npm = program("npm")
+                    commands = []
+                    if install["folder"] in plan.npm_folders:
+                        commands.append(([npm, "install"], where))
+                    for addition in plan.npm_add:
+                        if addition["folder"] != install["folder"]:
+                            continue
+                        for names, flags in (
+                            (addition["runtime"], []),
+                            (addition["dev"], ["--save-dev"]),
+                        ):
+                            if names:
+                                argv = [npm, "install", *flags, *names]
+                                commands.append((argv, where))
                 for command in commands:
                     if command is None:
                         continue
@@ -1302,6 +1699,8 @@ def retrofit_project(
                     if not outcome.ok:
                         _remember_new_locks(root, snapshots, undo)
                         raise failed(step, outcome)
+            for addition in plan.npm_add:
+                _add_types(tools, root / addition["folder"], addition, line(step))
             _remember_new_locks(root, snapshots, undo)
             hooks_state = None
             if "precommit" in changes.options:

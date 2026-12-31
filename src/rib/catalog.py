@@ -46,6 +46,15 @@ def catalog_entries(ids: Sequence[str]) -> list[dict[str, Any]]:
     return [by_id[item] for item in ids if item in by_id]
 
 
+def catalog_of(ecosystem: str) -> list[dict[str, Any]]:
+    """The catalog entries of one language (`frontend` for the frontend)."""
+    return [
+        entry
+        for entry in _data()["catalog"]
+        if entry.get("ecosystem", "python") == ecosystem
+    ]
+
+
 def addons() -> list[dict[str, Any]]:
     """The add-ons of the catalog file, as they are written there."""
     return _data()["addons"]

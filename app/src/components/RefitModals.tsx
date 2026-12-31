@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  filterCatalogForBackend,
+  filterFrontendCatalogForFramework,
+  getActiveBackend,
+  type BackendEcosystem,
+} from "../engine/ecosystems";
+import { applyDidYouMeanToExtraPackages } from "../engine/packageSpec";
+import {
   getConfirmShortcutLabel,
   isConfirmShortcutEvent,
 } from "../engine/projectsLogic";
@@ -11,6 +18,7 @@ import {
   classifyRetrofitCheck,
   countChoiceFiles,
   extractBlockedInTheWayPaths,
+  extractBlockedPackageInfo,
   formatRetrofitResultHeadline,
   getAddModalDisplayMode,
   getChoiceListing,
@@ -31,11 +39,14 @@ import {
   selectionNeedsInstall,
   shouldShowNeedsInstallHint,
 } from "../engine/refitLogic";
-import { tEngine, tLabel } from "../i18n/translate";
+import { resolveLocalized, tEngine, tLabel } from "../i18n/translate";
 import { getUiText, hasUiKey, type UiKey } from "../i18n/uiStrings";
+import { PackagePicker } from "./PackagePicker";
 import { ToolInstallCommand } from "./ToolInstallCommand";
 import type {
   AddOn,
+  BackendInfo,
+  CatalogPackage,
   FrontendAddon,
   Language,
   OptionsResponse,
@@ -242,9 +253,15 @@ interface AddToProjectModalProps {
   availableAddons?: AddOn[];
   availableFrontendAddons?: FrontendAddon[];
   desktopOption?: OptionsResponse["desktop"];
+  catalog?: CatalogPackage[];
+  backends?: BackendInfo[];
   running: boolean;
   result: RetrofitProjectResponse | null;
   runError: string | null;
+  onSuggestPackages?: (
+    prefix: string,
+    ecosystem: BackendEcosystem
+  ) => Promise<string[]>;
   onFetchPreview: (
     project: ProjectEntry,
     changes?: RetrofitChanges
@@ -391,9 +408,12 @@ export function AddToProjectModal({
   availableAddons = [],
   availableFrontendAddons = [],
   desktopOption,
+  catalog = [],
+  backends = [],
   running,
   result,
   runError,
+  onSuggestPackages,
   onFetchPreview,
   onConfirm,
   onClose,
@@ -411,6 +431,16 @@ export function AddToProjectModal({
   const [selectedFrontendAddons, setSelectedFrontendAddons] = useState<
     string[]
   >([]);
+  const [selectedCatalogPackages, setSelectedCatalogPackages] = useState<
+    string[]
+  >([]);
+  const [selectedExtraPackages, setSelectedExtraPackages] = useState<string[]>(
+    []
+  );
+  const [selectedFrontendCatalogPackages, setSelectedFrontendCatalogPackages] =
+    useState<string[]>([]);
+  const [selectedFrontendExtraPackages, setSelectedFrontendExtraPackages] =
+    useState<string[]>([]);
   const [frontendFramework, setFrontendFramework] =
     useState<RetrofitFrontendFramework>("react");
   const [desktopIdentifier, setDesktopIdentifier] = useState<string>("");
@@ -426,6 +456,7 @@ export function AddToProjectModal({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape" && !running) {
         onClose();
       }
@@ -437,6 +468,35 @@ export function AddToProjectModal({
   const existingFrontendFramework =
     preview?.defaults.existing_frontend_framework ?? null;
 
+  const projectBackend = useMemo(
+    () => getActiveBackend(project.ecosystems),
+    [project.ecosystems]
+  );
+  const projectHasFrontend = project.ecosystems.includes("frontend");
+  const hasPackagePicker = projectBackend !== null || projectHasFrontend;
+
+  const backendCatalog = useMemo(
+    () => filterCatalogForBackend(catalog, projectBackend),
+    [catalog, projectBackend]
+  );
+  const frontendCatalog = useMemo(
+    () =>
+      projectHasFrontend
+        ? filterFrontendCatalogForFramework(catalog, existingFrontendFramework)
+        : [],
+    [catalog, projectHasFrontend, existingFrontendFramework]
+  );
+  const backendLabel = useMemo(() => {
+    if (!projectBackend) return "";
+    const found = backends.find((b) => b.id === projectBackend);
+    return found ? resolveLocalized(found.label, lang) : projectBackend;
+  }, [backends, projectBackend, lang]);
+
+  const suggestPackagesFallback = useMemo(
+    () => onSuggestPackages ?? (async () => []),
+    [onSuggestPackages]
+  );
+
   const changesPayload = useMemo(
     () =>
       buildRetrofitChangesPayload({
@@ -447,6 +507,10 @@ export function AddToProjectModal({
         frontendFramework,
         desktopIdentifier,
         existingFrontendFramework,
+        catalogPackages: selectedCatalogPackages,
+        extraPackages: selectedExtraPackages,
+        frontendCatalogPackages: selectedFrontendCatalogPackages,
+        frontendExtraPackages: selectedFrontendExtraPackages,
       }),
     [
       selectedOptions,
@@ -456,6 +520,10 @@ export function AddToProjectModal({
       frontendFramework,
       desktopIdentifier,
       existingFrontendFramework,
+      selectedCatalogPackages,
+      selectedExtraPackages,
+      selectedFrontendCatalogPackages,
+      selectedFrontendExtraPackages,
     ]
   );
 
@@ -634,12 +702,16 @@ export function AddToProjectModal({
     );
   }
 
-  const canConfirm = canConfirmRetrofit({
-    preview,
-    changes: changesPayload,
-    running,
-    previewLoading,
-  });
+  // A failed preview leaves the earlier answer in place, which says nothing
+  // about the current selection.
+  const canConfirm =
+    previewError === null &&
+    canConfirmRetrofit({
+      preview,
+      changes: changesPayload,
+      running,
+      previewLoading,
+    });
 
   useEffect(() => {
     if (!canConfirm || result) return;
@@ -661,6 +733,31 @@ export function AddToProjectModal({
     preview?.blocked === "in_the_way"
       ? extractBlockedInTheWayPaths(preview.blocked_details)
       : [];
+  const blockedPackageInfo = useMemo(
+    () => extractBlockedPackageInfo(preview?.blocked_details),
+    [preview?.blocked_details]
+  );
+
+  function handleApplyBlockedSuggestion(
+    unknownPackage: string,
+    chosenName: string
+  ) {
+    if (projectBackend) {
+      setSelectedExtraPackages((prev) =>
+        applyDidYouMeanToExtraPackages(
+          prev,
+          unknownPackage,
+          chosenName,
+          projectBackend
+        )
+      );
+    }
+    if (projectHasFrontend) {
+      setSelectedFrontendExtraPackages((prev) =>
+        applyDidYouMeanToExtraPackages(prev, unknownPackage, chosenName, "node")
+      );
+    }
+  }
 
   const anyCheckFailed = Boolean(
     result?.checks.some((c) => classifyRetrofitCheck(c) === "failed")
@@ -703,12 +800,24 @@ export function AddToProjectModal({
       const optKey = `refit.opt.${opt}.label`;
       out.push(hasUiKey(optKey) ? getUiText(optKey, lang) : opt);
     }
+    if (
+      selectedCatalogPackages.length > 0 ||
+      selectedExtraPackages.length > 0 ||
+      selectedFrontendCatalogPackages.length > 0 ||
+      selectedFrontendExtraPackages.length > 0
+    ) {
+      out.push(getUiText("retrofit.group.packages", lang));
+    }
     return out;
   }, [
     selectedEcosystems,
     selectedAddons,
     selectedFrontendAddons,
     selectedOptions,
+    selectedCatalogPackages,
+    selectedExtraPackages,
+    selectedFrontendCatalogPackages,
+    selectedFrontendExtraPackages,
     availableAddons,
     availableFrontendAddons,
     desktopOption,
@@ -946,7 +1055,9 @@ export function AddToProjectModal({
                 <p className="refit-muted-note">
                   {getUiText("refit.loading", lang)}
                 </p>
-              ) : preview && !hasAvailableRetrofitItems(preview.available) ? (
+              ) : preview &&
+                !hasAvailableRetrofitItems(preview.available) &&
+                !hasPackagePicker ? (
                 <p className="refit-muted-note">
                   {getUiText("refit.noneAvailable", lang)}
                 </p>
@@ -1023,6 +1134,9 @@ export function AddToProjectModal({
                               </option>
                             ))}
                           </select>
+                          <span className="field-hint">
+                            {getUiText("retrofit.newFrontendPackagesHint", lang)}
+                          </span>
                         </label>
                       )}
                       {showDesktopIdInput && (
@@ -1207,6 +1321,71 @@ export function AddToProjectModal({
                     </div>
                   )}
 
+                  {hasPackagePicker && (
+                    <div className="retrofit-group retrofit-packages-section">
+                      <div className="field-label">
+                        {getUiText("retrofit.group.packages", lang)}
+                      </div>
+                      {projectBackend && (
+                        <PackagePicker
+                          lang={lang}
+                          title={getUiText("sec3.packagesTitle", lang, {
+                            backend: backendLabel,
+                          })}
+                          packages={backendCatalog}
+                          grouped={projectBackend === "python"}
+                          selectedIds={selectedCatalogPackages}
+                          presentIds={preview.present_packages?.backend ?? []}
+                          extraEcosystem={projectBackend}
+                          extraPackages={selectedExtraPackages}
+                          maxExtra={20}
+                          disabled={running}
+                          onToggleCatalog={(id) =>
+                            toggleList(setSelectedCatalogPackages, id)
+                          }
+                          onAddExtra={(spec) =>
+                            setSelectedExtraPackages((prev) => [...prev, spec])
+                          }
+                          onRemoveExtra={(spec) =>
+                            setSelectedExtraPackages((prev) =>
+                              prev.filter((p) => p !== spec)
+                            )
+                          }
+                          onSuggestPackages={suggestPackagesFallback}
+                        />
+                      )}
+                      {projectHasFrontend && (
+                        <PackagePicker
+                          lang={lang}
+                          title={getUiText("sec3.frontendPackagesTitle", lang)}
+                          packages={frontendCatalog}
+                          grouped={false}
+                          selectedIds={selectedFrontendCatalogPackages}
+                          presentIds={preview.present_packages?.frontend ?? []}
+                          extraEcosystem="node"
+                          extraPackages={selectedFrontendExtraPackages}
+                          maxExtra={20}
+                          disabled={running}
+                          onToggleCatalog={(id) =>
+                            toggleList(setSelectedFrontendCatalogPackages, id)
+                          }
+                          onAddExtra={(spec) =>
+                            setSelectedFrontendExtraPackages((prev) => [
+                              ...prev,
+                              spec,
+                            ])
+                          }
+                          onRemoveExtra={(spec) =>
+                            setSelectedFrontendExtraPackages((prev) =>
+                              prev.filter((p) => p !== spec)
+                            )
+                          }
+                          onSuggestPackages={suggestPackagesFallback}
+                        />
+                      )}
+                    </div>
+                  )}
+
                   {preview.tools.length > 0 && (
                     <div className="refit-diff-group">
                       <h3 className="refit-group-heading">
@@ -1253,6 +1432,56 @@ export function AddToProjectModal({
                           ))}
                         </ul>
                       )}
+                      {preview.blocked === "already_enabled" &&
+                        blockedPackageInfo.packages.length > 0 && (
+                          <div className="mono-inline">
+                            {getUiText(
+                              "retrofit.reason.already_enabled_packages",
+                              lang,
+                              {
+                                packages:
+                                  blockedPackageInfo.packages.join(", "),
+                              }
+                            )}
+                          </div>
+                        )}
+                      {preview.blocked === "package_not_found" &&
+                        blockedPackageInfo.packages.length > 0 && (
+                          <ul className="refit-file-list">
+                            {blockedPackageInfo.packages.map((pkgName) => {
+                              const pkgSuggestions =
+                                blockedPackageInfo.suggestions[pkgName] ?? [];
+                              return (
+                                <li key={pkgName} className="refit-file-item">
+                                  <span className="mono-inline">{pkgName}</span>
+                                  {pkgSuggestions.length > 0 && (
+                                    <div className="retrofit-pkg-suggestions">
+                                      <span>
+                                        {getUiText("retrofit.didYouMean", lang)}
+                                      </span>
+                                      {pkgSuggestions.map((choice) => (
+                                        <button
+                                          key={choice}
+                                          type="button"
+                                          className="retrofit-pkg-suggest-btn mono-inline"
+                                          disabled={running}
+                                          onClick={() =>
+                                            handleApplyBlockedSuggestion(
+                                              pkgName,
+                                              choice
+                                            )
+                                          }
+                                        >
+                                          {choice}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                     </div>
                   )}
 
@@ -1330,9 +1559,37 @@ export function AddToProjectModal({
                                             "retrofit.installGoDownload",
                                             lang
                                           )
-                                      : getUiText("retrofit.installNpm", lang, {
-                                          folder: inst.folder,
-                                        })}
+                                      : inst.tool === "gradle"
+                                        ? getUiText(
+                                            "retrofit.installGradle",
+                                            lang,
+                                            {
+                                              packages:
+                                                inst.packages.join(", "),
+                                            }
+                                          )
+                                        : inst.packages &&
+                                            inst.packages.length > 0
+                                          ? getUiText(
+                                              "retrofit.installNpmPackages",
+                                              lang,
+                                              {
+                                                folder:
+                                                  inst.folder ||
+                                                  getUiText("retrofit.thisProject", lang),
+                                                packages:
+                                                  inst.packages.join(", "),
+                                              }
+                                            )
+                                          : getUiText(
+                                              "retrofit.installNpm",
+                                              lang,
+                                              {
+                                                folder:
+                                                  inst.folder ||
+                                                  getUiText("retrofit.thisProject", lang),
+                                              }
+                                            )}
                               </li>
                             ))}
                           </ul>

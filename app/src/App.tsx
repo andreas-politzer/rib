@@ -7,6 +7,7 @@ import {
 } from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
 import { MyProjectsView } from "./components/MyProjectsView";
+import { PackagePicker } from "./components/PackagePicker";
 import {
   AddToProjectModal,
   TemplateDiffModal,
@@ -71,13 +72,7 @@ import {
   getAutoPackageOwners,
   mergeCatalogPackages,
 } from "./engine/addonPackages";
-import {
-  applyDidYouMeanToExtraPackages,
-  hasDuplicateExtraPackage,
-  replacePackageNameInSpec,
-  splitPackageSpec,
-  validateExtraPackageSpec,
-} from "./engine/packageSpec";
+import { applyDidYouMeanToExtraPackages } from "./engine/packageSpec";
 import {
   clearPresetFromDraft,
   resetAllDraftOptions,
@@ -106,6 +101,7 @@ import {
   type ProjectUpdateCheckValue,
 } from "./engine/projectsLogic";
 import {
+  formatRetrofitPackageInvalidRequest,
   getRefitReasonKey,
   selectConsoleSource,
   type RefitRunKind,
@@ -260,7 +256,6 @@ import type {
   AppChoice,
   AppSettings,
   BackendInfo,
-  CatalogPackage,
   CheckProjectResponse,
   CheckTargetResponse,
   CheckUpdateResponse,
@@ -405,18 +400,7 @@ export function App() {
       : createEmptyDraft(getMockOptions(), getMockSettings())
   );
 
-  const [extraPkgInput, setExtraPkgInput] = useState("");
-  const [extraPkgError, setExtraPkgError] = useState<string | null>(null);
-  const [pkgSuggestions, setPkgSuggestions] = useState<string[]>([]);
-  const [pkgSuggestOpen, setPkgSuggestOpen] = useState(false);
-  const [pkgSuggestIndex, setPkgSuggestIndex] = useState(-1);
-  const pkgSuggestSeqRef = useRef(0);
-  const [feExtraPkgInput, setFeExtraPkgInput] = useState("");
-  const [feExtraPkgError, setFeExtraPkgError] = useState<string | null>(null);
-  const [fePkgSuggestions, setFePkgSuggestions] = useState<string[]>([]);
-  const [fePkgSuggestOpen, setFePkgSuggestOpen] = useState(false);
-  const [fePkgSuggestIndex, setFePkgSuggestIndex] = useState(-1);
-  const fePkgSuggestSeqRef = useRef(0);
+  const [pkgPickerResetKey, setPkgPickerResetKey] = useState(0);
   const [userPickedPackages, setUserPickedPackages] = useState<string[]>(() =>
     deriveUserPickedPackages(
       draft.catalog_packages,
@@ -441,9 +425,6 @@ export function App() {
     Boolean(initialLoaded?.changed_fields.includes("readme_intro"))
   );
   const [alwaysOpen, setAlwaysOpen] = useState(false);
-
-  const [pkgSearch, setPkgSearch] = useState("");
-  const [openAreas, setOpenAreas] = useState<Record<string, boolean>>({});
 
   const [recipes, setRecipes] = useState<Preset[]>(() =>
     liveTauri ? [] : getMockInitialRecipes()
@@ -1254,120 +1235,34 @@ export function App() {
     activeDraftId,
   ]);
 
-  // Debounced offline autocomplete for the "add package" input (tab 2)
-  useEffect(() => {
-    const currentBackend = getActiveBackend(draft);
-    const { name } = splitPackageSpec(
-      extraPkgInput,
-      currentBackend ?? "python"
-    );
-    if (!currentBackend || isDraftLocked || name.length < 3) {
-      pkgSuggestSeqRef.current += 1;
-      setPkgSuggestions([]);
-      setPkgSuggestIndex(-1);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const reqSeq = ++pkgSuggestSeqRef.current;
+  const handleSuggestPackages = useCallback(
+    async (
+      prefix: string,
+      ecosystem: BackendEcosystem
+    ): Promise<string[]> => {
       if (!liveTauri) {
-        setPkgSuggestions(suggestMockPackages(name, currentBackend));
-        setPkgSuggestIndex(-1);
-        return;
+        return suggestMockPackages(prefix, ecosystem);
       }
       if (engineStopped) {
-        setPkgSuggestions([]);
-        setPkgSuggestIndex(-1);
-        return;
+        return [];
       }
-      sendEngineRequest<{ suggestions?: string[] }>("suggest_packages", {
-        prefix: name,
-        ecosystem: currentBackend,
-      })
-        .then((res) => {
-          if (reqSeq !== pkgSuggestSeqRef.current) return;
-          setPkgSuggestions(
-            Array.isArray(res?.suggestions) ? res.suggestions.slice(0, 8) : []
-          );
-          setPkgSuggestIndex(-1);
-        })
-        .catch(() => {
-          if (reqSeq !== pkgSuggestSeqRef.current) return;
-          setPkgSuggestions([]);
-          setPkgSuggestIndex(-1);
-        });
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [extraPkgInput, draft.ecosystems, liveTauri, engineStopped, isDraftLocked]);
+      try {
+        const res = await sendEngineRequest<{ suggestions?: string[] }>(
+          "suggest_packages",
+          { prefix, ecosystem }
+        );
+        return Array.isArray(res?.suggestions) ? res.suggestions.slice(0, 8) : [];
+      } catch {
+        return [];
+      }
+    },
+    [liveTauri, engineStopped]
+  );
 
-  const groupedPackages = useMemo(() => {
-    const currentBackend = getActiveBackend(draft);
-    const backendCatalog = filterCatalogForBackend(
-      options.catalog,
-      currentBackend
-    );
-    const query = pkgSearch.trim().toLowerCase();
-    const groups = new Map<string, CatalogPackage[]>();
-
-    for (const pkg of backendCatalog) {
-      const areaLabel = resolveLocalized(pkg.area, lang);
-      const reasonLabel = resolveLocalized(pkg.reason, lang);
-      if (
-        query &&
-        !pkg.name.toLowerCase().includes(query) &&
-        !pkg.id.toLowerCase().includes(query) &&
-        !reasonLabel.toLowerCase().includes(query) &&
-        !areaLabel.toLowerCase().includes(query)
-      ) {
-        continue;
-      }
-      const existing = groups.get(areaLabel) ?? [];
-      existing.push(pkg);
-      groups.set(areaLabel, existing);
-    }
-    return Array.from(groups.entries());
-  }, [options.catalog, draft.ecosystems, pkgSearch, lang]);
-
-  // Debounced offline npm autocomplete for the frontend "add package" input (tab 2)
-  useEffect(() => {
-    const feOn = hasFrontendEcosystem(draft);
-    const { name } = splitPackageSpec(feExtraPkgInput, "node");
-    if (!feOn || isDraftLocked || name.length < 3) {
-      fePkgSuggestSeqRef.current += 1;
-      setFePkgSuggestions([]);
-      setFePkgSuggestIndex(-1);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const reqSeq = ++fePkgSuggestSeqRef.current;
-      if (!liveTauri) {
-        setFePkgSuggestions(suggestMockPackages(name, "node"));
-        setFePkgSuggestIndex(-1);
-        return;
-      }
-      if (engineStopped) {
-        setFePkgSuggestions([]);
-        setFePkgSuggestIndex(-1);
-        return;
-      }
-      sendEngineRequest<{ suggestions?: string[] }>("suggest_packages", {
-        prefix: name,
-        ecosystem: "node",
-      })
-        .then((res) => {
-          if (reqSeq !== fePkgSuggestSeqRef.current) return;
-          setFePkgSuggestions(
-            Array.isArray(res?.suggestions) ? res.suggestions.slice(0, 8) : []
-          );
-          setFePkgSuggestIndex(-1);
-        })
-        .catch(() => {
-          if (reqSeq !== fePkgSuggestSeqRef.current) return;
-          setFePkgSuggestions([]);
-          setFePkgSuggestIndex(-1);
-        });
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [feExtraPkgInput, draft.ecosystems, liveTauri, engineStopped, isDraftLocked]);
+  const backendCatalogPackages = useMemo(
+    () => filterCatalogForBackend(options.catalog, getActiveBackend(draft)),
+    [options.catalog, draft.ecosystems]
+  );
 
   const frontendPackages = useMemo(() => {
     const feOn = hasFrontendEcosystem(draft);
@@ -1533,7 +1428,7 @@ export function App() {
           })
         )
       );
-      setExtraPkgError(null);
+      setPkgPickerResetKey((k) => k + 1);
       setDockerFieldErrors({});
       setReadmeOpen(Boolean(loaded.changed_fields?.includes("readme_intro")));
       setInboxOpen(false);
@@ -1601,8 +1496,7 @@ export function App() {
     setDraft(createEmptyDraft(options, settings));
     setParentDir(options.defaults.target_parent || settings.project_root);
     setParentDirEdited(false);
-    setExtraPkgInput("");
-    setExtraPkgError(null);
+    setPkgPickerResetKey((k) => k + 1);
     setUserPickedPackages([]);
     setAddonsFieldError(null);
     setFrontendAddonsFieldError(null);
@@ -1816,8 +1710,7 @@ export function App() {
       : [];
     setUserPickedPackages(nextUserPicked);
     if (prevBackend !== nextBackend) {
-      setExtraPkgInput("");
-      setExtraPkgError(null);
+      setPkgPickerResetKey((k) => k + 1);
     }
     setDraft((prev) => {
       const recipeTpl = structuredClone(recipe.settings.template_options);
@@ -1868,48 +1761,12 @@ export function App() {
     });
   }
 
-  function handleAddExtraPackage() {
+  function handleAddExtraPackageSpec(clean: string) {
     if (isDraftLocked) return;
-    const currentBackend = getActiveBackend(draft);
-    if (!currentBackend) return;
-    const clean = extraPkgInput.trim();
-    if (!clean) return;
-    if (
-      !validateExtraPackageSpec(clean, currentBackend) ||
-      draft.extra_packages.length >= 20
-    ) {
-      setExtraPkgError(
-        getUiText(
-          `sec3.addExtraInvalid.${currentBackend}` as UiKey,
-          lang
-        )
-      );
-      return;
-    }
-    if (hasDuplicateExtraPackage(draft.extra_packages, clean, currentBackend)) {
-      setExtraPkgError(getUiText("sec3.addExtraDuplicate", lang));
-      return;
-    }
-    setExtraPkgError(null);
     setDraft((prev) => ({
       ...prev,
       extra_packages: [...prev.extra_packages, clean],
     }));
-    setExtraPkgInput("");
-    setPkgSuggestions([]);
-    setPkgSuggestOpen(false);
-    setPkgSuggestIndex(-1);
-  }
-
-  function applyPackageSuggestion(chosenName: string) {
-    const currentBackend = getActiveBackend(draft) ?? "python";
-    setExtraPkgInput((prev) =>
-      replacePackageNameInSpec(prev, chosenName, currentBackend)
-    );
-    setExtraPkgError(null);
-    setPkgSuggestions([]);
-    setPkgSuggestOpen(false);
-    setPkgSuggestIndex(-1);
   }
 
   function handleApplyPackageSuggestion(
@@ -1953,23 +1810,8 @@ export function App() {
     });
   }
 
-  function handleAddFrontendExtraPackage() {
+  function handleAddFrontendExtraPackageSpec(clean: string) {
     if (isDraftLocked || !hasFrontendEcosystem(draft)) return;
-    const clean = feExtraPkgInput.trim();
-    if (!clean) return;
-    const currentExtras = draft.frontend_extra_packages ?? [];
-    if (
-      !validateExtraPackageSpec(clean, "node") ||
-      currentExtras.length >= 20
-    ) {
-      setFeExtraPkgError(getUiText("sec3.addExtraInvalid.node", lang));
-      return;
-    }
-    if (hasDuplicateExtraPackage(currentExtras, clean, "node")) {
-      setFeExtraPkgError(getUiText("sec3.addExtraDuplicate", lang));
-      return;
-    }
-    setFeExtraPkgError(null);
     setDraft((prev) => ({
       ...prev,
       frontend_extra_packages: [
@@ -1977,20 +1819,6 @@ export function App() {
         clean,
       ],
     }));
-    setFeExtraPkgInput("");
-    setFePkgSuggestions([]);
-    setFePkgSuggestOpen(false);
-    setFePkgSuggestIndex(-1);
-  }
-
-  function applyFrontendPackageSuggestion(chosenName: string) {
-    setFeExtraPkgInput((prev) =>
-      replacePackageNameInSpec(prev, chosenName, "node")
-    );
-    setFeExtraPkgError(null);
-    setFePkgSuggestions([]);
-    setFePkgSuggestOpen(false);
-    setFePkgSuggestIndex(-1);
   }
 
   function handleApplyFrontendPackageSuggestion(
@@ -2464,7 +2292,7 @@ export function App() {
       setRunResult(null);
       setResumeHubUser("");
       setResumeHubError(null);
-      setExtraPkgError(null);
+      setPkgPickerResetKey((k) => k + 1);
       setDockerFieldErrors({});
       setConflictNotice(null);
       setConsoleExpanded(false);
@@ -2733,8 +2561,7 @@ export function App() {
         setDraft(nextDraft);
         setParentDir(options.defaults.target_parent || settings.project_root);
         setParentDirEdited(false);
-        setExtraPkgInput("");
-        setExtraPkgError(null);
+        setPkgPickerResetKey((k) => k + 1);
         setAddonsFieldError(null);
         setFrontendAddonsFieldError(null);
         setDockerFieldErrors({});
@@ -2977,6 +2804,15 @@ export function App() {
             : null;
         return changedPath ? `${baseMsg} (${changedPath})` : baseMsg;
       }
+      const pkgInvalidMsg = formatRetrofitPackageInvalidRequest(
+        bErr.code,
+        details,
+        bErr.message,
+        lang
+      );
+      if (pkgInvalidMsg) {
+        return pkgInvalidMsg;
+      }
       if (bErr.code === "diff_not_possible" || bErr.code === "refit_blocked") {
         const reason =
           typeof details.reason === "string" ? details.reason : null;
@@ -2994,12 +2830,17 @@ export function App() {
             .join("; ");
           return `${reasonText} (${droppedText})`;
         }
-        if (
-          reason === "already_enabled" &&
-          Array.isArray(details.options) &&
-          details.options.length > 0
-        ) {
-          return `${reasonText} (${(details.options as string[]).join(", ")})`;
+        if (reason === "already_enabled") {
+          const alreadyItems: string[] = [];
+          if (Array.isArray(details.options) && details.options.length > 0) {
+            alreadyItems.push(...(details.options as string[]));
+          }
+          if (Array.isArray(details.packages) && details.packages.length > 0) {
+            alreadyItems.push(...(details.packages as string[]));
+          }
+          if (alreadyItems.length > 0) {
+            return `${reasonText} (${alreadyItems.join(", ")})`;
+          }
         }
         return reasonText;
       }
@@ -4643,18 +4484,10 @@ export function App() {
     if (isBackendEcosystem(part)) {
       setUserPickedPackages([]);
       setAddonsFieldError(null);
-      setExtraPkgInput("");
-      setExtraPkgError(null);
-      setPkgSuggestions([]);
-      setPkgSuggestOpen(false);
-      setPkgSuggestIndex(-1);
+      setPkgPickerResetKey((k) => k + 1);
       setDockerFieldErrors({});
     } else if (part === "frontend") {
-      setFeExtraPkgInput("");
-      setFeExtraPkgError(null);
-      setFePkgSuggestions([]);
-      setFePkgSuggestOpen(false);
-      setFePkgSuggestIndex(-1);
+      setPkgPickerResetKey((k) => k + 1);
       setFrontendAddonsFieldError(null);
     } else if (clearUnfitPreset) {
       setUserPickedPackages([]);
@@ -4755,7 +4588,7 @@ export function App() {
     setDraft((prev) => resetAllDraftOptions(prev, empty));
     setUserPickedPackages([]);
     setAddonsFieldError(null);
-    setExtraPkgError(null);
+    setPkgPickerResetKey((k) => k + 1);
     setDockerFieldErrors({});
     setReviewRefreshNonce((n) => n + 1);
   }
@@ -6300,471 +6133,97 @@ export function App() {
                 </div>
 
                 {backendEnabled && activeBackend && (
-                  <>
-                <div className="pkg-toolbar">
-                  <span className="field-label">
-                    {getUiText("sec3.packagesTitle", lang, {
+                  <PackagePicker
+                    key={`backend-${pkgPickerResetKey}`}
+                    lang={lang}
+                    title={getUiText("sec3.packagesTitle", lang, {
                       backend: activeBackendObj
                         ? resolveLocalized(activeBackendObj.label, lang)
                         : activeBackend,
-                    })}{" "}
-                    (
-                    {getUiText("sec3.selectedCount", lang, {
-                      count: draft.catalog_packages.length,
                     })}
-                    )
-                  </span>
-                  <input
-                    type="search"
-                    className="input pkg-search-inline"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={pkgSearch}
-                    placeholder={getUiText("sec3.searchPlaceholder", lang)}
-                    onChange={(e) => setPkgSearch(e.target.value)}
-                  />
-                </div>
-
-                <div className="pkg-categories">
-                  {groupedPackages.map(([areaName, pkgs]) => {
-                    const selectedInArea = pkgs.filter((p) =>
-                      draft.catalog_packages.includes(p.id)
-                    ).length;
-                    const isOpen =
-                      pkgSearch.trim().length > 0 ||
-                      openAreas[areaName] === true;
-
-                    return (
-                      <div key={areaName} className="pkg-category-tile">
-                        <button
-                          type="button"
-                          className="pkg-category-head"
-                          onClick={() =>
-                            setOpenAreas((prev) => ({
-                              ...prev,
-                              [areaName]: !isOpen,
-                            }))
-                          }
-                        >
-                          <span>
-                            {isOpen ? "▾" : "▸"} {areaName}
-                          </span>
-                          {selectedInArea > 0 && (
-                            <span className="count-badge">
-                              {selectedInArea}
-                            </span>
-                          )}
-                        </button>
-
-                        {isOpen && (
-                          <div className="pkg-chip-grid">
-                            {pkgs.map((pkg) => {
-                              const addonOwners = getAutoPackageOwners(
-                                pkg.id,
-                                activeAddonIds,
-                                availableAddons
-                              );
-                              const isAutoForAddon = addonOwners.length > 0;
-                              const active =
-                                isAutoForAddon ||
-                                draft.catalog_packages.includes(pkg.id);
-                              return (
-                                <button
-                                  key={pkg.id}
-                                  type="button"
-                                  role="checkbox"
-                                  aria-checked={active}
-                                  disabled={isAutoForAddon}
-                                  className={`pkg-chip ${
-                                    active ? "is-active" : ""
-                                  } ${isAutoForAddon ? "is-addon-auto" : ""}`}
-                                  onClick={() => handleToggleCatalogPkg(pkg.id)}
-                                >
-                                  <div className="pkg-chip-top">
-                                    <span className="pkg-chip-title">
-                                      <span
-                                        className="pkg-chip-check"
-                                        aria-hidden="true"
-                                      >
-                                        {active ? "✓" : ""}
-                                      </span>
-                                      <span className="pkg-chip-name">
-                                        {pkg.name}
-                                      </span>
-                                    </span>
-                                    <span className="pkg-kind">{pkg.kind}</span>
-                                  </div>
-                                  {isAutoForAddon && (
-                                    <div className="pkg-auto-tag">
-                                      {getUiText("sec3.neededByAddons", lang, {
-                                        addons: addonOwners
-                                          .map((o) =>
-                                            resolveLocalized(o.label, lang)
-                                          )
-                                          .join(", "),
-                                      })}
-                                    </div>
-                                  )}
-                                  <div className="pkg-chip-reason">
-                                    {resolveLocalized(pkg.reason, lang)}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="field">
-                  <span className="field-label">
-                    {getUiText(
-                      `sec3.addExtraLabel.${activeBackend}` as UiKey,
-                      lang
+                    packages={backendCatalogPackages}
+                    grouped={true}
+                    selectedIds={draft.catalog_packages}
+                    autoOwnersById={Object.fromEntries(
+                      backendCatalogPackages.map((pkg) => [
+                        pkg.id,
+                        getAutoPackageOwners(
+                          pkg.id,
+                          activeAddonIds,
+                          availableAddons
+                        ).map((o) => resolveLocalized(o.label, lang)),
+                      ])
                     )}
-                  </span>
-                  <div className="extra-pkg-input-wrap">
-                    <div className="folder-input-row">
-                      <input
-                        type="text"
-                        className={`input mono-inline ${
-                          extraPkgError ? "is-input-error" : ""
-                        }`}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        value={extraPkgInput}
-                        placeholder={getUiText(
-                          `sec3.addExtraPlaceholder.${activeBackend}` as UiKey,
-                          lang
-                        )}
-                        onFocus={() => setPkgSuggestOpen(true)}
-                        onBlur={() => {
-                          setPkgSuggestOpen(false);
-                          setPkgSuggestIndex(-1);
-                        }}
-                        onChange={(e) => {
-                          setExtraPkgInput(e.target.value);
-                          setPkgSuggestOpen(true);
-                          if (extraPkgError) setExtraPkgError(null);
-                        }}
-                        onKeyDown={(e) => {
-                          const listVisible =
-                            pkgSuggestOpen &&
-                            extraPkgInput.trim().length > 0 &&
-                            pkgSuggestions.length > 0;
-                          if (listVisible && e.key === "ArrowDown") {
-                            e.preventDefault();
-                            setPkgSuggestIndex((i) =>
-                              i + 1 < pkgSuggestions.length ? i + 1 : 0
-                            );
-                            return;
-                          }
-                          if (listVisible && e.key === "ArrowUp") {
-                            e.preventDefault();
-                            setPkgSuggestIndex((i) =>
-                              i > 0 ? i - 1 : pkgSuggestions.length - 1
-                            );
-                            return;
-                          }
-                          if (listVisible && e.key === "Escape") {
-                            e.preventDefault();
-                            setPkgSuggestOpen(false);
-                            setPkgSuggestIndex(-1);
-                            return;
-                          }
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            if (
-                              listVisible &&
-                              pkgSuggestIndex >= 0 &&
-                              pkgSuggestions[pkgSuggestIndex]
-                            ) {
-                              applyPackageSuggestion(
-                                pkgSuggestions[pkgSuggestIndex]
-                              );
-                            } else {
-                              handleAddExtraPackage();
-                            }
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn-secondary choose-folder-btn"
-                        onClick={handleAddExtraPackage}
-                      >
-                        {getUiText("sec3.addExtraBtn", lang)}
-                      </button>
-                    </div>
-                    {pkgSuggestOpen &&
-                      extraPkgInput.trim().length > 0 &&
-                      pkgSuggestions.length > 0 && (
-                        <ul className="pkg-suggest-list" role="listbox">
-                          {pkgSuggestions.map((name, idx) => (
-                            <li
-                              key={name}
-                              role="option"
-                              aria-selected={idx === pkgSuggestIndex}
-                            >
-                              <button
-                                type="button"
-                                className={`pkg-suggest-item mono-inline ${
-                                  idx === pkgSuggestIndex ? "is-active" : ""
-                                }`}
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  applyPackageSuggestion(name);
-                                }}
-                              >
-                                {name}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                  </div>
-                  {extraPkgError && (
-                    <div className="outside-root-error" role="alert">
-                      {extraPkgError}
-                    </div>
-                  )}
-                  {draft.extra_packages.length > 0 && (
-                    <div className="folder-chip-row">
-                      {draft.extra_packages.map((pkgSpec) => (
-                        <span key={pkgSpec} className="extra-pkg-chip">
-                          <span className="mono-inline">{pkgSpec}</span>
-                          <button
-                            type="button"
-                            className="chip-remove"
-                            onClick={() => handleRemoveExtraPackage(pkgSpec)}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {draft.suggested_extra_packages.length > 0 && (
-                  <div className="extra-packages-box">
-                    <div className="extra-packages-title">
-                      {getUiText("sec3.extraTitle", lang)}
-                    </div>
-                    <p className="extra-packages-hint">
-                      {getUiText("sec3.extraHint", lang)}
-                    </p>
-                    <div className="extra-list">
-                      {draft.suggested_extra_packages.map((pkgName) => (
-                        <div key={pkgName} className="extra-row">
-                          <div>
-                            <span className="mono-inline">{pkgName}</span>{" "}
-                            <span className="warning-tag">
-                              {getUiText("sec3.extraInactive", lang)}
-                            </span>
+                    extraEcosystem={activeBackend}
+                    extraPackages={draft.extra_packages}
+                    maxExtra={20}
+                    disabled={isDraftLocked}
+                    onToggleCatalog={handleToggleCatalogPkg}
+                    onAddExtra={handleAddExtraPackageSpec}
+                    onRemoveExtra={handleRemoveExtraPackage}
+                    onSuggestPackages={handleSuggestPackages}
+                    footer={
+                      <>
+                        {draft.suggested_extra_packages.length > 0 && (
+                          <div className="extra-packages-box">
+                            <div className="extra-packages-title">
+                              {getUiText("sec3.extraTitle", lang)}
+                            </div>
+                            <p className="extra-packages-hint">
+                              {getUiText("sec3.extraHint", lang)}
+                            </p>
+                            <div className="extra-list">
+                              {draft.suggested_extra_packages.map((pkgName) => (
+                                <div key={pkgName} className="extra-row">
+                                  <div>
+                                    <span className="mono-inline">
+                                      {pkgName}
+                                    </span>{" "}
+                                    <span className="warning-tag">
+                                      {getUiText("sec3.extraInactive", lang)}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="btn-secondary btn-sm"
+                                    onClick={() =>
+                                      void handleAllowSuggestedExtra(pkgName)
+                                    }
+                                  >
+                                    {getUiText("sec3.extraEnable", lang)}
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            className="btn-secondary btn-sm"
-                            onClick={() =>
-                              void handleAllowSuggestedExtra(pkgName)
-                            }
-                          >
-                            {getUiText("sec3.extraEnable", lang)}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {activeBackend === "go" && (
-                  <p className="field-hint">
-                    {getUiText("sec3.goModTidyHint", lang)}
-                  </p>
-                )}
-                  </>
+                        )}
+                        {activeBackend === "go" && (
+                          <p className="field-hint">
+                            {getUiText("sec3.goModTidyHint", lang)}
+                          </p>
+                        )}
+                      </>
+                    }
+                  />
                 )}
 
                 {frontendEnabled && (
-                  <>
-                <div className="pkg-toolbar">
-                  <span className="field-label">
-                    {getUiText("sec3.frontendPackagesTitle", lang)} (
-                    {getUiText("sec3.selectedCount", lang, {
-                      count: (draft.frontend_catalog_packages ?? []).length,
-                    })}
-                    )
-                  </span>
-                </div>
-
-                <div className="pkg-chip-grid-flat">
-                  {frontendPackages.map((pkg) => {
-                    const active = (
-                      draft.frontend_catalog_packages ?? []
-                    ).includes(pkg.id);
-                    return (
-                      <button
-                        key={pkg.id}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={active}
-                        className={`pkg-chip ${active ? "is-active" : ""}`}
-                        onClick={() => handleToggleFrontendCatalogPkg(pkg.id)}
-                      >
-                        <div className="pkg-chip-top">
-                          <span className="pkg-chip-title">
-                            <span
-                              className="pkg-chip-check"
-                              aria-hidden="true"
-                            >
-                              {active ? "✓" : ""}
-                            </span>
-                            <span className="pkg-chip-name">{pkg.name}</span>
-                          </span>
-                          <span className="pkg-kind">{pkg.kind}</span>
-                        </div>
-                        <div className="pkg-chip-reason">
-                          {resolveLocalized(pkg.reason, lang)}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="field">
-                  <span className="field-label">
-                    {getUiText("sec3.addExtraLabel.node", lang)}
-                  </span>
-                  <div className="extra-pkg-input-wrap">
-                    <div className="folder-input-row">
-                      <input
-                        type="text"
-                        className={`input mono-inline ${
-                          feExtraPkgError ? "is-input-error" : ""
-                        }`}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        value={feExtraPkgInput}
-                        placeholder={getUiText(
-                          "sec3.addExtraPlaceholder.node",
-                          lang
-                        )}
-                        onFocus={() => setFePkgSuggestOpen(true)}
-                        onBlur={() => {
-                          setFePkgSuggestOpen(false);
-                          setFePkgSuggestIndex(-1);
-                        }}
-                        onChange={(e) => {
-                          setFeExtraPkgInput(e.target.value);
-                          setFePkgSuggestOpen(true);
-                          if (feExtraPkgError) setFeExtraPkgError(null);
-                        }}
-                        onKeyDown={(e) => {
-                          const listVisible =
-                            fePkgSuggestOpen &&
-                            feExtraPkgInput.trim().length > 0 &&
-                            fePkgSuggestions.length > 0;
-                          if (listVisible && e.key === "ArrowDown") {
-                            e.preventDefault();
-                            setFePkgSuggestIndex((i) =>
-                              i + 1 < fePkgSuggestions.length ? i + 1 : 0
-                            );
-                            return;
-                          }
-                          if (listVisible && e.key === "ArrowUp") {
-                            e.preventDefault();
-                            setFePkgSuggestIndex((i) =>
-                              i > 0 ? i - 1 : fePkgSuggestions.length - 1
-                            );
-                            return;
-                          }
-                          if (listVisible && e.key === "Escape") {
-                            e.preventDefault();
-                            setFePkgSuggestOpen(false);
-                            setFePkgSuggestIndex(-1);
-                            return;
-                          }
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            if (
-                              listVisible &&
-                              fePkgSuggestIndex >= 0 &&
-                              fePkgSuggestIndex < fePkgSuggestions.length
-                            ) {
-                              applyFrontendPackageSuggestion(
-                                fePkgSuggestions[fePkgSuggestIndex]
-                              );
-                            } else {
-                              handleAddFrontendExtraPackage();
-                            }
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={handleAddFrontendExtraPackage}
-                      >
-                        {getUiText("sec3.addExtraBtn", lang)}
-                      </button>
-                    </div>
-                    {fePkgSuggestOpen &&
-                      feExtraPkgInput.trim().length > 0 &&
-                      fePkgSuggestions.length > 0 && (
-                        <ul className="pkg-suggest-list" role="listbox">
-                          {fePkgSuggestions.map((name, idx) => (
-                            <li
-                              key={name}
-                              role="option"
-                              aria-selected={idx === fePkgSuggestIndex}
-                            >
-                              <button
-                                type="button"
-                                className={`pkg-suggest-item mono-inline ${
-                                  idx === fePkgSuggestIndex ? "is-active" : ""
-                                }`}
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  applyFrontendPackageSuggestion(name);
-                                }}
-                              >
-                                {name}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                  </div>
-                  {feExtraPkgError && (
-                    <div className="outside-root-error" role="alert">
-                      {feExtraPkgError}
-                    </div>
-                  )}
-                  {(draft.frontend_extra_packages ?? []).length > 0 && (
-                    <div className="folder-chip-row">
-                      {(draft.frontend_extra_packages ?? []).map((pkgSpec) => (
-                        <span key={pkgSpec} className="extra-pkg-chip">
-                          <span className="mono-inline">{pkgSpec}</span>
-                          <button
-                            type="button"
-                            className="chip-remove"
-                            onClick={() =>
-                              handleRemoveFrontendExtraPackage(pkgSpec)
-                            }
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                  </>
+                  <PackagePicker
+                    key={`frontend-${pkgPickerResetKey}`}
+                    lang={lang}
+                    title={getUiText("sec3.frontendPackagesTitle", lang)}
+                    packages={frontendPackages}
+                    grouped={false}
+                    selectedIds={draft.frontend_catalog_packages ?? []}
+                    extraEcosystem="node"
+                    extraPackages={draft.frontend_extra_packages ?? []}
+                    maxExtra={20}
+                    disabled={isDraftLocked}
+                    onToggleCatalog={handleToggleFrontendCatalogPkg}
+                    onAddExtra={handleAddFrontendExtraPackageSpec}
+                    onRemoveExtra={handleRemoveFrontendExtraPackage}
+                    onSuggestPackages={handleSuggestPackages}
+                  />
                 )}
               </div>
             )}
@@ -7677,9 +7136,12 @@ export function App() {
           availableAddons={availableAddons}
           availableFrontendAddons={availableFrontendAddons}
           desktopOption={options.desktop}
+          catalog={options.catalog}
+          backends={backendOptionsList}
           running={addOptionsModal.running}
           result={addOptionsModal.result}
           runError={addOptionsModal.error}
+          onSuggestPackages={handleSuggestPackages}
           onFetchPreview={handleFetchAdditionPreview}
           onConfirm={handleRunAddToProject}
           onClose={() => {
