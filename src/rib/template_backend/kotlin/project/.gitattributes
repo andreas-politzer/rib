@@ -1,3 +1,5 @@
+# LF on every system, Windows too: the format check (Spotless) takes this file's word.
+* text=auto eol=lf
 # The Gradle starter runs on every system: keep its line endings.
 gradlew text eol=lf
 *.bat text eol=crlf

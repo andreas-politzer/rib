@@ -1,6 +1,18 @@
 """Shared fakes and helpers for the runner tests."""
 
+from pathlib import PureWindowsPath
+
 from rib.tools import CommandResult
+
+
+def bare(argv):
+    """`C:\\...\\npm.CMD` -> `npm`: on Windows Rib starts scripts by their full path,
+    the fakes answer to the program's name on every system."""
+    first = PureWindowsPath(argv[0])
+    if first.suffix.lower() in (".cmd", ".exe", ".bat"):
+        return [first.stem.lower(), *argv[1:]]
+    return list(argv)
+
 
 REPO_URL = "https://github.com/Some-Owner/mein-tool"
 
@@ -130,6 +142,7 @@ class FakeTools:
         }
 
     def run(self, argv, *, cwd, on_line, timeout=600):
+        argv = bare(argv)
         self.commands.append(tuple(argv))
         for prefix, (code, lines) in self.fail.items():
             if tuple(argv[: len(prefix)]) == prefix:
@@ -150,6 +163,7 @@ class FakeTools:
         return self.start_ok
 
     def capture(self, argv, *, cwd=None, timeout=30):
+        argv = bare(argv)
         for prefix, output in self.captures.items():
             if tuple(argv[: len(prefix)]) == prefix:
                 return CommandResult(0, stdout=output)

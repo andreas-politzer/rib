@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -148,13 +149,17 @@ def test_the_gemini_folder_alone_does_not_count_as_installed(tmp_path):
 def test_programs_are_found_even_with_a_short_path(tmp_path):
     folder = tmp_path / ".local" / "bin"
     folder.mkdir(parents=True)
-    program = folder / "rib-probe-program"
+    # Windows only finds files with an extension from PATHEXT.
+    name = "rib-probe-program.cmd" if os.name == "nt" else "rib-probe-program"
+    program = folder / name
     program.write_text("#!/bin/sh\n")
     program.chmod(0o755)
     found = ClientBook(
         FakeTools(), home=tmp_path, platform="darwin", environ={"PATH": "/usr/bin"}
     )
-    assert found.which("rib-probe-program") == str(program)
+    assert os.path.normcase(found.which("rib-probe-program")) == os.path.normcase(
+        program
+    )
     assert found.which("no-such-program-xyz") is None
 
 

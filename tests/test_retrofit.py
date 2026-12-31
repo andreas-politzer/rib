@@ -373,19 +373,13 @@ def test_desktop_is_added_with_its_identifier_and_a_cargo_check(engine, root, to
     assert "frontend/package.json" in result["replaced"]
     names = [c["name"] for c in result["checks"]]
     assert names[-1] == "cargo"
-    cargo = [c for c in tools.commands if c[:2] == (cargo_program(), "check")]
+    cargo = [c for c in tools.commands if c[:2] == ("cargo", "check")]
     assert len(cargo) == 1
     assert "--target-dir" in cargo[0]
     manifest = manifest_of(project)
     template = manifest["options"]["template_options"]
     assert template["desktop_identifier"] == "com.example.probe"
     assert manifest["options"]["ecosystems"] == ["python", "frontend", "desktop"]
-
-
-def cargo_program():
-    from rib.tools import program
-
-    return program("cargo")
 
 
 def test_checks_are_inconclusive_while_hand_work_is_open(engine, root, tools):

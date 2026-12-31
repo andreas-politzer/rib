@@ -1,3 +1,6 @@
+import os
+
+
 def test_command_environment_drops_the_virtual_env(monkeypatch):
     from rib.tools import command_environment
 
@@ -66,14 +69,16 @@ def test_command_environment_puts_nvm_node_on_the_path(tmp_path, monkeypatch):
     from rib.tools import command_environment, which
 
     bin_dir = _fake_node(tmp_path, ".nvm/versions/node", "v22.23.1")
-    node = tmp_path / ".nvm/versions/node/v22.23.1/bin/ribfakenode"
+    # Windows only finds files with an extension from PATHEXT.
+    name = "ribfakenode.cmd" if os.name == "nt" else "ribfakenode"
+    node = tmp_path / ".nvm/versions/node/v22.23.1/bin" / name
     node.write_text("#!/bin/sh\n")
     node.chmod(0o755)
     monkeypatch.setattr("rib.tools.Path.home", lambda: tmp_path)
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
 
-    assert bin_dir in command_environment()["PATH"].split(":")
-    assert which("ribfakenode") == str(node)
+    assert bin_dir in command_environment()["PATH"].split(os.pathsep)
+    assert os.path.normcase(which("ribfakenode")) == os.path.normcase(node)
 
 
 def test_hooks_let_branches_without_a_config_commit():

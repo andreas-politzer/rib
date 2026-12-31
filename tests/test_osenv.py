@@ -26,25 +26,28 @@ def test_data_folder_per_system():
     ) == Path("C:/Users/Max/AppData/Roaming/project-generator")
 
 
+WORK = str(Path("/work/tool"))  # backslashes on Windows
+
+
 def plan(os_name, app, chosen, which=None, target="/work/tool"):
     return osenv.launch_plan(os_name, app, chosen, Path(target), which or {}.get)
 
 
 def test_mac_keeps_its_open_commands():
     assert plan("macos", "editor", "codium") == osenv.Launch(
-        ["open", "-a", "VSCodium", "/work/tool"], False
+        ["open", "-a", "VSCodium", WORK], False
     )
     assert plan("macos", "warp", "warp") == osenv.Launch(
-        ["open", "-a", "Warp", "/work/tool"], False
+        ["open", "-a", "Warp", WORK], False
     )
-    assert plan("macos", "warp", "iterm2").argv == ["open", "-a", "iTerm", "/work/tool"]
+    assert plan("macos", "warp", "iterm2").argv == ["open", "-a", "iTerm", WORK]
     assert plan("macos", "warp", "apple-terminal").argv == [
         "open",
         "-a",
         "Terminal",
-        "/work/tool",
+        WORK,
     ]
-    assert plan("macos", "finder", None).argv == ["open", "/work/tool"]
+    assert plan("macos", "finder", None).argv == ["open", WORK]
     assert plan("macos", "docker", None).argv == ["open", "-a", "Docker"]
 
 
@@ -58,10 +61,10 @@ def test_linux_starts_programs_without_waiting():
         ["/usr/bin/kitty"], True
     )
     assert plan("linux", "editor", "cursor", which) == osenv.Launch(
-        ["/opt/cursor", "/work/tool"], True
+        ["/opt/cursor", WORK], True
     )
     assert plan("linux", "finder", None, which) == osenv.Launch(
-        ["/usr/bin/xdg-open", "/work/tool"], True
+        ["/usr/bin/xdg-open", WORK], True
     )
 
 
@@ -116,13 +119,13 @@ def test_windows_opens_explorer_editor_and_terminals():
         "codium": "C:/vscodium/codium.cmd",
     }.get
     assert plan("windows", "finder", None, which) == osenv.Launch(
-        ["C:/Windows/explorer.exe", "/work/tool"], True
+        ["C:/Windows/explorer.exe", WORK], True
     )
     assert plan("windows", "editor", "codium", which) == osenv.Launch(
-        ["C:/vscodium/codium.cmd", "/work/tool"], True
+        ["C:/vscodium/codium.cmd", WORK], True
     )
     assert plan("windows", "warp", "windows-terminal", which) == osenv.Launch(
-        ["C:/wt/wt.exe", "-d", "/work/tool"], True
+        ["C:/wt/wt.exe", "-d", WORK], True
     )
     shell = plan("windows", "warp", "powershell", which)
     assert shell == osenv.Launch(["C:/ps/powershell.exe"], True, console=True)

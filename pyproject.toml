@@ -27,3 +27,7 @@ dev = [
     "ruff>=0.17.7",
     "ty>=1.5.0",
 ]
+
+[tool.pytest.ini_options]
+# Plain `pytest` (as CI calls it) must be able to import `tests.…`.
+pythonpath = ["."]
