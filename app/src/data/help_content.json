@@ -47,7 +47,7 @@
             "paragraphs": [
               "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und bei Python die Python-Version und bei einem Backend auf Wunsch eine Datenbank (Postgres, SQLite oder beide). Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
               "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional passt du den README-Text an (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
-              "Lizenz: Jedes Projekt kann eine Lizenzdatei bekommen (MIT, Apache-2.0 oder GPL-3.0), auch ohne GitHub; voreingestellt ist keine. Bei MIT steht dein Git-Benutzername als Inhaber darin. Wird das Repository öffentlich, musst du bewusst wählen, auch „Keine Lizenz“ zählt. Fehlt sie später, holst du sie über „Zum Projekt hinzufügen“ nach; beim Veröffentlichen als öffentlich weist Rib darauf hin.",
+              "Lizenz: Jedes Projekt kann eine Lizenzdatei bekommen (MIT, Apache-2.0 oder GPL-3.0), auch ohne GitHub; voreingestellt ist keine. Bei MIT steht dein Git-Benutzername als Inhaber darin. Wird das Repository öffentlich, musst du bewusst wählen, auch „Keine Lizenz“ zählt. Fehlt sie später, holst du sie über „Nachrüsten“ nach; beim Veröffentlichen als öffentlich weist Rib darauf hin.",
               "Liegt der gewählte Ordner außerhalb deiner Projektwurzel, fragt Rib, ob er die neue Projektwurzel werden soll."
             ]
           },

@@ -2459,6 +2459,18 @@ export function App() {
     }
   }, [activeView, projectsLoadState, loadProjects]);
 
+  // A connected chat or a terminal changes projects while Rib is in the background.
+  useEffect(() => {
+    if (!liveTauri || activeView !== "projects") return;
+    const onFocus = () => {
+      if (!isRunning && !refitRunning) {
+        void loadProjects(true, true);
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [liveTauri, activeView, isRunning, refitRunning, loadProjects]);
+
   function handleSwitchView(nextView: AppView) {
     if (nextView === "new" && projectsLoadState === "error") {
       setProjectsLoadState("idle");
