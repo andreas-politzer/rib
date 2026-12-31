@@ -250,7 +250,7 @@ Ein Projekt hat höchstens **eine** Backend-Sprache: `python`, `node` (TypeScrip
 - Beide Felder verlangen den Teil `frontend`, auch ohne Backend (`draft.option_needs_frontend`). Ein Frameworkwechsel lässt unpassende Katalogpakete ungültig werden; die App nimmt sie heraus.
 - **Katalog:** Einträge mit `ecosystem` `frontend` tragen zusätzlich `frameworks`. Sie gehören nie in `catalog_packages`.
 - **Installieren:** im Schritt `install_frontend` nach `npm install`; eigene Namen ohne Typen bekommen `@types/…`, falls es das gibt. Das Manifest behält für die `package.json` des Frontends die Prüfsumme der Vorlage.
-- **Bestätigungsseite:** eigener Eintrag `frontend_packages` (nur wenn etwas gewählt ist), Schlüssel wie bei `packages`; eigene Namen werden mit `npm view` nachgefragt.
+- **Bestätigungsseite:** eigener Eintrag `frontend_packages` (nur wenn etwas gewählt ist), Schlüssel wie bei `packages`; eigene Namen werden mit `npm view` nachgefragt. Nennt ein eigenes Paket in seinen `peerDependencies` nur andere Frameworks (React, Vue, Svelte) als das gewählte, ist der Eintrag `warning` mit dem Schlüssel `packages.wrong_framework` (`packages`, `framework`); erzeugt wird trotzdem.
 - **Setups** speichern die Katalog-IDs (nur wenn welche gewählt sind), nie eigene Namen. `project_as_draft` nimmt beide Listen aus dem Manifest.
 - **Nachrüsten** bietet keine Paketauswahl an. Hat ein Projekt Frontend-Pakete, werden neue Einträge der Vorlage in die `package.json` des Frontends eingefügt statt unter `by_hand` zu landen.
 

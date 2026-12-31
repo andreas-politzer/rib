@@ -31,6 +31,9 @@ class FakeEnv:
     def gh_authenticated(self):
         return True
 
+    def peer_frameworks(self, requirement):
+        return getattr(self, "peers", {}).get(requirement, ())
+
     def missing_package(self, language, requirements):
         return None
 

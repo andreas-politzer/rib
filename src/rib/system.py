@@ -352,6 +352,38 @@ class SystemEnvironment:
         result = self._command(["docker", "info", "--format", "{{.ServerVersion}}"])
         return result is not None and result.returncode == 0
 
+    def peer_frameworks(self, requirement: str) -> tuple[str, ...]:
+        """The frontend frameworks an npm package says it builds on (its peer
+        dependencies). Empty when it names none or nothing could be found out."""
+        npm = self._which("npm")
+        if npm is None:
+            return ()
+        env = dict(os.environ)
+        env["PATH"] = os.pathsep.join([*search_path_extras(), env.get("PATH", "")])
+        try:
+            with tempfile.TemporaryDirectory(prefix="rib-check-") as cwd:
+                done = self._run(
+                    [npm, "view", requirement, "peerDependencies", "--json"],
+                    capture_output=True,
+                    text=True,
+                    timeout=RESOLVE_TIMEOUT_SECONDS,
+                    check=False,
+                    shell=False,
+                    env=env,
+                    cwd=cwd,
+                )
+            if done.returncode != 0:
+                return ()
+            found = json.loads(done.stdout or "{}")
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return ()
+        # A version range can match several releases: npm lists them, newest last.
+        if isinstance(found, list):
+            found = found[-1] if found else {}
+        if not isinstance(found, dict):
+            return ()
+        return tuple(name for name in ("react", "vue", "svelte") if name in found)
+
     def missing_package(self, language: str, requirements: list[str]) -> str | None:
         """The first of the extra packages of a Node, Rust or Go project that its
         registry does not know, asked with the language's own program (so the person's

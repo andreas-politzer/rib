@@ -15,7 +15,7 @@ from typing import Any, Literal, Protocol
 
 from . import catalog
 from .backends import JVM, backend_of
-from .draft import validate_draft
+from .draft import DEFAULT_FRONTEND_FRAMEWORK, validate_draft
 from .errors import RibError
 from .frontend import at_least, parse_version
 from .messages import text
@@ -79,6 +79,8 @@ class Environment(Protocol):
     def docker_logins(self) -> dict[str, str | None] | None: ...
 
     def missing_package(self, language: str, requirements: list[str]) -> str | None: ...
+
+    def peer_frameworks(self, requirement: str) -> tuple[str, ...]: ...
 
     def pinned_maven(self, requirement: str) -> str | None: ...
 
@@ -288,6 +290,25 @@ def _frontend_packages_item(draft: dict[str, Any], env: Environment) -> dict[str
             reason=f"{unknown} was not found in the package registry",
             suggestions=", ".join(close),
             count=count,
+        )
+    framework = (
+        draft["template_options"].get("frontend_framework")
+        or DEFAULT_FRONTEND_FRAMEWORK
+    )
+    other = []
+    for requirement in outside:
+        needs = env.peer_frameworks(requirement)
+        if needs and framework not in needs:
+            names = "/".join(name.capitalize() for name in needs)
+            other.append(f"{base_name('node', requirement)} ({names})")
+    if other:
+        return _item(
+            "frontend_packages",
+            "warning",
+            "packages.wrong_framework",
+            extra,
+            packages=", ".join(other),
+            framework=framework.capitalize(),
         )
     return _item(
         "frontend_packages",

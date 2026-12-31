@@ -4,6 +4,7 @@ import pytest
 from helpers import open_draft, result_of, run
 
 from rib import catalog
+from rib.check import _frontend_packages_item
 from rib.draft import FRONTEND_PACKAGES, validate_draft
 from rib.errors import RibError
 from rib.runner import _files_with_chosen_packages
@@ -63,3 +64,31 @@ def test_they_are_installed_in_the_frontend_folder(engine, env, tools, root):
 def test_an_update_leaves_the_package_file_alone():
     chosen = draft(["go", "frontend"], frontend_catalog_packages=["web:zod"])
     assert _files_with_chosen_packages(chosen) == {"frontend/package.json"}
+
+
+@pytest.mark.parametrize(
+    "framework, peers, key",
+    [
+        ("react", ("vue",), "packages.wrong_framework"),
+        ("vue", ("vue",), "packages.count_one_extra"),
+        ("react", (), "packages.count_one_extra"),
+        ("svelte", ("react", "svelte"), "packages.count_one_extra"),
+    ],
+)
+def test_a_package_for_another_framework_is_pointed_out(framework, peers, key):
+    class Env:
+        def missing_package(self, language, requirements):
+            return None
+
+        def peer_frameworks(self, requirement):
+            return peers
+
+    chosen = {
+        "frontend_catalog_packages": [],
+        "frontend_extra_packages": ["pinia@^3"],
+        "template_options": {"frontend_framework": framework},
+    }
+    item = _frontend_packages_item(chosen, Env())
+    assert (item["key"], item["status"]) == (key, "warning")
+    if key == "packages.wrong_framework":
+        assert item["params"] == {"packages": "pinia (Vue)", "framework": "React"}

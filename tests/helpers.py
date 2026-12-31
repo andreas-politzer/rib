@@ -34,6 +34,9 @@ class FakeEnv:
     def pinned_maven(self, requirement):
         return requirement if requirement.count(":") == 2 else f"{requirement}:9.9"
 
+    def peer_frameworks(self, requirement):
+        return getattr(self, "peers", {}).get(requirement, ())
+
     def missing_package(self, language, requirements):
         return None
 
