@@ -261,6 +261,30 @@ export function shouldShowSelfUpdateButton(supported: boolean): boolean {
   return supported === true;
 }
 
+export function isAppUpdateReadyOrApplying(
+  state: AppUpdateFlowState | null | undefined
+): boolean {
+  return state?.status === "ready" || state?.status === "applying";
+}
+
+export function getSettingsUpdateBannerTextKey(
+  state: AppUpdateFlowState | null | undefined
+): "update.readyBannerText" | "update.noticeText" {
+  return isAppUpdateReadyOrApplying(state)
+    ? "update.readyBannerText"
+    : "update.noticeText";
+}
+
+export function getSettingsSaveButtonVariant(
+  showUpdateBanner: boolean,
+  showSelfUpdate: boolean,
+  state: AppUpdateFlowState | null | undefined
+): "primary" | "secondary" {
+  return showUpdateBanner && showSelfUpdate && isAppUpdateReadyOrApplying(state)
+    ? "secondary"
+    : "primary";
+}
+
 export function isSelfUpdateLocked(flags: SelfUpdateBusyFlags): boolean {
   return (
     flags.isRunning ||

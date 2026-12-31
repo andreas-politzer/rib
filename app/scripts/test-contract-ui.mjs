@@ -172,6 +172,9 @@ import {
   classifyManualUpdateResult,
   computeUpdateProgressPercent,
   getAppUpdateErrorKey,
+  getSettingsSaveButtonVariant,
+  getSettingsUpdateBannerTextKey,
+  isAppUpdateReadyOrApplying,
   isChatReadsProjectsSwitchDisabled,
   isPathInsideRoot,
   isSelfUpdateLocked,
@@ -11251,6 +11254,103 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       modalsSrcSqlite.includes('getUiText("sec1.partSqlite", lang)') &&
       !appSrcSqlite.includes("draft.template_options.sqlite) && (\n                    <p className=\"field-hint\">\n                      {getUiText(\"sec4.dockerPostgresNote\""),
     "App.tsx must render one merged Database card with independent Postgres/SQLite checkboxes, and SaveRecipeModal must list SQLite"
+  );
+}
+
+// SettingsModal in-app update ready/applying flow
+{
+  assert.equal(isAppUpdateReadyOrApplying({ status: "idle" }), false);
+  assert.equal(
+    isAppUpdateReadyOrApplying({ status: "downloading", progress: null }),
+    false
+  );
+  assert.equal(
+    isAppUpdateReadyOrApplying({ status: "ready", version: "0.23.0" }),
+    true
+  );
+  assert.equal(
+    isAppUpdateReadyOrApplying({ status: "applying", version: "0.23.0" }),
+    true
+  );
+
+  assert.equal(
+    getSettingsUpdateBannerTextKey({ status: "idle" }),
+    "update.noticeText"
+  );
+  assert.equal(
+    getSettingsUpdateBannerTextKey({ status: "ready", version: "0.23.0" }),
+    "update.readyBannerText"
+  );
+  assert.equal(
+    getSettingsUpdateBannerTextKey({ status: "applying", version: "0.23.0" }),
+    "update.readyBannerText"
+  );
+
+  // Footer Save becomes secondary only when the update banner + self-update are ready/applying
+  assert.equal(
+    getSettingsSaveButtonVariant(true, true, { status: "idle" }),
+    "primary"
+  );
+  assert.equal(
+    getSettingsSaveButtonVariant(true, true, {
+      status: "downloading",
+      progress: null,
+    }),
+    "primary"
+  );
+  assert.equal(
+    getSettingsSaveButtonVariant(true, true, {
+      status: "ready",
+      version: "0.23.0",
+    }),
+    "secondary"
+  );
+  assert.equal(
+    getSettingsSaveButtonVariant(true, true, {
+      status: "applying",
+      version: "0.23.0",
+    }),
+    "secondary"
+  );
+  assert.equal(
+    getSettingsSaveButtonVariant(false, true, {
+      status: "ready",
+      version: "0.23.0",
+    }),
+    "primary"
+  );
+  assert.equal(
+    getSettingsSaveButtonVariant(true, false, {
+      status: "ready",
+      version: "0.23.0",
+    }),
+    "primary"
+  );
+
+  assert.equal(
+    getUiText("update.readyBannerText", "de", { latest: "0.23.0" }),
+    "Update 0.23.0 ist geladen. Noch ein Schritt: Rib neu starten."
+  );
+  assert.equal(
+    getUiText("update.readyBannerText", "en", { latest: "0.23.0" }),
+    "Update 0.23.0 is downloaded. One step left: restart Rib."
+  );
+
+  const modalsSrcUpd = readFileSync(
+    resolve(appRoot, "src/components/Modals.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    modalsSrcUpd.includes("getSettingsUpdateBannerTextKey(appUpdateState)") &&
+      modalsSrcUpd.includes("getSettingsSaveButtonVariant(") &&
+      modalsSrcUpd.includes("ref={restartBtnRef}") &&
+      modalsSrcUpd.includes("restartBtnRef.current?.focus()") &&
+      modalsSrcUpd.includes("updateBannerRef.current?.scrollIntoView") &&
+      modalsSrcUpd.includes('saveButtonVariant === "secondary"') &&
+      modalsSrcUpd.includes('getUiText("update.restartInputsLostNote", lang)') &&
+      modalsSrcUpd.includes('getUiText("update.restartWindowsNote", lang)') &&
+      modalsSrcUpd.includes('getUiText("update.lockedWhileRunning", lang)'),
+    "SettingsModal must demote Save to secondary, scroll banner into view, focus restart button, and preserve lock and notes"
   );
 }
 

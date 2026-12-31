@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { registerDialogEscape } from "../engine/dialogEscape";
 import { BACKEND_ECOSYSTEMS, hasBackendEcosystem } from "../engine/ecosystems";
@@ -8,6 +8,8 @@ import {
   classifyManualUpdateResult,
   computeUpdateProgressPercent,
   getAppUpdateErrorKey,
+  getSettingsSaveButtonVariant,
+  getSettingsUpdateBannerTextKey,
   shouldShowSelfUpdateButton,
   shouldShowUpdateNotice,
   type AppUpdateFlowState,
@@ -112,6 +114,36 @@ export function SettingsModal({
     appUpdateState.status === "downloading" ||
     appUpdateState.status === "applying";
 
+  const showUpdateBanner = shouldShowUpdateNotice(updateInfo);
+  const showSelfUpdate = shouldShowSelfUpdateButton(appUpdateSupported);
+  const saveButtonVariant = getSettingsSaveButtonVariant(
+    showUpdateBanner,
+    showSelfUpdate,
+    appUpdateState
+  );
+
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
+  const updateBannerRef = useRef<HTMLDivElement | null>(null);
+  const restartBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevUpdateStatusRef = useRef<AppUpdateFlowState["status"] | null>(null);
+
+  useEffect(() => {
+    const prevStatus = prevUpdateStatusRef.current;
+    prevUpdateStatusRef.current = appUpdateState.status;
+    if (
+      appUpdateState.status === "ready" &&
+      prevStatus !== "ready" &&
+      showUpdateBanner &&
+      showSelfUpdate
+    ) {
+      if (modalBodyRef.current) {
+        modalBodyRef.current.scrollTop = 0;
+      }
+      updateBannerRef.current?.scrollIntoView?.({ block: "nearest" });
+      restartBtnRef.current?.focus();
+    }
+  }, [appUpdateState.status, showUpdateBanner, showSelfUpdate]);
+
   useEffect(
     () => registerDialogEscape(() => !settingsBusy, onClose),
     [settingsBusy, onClose]
@@ -148,23 +180,25 @@ export function SettingsModal({
           </button>
         </div>
 
-        <div className="modal-body">
-          {shouldShowUpdateNotice(updateInfo) && (() => {
-            const showSelfUpdate = shouldShowSelfUpdateButton(
-              appUpdateSupported
-            );
+        <div className="modal-body" ref={modalBodyRef}>
+          {showUpdateBanner && (() => {
             const isDownloading = appUpdateState.status === "downloading";
             const isReady = appUpdateState.status === "ready";
             const isApplying = appUpdateState.status === "applying";
             const isMockRestarted = appUpdateState.status === "mock_restarted";
+            const bannerTextKey = getSettingsUpdateBannerTextKey(appUpdateState);
             const progressPct =
               appUpdateState.status === "downloading"
                 ? computeUpdateProgressPercent(appUpdateState.progress)
                 : null;
             return (
-              <div className="settings-update-banner" role="status">
+              <div
+                className="settings-update-banner"
+                role="status"
+                ref={updateBannerRef}
+              >
                 <div className="settings-update-banner-text">
-                  {getUiText("update.noticeText", lang, {
+                  {getUiText(bannerTextKey, lang, {
                     latest: updateInfo.latest,
                   })}
                 </div>
@@ -206,8 +240,9 @@ export function SettingsModal({
                 <div className="settings-update-banner-actions">
                   {showSelfUpdate && (isReady || isApplying) && onApplyAppUpdate && (
                     <button
+                      ref={restartBtnRef}
                       type="button"
-                      className="btn-primary btn-sm"
+                      className="btn-primary"
                       disabled={selfUpdateLocked || isApplying}
                       onClick={onApplyAppUpdate}
                     >
@@ -488,7 +523,11 @@ export function SettingsModal({
           </button>
           <button
             type="button"
-            className="btn-primary"
+            className={
+              saveButtonVariant === "secondary"
+                ? "btn-secondary"
+                : "btn-primary"
+            }
             onClick={() => {
               onSave(
                 buildSavedSettingsPayload(settings, {

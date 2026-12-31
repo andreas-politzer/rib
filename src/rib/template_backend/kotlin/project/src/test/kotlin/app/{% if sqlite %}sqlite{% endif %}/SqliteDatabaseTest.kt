@@ -1,9 +1,9 @@
 package app.sqlite
 
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import org.junit.jupiter.api.io.TempDir
 
 class SqliteDatabaseTest {
     @TempDir

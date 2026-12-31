@@ -6,7 +6,7 @@ A local project bootstrapper. Rib combines project scaffolding, a preview before
 
 **The model never runs anything. It only fills in a form.** Every step that touches your machine or your GitHub account happens only after you press the button.
 
-> **Version 0.22.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
+> **Version 0.23.0, early and rough.** Tested on one Apple Silicon Mac so far. The Intel Mac, Linux and Windows builds come from the same code but have not been run on real machines yet. If something breaks or feels wrong, please tell me: open an issue or send me the console output. Bug reports and ideas are very welcome.
 
 ## What it does
 
@@ -27,7 +27,9 @@ Each add-on installs the packages it needs and gets its own start command (`<pro
 
 **Database.** Every backend can get a local Postgres database: a `compose.yaml` that listens on your computer only, `DATABASE_URL` in `.env.example`, the driver of the language (psycopg, pg, tokio-postgres, pgx, the PostgreSQL JDBC driver), a connection file and a test that runs when `DATABASE_URL` is set. Creating the project needs no Docker; you start the database later with `docker compose up -d`. It can also be added to an existing project.
 
-**Packages.** Every backend has a short catalogue of packages on tab 2, and you can type your own: a PyPI name for Python, an npm name for Node/TypeScript, a crate for Rust, a module path for Go (Node, Rust and Go take an optional `@version`), `group:artifact` or `group:artifact:version` for Java and Kotlin, at most 20. Rib installs them with the tool of the language (`uv`, `npm`, `cargo`, `go`); for Java and Kotlin it writes them into `build.gradle.kts`, and without a version it takes the newest release on Maven Central. Before anything is created the review page asks the registry whether your own names exist; without the tool or without a network this check is skipped and blocks nothing. Switching or removing the backend asks first if chosen packages would be lost. In Go, `go mod tidy` removes a module again as long as no code imports it. The frontend has its own short list (for all frameworks or for React, Vue or Svelte) and its own npm names, also in projects without a backend. Packages are chosen when a project is created; "Add to project" has no package selection.
+**SQLite.** Every backend can also get a SQLite database, alone or next to Postgres: a connection file, a test and `SQLITE_PATH` in `.env.example` (default `data/app.sqlite`). It needs no server and no Docker. The project's README says which of the two is for what. It can be added later too.
+
+**Packages.** Every backend has a short catalogue of packages on tab 2, and you can type your own: a PyPI name for Python, an npm name for Node/TypeScript, a crate for Rust, a module path for Go (Node, Rust and Go take an optional `@version`), `group:artifact` or `group:artifact:version` for Java and Kotlin, at most 20. Rib installs them with the tool of the language (`uv`, `npm`, `cargo`, `go`); for Java and Kotlin it writes them into `build.gradle.kts`, and without a version it takes the newest release on Maven Central. Before anything is created the review page asks the registry whether your own names exist; without the tool or without a network this check is skipped and blocks nothing. Switching or removing the backend asks first if chosen packages would be lost. In Go, `go mod tidy` removes a module again as long as no code imports it. The frontend has its own short list (for all frameworks or for React, Vue or Svelte) and its own npm names, also in projects without a backend. You choose packages when you create a project, or add single ones later with "Add to project": packages the project already declares are shown as included, and nothing is removed or upgraded.
 
 **License.** Every project can get a license file, with or without GitHub: none, MIT, Apache-2.0 or GPL-3.0. The texts ship with Rib; MIT names your Git user name as the holder. A public repository still needs a deliberate choice.
 
@@ -50,16 +52,16 @@ Get the file for your system from the [Releases](../../releases) page. The engin
 
 | System | File |
 | --- | --- |
-| Mac with Apple Silicon (M1 and newer) | `Rib_0.22.0_aarch64.dmg` |
-| Mac with an Intel processor | `Rib_0.22.0_x64.dmg` |
-| Linux, Debian and Ubuntu | `Rib_0.22.0_amd64.deb` |
-| Linux, other distributions | `Rib_0.22.0_amd64.AppImage` |
-| Windows 10 and 11 | `Rib_0.22.0_x64-setup.exe` |
+| Mac with Apple Silicon (M1 and newer) | `Rib_0.23.0_aarch64.dmg` |
+| Mac with an Intel processor | `Rib_0.23.0_x64.dmg` |
+| Linux, Debian and Ubuntu | `Rib_0.23.0_amd64.deb` |
+| Linux, other distributions | `Rib_0.23.0_amd64.AppImage` |
+| Windows 10 and 11 | `Rib_0.23.0_x64-setup.exe` |
 
 - You need [uv](https://docs.astral.sh/uv/) and Git installed, because the projects Rib creates use them. Frontend projects also need Node.js 22.22.2 or newer, a Node/TypeScript backend Node.js 22.18 or newer, a Rust backend Rust 1.85 or newer with Clippy and rustfmt, a Go backend Go 1.25 or newer, a Java or Kotlin backend a JDK 25 or newer (Gradle comes with the project); the review page checks this. Optional: the GitHub CLI `gh` (GitHub steps) and Docker (Dockerfile and image options).
 - **Updates (from 0.18.1; in 0.18.0 the Mac app cannot find new versions):** in the settings, **Update now** downloads the new version, checks its signature and installs it after you press **Restart Rib**. Nothing is installed without your click. The Linux `.deb` cannot replace itself; there you get the download link. If you have 0.18.0 or older, download this version by hand once.
 - **Mac:** open the `.dmg` and drag Rib into your Applications folder. The app is **not signed**, so macOS blocks the first start of a downloaded copy. Try to open Rib once, then go to **System Settings, Privacy & Security**, scroll down to the Security section and click **Open Anyway**; confirm once. On macOS 14 and older, right-click Rib and choose **Open** instead.
-- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.22.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.22.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
+- **Linux:** install the `.deb` with `sudo apt install ./Rib_0.23.0_amd64.deb`, or make the AppImage executable (`chmod +x Rib_0.23.0_amd64.AppImage`) and start it. Built on Ubuntu 22.04, so it needs a system at least that recent.
 - **Windows:** run the installer. The app is **not signed**, so SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**. Terminal and editor are picked automatically (Windows Terminal, PowerShell or cmd; VSCodium, VS Code or Cursor).
 - Beta. If your system is not listed, build from source (below).
 
@@ -176,6 +178,7 @@ Pushing includes building. Before you generate, the review page checks what it c
 - Done (0.20.0): package selection for Node/TypeScript, Rust and Go (catalogue and your own names with hints), installed with the tool of the language.
 - Done (0.21.0): Java and Kotlin as further backend languages, each with an API add-on (Javalin, Ktor), Postgres and package selection.
 - Done (0.22.0): a connected chat can read your project list and each project's state, if you switch it on (off by default).
+- Done (0.23.0): a license file for every project, pre-commit hooks for every backend language and the frontend, packages for the frontend, single packages in "Add to project", SQLite next to Postgres, and a clearer restart step after an app update.
 - Next: a wider MCP integration (prepare changes as drafts, always confirmed in the app).
 
 The full protocol is in [`docs/contract.md`](docs/contract.md).

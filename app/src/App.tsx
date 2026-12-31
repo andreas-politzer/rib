@@ -4736,13 +4736,17 @@ export function App() {
               className="btn-header btn-header-icon"
               aria-label={getUiText(
                 shouldShowUpdateNotice(updateInfo)
-                  ? "header.settingsUpdateAvailable"
+                  ? appUpdateState.status === "ready"
+                    ? "header.settingsUpdateReady"
+                    : "header.settingsUpdateAvailable"
                   : "header.settings",
                 lang
               )}
               title={getUiText(
                 shouldShowUpdateNotice(updateInfo)
-                  ? "header.settingsUpdateAvailable"
+                  ? appUpdateState.status === "ready"
+                    ? "header.settingsUpdateReady"
+                    : "header.settingsUpdateAvailable"
                   : "header.settings",
                 lang
               )}
