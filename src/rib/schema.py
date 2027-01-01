@@ -311,7 +311,9 @@ def draft_schema(
                 "default": "",
             },
             "apps_to_open": {
-                "description": "Apps to open afterwards. Omit to use the user's default.",
+                "description": "Apps to open after generating; set only if the user "
+                "asked. If omitted, a card in the chat opens nothing, and generating "
+                "in the Rib app uses the setting there.",
                 "oneOf": [
                     {
                         "type": "array",
