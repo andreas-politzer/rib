@@ -19,9 +19,11 @@
   button[hidden] { display: none; }
   #status { margin: 10px 0 0; color: #d5e6fb; }
   #tickRow { display: block; margin-bottom: 10px; color: #fbbf24; } #tickRow[hidden] { display: none; }
+  .box.results { max-height: none; }
+  .box .result { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .box .pass { color: #34d399; } .box .fail { color: #f87171; }
-  pre { margin: 4px 0; padding: 6px 8px; background: #020a1a; border-radius: 5px; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #d5e6fb; user-select: text; }
-  button.copy { border: 1px solid rgba(198,226,255,.34); background: none; color: #d5e6fb; padding: 3px 10px; margin-bottom: 8px; }
+  pre { margin: 4px 0; padding: 6px 8px; background: #020a1a; border-radius: 5px; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #d5e6fb; user-select: text; max-height: 170px; overflow: auto; }
+  button.copy { border: 1px solid rgba(198,226,255,.34); background: none; color: #d5e6fb; padding: 2px 10px; white-space: nowrap; }
   #status.ok { color: #34d399; } #status.warn { color: #fbbf24; } #status.err { color: #f87171; }
 </style>
 <h1 id="title">Rib</h1>
@@ -135,7 +137,7 @@
   function results(outcome) {
     for (const check of outcome.checks || []) {
       const row = document.createElement("div");
-      row.className = check.ok ? "pass" : "fail";
+      row.className = "result " + (check.ok ? "pass" : "fail");
       row.textContent = (check.ok ? "✓ " : "✗ ") + check.name + ": " + (check.ok ? T.passed : T.notPassed);
       $("files").append(row);
       if (check.ok || !(check.tail || []).length) continue;
@@ -145,7 +147,9 @@
       button.className = "copy";
       button.textContent = T.copy;
       button.addEventListener("click", () => copy(output, button));
-      $("files").append(output, button);
+      // The button sits beside the name, so it shows however long the output is.
+      row.append(button);
+      $("files").append(output);
     }
   }
 
@@ -242,6 +246,8 @@
     const kind = data.kind || "retrofit";
     $("title").textContent = T[kind] + ": " + data.project_name;
     $("files").textContent = "";
+    // Results keep every check in sight; only the output of a failed one scrolls.
+    $("files").classList.toggle("results", kind === "check" && data.status === "done");
     content(kind, data);
     clearTimeout(timer);
     $("go").textContent = kind === "check" ? T.run : T.go;
