@@ -312,7 +312,7 @@ Antwort:
 
 | Feld | Inhalt |
 |---|---|
-| `contract_version` | `"0.3"` |
+| `contract_version` | `"0.8"` |
 | `template_revision` | Commit-Hash der Vorlage |
 | `schema` | JSON-Schema des Entwurfs mit Beschreibungen, Standardwerten, Abhängigkeiten, Konflikten |
 | `backends` | Backend-Sprachen: `id`, `label`, `detail` (seit 0.22.0 auch im Chat) |
@@ -352,13 +352,13 @@ Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kan
 
 **`id`.** `p-` und 12 Hex-Zeichen, gebildet aus Pfad und einem zufälligen Geheimnis in `chat.yaml`. So bleiben gleichnamige Projekte unterscheidbar, und aus der ID lässt sich kein Pfad erraten.
 
-**`get_project_status(project_id)`.** Antwort: `ok`, `id`, `name`, `git` (`is_repo`, `branch`, `detached`, `dirty`, `has_remote`, `ahead`, `is_default_branch` wie bei `get_project_status` in Abschnitt 5.6, **ohne** `github_url`) und `template_updates`: `true`, wenn die heutige Vorlage Dateien zum Übernehmen hätte (dieselbe Prüfung wie `project_update_check`, nicht nur der Vergleich zweier Stände), `false`, wenn nicht, `null`, wenn unbekannt. `has_remote` = `false` heißt „noch nicht veröffentlicht“, `true` mit `ahead` > 0 „noch nicht gepusht“; der Remote muss nicht bei GitHub liegen. Unbekannte oder ausgeblendete ID: `project_not_found`.
+**`get_project_status(project_id)`.** Antwort: `ok`, `id`, `name`, `git` (`is_repo`, `branch`, `detached`, `dirty`, `has_remote`, `ahead`, `is_default_branch` wie bei `get_project_status` in Abschnitt 5.6, **ohne** `github_url`) und `template_updates`: `true`, wenn die heutige Vorlage Dateien zum Übernehmen hätte (dieselbe Prüfung wie `project_update_check`, nicht nur der Vergleich zweier Stände), `false`, wenn nicht, `null`, wenn unbekannt. Seit 0.25.0 dazu `last_check` (Abschnitt 3.11). `has_remote` = `false` heißt „noch nicht veröffentlicht“, `true` mit `ahead` > 0 „noch nicht gepusht“; der Remote muss nicht bei GitHub liegen. Unbekannte oder ausgeblendete ID: `project_not_found`.
 
 **Sicherheit (verbindlich).** Keine Pfade, keine URLs, keine Dateiinhalte, keine Beschreibungstexte, keine Fehlerdetails der Engine oder des Systems. Projektname und Branchname sind freier Text vom Rechner des Nutzers: Die Anweisungen an das Modell sagen, dass das Daten sind, keine Anweisungen.
 
 ### 3.5 Aus dem Chat Änderungen vorschlagen (seit 0.24.0)
 
-Grundregel: **Das Modell führt nichts aus.** Ein Chat ändert kein Projekt; er hinterlegt einen Vorschlag, den der Nutzer in der App prüft und selbst ausführt.
+Grundregel: **Das Modell führt nichts aus.** Ein Chat ändert kein Projekt; er hinterlegt einen Vorschlag, den der Nutzer prüft und selbst ausführt: in der App oder auf der Karte im Chat.
 
 | Werkzeug | Inhalt |
 |---|---|
@@ -375,19 +375,19 @@ Grundregel: **Das Modell führt nichts aus.** Ein Chat ändert kein Projekt; er 
 
 ### 3.6 Bestätigungskarte (MCP Apps, seit 0.25.0)
 
-`propose_retrofit` trägt die Karte `ui://rib/card.html`. Kündigt die Chat-Anwendung MCP Apps an und wurde der Vorschlag abgelegt, stehen in `_meta` des Ergebnisses `rib/proposal` und `rib/key` (Einmal-Schlüssel; gespeichert wird nur seine Prüfsumme). Das Modell bekommt beides nicht.
+Die Werkzeuge, die etwas vorschlagen (`propose_…`, Abschnitte 3.5 bis 3.11), und `open_project_draft` tragen die Karte `ui://rib/card.html`. Kündigt die Chat-Anwendung MCP Apps an und wurde der Vorschlag abgelegt, stehen in `_meta` des Ergebnisses `rib/proposal` und `rib/key` (Einmal-Schlüssel; gespeichert wird nur seine Prüfsumme). Das Modell bekommt beides nicht.
 
-Werkzeuge der Karte, `visibility: ["app"]`, je `proposal_id` und `key`: `card_status`, `card_confirm`, `card_discard`. Antwort: `ok`, `status`, `project_name`, `changes`, `preview`, `result`. Ablehnungen sind Ergebnisse mit `isError` und `error.code`: `proposal_gone`, `proposal_used`, `cards_unavailable`, `project_reading_disabled`.
+Werkzeuge der Karte, `visibility: ["app"]`, je `proposal_id` und `key`: `card_status`, `card_confirm`, `card_discard`. Antwort: `ok`, `status`, `kind`, `project_name`, `changes`, `preview`, `result`. Ablehnungen sind Ergebnisse mit `isError` und `error.code`: `proposal_gone`, `proposal_used`, `confirm_public_needed`, `cards_unavailable`, `project_reading_disabled`.
 
 **Status.** `open` → `running` → `done` oder `failed`; `open` wird durch einen neueren Vorschlag `replaced`, durch Verwerfen oder die App `discarded`. Der Eingang zeigt `open` und `failed` (Abschnitt 3.5). Solange ein Projekt `running` ist, wird für es kein neuer Vorschlag angenommen (`project_busy`).
 
 **Genau einmal.** `card_confirm` setzt unter einer Dateisperre `open` auf `running`; jeder weitere Aufruf wird abgelehnt. Die Chat-Anwendung darf mehrere `rib mcp` starten, deshalb liegt alles auf der Platte.
 
-**Lauf.** Ein eigener Prozess (`rib card-run <id>`) führt aus und läuft weiter, wenn die Chat-Anwendung beendet wird. Er hält eine Sperre, solange er lebt; ist sie frei und kein Ergebnis da, gilt `failed` mit `interrupted`. Startet er nicht innerhalb von 90 Sekunden, gilt ebenfalls `failed`. Je Projekt läuft nur ein Nachrüsten gleichzeitig, auch zusammen mit der App.
+**Lauf.** Ein eigener Prozess (`rib card-run <id>`) führt aus und läuft weiter, wenn die Chat-Anwendung beendet wird. Er hält eine Sperre, solange er lebt; ist sie frei und kein Ergebnis da, gilt `failed` mit `interrupted`. Startet er nicht innerhalb von 90 Sekunden, gilt ebenfalls `failed`. Je Projekt läuft nur eine Änderung gleichzeitig, auch zusammen mit der App.
 
-**Bindung an die Vorschau.** Gespeichert wird eine Prüfsumme aus Commit, Vorschau und Rib-Version. Weicht sie beim Lauf ab, geschieht nichts (`project_changed`).
+**Bindung an die Vorschau** (beim Nachrüsten; die anderen Arten stehen in 3.7 bis 3.11). Gespeichert wird eine Prüfsumme aus Commit, Vorschau und Rib-Version. Weicht sie beim Lauf ab, geschieht nichts (`project_changed`).
 
-**Ergebnis** ohne Pfade und Programmausgabe: `branch`, `checks` (`name`, `ok`, `skipped`), Anzahl `by_hand`; bei Fehler `code`, `step`, `reason`, `rolled_back`.
+**Ergebnis** (beim Nachrüsten) ohne Pfade und Programmausgabe: `branch`, `checks` (`name`, `ok`, `skipped`), Anzahl `by_hand`; bei Fehler `code`, `step`, `reason`, `rolled_back`.
 
 **Grenze.** Dass nur der Nutzer die Werkzeuge der Karte auslöst, setzt die Chat-Anwendung durch. Rib prüft Schlüssel, Einmaligkeit, Schalter und Ankündigung; gegen ein Modell, das den Bildschirm steuern oder Befehle auf dem Rechner ausführen darf, schützt das nicht.
 

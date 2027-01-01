@@ -46,7 +46,7 @@
             "heading": "Reiter 1: Projekt",
             "paragraphs": [
               "Du wählst die Teile (mindestens einen), bei Frontend das Rahmenwerk (React, Vue oder Svelte), den Projektnamen, den übergeordneten Ordner und bei Python die Python-Version und bei einem Backend auf Wunsch eine Datenbank (Postgres, SQLite oder beide). Aus dem Namen leitet Rib Ordner- und Paketname ab, beides siehst du direkt.",
-              "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional passt du den README-Text an (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
+              "Die Kurzbeschreibung wird die GitHub-Beschreibung und die Vorgabe für die README. Optional schreibst du einen eigenen README-Text (bis 2000 Zeichen) und legst leere Zusatzordner mit .gitkeep an.",
               "Lizenz: Jedes Projekt kann eine Lizenzdatei bekommen (MIT, Apache-2.0 oder GPL-3.0), auch ohne GitHub; voreingestellt ist keine. Bei MIT steht dein Git-Benutzername als Inhaber darin. Wird das Repository öffentlich, musst du bewusst wählen, auch „Keine Lizenz“ zählt. Fehlt sie später, holst du sie über „Nachrüsten“ nach; beim Veröffentlichen als öffentlich weist Rib darauf hin.",
               "Liegt der gewählte Ordner außerhalb deiner Projektwurzel, fragt Rib, ob er die neue Projektwurzel werden soll."
             ]
@@ -367,8 +367,37 @@
           {
             "heading": "So funktioniert es",
             "paragraphs": [
-              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Er kann die erlaubten Optionen lesen und einen Entwurf an die App übergeben. Wenn du in den Einstellungen „Chats dürfen meine Projekte sehen und Änderungen vorschlagen“ (oben im Fenster „Chat verbinden“) einschaltest (standardmäßig aus), sieht der Chat außerdem Projektnamen, Sprachen, Bausteine und den Git-Stand, aber keine Adressen oder Dateiinhalte und keine Pfade außerhalb eines Projekts. Ausgeblendete Projekte sieht er nicht. Mit demselben Schalter kann er Teile, Katalogpakete oder eine Lizenz vorschlagen. Der Vorschlag liegt im Eingang und sagt, was dazukommt; mit „Bestätigen“ führst du ihn aus. Zeigt dein Chat-Programm Karten (zum Beispiel Claude Desktop in einem Chat ohne Ordner), kannst du auch direkt dort bestätigen, genau einmal. Hat sich das Projekt seit der Vorschau geändert, läuft nichts. Dass nur du den Knopf der Karte drückst, setzt das Chat-Programm durch, nicht Rib: Ein Chat, der deinen Bildschirm steuern oder Befehle auf deinem Rechner ausführen darf, ist davon nicht abgehalten. In Chats mit Karten kannst du auch committen, pushen, in den Hauptzweig mergen und einen Pull Request anlegen, jedes mit einem eigenen Klick. Gemergt wird nur auf deinem Rechner und ohne Merge-Commit. Ebenso kannst du ein Projekt auf GitHub veröffentlichen (öffentlich nur mit einem Haken auf der Karte) und seine Images auf Docker Hub hochladen, mit der Docker-Anmeldung, die schon auf deinem Rechner ist. Im Chat wird nie nach Passwort oder Token gefragt. Dafür sieht der Chat die Namen der geänderten Dateien. Dateien, deren Name nach Schlüssel oder Zugangsdaten aussieht, bleiben draußen. Das Modell selbst ändert nichts. Wer den Zugriff in einer früheren Version erlaubt hat, schaltet einmal neu ein. Auch ein neues Projekt bekommt so eine Karte: Dein Klick erzeugt es nur auf deinem Rechner, in dem Ordner, den die App anbieten würde; GitHub und Docker Hub folgen mit eigenen Karten. Programme öffnet die Karte nur, wenn du es im Chat verlangst. Auch ein Projekt prüfen geht so: Nach deinem Klick laufen Tests, Stil und Typen, bei Rot zeigt die Karte die letzten Fehlerzeilen. Der Chat erfährt nur, was grün oder rot war. Ohne Karte liegt der Entwurf im Eingang. Selbst erzeugt ein Chat nie etwas, und Pakete außerhalb des Katalogs kann er nicht installieren.",
+              "Rib verbindet sich nie selbst mit einem Modell. Dein Chat-Programm startet Ribs MCP-Server. Er kann die erlaubten Optionen lesen und einen Entwurf an die App übergeben. Selbst erzeugt oder ändert ein Chat nie etwas: Alles läuft erst nach deinem Klick.",
               "Du sagst dem Chat zum Beispiel, was für ein Projekt du willst. Der Entwurf landet im „Eingang“ der Kopfzeile. Dort lädst du ihn oder verwirfst ihn, prüfst ihn auf der Bestätigungsseite und erzeugst das Projekt selbst. Vom Chat geänderte Felder sind markiert."
+            ]
+          },
+          {
+            "heading": "Zugriff auf deine Projekte",
+            "paragraphs": [
+              "In „Chat verbinden“ (oben im Fenster) oder in den Einstellungen gibt es den Schalter „Chats dürfen meine Projekte sehen und Änderungen vorschlagen“. Er ist standardmäßig aus. Eingeschaltet sieht der Chat Projektnamen, Sprachen, Bausteine, den Git-Stand und beim Committen die Namen der geänderten Dateien, aber keine Adressen, keine Dateiinhalte und keine Pfade außerhalb eines Projekts. Ausgeblendete Projekte sieht er nicht. Wer den Zugriff in einer früheren Version erlaubt hat, schaltet einmal neu ein."
+            ]
+          },
+          {
+            "heading": "Was ein Chat vorschlagen kann",
+            "paragraphs": [
+              "Teile, Katalogpakete oder eine Lizenz zu einem Projekt hinzufügen. Pakete außerhalb des Katalogs kann er nicht vorschlagen.",
+              "Committen, Pushen, in den Hauptzweig mergen (nur auf deinem Rechner, ohne Merge-Commit) und einen Pull Request anlegen. Dateien, deren Name nach Schlüssel oder Zugangsdaten aussieht, werden nicht committet.",
+              "Ein Projekt auf GitHub veröffentlichen (öffentlich nur mit Haken) und seine Images auf Docker Hub hochladen, mit der Docker-Anmeldung, die schon auf deinem Rechner ist. Im Chat wird nie nach Passwort oder Token gefragt.",
+              "Ein neues Projekt: Dein Klick erzeugt es nur auf deinem Rechner, in dem Ordner, den die App anbieten würde; GitHub und Docker Hub folgen mit eigenen Karten. Programme öffnet die Karte nur, wenn du es im Chat verlangst.",
+              "Ein Projekt prüfen: Nach deinem Klick laufen Tests, Stil und Typen. Bei Rot zeigt die Karte die letzten Fehlerzeilen mit „Kopieren“. Der Chat erfährt nur, was grün oder rot war."
+            ]
+          },
+          {
+            "heading": "Die Karte im Chat",
+            "paragraphs": [
+              "Zeigt dein Chat-Programm Karten (zum Beispiel Claude Desktop in einem Chat ohne Ordner), bestätigst du direkt dort. Jede Karte läuft genau einmal. Hat sich das Projekt seit der Vorschau geändert, läuft nichts.",
+              "Dass nur du den Knopf der Karte drückst, setzt das Chat-Programm durch, nicht Rib: Ein Chat, der deinen Bildschirm steuern oder Befehle auf deinem Rechner ausführen darf, ist davon nicht abgehalten. Ohne Karten kann ein Chat nur Entwürfe und Vorschläge zum Hinzufügen in den Eingang legen."
+            ]
+          },
+          {
+            "heading": "Der Eingang",
+            "paragraphs": [
+              "Was du noch nicht bestätigt hast, wartet auch im Eingang der App, mit Inhalt, „Bestätigen“ und „Verwerfen“. Was du auf der Karte bestätigst, erscheint dort nicht. Ein fehlgeschlagener Vorschlag bleibt mit dem Grund stehen, bis du ihn verwirfst. Projektprüfungen stehen nicht im Eingang. Vorschläge verfallen nach sieben Tagen."
             ]
           },
           {
@@ -467,7 +496,7 @@
             "heading": "Tab 1: Project",
             "paragraphs": [
               "You choose the parts (at least one), the framework for a frontend (React, Vue or Svelte), the project name, the parent folder, for Python the Python version and, with a backend, optionally a database (Postgres, SQLite or both). Rib derives the folder and package name from the name and shows both.",
-              "The short description becomes the GitHub description and the default for the README. Optionally you adjust the README text (up to 2000 characters) and add empty extra folders with .gitkeep.",
+              "The short description becomes the GitHub description and the default for the README. Optionally you write your own README intro (up to 2000 characters) and add empty extra folders with .gitkeep.",
               "Licence: every project can get a licence file (MIT, Apache-2.0 or GPL-3.0), also without GitHub; none is preselected. With MIT your Git user name is written in as the holder. If the repository is public you have to choose deliberately; \"No license\" counts too. If it is missing later, add it with \"Add to project\"; Rib points it out when you publish as public.",
               "If the chosen folder lies outside your project root, Rib asks whether it should become the new project root."
             ]
@@ -788,8 +817,37 @@
           {
             "heading": "How it works",
             "paragraphs": [
-              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It can read the allowed options and hand a draft to the app. If you switch on “Allow chats to see my projects and propose changes” (at the top of Connect chat) (off by default), the chat also sees project names, languages, add-ons and the Git state, but no addresses or file contents and no paths outside a project. It does not see hidden projects. With the same switch it can propose parts, catalogue packages or a license. The proposal waits in the inbox and says what it adds; Confirm runs it. If your chat program shows cards (for example Claude Desktop in a chat without a folder), you can also confirm right there, exactly once. If the project changed since the preview, nothing runs. It is the chat program, not Rib, that makes sure only you press the card's button: a chat that may control your screen or run commands on your computer is not held back by this. In chats with cards you can also commit, push, merge into the default branch and open a pull request, each with its own click. A merge happens only on your computer and without a merge commit. You can also publish a project to GitHub (public only with a tick on the card) and upload its images to Docker Hub, with the Docker login already on your computer. A chat never asks for a password or token. For that the chat sees the names of the changed files. Files whose names look like keys or credentials are left out. The model itself changes nothing. If you allowed access with an earlier version, switch it on once more. A new project gets such a card too: your click creates it on your computer only, in the folder the app would offer; GitHub and Docker Hub follow with cards of their own. The card opens programs only if you ask for it in the chat. Checking a project works the same way: after your click the tests, lint and types run, and for a failed check the card shows the last lines. The chat only learns what passed. Without a card the draft waits in the inbox. A chat never creates anything by itself and cannot install packages outside the catalogue.",
+              "Rib never connects to a model itself. Your chat program starts Rib's MCP server. It can read the allowed options and hand a draft to the app. A chat never creates or changes anything by itself: everything runs only after your click.",
               "You tell the chat, for example, what kind of project you want. The draft lands in the Inbox in the header. There you load or discard it, check it on the review page and create the project yourself. Fields the chat changed are marked."
+            ]
+          },
+          {
+            "heading": "Access to your projects",
+            "paragraphs": [
+              "At the top of Connect chat, or in the settings, there is the switch “Allow chats to see my projects and propose changes”. It is off by default. When it is on, the chat sees project names, languages, add-ons, the Git state and, for a commit, the names of the changed files, but no addresses, no file contents and no paths outside a project. It does not see hidden projects. If you allowed access with an earlier version, switch it on once more."
+            ]
+          },
+          {
+            "heading": "What a chat can propose",
+            "paragraphs": [
+              "Adding parts, catalogue packages or a license to a project. It cannot propose packages outside the catalogue.",
+              "Commit, push, merge into the default branch (only on your computer, without a merge commit) and a pull request. Files whose names look like keys or credentials are not committed.",
+              "Publishing a project to GitHub (public only with a tick) and uploading its images to Docker Hub, with the Docker login already on your computer. A chat never asks for a password or token.",
+              "A new project: your click creates it on your computer only, in the folder the app would offer; GitHub and Docker Hub follow with cards of their own. The card opens programs only if you ask for it in the chat.",
+              "Checking a project: after your click the tests, lint and types run. For a failed check the card shows the last lines with a Copy button. The chat only learns what passed."
+            ]
+          },
+          {
+            "heading": "The card in the chat",
+            "paragraphs": [
+              "If your chat program shows cards (for example Claude Desktop in a chat without a folder), you confirm right there. Each card runs exactly once. If the project changed since the preview, nothing runs.",
+              "It is the chat program, not Rib, that makes sure only you press the card's button: a chat that may control your screen or run commands on your computer is not held back by this. Without cards a chat can only leave drafts and proposals to add something in the Inbox."
+            ]
+          },
+          {
+            "heading": "The Inbox",
+            "paragraphs": [
+              "What you have not confirmed yet also waits in the app's Inbox, with its content, Confirm and Discard. What you confirm on the card does not show up there. A failed proposal stays with its reason until you discard it. Project checks are not listed. Proposals expire after seven days."
             ]
           },
           {
