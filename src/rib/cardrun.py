@@ -11,9 +11,18 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import chatpublish, chatretrofit, docker_publish, merge, publish, pullrequest
+from . import (
+    chatcreate,
+    chatpublish,
+    chatretrofit,
+    docker_publish,
+    merge,
+    publish,
+    pullrequest,
+)
 from .engine import Engine
 from .errors import RibError
+from .render import render_fingerprint
 
 # Of an error, only what names no path and holds no program output.
 _ERROR_DETAILS = ("reason", "step", "rolled_back")
@@ -61,6 +70,8 @@ def _carry_out(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, A
             return "done", _github(engine, record)
         if kind == "docker":
             return "done", _docker(engine, record)
+        if kind == "project":
+            return _project(engine, record)
         return "failed", {"code": "internal_error"}
     except RibError as error:
         safe = {k: error.details[k] for k in _ERROR_DETAILS if k in error.details}
@@ -195,6 +206,36 @@ def _docker(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
         )
         engine.remember_hub_links(folder, done["image_refs"])
     return {"images": done["image_refs"], "unchanged": done["unchanged"]}
+
+
+def _project(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    path, draft_id = record["path"], record["changes"]["draft_id"]
+    _same(record, chatcreate.project_fingerprint(engine, draft_id, path))
+    stored = engine.store.get(draft_id)
+    wanted = stored["draft"]
+    draft = chatcreate.local_only(wanted)
+    revision = stored["revision"]
+    if draft != wanted:
+        saved = engine.store.update_from_app(draft_id, revision, draft)
+        revision = saved["revision"]
+    done = engine.generate_project(draft_id, path)
+    if done["ok"]:
+        return "done", {
+            "target": done["project_path"],
+            "warnings": done["warnings"][:10],
+        }
+    # Nothing left the computer: the draft goes back to the inbox as the user had it.
+    reopened = engine.store.reopen(
+        draft_id, rendered_fingerprint=render_fingerprint(draft)
+    )
+    if draft != wanted:
+        engine.store.update_from_app(draft_id, reopened["revision"], wanted)
+    return "failed", {
+        "code": (done.get("error") or {}).get("code", "internal_error"),
+        "step": done["failed_step"],
+        "target": done["project_path"],
+        "reopened": True,
+    }
 
 
 def _quiet(line: dict[str, Any]) -> None:

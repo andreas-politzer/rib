@@ -11,6 +11,7 @@ read the project list and propose parts and catalog packages for a project
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,15 @@ from typing import Any
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
-from . import cardrun, cards, catalog, chatpublish, chatread, chatretrofit
+from . import (
+    cardrun,
+    cards,
+    catalog,
+    chatcreate,
+    chatpublish,
+    chatread,
+    chatretrofit,
+)
 from .engine import Engine
 from .errors import RibError
 from .projects import project_status
@@ -26,12 +35,13 @@ from .refit import update_available
 from .schema import draft_schema
 from .settings import load_settings
 
-CONTRACT_VERSION = "0.7"
+CONTRACT_VERSION = "0.8"
 MAX_DRAFT_BYTES = 100_000
 
 INSTRUCTIONS = """\
 Rib prepares new software projects. You fill out a draft (a form); the user checks \
-it on a review page in the Rib app and decides. You can never create a project yourself.
+it on a card in the chat or on a review page in the Rib app and decides. You can never \
+create a project yourself.
 
 1. Call get_template_options first. It lists the allowed values and the JSON schema \
 of a draft.
@@ -40,6 +50,11 @@ named field and send the draft again.
 3. To change an open draft, call open_project_draft again with draft_id, the \
 revision as base_revision, and the whole new draft (never only the change). On \
 revision_conflict, merge your change into current_draft and send it again.
+If the answer says card true, a card in the chat can generate the project: tell the \
+user to confirm there. It creates the project on this computer only; GitHub and Docker \
+Hub follow afterwards with propose_github_repo and propose_docker_push. Otherwise the \
+draft waits in the inbox of the Rib app. You do not learn whether it was generated; \
+list_projects shows it afterwards.
 
 If the user gave no project name, choose a short, fitting one yourself and tell \
 them; do not ask first. Set only what the user asked for and leave everything else \
@@ -277,6 +292,56 @@ def build_server(
             lambda path, name: chatpublish.propose_docker_push(engine, path, name),
         )
 
+    @apps.tool(
+        resource_uri=cards.URI,
+        visibility=["model", "app"],
+        title="Open project draft",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+    )
+    def open_project_draft(
+        ctx: Context,
+        draft: dict[str, Any],
+        draft_id: str | None = None,
+        base_revision: int | None = None,
+    ) -> CallToolResult:
+        """Hand a complete draft to the user for review, as a card in the chat where
+        possible and in the inbox of the Rib app. Creates nothing by itself.
+
+        New draft: send only `draft`. Update of an open draft: also send `draft_id`
+        and `base_revision`; the draft is replaced completely.
+        """
+
+        def action() -> dict[str, Any]:
+            if len(json.dumps(draft, ensure_ascii=False)) > MAX_DRAFT_BYTES:
+                raise RibError(
+                    "invalid_draft",
+                    "draft: too large",
+                    {"field": "draft", "reason": "too large"},
+                )
+            opened = engine.store.open_draft(
+                draft, draft_id=draft_id, base_revision=base_revision, source="chat"
+            )
+            opened["card"] = False
+            if supports_cards(ctx):
+                # Whatever stands in the way of a card, the draft is in the inbox.
+                try:
+                    chatread.require_reading(engine.settings_path)
+                    opened |= chatcreate.propose_project(engine, opened["draft_id"])
+                except RibError:
+                    pass
+                except Exception as error:  # noqa: BLE001 - the draft is saved
+                    print(f"no card: {type(error).__name__}", file=sys.stderr)
+            if opened["card"]:
+                opened["proposed"] = True
+            return opened
+
+        return offer(ctx, action)
+
     server = MCPServer("rib", instructions=INSTRUCTIONS, extensions=[apps])
 
     @server.tool(
@@ -322,39 +387,6 @@ def build_server(
             "always_included": options["always_included"],
             "limits": options["limits"],
         }
-
-    @server.tool(
-        title="Open project draft",
-        annotations=ToolAnnotations(
-            read_only_hint=False,
-            destructive_hint=False,
-            idempotent_hint=False,
-            open_world_hint=False,
-        ),
-    )
-    def open_project_draft(
-        draft: dict[str, Any],
-        draft_id: str | None = None,
-        base_revision: int | None = None,
-    ) -> dict[str, Any]:
-        """Hand a complete draft to the user's Rib app for review.
-
-        New draft: send only `draft`. Update of an open draft: also send `draft_id`
-        and `base_revision`; the draft is replaced completely.
-        """
-        try:
-            if len(json.dumps(draft, ensure_ascii=False)) > MAX_DRAFT_BYTES:
-                raise RibError(
-                    "invalid_draft",
-                    "draft: too large",
-                    {"field": "draft", "reason": "too large"},
-                )
-            opened = engine.store.open_draft(
-                draft, draft_id=draft_id, base_revision=base_revision, source="chat"
-            )
-        except RibError as error:
-            return _error_result(error)
-        return opened
 
     read_only = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 

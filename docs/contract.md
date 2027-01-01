@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau dreizehn Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau dreizehn Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App oder auf der Karte (Abschnitt 3.10) bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -426,6 +426,17 @@ Wie 3.7 nur mit Karte.
 | `propose_docker_push(project_id)` | Karte für Bauen und Hochladen nach Docker Hub (Regeln wie 5.15) mit der vorhandenen Docker-Anmeldung. Das Modell bekommt `images`, `missing`, `blocked` (zusätzlich `hub_not_signed_in`, `hub_user_unknown`, `no_commits`), nie den Docker-Hub-Namen |
 
 **Bindung.** GitHub: Commit, Remote-Zustand, Lizenzdatei. Docker: Commit, alle nicht committeten Änderungen samt Inhalt, Images und Docker-Hub-Name. Dateien, die Git ignoriert, sind nicht gebunden.
+
+### 3.10 Neues Projekt aus dem Chat (seit 0.25.0)
+
+`open_project_draft` legt den Entwurf wie in 3.2 in die Inbox. Zeigt die Chat-Anwendung Karten und ist der Schalter aus 3.4 an, prüft die Engine zusätzlich wie auf der Bestätigungsseite und hängt eine Karte an (`card: true`). Sonst `card: false`, mit `blocked` (Kennung des Prüfpunkts), wenn eine Prüfung im Weg steht. Der Entwurf bleibt in jedem Fall in der Inbox.
+
+- **Ziel.** Der Ordner, den die App anbieten würde, plus der abgeleitete Ordnername. Ein anderer Ort geht nur in der App. Den Pfad sieht nur die Karte.
+- **Nur lokal.** `github.create` und `docker_push` werden für diesen Lauf abgeschaltet; die Karte sagt, was danach eine eigene Karte braucht (3.9).
+- **Pakete.** Wie in der App: Pakete außerhalb des Katalogs werden nur installiert, wenn der Nutzer sie dort freigeschaltet hat; die Karte nennt sie.
+- **Bindung.** Revision und Status des Entwurfs sowie Zustand des Zielordners. Sonst `project_changed`.
+- **Verwerfen** auf der Karte verwirft auch den Entwurf.
+- **Fehlschlag.** Der Entwurf geht unverändert zurück in die Inbox, der angefangene Ordner bleibt liegen.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 

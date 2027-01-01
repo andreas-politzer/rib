@@ -308,6 +308,19 @@ class Engine:
     def _settings(self) -> dict[str, Any]:
         return load_settings(self.settings_path)
 
+    def environment(self) -> Environment:
+        return self.env_factory(self._settings())
+
+    def next_target(self, folder_name: str) -> str:
+        """Where the app would offer to create a project of this folder name."""
+        parent = self._start_folder(self._settings()).rstrip("/\\")
+        return f"{parent}/{folder_name}"
+
+    def generate_project(self, draft_id: str, target_dir: str) -> dict[str, Any]:
+        """A run without anyone listening (a card in the chat)."""
+        message = {"draft_id": draft_id, "target_dir": target_dir}
+        return self._generate(message, self._runner("card", lambda line: None))
+
     def _system_environment(self, settings: dict[str, Any]) -> Environment:
         return system_environment(settings, self.recipes)
 

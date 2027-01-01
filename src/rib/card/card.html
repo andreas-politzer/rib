@@ -33,7 +33,7 @@
 <script>
   const DE = (navigator.language || "").toLowerCase().startsWith("de");
   const T = DE ? {
-    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", github: "Auf GitHub veröffentlichen", docker: "Auf Docker Hub hochladen", message: "Nachricht",
+    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", project: "Neues Projekt", github: "Auf GitHub veröffentlichen", docker: "Auf Docker Hub hochladen", message: "Nachricht",
     heldBack: "bleibt draußen (sieht nach Schlüssel aus)", leftOut: "bleibt draußen", to: "Ziel", commitLine: "Commit",
     firstBranch: "zuerst wird auch gesendet", removes: "wird auf dem Server gelöscht (schon enthalten)",
     states: { new: "neu", modified: "geändert", deleted: "gelöscht", renamed: "umbenannt" },
@@ -45,6 +45,8 @@
     repo: "Repository", visibility: "Sichtbarkeit", priv: "privat", pub: "ÖFFENTLICH", description: "Beschreibung", image: "Image",
     pubTick: "Ja, alle dürfen dieses Repository sehen.", noCommits: "Noch kein Commit vorhanden.", noLicense: "Ohne Lizenz darf niemand den Code verwenden.",
     githubNote: "Legt das Repository an. Gepusht wird nichts.", repoDone: "Repository angelegt", dockerNote: "Baut die Images und lädt sie hoch. Neue Repositorys sind auf Docker Hub meist öffentlich.",
+    folder: "Ordner", parts: "Teile", addons: "Bausteine", features: "Dazu", framework: "Framework", license: "Lizenz", packages: "Pakete", extra: "Zusatzpakete (in der App erlaubt)", suggested: "wird nicht installiert (in der App erlauben)",
+    projectNote: "Erzeugt das Projekt nur auf diesem Rechner.", later: "Danach mit eigener Karte", created: "Projekt erzeugt", reopened: "Der Entwurf liegt wieder im Eingang der Rib-App. Der angefangene Ordner bleibt liegen",
     dirtyBuild: "Auch nicht Committetes kommt ins Image.", uploaded: "Hochgeladen", unchanged: "Lag schon genau so auf Docker Hub",
     installs: "wird installiert", scripts: "Skripte, die dabei laufen", branch: "Auf einem eigenen Zweig. Nichts wird committet oder gepusht.",
     open: "Läuft erst nach deinem Klick.", running: "Wird ausgeführt … Du kannst den Chat schließen.",
@@ -62,7 +64,7 @@
       repo_name_taken: "Ein Repository mit diesem Namen gibt es schon.", docker_push_denied: "Docker Hub hat den Upload abgelehnt. Bitte die Docker-Anmeldung prüfen.", docker_not_running: "Docker läuft nicht.",
       pr_exists: "Für diesen Zweig gibt es schon einen Pull Request.", step_failed: "Ein Schritt ist gescheitert. Bitte das Projekt in Rib prüfen.", other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
   : {
-    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", github: "Publish to GitHub", docker: "Upload to Docker Hub", message: "Message",
+    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", project: "New project", github: "Publish to GitHub", docker: "Upload to Docker Hub", message: "Message",
     heldBack: "stays out (looks like a key)", leftOut: "stays out", to: "Target", commitLine: "Commit",
     firstBranch: "also sent first", removes: "gets deleted on the server (already included)",
     states: { new: "new", modified: "modified", deleted: "deleted", renamed: "renamed" },
@@ -74,6 +76,8 @@
     repo: "Repository", visibility: "Visibility", priv: "private", pub: "PUBLIC", description: "Description", image: "Image",
     pubTick: "Yes, everyone may see this repository.", noCommits: "There is no commit yet.", noLicense: "Without a license nobody may use the code.",
     githubNote: "Creates the repository. Nothing is pushed.", repoDone: "Repository created", dockerNote: "Builds the images and uploads them. New repositories on Docker Hub are usually public.",
+    folder: "Folder", parts: "Parts", addons: "Add-ons", features: "Also", framework: "Framework", license: "License", packages: "Packages", extra: "Extra packages (allowed in the app)", suggested: "not installed (allow in the app)",
+    projectNote: "Creates the project on this computer only.", later: "Afterwards with a card of its own", created: "Project created", reopened: "The draft is back in the inbox of the Rib app. The folder that was started stays",
     dirtyBuild: "What is not committed goes into the image too.", uploaded: "Uploaded", unchanged: "Docker Hub already had exactly this",
     installs: "gets installed", scripts: "Scripts that run", branch: "On a branch of its own. Nothing is committed or pushed.",
     open: "Runs only after your click.", running: "Running … You can close the chat.",
@@ -117,6 +121,10 @@
   const notes = { retrofit: () => T.branch, commit: () => T.commitNote,
     push: (p) => [T.pushNote, p.is_default_branch ? T.mainWarn : "", p.dirty ? T.dirtyNote : ""].join(" "),
     merge: () => T.mergeNote, pull_request: () => T.prNote,
+    project: (p) => {
+      const later = [p.github_later ? "GitHub" : "", p.dockerhub_later ? "Docker Hub" : "", p.ghcr_later ? "ghcr.io" : ""].filter(Boolean);
+      return [T.projectNote, later.length ? T.later + ": " + later.join(", ") + "." : ""].join(" ");
+    },
     github: (p) => [T.githubNote, p.has_commits ? "" : T.noCommits, p.has_license ? "" : T.noLicense].join(" "),
     docker: (p) => [T.dockerNote, p.dirty ? T.dirtyBuild : ""].join(" ") };
 
@@ -138,6 +146,13 @@
       $("sub").textContent = preview.branch + " → " + preview.target + " · " + many(preview.count, T.commits);
       for (const subject of preview.commits || []) line(T.commitLine, subject);
       for (const name of preview.removes_branches || []) line(T.deletes + ":", name);
+    } else if (kind === "project") {
+      $("sub").textContent = (preview.parts || []).join(" + ");
+      line(T.folder + ":", preview.target);
+      for (const [key, label] of [["parts", T.parts], ["framework", T.framework], ["addons", T.addons], ["features", T.features], ["license", T.license], ["packages", T.packages], ["extra", T.extra], ["suggested", T.suggested]]) {
+        const value = [].concat(preview[key] || []).join(", ");
+        if (value) line(label + ":", value);
+      }
     } else if (kind === "github") {
       $("sub").textContent = data.changes.visibility === "public" ? T.pub : T.priv;
       line(T.repo + ":", data.changes.repo_name);
@@ -170,6 +185,7 @@
       return parts;
     }
     if (kind === "pull_request") return [T.prDone + (outcome.url ? ": " + outcome.url : ".")];
+    if (kind === "project") return [T.created + ": " + outcome.target + ".", ...(outcome.warnings || []).map((w) => typeof w === "string" ? w : w.message || "")];
     if (kind === "github") return [T.repoDone + (outcome.repo_url ? ": " + outcome.repo_url : ".")];
     if (kind === "docker") return [(outcome.unchanged ? T.unchanged : T.uploaded) + ": " + (outcome.images || []).join(", ")];
     const parts = [T.done + " " + T.onBranch + " " + outcome.branch + "."];
@@ -197,7 +213,8 @@
     else if (data.status === "failed") {
       const why = T.errors[outcome.code] || T.errors.other + ": " + outcome.code + (outcome.step ? " (" + outcome.step + ")" : "");
       const back = outcome.rolled_back === true ? " " + T.rolledBack : outcome.rolled_back === false ? " " + T.notRolledBack : "";
-      say(T.failed + ". " + why + back, "err");
+      const left = outcome.reopened ? " " + T.reopened + ": " + outcome.target : "";
+      say(T.failed + ". " + why + back + left, "err");
     } else say(T[data.status] || data.status, "warn");
   }
 

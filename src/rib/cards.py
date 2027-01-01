@@ -7,6 +7,7 @@ only the card gets, work once, and refuse a chat application without cards.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -121,7 +122,12 @@ def add_card_tools(
 
         def discard() -> dict[str, Any]:
             engine.proposals.with_key(proposal_id, key)
+            record = engine.proposals.with_key(proposal_id, key)
             engine.proposals.discard(proposal_id)
+            if record.get("kind") == "project" and record["status"] == "open":
+                # A draft the user does not want leaves the inbox too.
+                with contextlib.suppress(RibError):
+                    engine.store.discard(record["changes"]["draft_id"])
             return state(proposal_id, key)
 
         return answer(ctx, discard)
