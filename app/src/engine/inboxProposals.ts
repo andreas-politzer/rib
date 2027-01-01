@@ -87,7 +87,7 @@ export const CARD_TEXT = {
     skipped: "übersprungen",
     errors: {
       project_changed:
-        "Das Projekt hat sich seit der Vorschau geändert. Nichts wurde ausgeführt.",
+        "Das Projekt hat sich seit der Vorschau geändert. Nichts wurde ausgeführt. Lass es im Chat neu vorschlagen.",
       interrupted:
         "Der Lauf wurde abgebrochen. Bitte das Projekt in Rib prüfen.",
       not_started: "Der Lauf ließ sich nicht starten.",
@@ -196,7 +196,7 @@ export const CARD_TEXT = {
     skipped: "skipped",
     errors: {
       project_changed:
-        "The project changed since the preview. Nothing was run.",
+        "The project changed since the preview. Nothing was run. Have the chat propose it again.",
       interrupted: "The run was interrupted. Please check the project in Rib.",
       not_started: "The run could not be started.",
       proposal_used: "This proposal has already been used.",
