@@ -7,11 +7,13 @@ Only a claimed proposal is run, and only if the project is still as it was shown
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
 
 from . import (
+    chatcheck,
     chatcreate,
     chatpublish,
     chatretrofit,
@@ -26,6 +28,9 @@ from .render import render_fingerprint
 
 # Of an error, only what names no path and holds no program output.
 _ERROR_DETAILS = ("reason", "step", "rolled_back")
+# What a card shows of a failed check.
+MAX_LINES, MAX_LINE = 20, 300
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def command(proposal_id: str, frozen: bool | None = None) -> list[str]:
@@ -72,6 +77,8 @@ def _carry_out(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, A
             return "done", _docker(engine, record)
         if kind == "project":
             return _project(engine, record)
+        if kind == "check":
+            return "done", _check(engine, record)
         return "failed", {"code": "internal_error"}
     except RibError as error:
         safe = {k: error.details[k] for k in _ERROR_DETAILS if k in error.details}
@@ -206,6 +213,18 @@ def _docker(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
         )
         engine.remember_hub_links(folder, done["image_refs"])
     return {"images": done["image_refs"], "unchanged": done["unchanged"]}
+
+
+def _check(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path = record["path"]
+    with engine.project_lock(path):
+        _same(record, chatcheck.check_fingerprint(engine, path))
+        done = engine.check_for_card(path)
+    for check in done["checks"]:
+        if "tail" in check:
+            lines = [_ANSI.sub("", line)[:MAX_LINE] for line in check["tail"]]
+            check["tail"] = lines[-MAX_LINES:]
+    return done
 
 
 def _project(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, Any]]:

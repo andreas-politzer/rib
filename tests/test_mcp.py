@@ -83,6 +83,7 @@ def test_exactly_these_tools(server):
         "propose_docker_push",
         "propose_github_repo",
         "propose_merge",
+        "propose_project_check",
         "propose_pull_request",
         "propose_push",
         "propose_retrofit",

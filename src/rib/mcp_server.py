@@ -23,6 +23,7 @@ from . import (
     cardrun,
     cards,
     catalog,
+    chatcheck,
     chatcreate,
     chatpublish,
     chatread,
@@ -198,6 +199,26 @@ def build_server(
             ctx,
             project_id,
             lambda path, name: chatpublish.propose_commit(engine, path, name, message),
+        )
+
+    @apps.tool(
+        resource_uri=cards.URI,
+        visibility=["model", "app"],
+        title="Propose a project check",
+        annotations=writes,
+    )
+    def propose_project_check(ctx: Context, project_id: str) -> CallToolResult:
+        """Put a card into the chat that runs the project's tests, lint and type
+        checks when the user clicks. Runs nothing by itself.
+
+        You see the error output neither here nor later: get_project_status only says
+        which checks passed. If the user wants help, they paste the lines from the
+        card. Without cards the user checks in the Rib app (Actions, Check project).
+        """
+        return only_with_card(
+            ctx,
+            project_id,
+            lambda path, name: chatcheck.propose_check(engine, path, name),
         )
 
     @apps.tool(
@@ -412,8 +433,9 @@ def build_server(
 
     @server.tool(title="Get project status", annotations=read_only)
     def get_project_status(project_id: str) -> dict[str, Any]:
-        """Git state of one project (id from list_projects), and whether the current
-        template has files for it to take over (null: unknown)."""
+        """Git state of one project (id from list_projects), whether the current
+        template has files for it to take over (null: unknown), and the last check
+        run from a card (null: none in the last days)."""
         try:
             entry = _project(engine, project_id)
             git = project_status(engine.tools, Path(entry["path"]))["git"]
@@ -424,6 +446,7 @@ def build_server(
                 "name": entry["name"],
                 "git": git,
                 "template_updates": _template_updates(engine, entry),
+                "last_check": chatcheck.last_check(engine, entry["path"]),
             }
         except RibError as error:
             # The details of an engine error can hold a path: only the code goes out.

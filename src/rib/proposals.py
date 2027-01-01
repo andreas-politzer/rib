@@ -97,6 +97,15 @@ class ProposalBook:
             for record in found
         ]
 
+    def last_done(self, path: str, kind: str) -> dict[str, Any] | None:
+        with self._locked():
+            done = [
+                r
+                for r in self._records()
+                if r["path"] == path and r.get("kind") == kind and r["status"] == "done"
+            ]
+        return max(done, key=lambda record: record["claimed_at"], default=None)
+
     def get(self, proposal_id: str) -> dict[str, Any] | None:
         with self._locked():
             return self._read(proposal_id)

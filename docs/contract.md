@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau dreizehn Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App oder auf der Karte (Abschnitt 3.10) bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau vierzehn Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App oder auf der Karte (Abschnitt 3.10) bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -438,6 +438,16 @@ Wie 3.7 nur mit Karte.
 - **Bindung.** Revision und Status des Entwurfs sowie Zustand des Zielordners. Sonst `project_changed`.
 - **Verwerfen** auf der Karte verwirft auch den Entwurf.
 - **Fehlschlag.** Der Entwurf geht unverändert zurück in die Inbox, der angefangene Ordner bleibt liegen.
+
+### 3.11 Projekt prüfen aus dem Chat (seit 0.25.0)
+
+`propose_project_check(project_id)`, wie 3.7 nur mit Karte. Es laufen die Prüfungen aus 5.20, und erst nach dem Klick, weil die Tests Code des Projekts ausführen. Nur Rib-Projekte mit lesbarem Manifest.
+
+- **Vor dem Klick** nennt die Karte jede Prüfung mit ihrem Befehl. Das Modell bekommt nur die Namen (`checks`); ohne Prüfungen `blocked: no_checks`.
+- **Bindung** an die geplanten Befehle, nicht an den Stand der Dateien.
+- **Ergebnis** auf der Karte: je Prüfung `ok`, bei Fehlschlag die letzten 20 Zeilen der Ausgabe mit einem Knopf „Kopieren“ (erlaubt die Chat-Anwendung die Zwischenablage nicht, bleiben die Zeilen markiert). Eine rote Prüfung ist ein Ergebnis (`done`), kein Fehler.
+- **Für das Modell** steht in `get_project_status` nur `last_check` (`at`, `all_ok`, je Prüfung `name` und `ok`), nie die Ausgabe. Ein Ergebnis bleibt sieben Tage.
+- **Eingang:** Prüfungen erscheinen dort nicht.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 

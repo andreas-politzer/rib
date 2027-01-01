@@ -22,6 +22,7 @@ def check_project(
     *,
     emit: Emit,
     request_id: Any,
+    keep_tail: bool = False,
 ) -> dict[str, Any]:
     """The answer to `check_project`: every check that belongs to the parts of the
     project, one after the other, each reported as it ends. A failing check is a result,
@@ -67,9 +68,12 @@ def check_project(
                 on_line=line("run_checks"),
                 timeout=CHECK_TIMEOUT,
             )
-            passed = outcome.ok
+            passed, tail = outcome.ok, outcome.tail
         except Exception:  # noqa: BLE001 - a missing program is a failed check
-            passed = False
-        checks.append({"name": name, "ok": passed})
+            passed, tail = False, []
+        check: dict[str, Any] = {"name": name, "ok": passed}
+        if keep_tail and not passed:
+            check["tail"] = tail
+        checks.append(check)
     progress(step="run_checks", status="done")
     return {"checks": checks, "all_ok": all(check["ok"] for check in checks)}

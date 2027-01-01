@@ -663,9 +663,25 @@ class Engine:
     def _check_project(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
-        folder, manifest = self._projects().readable(self._field(message, "path", str))
+        folder, manifest = self.readable_project(self._field(message, "path", str))
         return check_project(
             self.tools, folder, manifest, emit=emit, request_id=request_id
+        )
+
+    def readable_project(self, path: str) -> tuple[Path, dict[str, Any]]:
+        """Folder and manifest of a listed Rib project."""
+        return self._projects().readable(path)
+
+    def check_for_card(self, path: str) -> dict[str, Any]:
+        """The checks of a project, with the last lines of each failed one."""
+        folder, manifest = self.readable_project(path)
+        return check_project(
+            self.tools,
+            folder,
+            manifest,
+            emit=lambda line: None,
+            request_id="card",
+            keep_tail=True,
         )
 
     def _project_update_preview(self, message: dict[str, Any]) -> dict[str, Any]:

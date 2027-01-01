@@ -44,6 +44,8 @@ def card_apps() -> Apps:
             uri=URI,
             name="rib-card",
             mime_type=APP_MIME_TYPE,
+            # For the button that copies the lines of a failed check.
+            meta={"ui": {"permissions": {"clipboardWrite": {}}}},
             fn=lambda: _CARD_FILE.read_text(encoding="utf-8"),
         )
     )

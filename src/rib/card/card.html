@@ -19,6 +19,9 @@
   button[hidden] { display: none; }
   #status { margin: 10px 0 0; color: #d5e6fb; }
   #tickRow { display: block; margin-bottom: 10px; color: #fbbf24; } #tickRow[hidden] { display: none; }
+  .box .pass { color: #34d399; } .box .fail { color: #f87171; }
+  pre { margin: 4px 0; padding: 6px 8px; background: #020a1a; border-radius: 5px; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #d5e6fb; user-select: text; }
+  button.copy { border: 1px solid rgba(198,226,255,.34); background: none; color: #d5e6fb; padding: 3px 10px; margin-bottom: 8px; }
   #status.ok { color: #34d399; } #status.warn { color: #fbbf24; } #status.err { color: #f87171; }
 </style>
 <h1 id="title">Rib</h1>
@@ -33,7 +36,7 @@
 <script>
   const DE = (navigator.language || "").toLowerCase().startsWith("de");
   const T = DE ? {
-    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", project: "Neues Projekt", github: "Auf GitHub veröffentlichen", docker: "Auf Docker Hub hochladen", message: "Nachricht",
+    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", project: "Neues Projekt", github: "Auf GitHub veröffentlichen", docker: "Auf Docker Hub hochladen", check: "Projekt prüfen", run: "Prüfen", copy: "Kopieren", copied: "Kopiert", marked: "Markiert, jetzt mit ⌘C oder Strg+C kopieren", allPassed: "Alle Prüfungen bestanden.", someFailed: "Fehlgeschlagen", checkNote: "Führt die Tests aus, also Code dieses Projekts. Es wird kein Code geändert.", checking: "Prüfung läuft … Du kannst den Chat schließen.", message: "Nachricht",
     heldBack: "bleibt draußen (sieht nach Schlüssel aus)", leftOut: "bleibt draußen", to: "Ziel", commitLine: "Commit",
     firstBranch: "zuerst wird auch gesendet", removes: "wird auf dem Server gelöscht (schon enthalten)",
     states: { new: "neu", modified: "geändert", deleted: "gelöscht", renamed: "umbenannt" },
@@ -64,7 +67,7 @@
       repo_name_taken: "Ein Repository mit diesem Namen gibt es schon.", docker_push_denied: "Docker Hub hat den Upload abgelehnt. Bitte die Docker-Anmeldung prüfen.", docker_not_running: "Docker läuft nicht.",
       pr_exists: "Für diesen Zweig gibt es schon einen Pull Request.", step_failed: "Ein Schritt ist gescheitert. Bitte das Projekt in Rib prüfen.", other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
   : {
-    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", project: "New project", github: "Publish to GitHub", docker: "Upload to Docker Hub", message: "Message",
+    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", project: "New project", github: "Publish to GitHub", docker: "Upload to Docker Hub", check: "Check project", run: "Check", copy: "Copy", copied: "Copied", marked: "Selected, now copy with ⌘C or Ctrl+C", allPassed: "All checks passed.", someFailed: "Failed", checkNote: "Runs the tests, which is code of this project. No code is changed.", checking: "Checking … You can close the chat.", message: "Message",
     heldBack: "stays out (looks like a key)", leftOut: "stays out", to: "Target", commitLine: "Commit",
     firstBranch: "also sent first", removes: "gets deleted on the server (already included)",
     states: { new: "new", modified: "modified", deleted: "deleted", renamed: "renamed" },
@@ -126,7 +129,39 @@
       return [T.projectNote, later.length ? T.later + ": " + later.join(", ") + "." : ""].join(" ");
     },
     github: (p) => [T.githubNote, p.has_commits ? "" : T.noCommits, p.has_license ? "" : T.noLicense].join(" "),
-    docker: (p) => [T.dockerNote, p.dirty ? T.dirtyBuild : ""].join(" ") };
+    docker: (p) => [T.dockerNote, p.dirty ? T.dirtyBuild : ""].join(" "),
+    check: () => T.checkNote };
+
+  function results(outcome) {
+    for (const check of outcome.checks || []) {
+      const row = document.createElement("div");
+      row.className = check.ok ? "pass" : "fail";
+      row.textContent = (check.ok ? "✓ " : "✗ ") + check.name + ": " + (check.ok ? T.passed : T.notPassed);
+      $("files").append(row);
+      if (check.ok || !(check.tail || []).length) continue;
+      const output = document.createElement("pre");
+      output.textContent = check.tail.join("\n");
+      const button = document.createElement("button");
+      button.className = "copy";
+      button.textContent = T.copy;
+      button.addEventListener("click", () => copy(output, button));
+      $("files").append(output, button);
+    }
+  }
+
+  // The chat application may refuse the clipboard; then the lines are left selected.
+  async function copy(output, button) {
+    const range = document.createRange();
+    range.selectNodeContents(output);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    let copied = false;
+    try { await navigator.clipboard.writeText(output.textContent); copied = true; }
+    catch { copied = document.execCommand("copy"); }
+    button.textContent = copied ? T.copied : T.marked;
+    resize();
+  }
 
   function content(kind, data) {
     const preview = data.preview || {};
@@ -153,6 +188,10 @@
         const value = [].concat(preview[key] || []).join(", ");
         if (value) line(label + ":", value);
       }
+    } else if (kind === "check") {
+      $("sub").textContent = "";
+      if (data.status === "done") results(data.result || {});
+      else for (const item of preview.commands || []) line(item.name + ":", item.command);
     } else if (kind === "github") {
       $("sub").textContent = data.changes.visibility === "public" ? T.pub : T.priv;
       line(T.repo + ":", data.changes.repo_name);
@@ -187,6 +226,10 @@
     if (kind === "pull_request") return [T.prDone + (outcome.url ? ": " + outcome.url : ".")];
     if (kind === "project") return [T.created + ": " + outcome.target + ".", ...(outcome.warnings || []).map((w) => typeof w === "string" ? w : w.message || "")];
     if (kind === "github") return [T.repoDone + (outcome.repo_url ? ": " + outcome.repo_url : ".")];
+    if (kind === "check") {
+      const red = (outcome.checks || []).filter((c) => !c.ok).map((c) => c.name);
+      return [red.length ? T.someFailed + ": " + red.join(", ") + "." : T.allPassed];
+    }
     if (kind === "docker") return [(outcome.unchanged ? T.unchanged : T.uploaded) + ": " + (outcome.images || []).join(", ")];
     const parts = [T.done + " " + T.onBranch + " " + outcome.branch + "."];
     const checks = (outcome.checks || []).map((c) => c.name + ": " + (c.skipped ? T.skipped : c.ok ? T.passed : T.notPassed));
@@ -201,13 +244,14 @@
     $("files").textContent = "";
     content(kind, data);
     clearTimeout(timer);
+    $("go").textContent = kind === "check" ? T.run : T.go;
     buttons(data.status === "open");
     const needsTick = data.status === "open" && data.changes.visibility === "public";
     $("tickRow").hidden = !needsTick;
     if (needsTick) $("go").disabled = !$("tick").checked;
     const outcome = data.result || {};
     if (data.status === "open") say(T.open + " " + notes[kind](data.preview || {}));
-    else if (data.status === "running") { say(T.running); timer = setTimeout(refresh, 2000); }
+    else if (data.status === "running") { say(kind === "check" ? T.checking : T.running); timer = setTimeout(refresh, 2000); }
     else if (data.status === "done")
       say(success(kind, outcome).join(" "), (outcome.checks || []).some((c) => c.ok === false) ? "warn" : "ok");
     else if (data.status === "failed") {
