@@ -6,6 +6,7 @@ import {
   type ClientErrorInfo,
 } from "./components/ConnectChatModal";
 import { ConsoleDrawer, type ConsoleLine } from "./components/ConsoleDrawer";
+import { InboxPopover } from "./components/InboxPopover";
 import { MyProjectsView } from "./components/MyProjectsView";
 import { PackagePicker } from "./components/PackagePicker";
 import {
@@ -101,6 +102,10 @@ import {
   type ProjectUpdateCheckValue,
 } from "./engine/projectsLogic";
 import {
+  formatProposalActionError,
+  mergeInboxProposals,
+} from "./engine/inboxProposals";
+import {
   formatRetrofitPackageInvalidRequest,
   getRefitReasonKey,
   selectConsoleSource,
@@ -173,6 +178,8 @@ import {
   getMockProjectTemplateDiff,
   getMockProjectUpdateCheck,
   getMockProjectUpdatePreview,
+  buildMockConfirmedProposal,
+  getMockProposals,
   getMockSettings,
   hideMockProject,
   mergeMockIntoDefault,
@@ -270,7 +277,7 @@ import type {
   Ecosystem,
   GetProjectStatusResponse,
   InboxDraftSummary,
-  RetrofitProposal,
+  InboxProposal,
   Language,
   ListClientsResponse,
   ListProjectsResponse,
@@ -379,9 +386,28 @@ export function App() {
   const [inbox, setInbox] = useState<InboxDraftSummary[]>(() =>
     liveTauri ? [] : getMockInbox()
   );
-  const [proposals, setProposals] = useState<RetrofitProposal[]>([]);
+  const [proposals, setProposals] = useState<InboxProposal[]>(() =>
+    liveTauri ? [] : getMockProposals()
+  );
+  const [trackedProposals, setTrackedProposals] = useState<InboxProposal[]>([]);
+  const [proposalErrors, setProposalErrors] = useState<Record<string, string>>(
+    {}
+  );
+  const [confirmingProposalIds, setConfirmingProposalIds] = useState<
+    Record<string, boolean>
+  >({});
+  const proposalPollTimersRef = useRef<Record<string, number>>({});
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxWrapperRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      for (const timerId of Object.values(proposalPollTimersRef.current)) {
+        window.clearTimeout(timerId);
+      }
+      proposalPollTimersRef.current = {};
+    };
+  }, []);
 
   const initialLoaded = useMemo(
     () => (liveTauri ? null : getMockDraft("mock-Zk3p9QxT_u1")),
@@ -835,11 +861,13 @@ export function App() {
     try {
       const res = await sendEngineRequest<{
         drafts?: InboxDraftSummary[];
-        retrofits?: RetrofitProposal[];
+        proposals?: InboxProposal[];
       }>("list_inbox");
       if (Array.isArray(res.drafts)) {
         setInbox(res.drafts);
-          setProposals(res.retrofits ?? []);
+      }
+      if (Array.isArray(res.proposals)) {
+        setProposals(res.proposals);
       }
     } catch {
       // ignore transient polling errors
@@ -854,7 +882,7 @@ export function App() {
         sendEngineRequest<AppSettings>("get_settings"),
         sendEngineRequest<{
           drafts?: InboxDraftSummary[];
-          retrofits?: RetrofitProposal[];
+          proposals?: InboxProposal[];
         }>("list_inbox"),
         sendEngineRequest<{ recipes?: Preset[] }>("list_recipes"),
       ]);
@@ -866,7 +894,9 @@ export function App() {
       setParentDirEdited(false);
       if (Array.isArray(inboxRes.drafts)) {
         setInbox(inboxRes.drafts);
-        setProposals(inboxRes.retrofits ?? []);
+      }
+      if (Array.isArray(inboxRes.proposals)) {
+        setProposals(inboxRes.proposals);
       }
       if (Array.isArray(recRes.recipes)) {
         const merged = recRes.recipes.map((r) => {
@@ -1457,77 +1487,247 @@ export function App() {
     }
   }
 
-  // One click in the inbox runs a proposal. A window opens only if something is
-  // left to do by hand or a check failed.
-  async function handleConfirmProposal(proposal: RetrofitProposal) {
-    if (isRunning || refitRunning) {
-      showToast(tError("draft_locked", lang));
-      return;
+  function clearProposalPollTimer(proposalId: string) {
+    const existing = proposalPollTimersRef.current[proposalId];
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+      delete proposalPollTimersRef.current[proposalId];
     }
-    setInboxOpen(false);
-    const list = (await loadProjects(false, true)) ?? projects;
-    const project = list.find((p) => p.path === proposal.path);
-    if (!project || project.manifest_state !== "ok") {
-      showToast(getUiText("header.inboxProjectGone", lang));
-      return;
-    }
-    handleSwitchView("projects");
-    const outcome = await handleRunAddToProject(project, proposal.changes, true);
-    if (!outcome) return;
-    if ("error" in outcome) {
-      showToast(outcome.error, 9000);
-      return;
-    }
-    const { result } = outcome;
-    const needsAttention =
-      result.checks.some((check) => !check.ok) ||
-      result.by_hand.some((item) => item.reason !== "never_taken");
-    if (needsAttention) {
-      setAddOptionsModal({ project, running: false, result, error: null });
-      return;
-    }
-    showToast(
-      getUiText("header.inboxDone", lang, {
-        name: proposal.project_name,
-        branch: result.branch ?? "rib-refit",
-      }),
-      6000
-    );
   }
 
-  function describeProposal(changes: RetrofitChanges): string {
-    const items = [
-      ...(changes.ecosystems ?? []).map((id) =>
-        getUiText(`header.inboxPart.${id}` as UiKey, lang)
-      ),
-      ...(changes.options ?? []).map((id) =>
-        getUiText(`refit.opt.${id}.label` as UiKey, lang)
-      ),
-      ...(changes.addons ?? []),
-      ...(changes.frontend_addons ?? []),
-      ...(changes.catalog_packages ?? []),
-      ...(changes.frontend_catalog_packages ?? []),
-      ...(changes.license
-        ? [getUiText("header.inboxLicense", lang, { id: changes.license })]
-        : []),
-    ];
-    return getUiText("header.inboxAdds", lang, { items: items.join(", ") });
+  function upsertTrackedProposal(item: InboxProposal) {
+    setTrackedProposals((prev) => {
+      const exists = prev.some((p) => p.proposal_id === item.proposal_id);
+      if (exists) {
+        return prev.map((p) =>
+          p.proposal_id === item.proposal_id ? item : p
+        );
+      }
+      return [item, ...prev];
+    });
   }
 
-  async function handleDiscardProposal(proposalId: string) {
+  function scheduleProposalPoll(proposalId: string) {
+    clearProposalPollTimer(proposalId);
+    proposalPollTimersRef.current[proposalId] = window.setTimeout(async () => {
+      delete proposalPollTimersRef.current[proposalId];
+      try {
+        const res = await sendEngineRequest<InboxProposal>("get_proposal", {
+          proposal_id: proposalId,
+        });
+        upsertTrackedProposal(res);
+        setProposalErrors((prev) => {
+          if (!(proposalId in prev)) return prev;
+          const next = { ...prev };
+          delete next[proposalId];
+          return next;
+        });
+        if (res.status === "running") {
+          scheduleProposalPoll(proposalId);
+        } else {
+          if (res.path) {
+            setStatusReloadSignal((prev) => ({
+              path: res.path,
+              nonce: (prev?.nonce ?? 0) + 1,
+            }));
+          }
+          void loadProjects(false, true);
+          void refreshInboxLive();
+        }
+      } catch (err) {
+        const bErr = err as BridgeError;
+        const msg = formatProposalActionError(bErr?.code, lang);
+        if (bErr?.code === "proposal_gone") {
+          showToast(msg, 7000);
+          setTrackedProposals((prev) =>
+            prev.filter((item) => item.proposal_id !== proposalId)
+          );
+        } else {
+          // Ask again: a row must never stay "running" with nothing to click.
+          setProposalErrors((prev) => ({ ...prev, [proposalId]: msg }));
+          scheduleProposalPoll(proposalId);
+        }
+        void refreshInboxLive();
+      }
+    }, 2000);
+  }
+
+  // One click in the inbox runs a proposal. Retrofit keeps its existing
+  // retrofit_project path; all other kinds run via confirm_proposal + get_proposal.
+  async function handleConfirmProposal(
+    proposal: InboxProposal,
+    confirmPublic = false
+  ) {
+    if (proposal.kind === "retrofit") {
+      if (isRunning || refitRunning) {
+        showToast(tError("draft_locked", lang));
+        return;
+      }
+      setInboxOpen(false);
+      const list = (await loadProjects(false, true)) ?? projects;
+      const project = list.find((p) => p.path === proposal.path);
+      if (!project || project.manifest_state !== "ok") {
+        showToast(getUiText("header.inboxProjectGone", lang));
+        return;
+      }
+      handleSwitchView("projects");
+      const outcome = await handleRunAddToProject(
+        project,
+        proposal.changes as RetrofitChanges,
+        true
+      );
+      if (!outcome) return;
+      if ("error" in outcome) {
+        showToast(outcome.error, 9000);
+        return;
+      }
+      const { result } = outcome;
+      const needsAttention =
+        result.checks.some((check) => !check.ok) ||
+        result.by_hand.some((item) => item.reason !== "never_taken");
+      if (needsAttention) {
+        setAddOptionsModal({ project, running: false, result, error: null });
+        return;
+      }
+      showToast(
+        getUiText("header.inboxDone", lang, {
+          name: proposal.project_name,
+          branch: result.branch ?? "rib-refit",
+        }),
+        6000
+      );
+      return;
+    }
+
+    const id = proposal.proposal_id;
+    setProposalErrors((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setConfirmingProposalIds((prev) => ({ ...prev, [id]: true }));
+
+    try {
+      if (!liveTauri) {
+        const runningItem: InboxProposal = {
+          ...structuredClone(proposal),
+          status: "running",
+        };
+        upsertTrackedProposal(runningItem);
+        setProposals((prev) => prev.filter((item) => item.proposal_id !== id));
+        clearProposalPollTimer(id);
+        proposalPollTimersRef.current[id] = window.setTimeout(() => {
+          delete proposalPollTimersRef.current[id];
+          try {
+            const doneItem = buildMockConfirmedProposal(
+              proposal,
+              confirmPublic
+            );
+            upsertTrackedProposal(doneItem);
+          } catch (mockErr) {
+            const code = (mockErr as { code?: string })?.code;
+            setProposalErrors((prev) => ({
+              ...prev,
+              [id]: formatProposalActionError(code, lang),
+            }));
+          }
+        }, 600);
+        return;
+      }
+
+      const payload: Record<string, unknown> = { proposal_id: id };
+      if (confirmPublic) {
+        payload.confirm_public = true;
+      }
+      const res = await sendEngineRequest<InboxProposal>(
+        "confirm_proposal",
+        payload
+      );
+      upsertTrackedProposal(res);
+      setProposals((prev) => prev.filter((item) => item.proposal_id !== id));
+      if (res.status === "running") {
+        scheduleProposalPoll(id);
+      } else {
+        if (res.path) {
+          setStatusReloadSignal((prev) => ({
+            path: res.path,
+            nonce: (prev?.nonce ?? 0) + 1,
+          }));
+        }
+        void loadProjects(false, true);
+        void refreshInboxLive();
+      }
+    } catch (err) {
+      const bErr = err as BridgeError;
+      const code = bErr?.code;
+      const msg = formatProposalActionError(code, lang);
+      if (code === "proposal_gone" || code === "proposal_used") {
+        showToast(msg, 7000);
+        setTrackedProposals((prev) =>
+          prev.filter((item) => item.proposal_id !== id)
+        );
+        void refreshInboxLive();
+      } else {
+        setProposalErrors((prev) => ({ ...prev, [id]: msg }));
+        void refreshInboxLive();
+      }
+    } finally {
+      setConfirmingProposalIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }
+  }
+
+  async function handleDiscardProposal(proposal: InboxProposal) {
+    const proposalId = proposal.proposal_id;
+    clearProposalPollTimer(proposalId);
     if (liveTauri) {
       try {
-        await sendEngineRequest("discard_retrofit_proposal", {
+        await sendEngineRequest("discard_proposal", {
           proposal_id: proposalId,
         });
       } catch (err) {
-        showToast(translateBridgeOrEngineError(err as BridgeError, lang));
-        return;
+        const bErr = err as BridgeError;
+        if (
+          bErr?.code === "proposal_gone" ||
+          bErr?.code === "proposal_used"
+        ) {
+          showToast(formatProposalActionError(bErr.code, lang), 7000);
+          void refreshInboxLive();
+        } else {
+          showToast(translateBridgeOrEngineError(bErr, lang));
+          return;
+        }
       }
     }
     setProposals((prev) =>
       prev.filter((item) => item.proposal_id !== proposalId)
     );
+    setTrackedProposals((prev) =>
+      prev.filter((item) => item.proposal_id !== proposalId)
+    );
+    setProposalErrors((prev) => {
+      if (!(proposalId in prev)) return prev;
+      const next = { ...prev };
+      delete next[proposalId];
+      return next;
+    });
+  }
+
+  function handleDismissProposalResult(proposalId: string) {
+    clearProposalPollTimer(proposalId);
+    setTrackedProposals((prev) =>
+      prev.filter((item) => item.proposal_id !== proposalId)
+    );
+    setProposalErrors((prev) => {
+      if (!(proposalId in prev)) return prev;
+      const next = { ...prev };
+      delete next[proposalId];
+      return next;
+    });
   }
 
   async function handleDiscardInboxDraft(draftId: string) {
@@ -4249,9 +4449,11 @@ export function App() {
             ? { ...prev, running: false, result: res, error: null }
             : prev
         );
-        const used = proposals.find((item) => item.path === project.path);
+        const used = proposals.find(
+          (item) => item.kind === "retrofit" && item.path === project.path
+        );
         if (used) {
-          void handleDiscardProposal(used.proposal_id);
+          void handleDiscardProposal(used);
         }
         setStatusReloadSignal((prev) => ({
           path: project.path,
@@ -4452,9 +4654,15 @@ export function App() {
       draft.docker_push.includes("dockerhub")
   );
 
+  const displayedProposals = useMemo(
+    () => mergeInboxProposals(proposals, trackedProposals),
+    [proposals, trackedProposals]
+  );
+
   const waitingInboxCount =
     inbox.filter((item) => item.draft_id !== activeDraftId).length +
-    proposals.length;
+    // A finished one counts until the user closes it, so its result is not missed.
+    displayedProposals.length;
 
   const hasSelectedPart = draft.ecosystems.length > 0;
   const pythonEnabled = hasPythonEcosystem(draft);
@@ -4754,106 +4962,24 @@ export function App() {
               </button>
 
               {inboxOpen && (
-                <div className="inbox-popover" role="dialog">
-                  <div className="inbox-popover-head">
-                    <span className="inbox-popover-title">
-                      {getUiText("header.inbox", lang)}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn-ghost btn-sm inbox-close-btn"
-                      aria-label={getUiText("modal.close", lang)}
-                      onClick={() => setInboxOpen(false)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                  {proposals.map((item) => (
-                    <div key={item.proposal_id} className="inbox-row">
-                      <div className="inbox-info">
-                        <div className="inbox-name">
-                          <strong>{item.project_name}</strong>
-                        </div>
-                        <div className="inbox-changed">
-                          {describeProposal(item.changes)}
-                        </div>
-                      </div>
-                      <div className="inbox-actions">
-                        <button
-                          type="button"
-                          className="btn-primary btn-sm"
-                          onClick={() => void handleConfirmProposal(item)}
-                        >
-                          {getUiText("header.inboxConfirm", lang)}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          onClick={() =>
-                            void handleDiscardProposal(item.proposal_id)
-                          }
-                        >
-                          {getUiText("header.inboxDiscard", lang)}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {inbox.length === 0 && proposals.length === 0 ? (
-                    <div className="inbox-empty">
-                      {getUiText("header.inboxEmpty", lang)}
-                    </div>
-                  ) : (
-                    inbox.map((item) => {
-                      const isLoaded = item.draft_id === activeDraftId;
-                      return (
-                        <div key={item.draft_id} className="inbox-row">
-                          <div className="inbox-info">
-                            <div className="inbox-name">
-                              <strong>{item.project_name}</strong>{" "}
-                              <span className="badge-subtle">
-                                {getUiText("header.inboxRev", lang, {
-                                  rev: item.revision,
-                                })}
-                              </span>
-                              {isLoaded && (
-                                <span className="loaded-badge">
-                                  {getUiText("header.inboxLoadedBadge", lang)}
-                                </span>
-                              )}
-                            </div>
-                            {item.changed_fields.length > 0 && (
-                              <div className="inbox-changed">
-                                {getUiText("header.draftChanged", lang, {
-                                  fields: item.changed_fields.join(", "),
-                                })}
-                              </div>
-                            )}
-                          </div>
-                          <div className="inbox-actions">
-                            <button
-                              type="button"
-                              className="btn-primary btn-sm"
-                              onClick={() =>
-                                void handleLoadInboxDraft(item.draft_id)
-                              }
-                            >
-                              {getUiText("header.inboxLoad", lang)}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-ghost btn-sm"
-                              onClick={() =>
-                                void handleDiscardInboxDraft(item.draft_id)
-                              }
-                            >
-                              {getUiText("header.inboxDiscard", lang)}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
+                <InboxPopover
+                  lang={lang}
+                  proposals={displayedProposals}
+                  drafts={inbox}
+                  activeDraftId={activeDraftId}
+                  proposalErrors={proposalErrors}
+                  confirmingIds={confirmingProposalIds}
+                  onConfirmProposal={(item, confirmPublic) =>
+                    void handleConfirmProposal(item, confirmPublic)
+                  }
+                  onDiscardProposal={(item) => void handleDiscardProposal(item)}
+                  onDismissProposalResult={handleDismissProposalResult}
+                  onLoadDraft={(draftId) => void handleLoadInboxDraft(draftId)}
+                  onDiscardDraft={(draftId) =>
+                    void handleDiscardInboxDraft(draftId)
+                  }
+                  onClose={() => setInboxOpen(false)}
+                />
               )}
             </div>
 

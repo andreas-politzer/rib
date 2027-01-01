@@ -185,6 +185,15 @@ import {
 } from "../src/engine/updateLogic.ts";
 import { getUiText, uiStrings } from "../src/i18n/uiStrings.ts";
 import {
+  buildProposalPreview,
+  formatProposalActionError,
+  formatProposalFailure,
+  formatProposalSuccess,
+  formatProposalTime,
+  mergeInboxProposals,
+  proposalNeedsPublicConfirm,
+} from "../src/engine/inboxProposals.ts";
+import {
   createInitialOpenHelpBlocks,
   openHelpBlock,
   resolveRelatedHelpBlocks,
@@ -11348,6 +11357,158 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
       modalsSrcUpd.includes('getUiText("update.lockedWhileRunning", lang)'),
     "SettingsModal must demote Save to secondary, scroll banner into view, focus restart button, and preserve lock and notes"
   );
+}
+
+// Contract 3.5 / 5.1 (0.25.0): Unified inbox proposals & README toggle label
+{
+  assert.equal(
+    getUiText("sec1.readmeToggle", "de"),
+    "Eigenen README-Text schreiben"
+  );
+  assert.equal(
+    getUiText("sec1.readmeToggle", "en"),
+    "Write your own README intro"
+  );
+
+  // Mock data has proposals (open commit + failed push), no retrofits
+  assert.ok(
+    Array.isArray(mocks.app.list_inbox.proposals) &&
+      mocks.app.list_inbox.proposals.length >= 2 &&
+      mocks.app.list_inbox.retrofits === undefined,
+    "mock_responses.json list_inbox must use proposals instead of retrofits"
+  );
+  const mockCommit = mocks.app.list_inbox.proposals.find(
+    (p) => p.kind === "commit" && p.status === "open"
+  );
+  const mockFailedPush = mocks.app.list_inbox.proposals.find(
+    (p) => p.kind === "push" && p.status === "failed"
+  );
+  assert.ok(mockCommit, "mock proposals must include an open commit");
+  assert.ok(mockFailedPush, "mock proposals must include a failed push");
+
+  // Preview rendering matches card.html wording
+  const commitViewDe = buildProposalPreview(mockCommit, "de");
+  assert.equal(commitViewDe.subtitle, "main");
+  assert.ok(
+    commitViewDe.lines.some(
+      (l) => l.label === "Nachricht:" && l.value === "Add CLI help text and tests"
+    )
+  );
+  assert.ok(
+    commitViewDe.lines.some(
+      (l) => l.label === "geändert" && l.value === "src/mein_tool/cli.py"
+    )
+  );
+  assert.equal(
+    commitViewDe.note,
+    "Committet nur diese Dateien. Gepusht wird nichts."
+  );
+
+  const pushViewEn = buildProposalPreview(mockFailedPush, "en");
+  assert.equal(pushViewEn.subtitle, "main · 2 commits");
+  assert.ok(pushViewEn.note.includes("This is the default branch."));
+
+  // Failed formatting & action errors
+  const pushFailDe = formatProposalFailure(mockFailedPush, "de");
+  assert.ok(
+    pushFailDe.includes("Nicht ausgeführt.") &&
+      pushFailDe.includes("Der Server hat den Push abgelehnt.")
+  );
+  assert.ok(
+    formatProposalActionError("proposal_gone", "de").includes("gilt nicht mehr")
+  );
+  assert.ok(
+    formatProposalActionError("proposal_used", "en").includes("already been used")
+  );
+
+  // Public GitHub repo requires checkbox
+  const pubGithub = {
+    proposal_id: "p-gh-1",
+    kind: "github",
+    path: "/tmp/demo",
+    project_name: "Demo",
+    changes: { repo_name: "demo", visibility: "public", description: "Hi" },
+    preview: { has_commits: true, has_license: false },
+    status: "open",
+    result: null,
+    created_at: "2027-01-01T21:00:00Z",
+  };
+  assert.equal(proposalNeedsPublicConfirm(pubGithub), true);
+  assert.equal(
+    proposalNeedsPublicConfirm({
+      ...pubGithub,
+      changes: { ...pubGithub.changes, visibility: "private" },
+    }),
+    false
+  );
+  const ghViewDe = buildProposalPreview(pubGithub, "de");
+  assert.ok(ghViewDe.note.includes("Ohne Lizenz darf niemand den Code verwenden."));
+
+  // Success formatting & local time formatting
+  const doneCommit = formatProposalSuccess(
+    {
+      ...mockCommit,
+      status: "done",
+      result: { branch: "main", commit: "abc1234", files: 2 },
+    },
+    "de"
+  );
+  assert.equal(doneCommit.tone, "ok");
+  assert.equal(doneCommit.text, "Committet auf Zweig main: abc1234, 2 Dateien.");
+  assert.ok(formatProposalTime("2027-01-01T21:10:00Z", "de").length > 0);
+
+  // Merge deduplicates tracked proposals ahead of live proposals
+  const merged = mergeInboxProposals(
+    [mockCommit, mockFailedPush],
+    [{ ...mockCommit, status: "running" }]
+  );
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].status, "running");
+
+  // Wiring checks in App.tsx & InboxPopover.tsx
+  const appSrcInbox = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
+  const popoverSrc = readFileSync(
+    resolve(appRoot, "src/components/InboxPopover.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    appSrcInbox.includes('"confirm_proposal"') &&
+      appSrcInbox.includes('"get_proposal"') &&
+      appSrcInbox.includes('"discard_proposal"') &&
+      !appSrcInbox.includes("discard_retrofit_proposal") &&
+      appSrcInbox.includes("res.proposals") &&
+      appSrcInbox.includes("confirm_public") &&
+      popoverSrc.includes("proposalNeedsPublicConfirm") &&
+      popoverSrc.includes("header.inboxOpenFromChat"),
+    "App.tsx and InboxPopover.tsx must wire confirm_proposal, get_proposal polling, discard_proposal, and public checkbox"
+  );
+}
+
+// The app inbox repeats the words of the chat card (src/rib/card/card.html).
+{
+  const card = readFileSync(resolve(__dirname, "../../src/rib/card/card.html"), "utf8");
+  const app = readFileSync(resolve(__dirname, "../src/engine/inboxProposals.ts"), "utf8");
+  const cardText = card.slice(card.indexOf("const T = DE ? "), card.indexOf("const many = "));
+  const appText = app
+    .slice(app.indexOf("export const CARD_TEXT = "), app.indexOf("} as const;") + 1)
+    .replace("export const CARD_TEXT = ", "return ")
+    .replaceAll(" as Record<string, string>", "");
+  const words = new Function(appText)();
+  // Where the app has no card to name, it may say "proposal" instead.
+  const own = new Set(["running", "gone", "errors.proposal_used", "errors.proposal_gone", "errors.confirm_public_needed"]);
+  for (const [lang, german] of [["de", true], ["en", false]]) {
+    const shown = new Function("DE", `${cardText}; return T;`)(german);
+    for (const [key, value] of Object.entries(words[lang])) {
+      const pairs = typeof value === "string"
+        ? [[key, value, shown[key]]]
+        : Object.entries(value).map(([k, v]) => [`${key}.${k}`, v, shown[key]?.[k]]);
+      for (const [name, mine, theirs] of pairs) {
+        if (!own.has(name) && mine !== theirs) {
+          throw new Error(`Inbox and card differ (${lang}, ${name}): "${mine}" / "${theirs}"`);
+        }
+      }
+    }
+  }
 }
 
 console.log(

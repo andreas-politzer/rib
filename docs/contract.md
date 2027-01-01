@@ -393,7 +393,7 @@ Werkzeuge der Karte, `visibility: ["app"]`, je `proposal_id` und `key`: `card_st
 
 ### 3.7 Committen und Pushen aus dem Chat (seit 0.25.0)
 
-Nur mit Karte: Ohne MCP Apps antworten beide Vorschläge mit `proposed: false`, `blocked: cards_unavailable`, und es wird nichts abgelegt. Der Eingang zeigt diese beiden Arten noch nicht.
+Nur mit Karte: Ohne MCP Apps antworten beide Vorschläge mit `proposed: false`, `blocked: cards_unavailable`, und es wird nichts abgelegt. Im Eingang wartende Vorschläge stehen in Abschnitt 3.5.
 
 | Werkzeug | Inhalt |
 |---|---|

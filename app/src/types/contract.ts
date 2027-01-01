@@ -188,11 +188,32 @@ export interface InboxDraftSummary {
   changed_fields: string[];
 }
 
-export interface RetrofitProposal {
+export type ProposalKind =
+  | "retrofit"
+  | "commit"
+  | "push"
+  | "merge"
+  | "pull_request"
+  | "github"
+  | "docker";
+
+export type ProposalStatus =
+  | "open"
+  | "running"
+  | "done"
+  | "failed"
+  | "discarded"
+  | "replaced";
+
+export interface InboxProposal {
   proposal_id: string;
+  kind: ProposalKind;
   path: string;
   project_name: string;
-  changes: RetrofitChanges;
+  changes: Record<string, unknown>;
+  preview: Record<string, unknown>;
+  status: ProposalStatus;
+  result: Record<string, unknown> | null;
   created_at: string;
 }
 

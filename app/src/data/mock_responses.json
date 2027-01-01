@@ -3069,9 +3069,68 @@
           "changed_fields": []
         }
       ],
-      "retrofits": []
+      "proposals": [
+        {
+          "proposal_id": "mock-prop-commit-1",
+          "kind": "commit",
+          "path": "/Users/andypol/Developer/mein-tool",
+          "project_name": "Mein Tool",
+          "changes": {
+            "message": "Add CLI help text and tests",
+            "files": [
+              "src/mein_tool/cli.py",
+              "tests/test_cli.py"
+            ]
+          },
+          "preview": {
+            "branch": "main",
+            "files": [
+              {
+                "path": "src/mein_tool/cli.py",
+                "state": "modified"
+              },
+              {
+                "path": "tests/test_cli.py",
+                "state": "new"
+              }
+            ],
+            "held_back": [],
+            "left_out": []
+          },
+          "status": "open",
+          "result": null,
+          "created_at": "2027-01-01T21:10:00Z"
+        },
+        {
+          "proposal_id": "mock-prop-push-2",
+          "kind": "push",
+          "path": "/Users/andypol/Developer/daten-labor",
+          "project_name": "Daten Labor",
+          "changes": {
+            "branch": "main"
+          },
+          "preview": {
+            "branch": "main",
+            "ahead": 2,
+            "dirty": false,
+            "is_default_branch": true,
+            "removes_remote_branches": [],
+            "target": "origin",
+            "first": null,
+            "commits": [
+              "Add CSV export",
+              "Fix date parser"
+            ]
+          },
+          "status": "failed",
+          "result": {
+            "code": "push_rejected"
+          },
+          "created_at": "2027-01-01T20:45:00Z"
+        }
+      ]
     },
-    "discard_retrofit_proposal": {
+    "discard_proposal": {
       "_mock": true,
       "ok": true
     },

@@ -29,6 +29,7 @@ import type {
   DockerPushTarget,
   Draft,
   InboxDraftSummary,
+  InboxProposal,
   ListClientsResponse,
   LoadedDraft,
   MockRunMode,
@@ -125,6 +126,86 @@ export function getMockInbox(): InboxDraftSummary[] {
   return (appMocks.list_inbox.drafts as unknown as InboxDraftSummary[]).map(
     (d) => ({ ...d, changed_fields: [...d.changed_fields] })
   );
+}
+
+export function getMockProposals(): InboxProposal[] {
+  const raw = (appMocks.list_inbox as unknown as { proposals?: InboxProposal[] })
+    .proposals;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => structuredClone(item));
+}
+
+export function buildMockConfirmedProposal(
+  proposal: InboxProposal,
+  confirmPublic?: boolean
+): InboxProposal {
+  if (
+    proposal.kind === "github" &&
+    proposal.changes?.visibility === "public" &&
+    !confirmPublic
+  ) {
+    throw Object.assign(new Error("confirm_public_needed"), {
+      code: "confirm_public_needed",
+    });
+  }
+  const nowDone: Record<string, unknown> =
+    proposal.kind === "commit"
+      ? {
+          branch:
+            typeof proposal.preview?.branch === "string"
+              ? proposal.preview.branch
+              : "main",
+          commit: "a1b2c3d",
+          files: Array.isArray(proposal.preview?.files)
+            ? proposal.preview.files.length
+            : 1,
+        }
+      : proposal.kind === "push"
+        ? {
+            branch:
+              typeof proposal.preview?.branch === "string"
+                ? proposal.preview.branch
+                : "main",
+            pushed:
+              typeof proposal.preview?.ahead === "number"
+                ? proposal.preview.ahead
+                : 1,
+          }
+        : proposal.kind === "merge"
+          ? {
+              branch:
+                typeof proposal.preview?.branch === "string"
+                  ? proposal.preview.branch
+                  : "rib-refit",
+              target:
+                typeof proposal.preview?.target === "string"
+                  ? proposal.preview.target
+                  : "main",
+              merged:
+                typeof proposal.preview?.count === "number"
+                  ? proposal.preview.count
+                  : 1,
+              removed_branches: [],
+              has_remote: Boolean(proposal.preview?.has_remote),
+            }
+          : proposal.kind === "pull_request"
+            ? { url: "https://github.com/example/repo/pull/1" }
+            : proposal.kind === "github"
+              ? { repo_url: "https://github.com/example/repo" }
+              : proposal.kind === "docker"
+                ? {
+                    images: Array.isArray(proposal.preview?.images)
+                      ? proposal.preview.images
+                      : [],
+                    unchanged: false,
+                  }
+                : { branch: "rib-refit", checks: [], by_hand: 0 };
+
+  return {
+    ...structuredClone(proposal),
+    status: "done",
+    result: nowDone,
+  };
 }
 
 export function normalizeDockerPush(raw: unknown): DockerPushTarget[] {

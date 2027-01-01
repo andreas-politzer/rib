@@ -317,7 +317,9 @@ body,
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  width: 340px;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
   background: var(--panel-bg-modal);
   border: 1px solid var(--panel-border-strong);
   border-radius: var(--radius-lg);
@@ -372,6 +374,119 @@ body,
   margin-top: 2px;
   font-size: 11px;
   color: var(--accent);
+}
+
+.inbox-proposal-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.inbox-proposal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.inbox-proposal-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inbox-proposal-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.inbox-proposal-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.inbox-proposal-badge {
+  font-size: 11px;
+  font-weight: 600;
+  width: fit-content;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.inbox-proposal-badge.is-open {
+  background: rgba(59, 158, 255, 0.18);
+  color: var(--accent);
+}
+
+.inbox-proposal-badge.is-failed {
+  background: rgba(248, 113, 113, 0.18);
+  color: #f87171;
+}
+
+.inbox-proposal-box {
+  background: rgba(4, 16, 38, 0.85);
+  border: 1px solid rgba(198, 226, 255, 0.22);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.inbox-proposal-line {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.inbox-proposal-label {
+  color: var(--text-muted);
+}
+
+.inbox-proposal-note {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.38;
+}
+
+.inbox-proposal-status {
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.inbox-proposal-status.is-ok {
+  color: #34d399;
+}
+
+.inbox-proposal-status.is-warn {
+  color: #fbbf24;
+}
+
+.inbox-proposal-status.is-err {
+  color: #f87171;
+}
+
+.inbox-public-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  color: #fbbf24;
+  cursor: pointer;
+}
+
+.inbox-proposal-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .loaded-badge {
