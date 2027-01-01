@@ -1,6 +1,9 @@
-# Rib
-
-**Frame the hull, ship the code.**
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/rib_b2_dark.svg">
+    <img src="assets/logo/rib_b2_light.svg" alt="Rib. Frame the hull, ship the code." width="380">
+  </picture>
+</h1>
 
 A local project bootstrapper. Rib combines project scaffolding, a preview before every change, safe retrofitting, Git/GitHub/Docker and MCP drafts with confirmation in one local desktop app. You or an LLM fill in a **draft**, you confirm it on a **review page**, and Rib creates the project: files from a template, packages with [uv](https://docs.astral.sh/uv/), checks, Git, and on request a GitHub repository with the first push.
 

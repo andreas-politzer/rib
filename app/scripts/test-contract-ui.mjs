@@ -8899,7 +8899,7 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
 // =========================================================================
 {
   const appSrc16 = readFileSync(resolve(appRoot, "src/App.tsx"), "utf8");
-  const headerStart = appSrc16.indexOf('<header className="top-bar">');
+  const headerStart = appSrc16.indexOf("<header");
   const headerEnd = appSrc16.indexOf("</header>", headerStart);
   const headerBody = appSrc16.slice(headerStart, headerEnd);
 

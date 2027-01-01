@@ -2,57 +2,35 @@ interface RibBrandProps {
   tagline: string;
 }
 
+// Paths from assets/logo (rib_mark.svg and rib_lockup_dark.svg).
+const HULL =
+  "M14.00 30.00 C20.50 40.50 25.50 51.50 28.00 63.20 C44.00 63.00 59.00 65.50 74.50 65.20 C81.80 65.00 85.20 58.50 85.80 49.50 C63.00 44.50 39.50 33.50 14.00 30.00 Z M45.86 40.22 L45.73 41.39 L45.57 42.56 L45.36 43.72 L45.12 44.88 L44.84 46.02 L44.53 47.15 L44.18 48.27 L43.79 49.37 L43.38 50.44 L42.93 51.50 L42.45 52.53 L41.94 53.54 L41.40 54.51 L40.84 55.46 L40.25 56.37 L39.63 57.25 A1.95 1.95 0 0 0 42.77 59.55 L43.48 58.56 L44.15 57.52 L44.79 56.46 L45.39 55.36 L45.96 54.23 L46.49 53.08 L46.99 51.91 L47.46 50.71 L47.88 49.49 L48.27 48.26 L48.62 47.00 L48.92 45.74 L49.19 44.46 L49.42 43.17 L49.60 41.88 L49.74 40.58 A1.95 1.95 0 0 0 45.86 40.22 Z M59.97 45.14 L59.81 46.13 L59.62 47.10 L59.41 48.07 L59.16 49.02 L58.89 49.96 L58.59 50.88 L58.27 51.78 L57.92 52.67 L57.54 53.53 L57.15 54.37 L56.73 55.19 L56.29 55.98 L55.83 56.74 L55.35 57.48 L54.86 58.18 L54.35 58.85 A1.85 1.85 0 0 0 57.25 61.15 L57.85 60.36 L58.42 59.55 L58.97 58.70 L59.49 57.83 L59.99 56.93 L60.47 56.00 L60.91 55.05 L61.33 54.08 L61.73 53.09 L62.09 52.08 L62.43 51.05 L62.73 50.00 L63.00 48.93 L63.25 47.86 L63.46 46.76 L63.63 45.66 A1.85 1.85 0 0 0 59.97 45.14 Z M72.08 49.87 L71.93 50.60 L71.76 51.32 L71.57 52.03 L71.35 52.72 L71.12 53.41 L70.87 54.07 L70.60 54.72 L70.32 55.35 L70.02 55.97 L69.70 56.56 L69.37 57.13 L69.02 57.67 L68.66 58.20 L68.29 58.70 L67.91 59.17 L67.51 59.61 A1.75 1.75 0 0 0 70.09 61.99 L70.58 61.43 L71.05 60.84 L71.51 60.23 L71.94 59.60 L72.36 58.94 L72.75 58.26 L73.13 57.57 L73.48 56.85 L73.82 56.11 L74.13 55.36 L74.42 54.59 L74.68 53.80 L74.93 53.00 L75.15 52.19 L75.35 51.36 L75.52 50.53 A1.75 1.75 0 0 0 72.08 49.87 Z";
+const WAVE =
+  "M16.50 68.40 C31.00 63.60 47.00 66.20 62.50 67.60 C71.50 68.40 79.00 67.80 85.50 65.60 C78.50 69.80 69.50 71.20 59.50 70.20 C45.00 68.80 31.00 65.80 16.50 68.40 Z";
+const WORD =
+  "M0.00 32.00 L8.80 32.00 L8.80 39.20 C11.40 34.00 16.00 31.20 22.00 31.20 C23.60 31.20 25.00 31.40 26.20 31.80 L24.80 40.40 C23.50 39.90 22.10 39.70 20.50 39.70 C13.60 39.70 9.00 44.50 9.00 52.80 L9.00 76.00 L0.00 76.00 Z M33.00 32.00 L42.00 32.00 L42.00 76.00 L33.00 76.00 Z M37.50 13.50 A5.40 5.40 0 1 0 37.50 24.30 A5.40 5.40 0 1 0 37.50 13.50 Z M54.00 14.00 L63.00 14.00 L63.00 38.00 C66.20 33.40 71.50 31.00 77.80 31.00 C90.20 31.00 98.80 40.60 98.80 54.00 C98.80 67.40 90.20 77.00 77.80 77.00 C71.50 77.00 66.20 74.60 63.00 70.00 L63.00 76.00 L54.00 76.00 Z M76.20 39.40 C68.20 39.40 62.80 45.40 62.80 54.00 C62.80 62.60 68.20 68.60 76.20 68.60 C84.20 68.60 89.60 62.60 89.60 54.00 C89.60 45.40 84.20 39.40 76.20 39.40 Z";
+
+// The tagline starts right under the tip of the bow (left edge of the mark).
 export function RibTitleBlock({ tagline }: RibBrandProps) {
   return (
-    <div className="rib-brand-card">
-      <svg
-        width="44"
-        height="44"
-        viewBox="0 0 64 64"
-        fill="none"
-        role="img"
-        aria-label="RIB"
-        className="rib-brand-mark"
-      >
-        <rect x="9" y="48.5" width="46" height="3.2" rx="1.6" fill="#82C8FF" />
-        <rect x="16" y="43.5" width="9.5" height="5.5" rx="1" fill="#82C8FF" />
-        <rect x="33.5" y="43.5" width="9.5" height="5.5" rx="1" fill="#82C8FF" />
-        <path
-          d="M 9 25 L 14.5 42.5 L 41.5 42.5 Q 50 40.5 55.5 19"
-          stroke="#FFFFFF"
-          strokeWidth="4.0"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 9 25 Q 34 31 55.5 19"
-          stroke="#FFFFFF"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 22.5 42 Q 23.2 34.5 20.0 27.0"
-          stroke="#FFFFFF"
-          strokeWidth="2.9"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 32.5 42 Q 33.4 34.0 30.2 27.1"
-          stroke="#FFFFFF"
-          strokeWidth="2.9"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 42.0 41.4 Q 44.0 33.0 41.0 25.0"
-          stroke="#FFFFFF"
-          strokeWidth="2.9"
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="rib-brand-text">
-        <div className="rib-wordmark">RIB</div>
-        <div className="rib-brand-tagline">{tagline}</div>
+    <div className="rib-brand" data-tauri-drag-region>
+      <div className="rib-brand-row">
+        <svg width="55" height="32" viewBox="13 28 74 43" aria-hidden="true">
+          <path fill="#F7FBFF" fillRule="evenodd" d={HULL} />
+          <path fill="#3B9EFF" d={WAVE} />
+        </svg>
+        <svg
+          className="rib-brand-word"
+          width="47"
+          height="31"
+          viewBox="0 10 100 66"
+          role="img"
+          aria-label="rib"
+        >
+          <path fill="#F7FBFF" fillRule="evenodd" d={WORD} />
+        </svg>
       </div>
+      <div className="rib-brand-tagline">{tagline}</div>
     </div>
   );
 }

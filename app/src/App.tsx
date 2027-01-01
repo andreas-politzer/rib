@@ -369,6 +369,8 @@ function translateBridgeOrEngineError(err: BridgeError, lang: Language): string 
 
 export function App() {
   const liveTauri = useMemo(() => isLiveTauriMode(), []);
+  // On macOS the header is the title bar (tauri.macos.conf.json).
+  const macTitleBar = liveTauri && navigator.userAgent.includes("Mac");
   const tauriRuntime = useMemo(() => isTauriRuntime(), []);
 
   const [options, setOptions] = useState<OptionsResponse>(() =>
@@ -4909,11 +4911,16 @@ export function App() {
     <div className="app-frame">
       <div className="blueprint-backdrop" aria-hidden="true" />
 
-      <header className="top-bar">
+      {macTitleBar && <div className="mac-drag-strip" data-tauri-drag-region />}
+
+      <header
+        className={macTitleBar ? "top-bar top-bar--mac" : "top-bar"}
+        data-tauri-drag-region
+      >
         <RibTitleBlock tagline={getUiText("brand.tagline", lang)} />
 
-        <div className="header-right">
-          <div className="header-controls">
+        <div className="header-right" data-tauri-drag-region>
+          <div className="header-controls" data-tauri-drag-region>
             {!liveTauri && (
               <span className="mock-pill">
                 {getUiText("header.mockBadge", lang)}
