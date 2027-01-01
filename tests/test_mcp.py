@@ -80,6 +80,8 @@ def test_exactly_these_tools(server):
         "preview_commit",
         "preview_retrofit",
         "propose_commit",
+        "propose_merge",
+        "propose_pull_request",
         "propose_push",
         "propose_retrofit",
     ]

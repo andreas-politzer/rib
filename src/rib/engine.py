@@ -739,13 +739,15 @@ class Engine:
     def _merge_into_default(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
-        return merge_into_default(
-            self.tools,
-            self._listed_folder(message),
-            _branch_of(message),
-            emit=emit,
-            request_id=request_id,
-        )
+        folder = self._listed_folder(message)
+        with self.project_lock(str(folder)):
+            return merge_into_default(
+                self.tools,
+                folder,
+                _branch_of(message),
+                emit=emit,
+                request_id=request_id,
+            )
 
     def _list_branches(self, message: dict[str, Any]) -> dict[str, Any]:
         return list_branches(self.tools, self._listed_folder(message))
@@ -764,13 +766,11 @@ class Engine:
     def _create_pull_request(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
-        return create_pull_request(
-            self.tools,
-            self._listed_folder(message),
-            message,
-            emit=emit,
-            request_id=request_id,
-        )
+        folder = self._listed_folder(message)
+        with self.project_lock(str(folder)):
+            return create_pull_request(
+                self.tools, folder, message, emit=emit, request_id=request_id
+            )
 
     def _update_from_template(
         self, message: dict[str, Any], emit: Emit, request_id: Any

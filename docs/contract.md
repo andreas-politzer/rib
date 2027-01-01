@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau neun Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau elf Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -402,6 +402,19 @@ Nur mit Karte: Ohne MCP Apps antworten beide Vorschläge mit `proposed: false`, 
 Nur die Karte bekommt zusätzlich die Betreffzeilen (höchstens 20) und das Ziel des Pushs.
 
 **Bindung.** Commit: Commit, Zweig und Inhalt jeder gezeigten Datei. Push: Commit, Zweig, Adresse des Remotes und alles, was der Push täte. Weicht beim Lauf etwas ab: `project_changed`, nichts geschieht. Der Lauf nutzt dieselben Regeln wie die App (5.11, 5.12); je Projekt läuft nur eine Änderung gleichzeitig. Ein neuer Vorschlag ersetzt nur einen älteren derselben Art.
+
+### 3.8 Mergen und Pull Request aus dem Chat (seit 0.25.0)
+
+Wie 3.7 nur mit Karte und mit denselben Regeln.
+
+| Werkzeug | Inhalt |
+|---|---|
+| `propose_merge(project_id)` | Karte für den aktuellen Zweig (Regeln wie 5.23): `branch`, `target`, `commits`, `has_remote`, `removes_branches`. Nur Fast-Forward, nichts wird gepusht |
+| `propose_pull_request(project_id, title?, body?, draft?)` | Karte für einen gepushten Zweig (Regeln wie 5.21): `branch`, `base`, `blocked`. Ohne `title` schlägt die Karte die letzte Betreffzeile vor; das Modell bekommt sie nicht |
+
+Nur die Karte bekommt die Betreffzeilen, das Ziel und nach dem Anlegen die Adresse des Pull Requests.
+
+**Bindung.** Merge: beide Zweige und die Liste der Zweige, die verschwinden. Pull Request: alles wie beim Push, dazu der Zielzweig.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 

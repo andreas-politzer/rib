@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import chatpublish, chatretrofit, publish
+from . import chatpublish, chatretrofit, merge, publish, pullrequest
 from .engine import Engine
 from .errors import RibError
 
@@ -53,6 +53,10 @@ def _carry_out(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, A
             return "done", _commit(engine, record)
         if kind == "push":
             return "done", _push(engine, record)
+        if kind == "merge":
+            return "done", _merge(engine, record)
+        if kind == "pull_request":
+            return "done", _pull_request(engine, record)
         return "failed", {"code": "internal_error"}
     except RibError as error:
         safe = {k: error.details[k] for k in _ERROR_DETAILS if k in error.details}
@@ -127,6 +131,32 @@ def _push(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
         "pushed": done["pushed"],
         "removed": done["removed_remote_branches"],
     }
+
+
+def _merge(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path = record["path"]
+    with engine.project_lock(path):
+        folder = engine.listed_folder(path)
+        _same(record, chatpublish.merge_fingerprint(engine, path))
+        done = merge.merge_into_default(
+            engine.tools,
+            folder,
+            record["changes"]["branch"],
+            emit=_quiet,
+            request_id="card",
+        )
+    kept = ("branch", "target", "merged", "removed_branches", "kept_branches")
+    return {key: done[key] for key in (*kept, "has_remote")}
+
+
+def _pull_request(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path = record["path"]
+    with engine.project_lock(path):
+        folder = engine.listed_folder(path)
+        _same(record, chatpublish.pull_request_fingerprint(engine, path))
+        return pullrequest.create_pull_request(
+            engine.tools, folder, record["changes"], emit=_quiet, request_id="card"
+        )
 
 
 def _quiet(line: dict[str, Any]) -> None:

@@ -8,7 +8,8 @@
   .sub { color: #b0cce9; margin: 2px 0 12px; }
   .box { background: #041026; border: 1px solid rgba(198,226,255,.34); border-radius: 7px; padding: 10px 12px; margin-bottom: 10px; color: #d5e6fb; max-height: 220px; overflow: auto; }
   .box:empty { display: none; }
-  .box div { overflow-wrap: anywhere; }
+  .box div { overflow-wrap: anywhere; white-space: pre-wrap; }
+  #status { overflow-wrap: anywhere; }
   code { font: 12px ui-monospace, Menlo, monospace; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { font: inherit; border-radius: 7px; cursor: pointer; padding: 8px 16px; }
@@ -30,13 +31,15 @@
 <script>
   const DE = (navigator.language || "").toLowerCase().startsWith("de");
   const T = DE ? {
-    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", message: "Nachricht",
+    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", message: "Nachricht",
     heldBack: "bleibt draußen (sieht nach Schlüssel aus)", leftOut: "bleibt draußen", to: "Ziel", commitLine: "Commit",
     firstBranch: "zuerst wird auch gesendet", removes: "wird auf dem Server gelöscht (schon enthalten)",
     states: { new: "neu", modified: "geändert", deleted: "gelöscht", renamed: "umbenannt" },
     commitNote: "Committet nur diese Dateien. Gepusht wird nichts.", pushNote: "Kein Force-Push.",
     mainWarn: "Das ist der Hauptzweig.", dirtyNote: "Nicht Committetes bleibt hier.",
-    committed: "Committet", pushed: "Gepusht", files: "Dateien", commits: "Commits", go: "Bestätigen", no: "Verwerfen", add: "neu", replace: "ersetzt", merge: "ergänzt",
+    committed: "Committet", pushed: "Gepusht", files: "Dateien", commits: "Commits", go: "Bestätigen", no: "Verwerfen", add: "neu", replace: "ersetzt", merged: "ergänzt",
+    title: "Titel", text: "Text", draft: "Entwurf", deletes: "lokaler Zweig wird gelöscht", mergeNote: "Nur Fast-Forward auf diesem Rechner. Nichts wird gepusht.",
+    prNote: "Legt den Pull Request auf GitHub an. Gemergt wird dabei nichts.", mergedDone: "Gemergt", removed: "Gelöscht", notPushedYet: "Noch nicht gepusht.", prDone: "Pull Request angelegt",
     installs: "wird installiert", scripts: "Skripte, die dabei laufen", branch: "Auf einem eigenen Zweig. Nichts wird committet oder gepusht.",
     open: "Läuft erst nach deinem Klick.", running: "Wird ausgeführt … Du kannst den Chat schließen.",
     done: "Erledigt", failed: "Nicht ausgeführt", discarded: "Verworfen", replaced: "Durch einen neueren Vorschlag ersetzt",
@@ -49,15 +52,18 @@
       commit_failed: "Der Commit ist gescheitert, zum Beispiel an einem Git-Hook. Nichts wurde committet.",
       push_rejected: "Der Server hat den Push abgelehnt. Er hat vermutlich neuere Commits.",
       push_auth: "Die Anmeldung am Server ist gescheitert.", push_hook_failed: "Der pre-push-Hook hat den Push verhindert.",
-      push_failed: "Der Push ist gescheitert.", other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
+      push_failed: "Der Push ist gescheitert.",
+      pr_exists: "Für diesen Zweig gibt es schon einen Pull Request.", step_failed: "Ein Schritt ist gescheitert. Bitte das Projekt in Rib prüfen.", other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
   : {
-    retrofit: "Add to", commit: "Commit", push: "Push", message: "Message",
+    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", message: "Message",
     heldBack: "stays out (looks like a key)", leftOut: "stays out", to: "Target", commitLine: "Commit",
     firstBranch: "also sent first", removes: "gets deleted on the server (already included)",
     states: { new: "new", modified: "modified", deleted: "deleted", renamed: "renamed" },
     commitNote: "Commits only these files. Nothing is pushed.", pushNote: "No force push.",
     mainWarn: "This is the default branch.", dirtyNote: "What is not committed stays here.",
-    committed: "Committed", pushed: "Pushed", files: "files", commits: "commits", go: "Confirm", no: "Discard", add: "new", replace: "replaced", merge: "merged",
+    committed: "Committed", pushed: "Pushed", files: "files", commits: "commits", go: "Confirm", no: "Discard", add: "new", replace: "replaced", merged: "merged",
+    title: "Title", text: "Text", draft: "draft", deletes: "local branch gets deleted", mergeNote: "Fast-forward only, on this computer. Nothing is pushed.",
+    prNote: "Opens the pull request on GitHub. Nothing is merged.", mergedDone: "Merged", removed: "Removed", notPushedYet: "Not pushed yet.", prDone: "Pull request opened",
     installs: "gets installed", scripts: "Scripts that run", branch: "On a branch of its own. Nothing is committed or pushed.",
     open: "Runs only after your click.", running: "Running … You can close the chat.",
     done: "Done", failed: "Not carried out", discarded: "Discarded", replaced: "Replaced by a newer proposal",
@@ -70,8 +76,10 @@
       commit_failed: "The commit failed, for example on a Git hook. Nothing was committed.",
       push_rejected: "The server rejected the push. It probably has newer commits.",
       push_auth: "Signing in to the server failed.", push_hook_failed: "The pre-push hook stopped the push.",
-      push_failed: "The push failed.", other: "Error" }, rolledBack: "Everything was taken back.", notRolledBack: "Please check the project in Rib." };
+      push_failed: "The push failed.",
+      pr_exists: "There is already a pull request for this branch.", step_failed: "A step failed. Please check the project in Rib.", other: "Error" }, rolledBack: "Everything was taken back.", notRolledBack: "Please check the project in Rib." };
 
+  const many = (n, word) => n + " " + (n === 1 ? word.replace(/(Datei)en$|s$/, "$1") : word);
   const $ = (id) => document.getElementById(id);
   const pending = new Map();
   let nextId = 1, args = null, timer = null, ready = false, result = null, started = false;
@@ -95,7 +103,8 @@
   };
 
   const notes = { retrofit: () => T.branch, commit: () => T.commitNote,
-    push: (p) => [T.pushNote, p.is_default_branch ? T.mainWarn : "", p.dirty ? T.dirtyNote : ""].join(" ") };
+    push: (p) => [T.pushNote, p.is_default_branch ? T.mainWarn : "", p.dirty ? T.dirtyNote : ""].join(" "),
+    merge: () => T.mergeNote, pull_request: () => T.prNote };
 
   function content(kind, data) {
     const preview = data.preview || {};
@@ -106,22 +115,39 @@
       for (const path of preview.held_back || []) line(T.heldBack + ":", path);
       for (const path of preview.left_out || []) line(T.leftOut + ":", path);
     } else if (kind === "push") {
-      $("sub").textContent = preview.branch + " · " + preview.ahead + " " + T.commits;
+      $("sub").textContent = preview.branch + " · " + many(preview.ahead, T.commits);
       line(T.to + ":", preview.target || "origin");
       if (preview.first) line(T.firstBranch + ":", preview.first);
       for (const subject of preview.commits || []) line(T.commitLine, subject);
       for (const name of preview.removes_remote_branches || []) line(T.removes + ":", name);
+    } else if (kind === "merge") {
+      $("sub").textContent = preview.branch + " → " + preview.target + " · " + many(preview.count, T.commits);
+      for (const subject of preview.commits || []) line(T.commitLine, subject);
+      for (const name of preview.removes_branches || []) line(T.deletes + ":", name);
+    } else if (kind === "pull_request") {
+      $("sub").textContent = preview.branch + " → " + (preview.base || "") + (data.changes.draft ? " · " + T.draft : "");
+      line(T.to + ":", preview.target || "GitHub");
+      line(T.title + ":", data.changes.title);
+      if (data.changes.body) line(T.text + ":", data.changes.body);
+      for (const subject of preview.commits || []) line(T.commitLine, subject);
     } else {
       $("sub").textContent = Object.values(data.changes).flat().join(", ");
       const names = (items) => (items || []).map((i) => typeof i === "string" ? i : i.path || i.name || i.tool || JSON.stringify(i));
-      for (const [key, label] of [["would_add", T.add], ["would_replace", T.replace], ["would_merge", T.merge], ["installs", T.installs], ["scripts", T.scripts]])
+      for (const [key, label] of [["would_add", T.add], ["would_replace", T.replace], ["would_merge", T.merged], ["installs", T.installs], ["scripts", T.scripts]])
         for (const name of names(preview[key])) line(label, name);
     }
   }
 
   function success(kind, outcome) {
-    if (kind === "commit") return [T.committed + " " + T.onBranch + " " + outcome.branch + ": " + outcome.commit + ", " + outcome.files + " " + T.files + "."];
-    if (kind === "push") return [T.pushed + ": " + outcome.pushed + " " + T.commits + " (" + outcome.branch + ")."];
+    if (kind === "commit") return [T.committed + " " + T.onBranch + " " + outcome.branch + ": " + outcome.commit + ", " + many(outcome.files, T.files) + "."];
+    if (kind === "push") return [T.pushed + ": " + many(outcome.pushed, T.commits) + " (" + outcome.branch + ")."];
+    if (kind === "merge") {
+      const parts = [T.mergedDone + ": " + many(outcome.merged, T.commits) + " (" + outcome.branch + " → " + outcome.target + ")."];
+      if ((outcome.removed_branches || []).length) parts.push(T.removed + ": " + outcome.removed_branches.join(", ") + ".");
+      if (outcome.has_remote) parts.push(T.notPushedYet);
+      return parts;
+    }
+    if (kind === "pull_request") return [T.prDone + (outcome.url ? ": " + outcome.url : ".")];
     const parts = [T.done + " " + T.onBranch + " " + outcome.branch + "."];
     const checks = (outcome.checks || []).map((c) => c.name + ": " + (c.skipped ? T.skipped : c.ok ? T.passed : T.notPassed));
     if (checks.length) parts.push(T.checks + ": " + checks.join(", ") + ".");

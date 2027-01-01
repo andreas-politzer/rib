@@ -1,7 +1,8 @@
-"""Proposing a commit or a push from a chat (docs/contract.md, section 3.7).
+"""Proposing a commit, push, merge or pull request from a chat (docs/contract.md,
+sections 3.7 and 3.8).
 
 Only with a card: the proposal is shown in the chat and runs on the user's click. A
-commit never pushes. What the model gets back holds names of files and branches, never
+commit never pushes, and neither does a merge. What the model gets back holds names of files and branches, never
 file contents or an address; the card alone also gets the commit subjects and where a
 push goes.
 """
@@ -14,7 +15,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import publish
+from . import merge, publish, pullrequest
 from .engine import Engine
 from .errors import RibError
 
@@ -77,11 +78,95 @@ def propose_push(engine: Engine, path: str, name: str) -> dict[str, Any]:
             **{key: preview[key] for key in _PUSH},
             "target": preview["github_url"],
             "first": first,
-            "commits": _subjects(engine, folder, preview["branch"]),
+            "commits": _subjects(
+                engine,
+                folder,
+                [f"refs/remotes/origin/{preview['branch']}..HEAD"],
+                ["HEAD", "--not", "--remotes=origin"],
+            ),
         },
         fingerprint=push_fingerprint(engine, path),
     )
     return {**shown, "proposed": True, "proposal_id": proposal_id}
+
+
+def propose_merge(engine: Engine, path: str, name: str) -> dict[str, Any]:
+    folder = engine.listed_folder(path)
+    preview = merge.merge_preview(engine.tools, folder)
+    shown = {"ok": True, **preview}
+    if preview["blocked"] is not None:
+        return {**shown, "proposed": False}
+    branch, target = preview["branch"], preview["target"]
+    proposal_id = engine.proposals.save(
+        path,
+        name,
+        {"branch": branch},
+        kind="merge",
+        preview={
+            **{k: preview[k] for k in ("branch", "target", "has_remote")},
+            "count": preview["commits"],
+            "removes_branches": preview["removes_branches"],
+            "commits": _subjects(engine, folder, [f"refs/heads/{target}..HEAD"]),
+        },
+        fingerprint=merge_fingerprint(engine, path),
+    )
+    return {**shown, "proposed": True, "proposal_id": proposal_id}
+
+
+def propose_pull_request(
+    engine: Engine,
+    path: str,
+    name: str,
+    title: str | None = None,
+    body: str = "",
+    draft: bool = False,
+) -> dict[str, Any]:
+    body = pullrequest._checked_body(body)
+    if title is not None:
+        title = pullrequest._checked_title(title)
+    folder = engine.listed_folder(path)
+    preview = pullrequest.pr_preview(engine.tools, folder)
+    shown = {"ok": True} | {k: preview[k] for k in ("branch", "base", "blocked")}
+    if preview["blocked"] is not None:
+        return {**shown, "proposed": False}
+    # The suggestion is a commit subject: the card shows it, the model does not get it.
+    title = title or pullrequest._checked_title(preview["title"])
+    revisions = [f"refs/remotes/origin/{preview['base']}..HEAD"]
+    proposal_id = engine.proposals.save(
+        path,
+        name,
+        {"title": title, "body": body, "draft": draft},
+        kind="pull_request",
+        preview={
+            "branch": preview["branch"],
+            "base": preview["base"],
+            "target": publish.push_preview(engine.tools, folder)["github_url"],
+            "commits": _subjects(engine, folder, revisions) if preview["base"] else [],
+        },
+        fingerprint=pull_request_fingerprint(engine, path),
+    )
+    return {**shown, "proposed": True, "proposal_id": proposal_id}
+
+
+def merge_fingerprint(engine: Engine, path: str) -> str:
+    """Bound to both branches as they are now and to what the merge would remove."""
+    folder = Path(path)
+    state = dict(merge.merge_preview(engine.tools, folder))
+    state["head"] = _git(engine, folder, "rev-parse", "HEAD")
+    state["tip"] = _git(engine, folder, "rev-parse", f"refs/heads/{state['target']}")
+    return _digest(state)
+
+
+def pull_request_fingerprint(engine: Engine, path: str) -> str:
+    """Bound to the pushed state of the branch, the remote and the target branch."""
+    preview = pullrequest.pr_preview(engine.tools, Path(path))
+    return _digest(
+        {
+            "push": push_fingerprint(engine, path),
+            "base": preview["base"],
+            "blocked": preview["blocked"],
+        }
+    )
 
 
 def commit_fingerprint(engine: Engine, path: str, files: list[str]) -> str:
@@ -112,11 +197,9 @@ def _file(item: dict[str, Any]) -> dict[str, str]:
     return {"path": item["path"], "state": item["state"]}
 
 
-def _subjects(engine: Engine, folder: Path, branch: str) -> list[str]:
-    for revisions in (
-        [f"refs/remotes/origin/{branch}..HEAD"],
-        ["HEAD", "--not", "--remotes=origin"],
-    ):
+def _subjects(engine: Engine, folder: Path, *ranges: list[str]) -> list[str]:
+    """Commit subjects of the first of the ranges that git can read."""
+    for revisions in ranges:
         found = engine.tools.capture(
             [
                 "git",
