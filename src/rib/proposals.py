@@ -32,6 +32,8 @@ START_LIMIT = timedelta(seconds=90)
 _ID = re.compile(r"^p-[0-9a-f]{12}$")
 _STAMP = "%Y-%m-%dT%H:%M:%SZ"
 WAITING = ("open", "failed")
+NOT_IN_INBOX = ("project", "check")
+_SHOWN = ("proposal_id", "path", "project_name", "changes", "created_at", "status")
 
 
 class ProposalBook:
@@ -74,28 +76,17 @@ class ProposalBook:
         return record["proposal_id"]
 
     def list(self) -> list[dict[str, Any]]:
-        """What the inbox shows, newest first. Old and unreadable ones are left out.
-        Commits and pushes live on their card only; the inbox cannot show them yet."""
+        """What the inbox shows, newest first: what still waits or has failed. A new
+        project waits there as its draft, and a check of a project is not kept."""
         with self._locked():
             found = [
                 r
                 for r in self._records()
-                if r["status"] in WAITING and r.get("kind", "retrofit") == "retrofit"
+                if r["status"] in WAITING
+                and r.get("kind", "retrofit") not in NOT_IN_INBOX
             ]
         found.sort(key=lambda record: record["created_at"], reverse=True)
-        return [
-            {
-                key: record[key]
-                for key in (
-                    "proposal_id",
-                    "path",
-                    "project_name",
-                    "changes",
-                    "created_at",
-                )
-            }
-            for record in found
-        ]
+        return [view(record) for record in found]
 
     def last_done(self, path: str, kind: str) -> dict[str, Any] | None:
         with self._locked():
@@ -144,9 +135,20 @@ class ProposalBook:
                 str(record.get("key_hash", "")), _hash(key)
             ):
                 raise _gone()
-            if record["status"] != "open":
-                raise RibError("proposal_used", "This card has already been used.")
-            self._write({**record, "status": "running", "claimed_at": self._stamp()})
+            self._start(record)
+
+    def claim_in_app(self, proposal_id: str) -> None:
+        """The same from the app's inbox: there the user needs no card key."""
+        with self._locked():
+            record = self._read(proposal_id)
+            if record is None:
+                raise _gone()
+            self._start(record)
+
+    def _start(self, record: dict[str, Any]) -> None:
+        if record["status"] != "open":
+            raise RibError("proposal_used", "This card has already been used.")
+        self._write({**record, "status": "running", "claimed_at": self._stamp()})
 
     @contextmanager
     def running(self, proposal_id: str) -> Generator[dict[str, Any] | None]:
@@ -225,6 +227,16 @@ class ProposalBook:
 
     def _file(self, proposal_id: str) -> Path:
         return self.root / f"{proposal_id}.json"
+
+
+def view(record: dict[str, Any]) -> dict[str, Any]:
+    """What the app gets of a proposal; never the key of its card."""
+    return {
+        **{key: record[key] for key in _SHOWN},
+        "kind": record.get("kind", "retrofit"),
+        "preview": record.get("preview") or {},
+        "result": record.get("result"),
+    }
 
 
 def _time(stamp: str) -> datetime:

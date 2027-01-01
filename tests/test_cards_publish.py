@@ -61,10 +61,11 @@ def test_a_commit_takes_the_shown_files_and_holds_back_keys(engine, root, tmp_pa
     assert shown["held_back"] == ["secret.txt"]
     assert str(tmp_path) not in json.dumps(shown)
     assert git(project, "rev-parse", "HEAD") == head
-    assert inbox(engine) == []
+    assert [item["kind"] for item in inbox(engine)] == ["commit"]
 
     done = confirm_and_run(engine, server, keys(reply))
     assert done["status"] == "done", done
+    assert inbox(engine) == []
     assert git(project, "log", "-1", "--format=%s").strip() == "Add notes"
     assert git(project, "status", "--porcelain").strip() == "?? secret.txt"
 

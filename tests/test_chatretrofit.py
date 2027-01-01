@@ -52,7 +52,7 @@ def test_the_preview_writes_nothing_and_names_no_path(engine, root, tmp_path):
 
 
 def inbox(engine):
-    return engine.handle({"v": 1, "id": "i", "type": "list_inbox"})[-1]["retrofits"]
+    return engine.handle({"v": 1, "id": "i", "type": "list_inbox"})[-1]["proposals"]
 
 
 def propose(server, changes):
@@ -89,7 +89,7 @@ def test_a_new_proposal_replaces_the_old_one_and_can_be_discarded(engine, root):
         {
             "v": 1,
             "id": "d",
-            "type": "discard_retrofit_proposal",
+            "type": "discard_proposal",
             "proposal_id": second["proposal_id"],
         }
     )

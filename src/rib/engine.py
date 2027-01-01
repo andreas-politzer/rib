@@ -39,6 +39,7 @@ from .projects import (
     remember_created,
 )
 from .proposals import ProposalBook
+from .proposals import view as proposal_view
 from .publish import (
     commit_preview,
     commit_project,
@@ -171,7 +172,9 @@ class Engine:
             "get_draft": self._get_draft,
             "update_draft": self._update_draft,
             "discard_draft": self._discard_draft,
-            "discard_retrofit_proposal": self._discard_retrofit_proposal,
+            "get_proposal": self._get_proposal,
+            "confirm_proposal": self._confirm_proposal,
+            "discard_proposal": self._discard_proposal,
             "derive_names": self._derive_names,
             "check_target": self._check_target,
             "check_draft": self._check_draft,
@@ -406,10 +409,31 @@ class Engine:
     def _list_inbox(self, message: dict[str, Any]) -> dict[str, Any]:
         return {
             "drafts": self.store.list_inbox(),
-            "retrofits": self.proposals.list(),
+            "proposals": self.proposals.list(),
         }
 
-    def _discard_retrofit_proposal(self, message: dict[str, Any]) -> dict[str, Any]:
+    def _proposal(self, message: dict[str, Any]) -> dict[str, Any]:
+        record = self.proposals.get(self._field(message, "proposal_id", str))
+        if record is None:
+            raise RibError("proposal_gone", "This proposal is no longer there.")
+        return record
+
+    def _get_proposal(self, message: dict[str, Any]) -> dict[str, Any]:
+        return proposal_view(self._proposal(message))
+
+    def _confirm_proposal(self, message: dict[str, Any]) -> dict[str, Any]:
+        """The user's click in the inbox: the same run as a click on the card."""
+        from .cardrun import spawn  # cardrun imports the engine
+
+        record = self._proposal(message)
+        public = record["changes"].get("visibility") == "public"
+        if public and message.get("confirm_public") is not True:
+            raise RibError("confirm_public_needed", "Not ticked in the inbox.")
+        self.proposals.claim_in_app(record["proposal_id"])
+        spawn(self, record["proposal_id"])
+        return self._get_proposal(message)
+
+    def _discard_proposal(self, message: dict[str, Any]) -> dict[str, Any]:
         self.proposals.discard(self._field(message, "proposal_id", str))
         return {"ok": True}
 
