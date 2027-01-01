@@ -432,6 +432,7 @@ Wie 3.7 nur mit Karte.
 `open_project_draft` legt den Entwurf wie in 3.2 in die Inbox. Zeigt die Chat-Anwendung Karten und ist der Schalter aus 3.4 an, prüft die Engine zusätzlich wie auf der Bestätigungsseite und hängt eine Karte an (`card: true`). Sonst `card: false`, mit `blocked` (Kennung des Prüfpunkts), wenn eine Prüfung im Weg steht. Der Entwurf bleibt in jedem Fall in der Inbox.
 
 - **Ziel.** Der Ordner, den die App anbieten würde, plus der abgeleitete Ordnername. Ein anderer Ort geht nur in der App. Den Pfad sieht nur die Karte.
+- **Programme.** Ohne `apps_to_open` im Entwurf öffnet die Karte nichts, die Einstellung der App gilt hier nicht; was sie öffnet, steht vor dem Klick auf der Karte.
 - **Nur lokal.** `github.create` und `docker_push` werden für diesen Lauf abgeschaltet; die Karte sagt, was danach eine eigene Karte braucht (3.9).
 - **Pakete.** Wie in der App: Pakete außerhalb des Katalogs werden nur installiert, wenn der Nutzer sie dort freigeschaltet hat; die Karte nennt sie.
 - **Bindung.** Revision und Status des Entwurfs sowie Zustand des Zielordners. Sonst `project_changed`.

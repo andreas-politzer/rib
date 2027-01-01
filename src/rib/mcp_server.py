@@ -55,6 +55,10 @@ user to confirm there. It creates the project on this computer only; GitHub and 
 Hub follow afterwards with propose_github_repo and propose_docker_push. Otherwise the \
 draft waits in the inbox of the Rib app. You do not learn whether it was generated; \
 list_projects shows it afterwards.
+A card opens no program unless the draft lists it: set apps_to_open only if the \
+user asked to open something ("warp" means the terminal). Every new Python project \
+already has a start command named after the project, so a plain command line tool \
+needs no add-on.
 
 If the user gave no project name, choose a short, fitting one yourself and tell \
 them; do not ask first. Set only what the user asked for and leave everything else \

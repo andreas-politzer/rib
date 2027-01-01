@@ -23,6 +23,12 @@ def server_for(engine, shows_cards=True):
 FOLDER = derive_names(DRAFT["project_name"]).folder
 
 
+def opened(engine):
+    """The commands that open a program, however this system starts them."""
+    started = [tuple(argv) for argv in engine.tools.started]
+    return started + [c for c in engine.tools.commands if c[:2] == ("open", "-a")]
+
+
 def test_without_the_switch_the_draft_only_goes_to_the_inbox(engine):
     reply = call(server_for(engine), "open_project_draft", draft=DRAFT)
     assert reply.structured_content["card"] is False
@@ -96,3 +102,18 @@ def test_a_failed_run_gives_the_draft_back(engine):
     stored = engine.store.get(draft_id)
     assert stored["status"] == "open"
     assert stored["draft"]["github"]["create"] is True
+
+
+def test_a_card_opens_only_what_was_asked_for(engine):
+    switch(engine)
+    server = server_for(engine)
+    plain = call(server, "open_project_draft", draft=DRAFT)
+    done = confirm_and_run(engine, server, keys(plain))
+    assert done["status"] == "done", done
+    assert done["preview"]["open"] == [] and opened(engine) == []
+
+    wished = {**DRAFT, "project_name": "Other", "apps_to_open": ["editor"]}
+    reply = call(server, "open_project_draft", draft=wished)
+    done = confirm_and_run(engine, server, keys(reply))
+    assert done["status"] == "done", done
+    assert len(done["preview"]["open"]) == 1 and len(opened(engine)) == 1

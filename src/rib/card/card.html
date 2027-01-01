@@ -45,7 +45,7 @@
     repo: "Repository", visibility: "Sichtbarkeit", priv: "privat", pub: "ÖFFENTLICH", description: "Beschreibung", image: "Image",
     pubTick: "Ja, alle dürfen dieses Repository sehen.", noCommits: "Noch kein Commit vorhanden.", noLicense: "Ohne Lizenz darf niemand den Code verwenden.",
     githubNote: "Legt das Repository an. Gepusht wird nichts.", repoDone: "Repository angelegt", dockerNote: "Baut die Images und lädt sie hoch. Neue Repositorys sind auf Docker Hub meist öffentlich.",
-    folder: "Ordner", parts: "Teile", addons: "Bausteine", features: "Dazu", framework: "Framework", license: "Lizenz", packages: "Pakete", extra: "Zusatzpakete (in der App erlaubt)", suggested: "wird nicht installiert (in der App erlauben)",
+    opens: "Öffnet danach", folder: "Ordner", parts: "Teile", addons: "Bausteine", features: "Dazu", framework: "Framework", license: "Lizenz", packages: "Pakete", extra: "Zusatzpakete (in der App erlaubt)", suggested: "wird nicht installiert (in der App erlauben)",
     projectNote: "Erzeugt das Projekt nur auf diesem Rechner.", later: "Danach mit eigener Karte", created: "Projekt erzeugt", reopened: "Der Entwurf liegt wieder im Eingang der Rib-App. Der angefangene Ordner bleibt liegen",
     dirtyBuild: "Auch nicht Committetes kommt ins Image.", uploaded: "Hochgeladen", unchanged: "Lag schon genau so auf Docker Hub",
     installs: "wird installiert", scripts: "Skripte, die dabei laufen", branch: "Auf einem eigenen Zweig. Nichts wird committet oder gepusht.",
@@ -76,7 +76,7 @@
     repo: "Repository", visibility: "Visibility", priv: "private", pub: "PUBLIC", description: "Description", image: "Image",
     pubTick: "Yes, everyone may see this repository.", noCommits: "There is no commit yet.", noLicense: "Without a license nobody may use the code.",
     githubNote: "Creates the repository. Nothing is pushed.", repoDone: "Repository created", dockerNote: "Builds the images and uploads them. New repositories on Docker Hub are usually public.",
-    folder: "Folder", parts: "Parts", addons: "Add-ons", features: "Also", framework: "Framework", license: "License", packages: "Packages", extra: "Extra packages (allowed in the app)", suggested: "not installed (allow in the app)",
+    opens: "Opens afterwards", folder: "Folder", parts: "Parts", addons: "Add-ons", features: "Also", framework: "Framework", license: "License", packages: "Packages", extra: "Extra packages (allowed in the app)", suggested: "not installed (allow in the app)",
     projectNote: "Creates the project on this computer only.", later: "Afterwards with a card of its own", created: "Project created", reopened: "The draft is back in the inbox of the Rib app. The folder that was started stays",
     dirtyBuild: "What is not committed goes into the image too.", uploaded: "Uploaded", unchanged: "Docker Hub already had exactly this",
     installs: "gets installed", scripts: "Scripts that run", branch: "On a branch of its own. Nothing is committed or pushed.",
@@ -149,7 +149,7 @@
     } else if (kind === "project") {
       $("sub").textContent = (preview.parts || []).join(" + ");
       line(T.folder + ":", preview.target);
-      for (const [key, label] of [["parts", T.parts], ["framework", T.framework], ["addons", T.addons], ["features", T.features], ["license", T.license], ["packages", T.packages], ["extra", T.extra], ["suggested", T.suggested]]) {
+      for (const [key, label] of [["parts", T.parts], ["framework", T.framework], ["addons", T.addons], ["features", T.features], ["license", T.license], ["packages", T.packages], ["extra", T.extra], ["suggested", T.suggested], ["open", T.opens]]) {
         const value = [].concat(preview[key] || []).join(", ");
         if (value) line(label + ":", value);
       }

@@ -16,8 +16,11 @@ from .names import derive_names
 
 
 def local_only(draft: dict[str, Any]) -> dict[str, Any]:
+    """What a card runs: nothing leaves the computer, and no program is opened that
+    the chat did not ask for (the app's setting does not count here)."""
     github = {**draft["github"], "create": False, "push": False}
-    return {**draft, "github": github, "docker_push": []}
+    apps = draft["apps_to_open"] or []
+    return {**draft, "github": github, "docker_push": [], "apps_to_open": apps}
 
 
 def propose_project(engine: Engine, draft_id: str) -> dict[str, Any]:
@@ -37,7 +40,7 @@ def propose_project(engine: Engine, draft_id: str) -> dict[str, Any]:
         draft["project_name"],
         {"draft_id": draft_id},
         kind="project",
-        preview=_preview(record["draft"], display_path(Path(path))),
+        preview=_preview(engine, record["draft"], display_path(Path(path))),
         fingerprint=project_fingerprint(engine, draft_id, path),
     )
     return {"card": True, "proposal_id": proposal_id}
@@ -50,10 +53,12 @@ def project_fingerprint(engine: Engine, draft_id: str, path: str) -> str:
     return f"{record['revision']}:{record['status']}:{state}"
 
 
-def _preview(draft: dict[str, Any], target: str) -> dict[str, Any]:
+def _preview(engine: Engine, draft: dict[str, Any], target: str) -> dict[str, Any]:
+    labels = engine.app_labels() if draft["apps_to_open"] else {}
     options = draft["template_options"]
     return {
         "target": target,
+        "open": [labels[app] for app in draft["apps_to_open"] or []],
         "parts": draft["ecosystems"],
         "addons": [*options["addons"], *options["frontend_addons"]],
         "features": sorted(key for key, value in options.items() if value is True),

@@ -344,12 +344,17 @@ class Engine:
             self.recipes.presets(),
         )
         os_name = getattr(env, "os_name", None) or osenv.detect()
-        terminal = env.resolve("warp")
         return {
             **options,
             "platform": os_name,
-            "app_labels": osenv.app_labels(os_name, terminal, env.resolve("editor")),
+            "app_labels": self.app_labels(),
         }
+
+    def app_labels(self) -> dict[str, str]:
+        """The names of the programs "open afterwards" would open here."""
+        env = self.environment()
+        os_name = getattr(env, "os_name", None) or osenv.detect()
+        return osenv.app_labels(os_name, env.resolve("warp"), env.resolve("editor"))
 
     def _start_folder(self, settings: dict[str, Any]) -> str:
         """The folder offered for the next project: the one used last, if it still
