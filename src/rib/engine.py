@@ -697,16 +697,17 @@ class Engine:
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
         folder, manifest = self._projects().readable(self._field(message, "path", str))
-        result = push_docker_project(
-            self.tools,
-            folder,
-            manifest,
-            self.env_factory(self._settings()),
-            message.get("docker_hub_user"),
-            emit=emit,
-            request_id=request_id,
-        )
-        self._remember_hub_links(folder, result.get("image_refs"))
+        with self.project_lock(str(folder)):
+            result = push_docker_project(
+                self.tools,
+                folder,
+                manifest,
+                self.env_factory(self._settings()),
+                message.get("docker_hub_user"),
+                emit=emit,
+                request_id=request_id,
+            )
+        self.remember_hub_links(folder, result.get("image_refs"))
         return result
 
     def _unlink_docker_hub(self, message: dict[str, Any]) -> dict[str, Any]:
@@ -722,14 +723,15 @@ class Engine:
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
         folder = self._listed_folder(message)
-        return create_github_repo(
-            self.tools,
-            folder,
-            read_project_manifest(folder)[1],
-            message,
-            emit=emit,
-            request_id=request_id,
-        )
+        with self.project_lock(str(folder)):
+            return create_github_repo(
+                self.tools,
+                folder,
+                read_project_manifest(folder)[1],
+                message,
+                emit=emit,
+                request_id=request_id,
+            )
 
     def _project_merge_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         return merge_preview(
@@ -831,9 +833,9 @@ class Engine:
         path = result.get("project_path")
         if result.get("ok") and isinstance(path, str):
             remember_created(self.state_path, Path(path).expanduser())
-            self._remember_hub_links(Path(path).expanduser(), result.get("image_refs"))
+            self.remember_hub_links(Path(path).expanduser(), result.get("image_refs"))
 
-    def _remember_hub_links(self, folder: Path, references: Any) -> None:
+    def remember_hub_links(self, folder: Path, references: Any) -> None:
         """After a successful push to Docker Hub: keep the public pages of the images,
         locally, for the link on the card. Nothing else about the upload is kept."""
         urls = hub_page_urls(references)

@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau elf Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau dreizehn Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -415,6 +415,17 @@ Wie 3.7 nur mit Karte und mit denselben Regeln.
 Nur die Karte bekommt die Betreffzeilen, das Ziel und nach dem Anlegen die Adresse des Pull Requests.
 
 **Bindung.** Merge: beide Zweige und die Liste der Zweige, die verschwinden. Pull Request: alles wie beim Push, dazu der Zielzweig.
+
+### 3.9 GitHub-Repository und Docker Hub aus dem Chat (seit 0.25.0)
+
+Wie 3.7 nur mit Karte.
+
+| Werkzeug | Inhalt |
+|---|---|
+| `propose_github_repo(project_id, repo_name?, visibility?, description?)` | Karte für ein Projekt ohne Remote (Regeln wie 5.13). `visibility` ist ohne Angabe `private`. Öffentlich verlangt auf der Karte zusätzlich einen Haken (`card_confirm` mit `confirm_public: true`). Gepusht wird nichts. Die gespeicherte Beschreibung sieht nur die Karte |
+| `propose_docker_push(project_id)` | Karte für Bauen und Hochladen nach Docker Hub (Regeln wie 5.15) mit der vorhandenen Docker-Anmeldung. Das Modell bekommt `images`, `missing`, `blocked` (zusätzlich `hub_not_signed_in`, `hub_user_unknown`, `no_commits`), nie den Docker-Hub-Namen |
+
+**Bindung.** GitHub: Commit, Remote-Zustand, Lizenzdatei. Docker: Commit, alle nicht committeten Änderungen samt Inhalt, Images und Docker-Hub-Name. Dateien, die Git ignoriert, sind nicht gebunden.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 

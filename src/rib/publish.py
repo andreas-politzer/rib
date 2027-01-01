@@ -843,18 +843,7 @@ def github_preview(
     return result
 
 
-def create_github_repo(
-    tools: Tools,
-    folder: Path,
-    manifest: Mapping[str, Any] | None,
-    message: Mapping[str, Any],
-    *,
-    emit: Emit,
-    request_id: Any,
-) -> dict[str, Any]:
-    """The answer to `create_github_repo`. Creates the repository on the signed-in
-    account and sets it as `origin`. Nothing is pushed. A public repository needs
-    `confirm_public: true` in the request."""
+def _checked_repo(message: Mapping[str, Any]) -> tuple[str, str, str]:
     name = message.get("repo_name")
     if (
         not isinstance(name, str)
@@ -879,6 +868,22 @@ def create_github_repo(
             f"description must be one line of at most {MAX_DESCRIPTION_CHARS} characters",
             "description",
         )
+    return name, visibility, description
+
+
+def create_github_repo(
+    tools: Tools,
+    folder: Path,
+    manifest: Mapping[str, Any] | None,
+    message: Mapping[str, Any],
+    *,
+    emit: Emit,
+    request_id: Any,
+) -> dict[str, Any]:
+    """The answer to `create_github_repo`. Creates the repository on the signed-in
+    account and sets it as `origin`. Nothing is pushed. A public repository needs
+    `confirm_public: true` in the request."""
+    name, visibility, description = _checked_repo(message)
 
     stream = _Stream(emit, request_id, None)
     stream.steps(GITHUB_STEPS)

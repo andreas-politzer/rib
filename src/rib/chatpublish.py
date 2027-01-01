@@ -1,5 +1,5 @@
-"""Proposing a commit, push, merge or pull request from a chat (docs/contract.md,
-sections 3.7 and 3.8).
+"""Proposing a commit, push, merge, pull request, GitHub repository or Docker Hub upload
+from a chat (docs/contract.md, sections 3.7 to 3.9).
 
 Only with a card: the proposal is shown in the chat and runs on the user's click. A
 commit never pushes, and neither does a merge. What the model gets back holds names of files and branches, never
@@ -15,9 +15,12 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import merge, publish, pullrequest
+from . import docker_publish, merge, publish, pullrequest
 from .engine import Engine
 from .errors import RibError
+from .names import hub_reference
+from .projects import read_project_manifest
+from .settings import load_settings
 
 MAX_SUBJECTS = 20
 _PUSH = ("branch", "ahead", "dirty", "is_default_branch", "removes_remote_branches")
@@ -148,6 +151,119 @@ def propose_pull_request(
     return {**shown, "proposed": True, "proposal_id": proposal_id}
 
 
+def propose_github_repo(
+    engine: Engine,
+    path: str,
+    name: str,
+    repo_name: str | None = None,
+    visibility: str = "private",
+    description: str | None = None,
+) -> dict[str, Any]:
+    folder, manifest = github_project(engine, path)
+    preview = publish.github_preview(engine.tools, folder, manifest)
+    shown = {
+        "ok": True,
+        "blocked": preview["blocked"],
+        "repo_name": repo_name or preview["repo_name"],
+        "visibility": visibility,
+        "has_commits": preview["has_commits"],
+        "has_license": preview["has_license"],
+    }
+    # The stored description is not for the model; the card shows it.
+    changes = {
+        "repo_name": shown["repo_name"],
+        "visibility": visibility,
+        "description": preview["description"] if description is None else description,
+    }
+    publish._checked_repo(changes | {"confirm_public": True})
+    if preview["blocked"] is not None:
+        return {**shown, "proposed": False}
+    proposal_id = engine.proposals.save(
+        path,
+        name,
+        changes,
+        kind="github",
+        preview={key: preview[key] for key in ("has_commits", "has_license")},
+        fingerprint=github_fingerprint(engine, path),
+    )
+    return {**shown, "proposed": True, "proposal_id": proposal_id}
+
+
+def github_project(engine: Engine, path: str) -> tuple[Path, Any]:
+    folder = engine.listed_folder(path)
+    return folder, read_project_manifest(folder)[1]
+
+
+def docker_project(engine: Engine, path: str) -> tuple[Path, Any, Any]:
+    """The folder, manifest and environment of a Docker Hub upload."""
+    engine.listed_folder(path)
+    folder, manifest = engine.project_book().readable(path)
+    return folder, manifest, engine.env_factory(load_settings(engine.settings_path))
+
+
+def propose_docker_push(engine: Engine, path: str, name: str) -> dict[str, Any]:
+    folder, manifest, env = docker_project(engine, path)
+    preview = docker_publish.docker_preview(folder, manifest, env)
+    blocked = preview["blocked"]
+    if blocked is None and not preview["hub_signed_in"]:
+        blocked = "hub_not_signed_in"
+    if blocked is None and not preview["hub_user"]:
+        blocked = "hub_user_unknown"
+    if blocked is None and _git(engine, folder, "rev-parse", "HEAD") is None:
+        blocked = "no_commits"
+    images = [item["image"] for item in preview["images"]]
+    # The Docker Hub name is a user name: it goes to the card, not to the model.
+    shown = {
+        "ok": True,
+        "blocked": blocked,
+        "images": images,
+        "missing": preview["missing"],
+    }
+    if blocked is not None:
+        return {**shown, "proposed": False}
+    proposal_id = engine.proposals.save(
+        path,
+        name,
+        {"hub_user": preview["hub_user"]},
+        kind="docker",
+        preview={
+            "images": [hub_reference(preview["hub_user"], image) for image in images],
+            "dirty": bool(_git(engine, folder, "status", "--porcelain")),
+        },
+        fingerprint=docker_fingerprint(engine, path),
+    )
+    return {**shown, "proposed": True, "proposal_id": proposal_id}
+
+
+def github_fingerprint(engine: Engine, path: str) -> str:
+    folder, manifest = github_project(engine, path)
+    preview = publish.github_preview(engine.tools, folder, manifest)
+    return _digest(
+        {
+            "head": _git(engine, folder, "rev-parse", "HEAD"),
+            "blocked": preview["blocked"],
+            "has_license": preview["has_license"],
+        }
+    )
+
+
+def docker_fingerprint(engine: Engine, path: str) -> str:
+    """Bound to the commit, to every uncommitted change and to the images' names."""
+    folder, manifest, env = docker_project(engine, path)
+    preview = docker_publish.docker_preview(folder, manifest, env)
+    status = _git(engine, folder, "status", "--porcelain", "-uall", "-z") or ""
+    changed = [e[3:] for e in status.split("\0") if len(e) > 3 and e[2] == " "]
+    return _digest(
+        {
+            "head": _git(engine, folder, "rev-parse", "HEAD"),
+            "status": status,
+            "files": {name: _content(folder / name) for name in changed},
+            "images": preview["images"],
+            "hub_user": preview["hub_user"],
+        }
+    )
+
+
 def merge_fingerprint(engine: Engine, path: str) -> str:
     """Bound to both branches as they are now and to what the merge would remove."""
     folder = Path(path)
@@ -232,6 +348,8 @@ def _content(file: Path) -> str:
         return f"{file.stat().st_mode & 0o111} {digest.hexdigest()}"
     except FileNotFoundError:
         return "gone"
+    except IsADirectoryError:
+        return "folder"
     except OSError:
         raise RibError("project_changed", "A file cannot be read.") from None
 

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import chatpublish, chatretrofit, merge, publish, pullrequest
+from . import chatpublish, chatretrofit, docker_publish, merge, publish, pullrequest
 from .engine import Engine
 from .errors import RibError
 
@@ -57,6 +57,10 @@ def _carry_out(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, A
             return "done", _merge(engine, record)
         if kind == "pull_request":
             return "done", _pull_request(engine, record)
+        if kind == "github":
+            return "done", _github(engine, record)
+        if kind == "docker":
+            return "done", _docker(engine, record)
         return "failed", {"code": "internal_error"}
     except RibError as error:
         safe = {k: error.details[k] for k in _ERROR_DETAILS if k in error.details}
@@ -157,6 +161,40 @@ def _pull_request(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
         return pullrequest.create_pull_request(
             engine.tools, folder, record["changes"], emit=_quiet, request_id="card"
         )
+
+
+def _github(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path, changes = record["path"], record["changes"]
+    with engine.project_lock(path):
+        _same(record, chatpublish.github_fingerprint(engine, path))
+        folder, manifest = chatpublish.github_project(engine, path)
+        return publish.create_github_repo(
+            engine.tools,
+            folder,
+            manifest,
+            # The card only confirms a public repository after its own tick.
+            changes | {"confirm_public": True},
+            emit=_quiet,
+            request_id="card",
+        )
+
+
+def _docker(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path = record["path"]
+    with engine.project_lock(path):
+        _same(record, chatpublish.docker_fingerprint(engine, path))
+        folder, manifest, env = chatpublish.docker_project(engine, path)
+        done = docker_publish.push_docker_project(
+            engine.tools,
+            folder,
+            manifest,
+            env,
+            record["changes"]["hub_user"],
+            emit=_quiet,
+            request_id="card",
+        )
+        engine.remember_hub_links(folder, done["image_refs"])
+    return {"images": done["image_refs"], "unchanged": done["unchanged"]}
 
 
 def _quiet(line: dict[str, Any]) -> None:

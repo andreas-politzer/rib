@@ -18,11 +18,13 @@
   button:disabled { opacity: .45; cursor: default; }
   button[hidden] { display: none; }
   #status { margin: 10px 0 0; color: #d5e6fb; }
+  #tickRow { display: block; margin-bottom: 10px; color: #fbbf24; } #tickRow[hidden] { display: none; }
   #status.ok { color: #34d399; } #status.warn { color: #fbbf24; } #status.err { color: #f87171; }
 </style>
 <h1 id="title">Rib</h1>
 <div class="sub" id="sub"></div>
 <div class="box" id="files"></div>
+<label id="tickRow" hidden><input type="checkbox" id="tick"> <span id="tickText"></span></label>
 <div class="row">
   <button id="go" hidden disabled></button>
   <button id="no" hidden></button>
@@ -31,7 +33,7 @@
 <script>
   const DE = (navigator.language || "").toLowerCase().startsWith("de");
   const T = DE ? {
-    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", message: "Nachricht",
+    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", merge: "Mergen", pull_request: "Pull Request", github: "Auf GitHub veröffentlichen", docker: "Auf Docker Hub hochladen", message: "Nachricht",
     heldBack: "bleibt draußen (sieht nach Schlüssel aus)", leftOut: "bleibt draußen", to: "Ziel", commitLine: "Commit",
     firstBranch: "zuerst wird auch gesendet", removes: "wird auf dem Server gelöscht (schon enthalten)",
     states: { new: "neu", modified: "geändert", deleted: "gelöscht", renamed: "umbenannt" },
@@ -40,6 +42,10 @@
     committed: "Committet", pushed: "Gepusht", files: "Dateien", commits: "Commits", go: "Bestätigen", no: "Verwerfen", add: "neu", replace: "ersetzt", merged: "ergänzt",
     title: "Titel", text: "Text", draft: "Entwurf", deletes: "lokaler Zweig wird gelöscht", mergeNote: "Nur Fast-Forward auf diesem Rechner. Nichts wird gepusht.",
     prNote: "Legt den Pull Request auf GitHub an. Gemergt wird dabei nichts.", mergedDone: "Gemergt", removed: "Gelöscht", notPushedYet: "Noch nicht gepusht.", prDone: "Pull Request angelegt",
+    repo: "Repository", visibility: "Sichtbarkeit", priv: "privat", pub: "ÖFFENTLICH", description: "Beschreibung", image: "Image",
+    pubTick: "Ja, alle dürfen dieses Repository sehen.", noCommits: "Noch kein Commit vorhanden.", noLicense: "Ohne Lizenz darf niemand den Code verwenden.",
+    githubNote: "Legt das Repository an. Gepusht wird nichts.", repoDone: "Repository angelegt", dockerNote: "Baut die Images und lädt sie hoch. Neue Repositorys sind auf Docker Hub meist öffentlich.",
+    dirtyBuild: "Auch nicht Committetes kommt ins Image.", uploaded: "Hochgeladen", unchanged: "Lag schon genau so auf Docker Hub",
     installs: "wird installiert", scripts: "Skripte, die dabei laufen", branch: "Auf einem eigenen Zweig. Nichts wird committet oder gepusht.",
     open: "Läuft erst nach deinem Klick.", running: "Wird ausgeführt … Du kannst den Chat schließen.",
     done: "Erledigt", failed: "Nicht ausgeführt", discarded: "Verworfen", replaced: "Durch einen neueren Vorschlag ersetzt",
@@ -53,9 +59,10 @@
       push_rejected: "Der Server hat den Push abgelehnt. Er hat vermutlich neuere Commits.",
       push_auth: "Die Anmeldung am Server ist gescheitert.", push_hook_failed: "Der pre-push-Hook hat den Push verhindert.",
       push_failed: "Der Push ist gescheitert.",
+      repo_name_taken: "Ein Repository mit diesem Namen gibt es schon.", docker_push_denied: "Docker Hub hat den Upload abgelehnt. Bitte die Docker-Anmeldung prüfen.", docker_not_running: "Docker läuft nicht.",
       pr_exists: "Für diesen Zweig gibt es schon einen Pull Request.", step_failed: "Ein Schritt ist gescheitert. Bitte das Projekt in Rib prüfen.", other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
   : {
-    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", message: "Message",
+    retrofit: "Add to", commit: "Commit", push: "Push", merge: "Merge", pull_request: "Pull request", github: "Publish to GitHub", docker: "Upload to Docker Hub", message: "Message",
     heldBack: "stays out (looks like a key)", leftOut: "stays out", to: "Target", commitLine: "Commit",
     firstBranch: "also sent first", removes: "gets deleted on the server (already included)",
     states: { new: "new", modified: "modified", deleted: "deleted", renamed: "renamed" },
@@ -64,6 +71,10 @@
     committed: "Committed", pushed: "Pushed", files: "files", commits: "commits", go: "Confirm", no: "Discard", add: "new", replace: "replaced", merged: "merged",
     title: "Title", text: "Text", draft: "draft", deletes: "local branch gets deleted", mergeNote: "Fast-forward only, on this computer. Nothing is pushed.",
     prNote: "Opens the pull request on GitHub. Nothing is merged.", mergedDone: "Merged", removed: "Removed", notPushedYet: "Not pushed yet.", prDone: "Pull request opened",
+    repo: "Repository", visibility: "Visibility", priv: "private", pub: "PUBLIC", description: "Description", image: "Image",
+    pubTick: "Yes, everyone may see this repository.", noCommits: "There is no commit yet.", noLicense: "Without a license nobody may use the code.",
+    githubNote: "Creates the repository. Nothing is pushed.", repoDone: "Repository created", dockerNote: "Builds the images and uploads them. New repositories on Docker Hub are usually public.",
+    dirtyBuild: "What is not committed goes into the image too.", uploaded: "Uploaded", unchanged: "Docker Hub already had exactly this",
     installs: "gets installed", scripts: "Scripts that run", branch: "On a branch of its own. Nothing is committed or pushed.",
     open: "Runs only after your click.", running: "Running … You can close the chat.",
     done: "Done", failed: "Not carried out", discarded: "Discarded", replaced: "Replaced by a newer proposal",
@@ -77,6 +88,7 @@
       push_rejected: "The server rejected the push. It probably has newer commits.",
       push_auth: "Signing in to the server failed.", push_hook_failed: "The pre-push hook stopped the push.",
       push_failed: "The push failed.",
+      repo_name_taken: "A repository with this name already exists.", docker_push_denied: "Docker Hub refused the upload. Please check the Docker login.", docker_not_running: "Docker is not running.",
       pr_exists: "There is already a pull request for this branch.", step_failed: "A step failed. Please check the project in Rib.", other: "Error" }, rolledBack: "Everything was taken back.", notRolledBack: "Please check the project in Rib." };
 
   const many = (n, word) => n + " " + (n === 1 ? word.replace(/(Datei)en$|s$/, "$1") : word);
@@ -104,7 +116,9 @@
 
   const notes = { retrofit: () => T.branch, commit: () => T.commitNote,
     push: (p) => [T.pushNote, p.is_default_branch ? T.mainWarn : "", p.dirty ? T.dirtyNote : ""].join(" "),
-    merge: () => T.mergeNote, pull_request: () => T.prNote };
+    merge: () => T.mergeNote, pull_request: () => T.prNote,
+    github: (p) => [T.githubNote, p.has_commits ? "" : T.noCommits, p.has_license ? "" : T.noLicense].join(" "),
+    docker: (p) => [T.dockerNote, p.dirty ? T.dirtyBuild : ""].join(" ") };
 
   function content(kind, data) {
     const preview = data.preview || {};
@@ -124,6 +138,14 @@
       $("sub").textContent = preview.branch + " → " + preview.target + " · " + many(preview.count, T.commits);
       for (const subject of preview.commits || []) line(T.commitLine, subject);
       for (const name of preview.removes_branches || []) line(T.deletes + ":", name);
+    } else if (kind === "github") {
+      $("sub").textContent = data.changes.visibility === "public" ? T.pub : T.priv;
+      line(T.repo + ":", data.changes.repo_name);
+      line(T.visibility + ":", data.changes.visibility === "public" ? T.pub : T.priv);
+      if (data.changes.description) line(T.description + ":", data.changes.description);
+    } else if (kind === "docker") {
+      $("sub").textContent = "Docker Hub";
+      for (const image of preview.images || []) line(T.image + ":", image);
     } else if (kind === "pull_request") {
       $("sub").textContent = preview.branch + " → " + (preview.base || "") + (data.changes.draft ? " · " + T.draft : "");
       line(T.to + ":", preview.target || "GitHub");
@@ -148,6 +170,8 @@
       return parts;
     }
     if (kind === "pull_request") return [T.prDone + (outcome.url ? ": " + outcome.url : ".")];
+    if (kind === "github") return [T.repoDone + (outcome.repo_url ? ": " + outcome.repo_url : ".")];
+    if (kind === "docker") return [(outcome.unchanged ? T.unchanged : T.uploaded) + ": " + (outcome.images || []).join(", ")];
     const parts = [T.done + " " + T.onBranch + " " + outcome.branch + "."];
     const checks = (outcome.checks || []).map((c) => c.name + ": " + (c.skipped ? T.skipped : c.ok ? T.passed : T.notPassed));
     if (checks.length) parts.push(T.checks + ": " + checks.join(", ") + ".");
@@ -162,6 +186,9 @@
     content(kind, data);
     clearTimeout(timer);
     buttons(data.status === "open");
+    const needsTick = data.status === "open" && data.changes.visibility === "public";
+    $("tickRow").hidden = !needsTick;
+    if (needsTick) $("go").disabled = !$("tick").checked;
     const outcome = data.result || {};
     if (data.status === "open") say(T.open + " " + notes[kind](data.preview || {}));
     else if (data.status === "running") { say(T.running); timer = setTimeout(refresh, 2000); }
@@ -175,7 +202,8 @@
   }
 
   async function call(name) {
-    const reply = await request("tools/call", { name, arguments: args });
+    const given = name === "card_confirm" && $("tick").checked ? { ...args, confirm_public: true } : args;
+    const reply = await request("tools/call", { name, arguments: given });
     const data = reply.structuredContent || {};
     if (reply.isError || !data.ok) {
       const code = (data.error || {}).code || "other";
@@ -210,6 +238,8 @@
 
   $("go").textContent = T.go;
   $("no").textContent = T.no;
+  $("tickText").textContent = T.pubTick;
+  $("tick").addEventListener("change", () => { $("go").disabled = !$("tick").checked; });
   $("go").addEventListener("click", () => act("card_confirm"));
   $("no").addEventListener("click", () => act("card_discard"));
 

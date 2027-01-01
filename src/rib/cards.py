@@ -100,10 +100,15 @@ def add_card_tools(
         return answer(ctx, lambda: state(proposal_id, key))
 
     @apps.tool(resource_uri=URI, visibility=["app"], annotations=writes)
-    def card_confirm(ctx: Context, proposal_id: str, key: str) -> CallToolResult:
+    def card_confirm(
+        ctx: Context, proposal_id: str, key: str, confirm_public: bool = False
+    ) -> CallToolResult:
         """Only for the card: the user's click. Works once."""
 
         def confirm() -> dict[str, Any]:
+            record = engine.proposals.with_key(proposal_id, key)
+            if record["changes"].get("visibility") == "public" and not confirm_public:
+                raise RibError("confirm_public_needed", "Not ticked on the card.")
             engine.proposals.claim(proposal_id, key)
             spawn(engine, proposal_id)
             return state(proposal_id, key)
