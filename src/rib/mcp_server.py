@@ -53,6 +53,9 @@ frontend_catalog_packages, only those that fit the chosen framework.
 
 For an existing project: list_projects and get_project_status only read. \
 preview_retrofit shows what adding parts or catalog packages would change; \
+When the user asks to add or propose something, call propose_retrofit right \
+away, without asking for a yes in the chat first: the card or the inbox is where \
+they confirm. If they only ask what is possible, preview and do not propose. \
 propose_retrofit hands that to the user: as a card in the chat if your application \
 shows cards, and always in the inbox of the Rib app. You can never change a \
 project yourself. After propose_retrofit, tell the user to confirm on the card or, \
