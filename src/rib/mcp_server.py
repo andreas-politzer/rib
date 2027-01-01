@@ -211,6 +211,9 @@ def build_server(
         """Put a card into the chat that runs the project's tests, lint and type
         checks when the user clicks. Runs nothing by itself.
 
+        Call it every time the user asks to check, also "again" and right after an
+        earlier run: files may have changed, and only a new card runs the checks.
+
         You see the error output neither here nor later: get_project_status only says
         which checks passed. If the user wants help, they paste the lines from the
         card. Without cards the user checks in the Rib app (Actions, Check project).
@@ -435,7 +438,8 @@ def build_server(
     def get_project_status(project_id: str) -> dict[str, Any]:
         """Git state of one project (id from list_projects), whether the current
         template has files for it to take over (null: unknown), and the last check
-        run from a card (null: none in the last days)."""
+        run from a card (null: none in the last days). That is history: if the user
+        asks to check, call propose_project_check instead of reporting it."""
         try:
             entry = _project(engine, project_id)
             git = project_status(engine.tools, Path(entry["path"]))["git"]
