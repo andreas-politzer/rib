@@ -30,7 +30,7 @@ export const CARD_TEXT = {
       deleted: "gelöscht",
       renamed: "umbenannt",
     } as Record<string, string>,
-    commitNote: "Committet nur diese Dateien. Gepusht wird nichts.",
+    commitNote: "Committet nur diese Dateien. Gepusht wird nichts.", commitNoteOne: "Committet nur diese Datei. Gepusht wird nichts.",
     pushNote: "Kein Force-Push.",
     mainWarn: "Das ist der Hauptzweig.",
     dirtyNote: "Nicht Committetes bleibt hier.",
@@ -139,7 +139,7 @@ export const CARD_TEXT = {
       deleted: "deleted",
       renamed: "renamed",
     } as Record<string, string>,
-    commitNote: "Commits only these files. Nothing is pushed.",
+    commitNote: "Commits only these files. Nothing is pushed.", commitNoteOne: "Commits only this file. Nothing is pushed.",
     pushNote: "No force push.",
     mainWarn: "This is the default branch.",
     dirtyNote: "What is not committed stays here.",
@@ -331,7 +331,8 @@ export function buildProposalPreview(
     for (const path of asStringArray(preview.left_out)) {
       lines.push({ label: `${t.leftOut}:`, value: path });
     }
-    note = t.commitNote;
+    const single = Array.isArray(preview.files) && preview.files.length === 1;
+    note = single ? t.commitNoteOne : t.commitNote;
   } else if (kind === "push") {
     const branch = typeof preview.branch === "string" ? preview.branch : "";
     const ahead = typeof preview.ahead === "number" ? preview.ahead : 0;

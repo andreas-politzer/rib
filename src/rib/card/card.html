@@ -42,7 +42,7 @@
     heldBack: "bleibt draußen (sieht nach Schlüssel aus)", leftOut: "bleibt draußen", to: "Ziel", commitLine: "Commit",
     firstBranch: "zuerst wird auch gesendet", removes: "wird auf dem Server gelöscht (schon enthalten)",
     states: { new: "neu", modified: "geändert", deleted: "gelöscht", renamed: "umbenannt" },
-    commitNote: "Committet nur diese Dateien. Gepusht wird nichts.", pushNote: "Kein Force-Push.",
+    commitNote: "Committet nur diese Dateien. Gepusht wird nichts.", commitNoteOne: "Committet nur diese Datei. Gepusht wird nichts.", pushNote: "Kein Force-Push.",
     mainWarn: "Das ist der Hauptzweig.", dirtyNote: "Nicht Committetes bleibt hier.",
     committed: "Committet", pushed: "Gepusht", files: "Dateien", commits: "Commits", go: "Bestätigen", no: "Verwerfen", add: "neu", replace: "ersetzt", merged: "ergänzt",
     title: "Titel", text: "Text", draft: "Entwurf", deletes: "lokaler Zweig wird gelöscht", mergeNote: "Nur Fast-Forward auf diesem Rechner. Nichts wird gepusht.",
@@ -73,7 +73,7 @@
     heldBack: "stays out (looks like a key)", leftOut: "stays out", to: "Target", commitLine: "Commit",
     firstBranch: "also sent first", removes: "gets deleted on the server (already included)",
     states: { new: "new", modified: "modified", deleted: "deleted", renamed: "renamed" },
-    commitNote: "Commits only these files. Nothing is pushed.", pushNote: "No force push.",
+    commitNote: "Commits only these files. Nothing is pushed.", commitNoteOne: "Commits only this file. Nothing is pushed.", pushNote: "No force push.",
     mainWarn: "This is the default branch.", dirtyNote: "What is not committed stays here.",
     committed: "Committed", pushed: "Pushed", files: "files", commits: "commits", go: "Confirm", no: "Discard", add: "new", replace: "replaced", merged: "merged",
     title: "Title", text: "Text", draft: "draft", deletes: "local branch gets deleted", mergeNote: "Fast-forward only, on this computer. Nothing is pushed.",
@@ -123,7 +123,7 @@
     $("files").append(row);
   };
 
-  const notes = { retrofit: () => T.branch, commit: () => T.commitNote,
+  const notes = { retrofit: () => T.branch, commit: (p) => (p.files || []).length === 1 ? T.commitNoteOne : T.commitNote,
     push: (p) => [T.pushNote, p.is_default_branch ? T.mainWarn : "", p.dirty ? T.dirtyNote : ""].join(" "),
     merge: () => T.mergeNote, pull_request: () => T.prNote,
     project: (p) => {
