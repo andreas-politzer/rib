@@ -8,6 +8,7 @@ starts `rib engine` and talks to it through the pipes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections.abc import Callable
@@ -25,6 +26,7 @@ from .manifest import rib_version
 from .merge import merge_into_default, merge_preview
 from .messages import text
 from .names import derive_names
+from .oslock import exclusive
 from .projectcheck import check_project
 from .projects import (
     ProjectBook,
@@ -593,18 +595,42 @@ class Engine:
     def _retrofit_project(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
-        folder, manifest = self._projects().readable(self._field(message, "path", str))
-        return retrofit_project(
-            self.tools,
-            self.template_dir,
-            folder,
-            manifest,
+        return self.run_retrofit(
+            self._field(message, "path", str),
             message.get("changes"),
-            self.env_factory(self._settings()),
             run_checks=self._optional_flag(message, "run_checks", True),
             emit=emit,
             request_id=request_id,
         )
+
+    def run_retrofit(
+        self,
+        path: str,
+        changes: Any,
+        *,
+        run_checks: bool,
+        emit: Emit,
+        request_id: Any,
+        before: Callable[[], None] | None = None,
+    ) -> dict[str, Any]:
+        """`retrofit_project` with one run per project at a time: the app and a card
+        in a chat must not work in the same folder. `before` runs under that lock."""
+        name = hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        with exclusive(self.proposals.root / "locks" / name):
+            if before is not None:
+                before()
+            folder, manifest = self._projects().readable(path)
+            return retrofit_project(
+                self.tools,
+                self.template_dir,
+                folder,
+                manifest,
+                changes,
+                self.env_factory(self._settings()),
+                run_checks=run_checks,
+                emit=emit,
+                request_id=request_id,
+            )
 
     def _check_project(
         self, message: dict[str, Any], emit: Emit, request_id: Any

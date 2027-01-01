@@ -34,6 +34,25 @@ def exclusive(path: Path) -> Generator[None]:
             _unlock(handle.fileno())
 
 
+def is_locked(path: Path) -> bool:
+    """Does somebody else hold the lock on `path` right now? Does not wait."""
+    try:
+        handle = open(path, "r+b")  # noqa: SIM115 - closed below
+    except OSError:
+        return False
+    with handle:
+        try:
+            if sys.platform == "win32":
+                os.lseek(handle.fileno(), 0, os.SEEK_SET)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        _unlock(handle.fileno())
+    return False
+
+
 def _lock(fd: int) -> None:
     if sys.platform == "win32":
         os.lseek(fd, 0, os.SEEK_SET)

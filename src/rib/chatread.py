@@ -25,8 +25,9 @@ from .projects import RETROFIT_OPTIONS
 FILE_NAME = "chat.yaml"
 MAX_PROJECTS = 200
 # What the switch allows. 1 (stored without a number, 0.22 and 0.23) was reading only;
-# whoever agreed to that has to agree again before a chat may change a project.
-SCOPE = 2
+# 2 (0.24) was proposing into the inbox. 3 adds running a proposal from a card in the
+# chat. Whoever agreed to less has to agree again.
+SCOPE = 3
 ID_PATTERN = re.compile(r"^p-[0-9a-f]{12}$")
 _VERSION = re.compile(r"^\d{1,4}(\.\d{1,4}){1,3}$")
 _ADDONS = tuple(addon for backend in BACKENDS.values() for addon in backend.addons)

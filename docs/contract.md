@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau sechs Werkzeuge. Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau sechs Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -346,7 +346,7 @@ Antwort bei Fehler: `error` mit `code` und `details` (Feld, Grund). Der Chat kan
 
 ### 3.4 Projekte lesen: `list_projects` und `get_project_status` (seit 0.22.0)
 
-**Schalter.** Einstellung `chat_reads_projects`, Standard `false`. Gespeichert in `chat.yaml` neben `local.yaml`, nie in `local.yaml` selbst (ein älteres Rib lehnt dort unbekannte Felder ab). Seit 0.24.0 erlaubt er Lesen **und** Nachrüsten und trägt `scope: 2`; eine Zustimmung ohne diese Zahl (0.22, 0.23: nur Lesen) zählt als aus. Alle Werkzeuge für vorhandene Projekte lesen den Schalter bei jedem Aufruf; Umschalten wirkt ohne Neustart der Chat-Anwendung. Ist er aus oder die Datei unlesbar: `{"ok": false, "error": {"code": "project_reading_disabled", ...}}`.
+**Schalter.** Einstellung `chat_reads_projects`, Standard `false`. Gespeichert in `chat.yaml` neben `local.yaml`, nie in `local.yaml` selbst (ein älteres Rib lehnt dort unbekannte Felder ab). Seit 0.24.0 erlaubt er Lesen **und** Nachrüsten und trägt seit 0.25.0 `scope: 3` (Vorschläge lassen sich auch auf der Karte ausführen); eine kleinere Zahl zählt als aus. In 0.24.0 war es `scope: 2`; eine Zustimmung ohne diese Zahl (0.22, 0.23: nur Lesen) zählt als aus. Alle Werkzeuge für vorhandene Projekte lesen den Schalter bei jedem Aufruf; Umschalten wirkt ohne Neustart der Chat-Anwendung. Ist er aus oder die Datei unlesbar: `{"ok": false, "error": {"code": "project_reading_disabled", ...}}`.
 
 **`list_projects()`.** Antwort: `ok`, `projects`, `truncated` (mehr als 200 Projekte). Je Projekt: `id`, `name` (Ordnername), `manifest_state`, `ecosystems`, `frontend_framework`, `addons`, `frontend_addons`, `extras`, `rib_version`. Ausgeblendete Projekte fehlen. Werte aus dem Manifest, die Rib nicht kennt, fallen weg.
 
@@ -370,6 +370,24 @@ Grundregel: **Das Modell führt nichts aus.** Ein Chat ändert kein Projekt; er 
 **Eingang.** Je Projekt liegt höchstens ein Vorschlag (ein neuer ersetzt den alten), eine Datei je Vorschlag im Ordner `proposals` neben den Entwürfen, sieben Tage lang. `list_inbox` liefert sie als `retrofits`: `proposal_id`, `path`, `project_name`, `changes`, `created_at`. Die App zeigt, was dazukommt; **ein** Klick auf „Bestätigen“ führt ihn aus (ein Fenster öffnet sich nur, wenn etwas von Hand zu tun ist oder eine Prüfung scheitert). Nach einem gelungenen Lauf oder mit `discard_retrofit_proposal` verschwindet der Vorschlag.
 
 **Sicherheit (verbindlich).** Keine Pfade auf dem Rechner, keine Adressen, keine Programmausgabe, keine Fehlertexte aus dem System an den Chat. Pfade innerhalb des Projekts sind erlaubt. Der `patch` in `by_hand` geht mit: er ist der Unterschied zwischen zwei Fassungen der Vorlage, nicht der Inhalt von Dateien des Nutzers. Ausgeblendete Projekte sind nicht erreichbar.
+
+### 3.6 Bestätigungskarte (MCP Apps, seit 0.25.0)
+
+`propose_retrofit` trägt die Karte `ui://rib/card.html`. Kündigt die Chat-Anwendung MCP Apps an und wurde der Vorschlag abgelegt, stehen in `_meta` des Ergebnisses `rib/proposal` und `rib/key` (Einmal-Schlüssel; gespeichert wird nur seine Prüfsumme). Das Modell bekommt beides nicht.
+
+Werkzeuge der Karte, `visibility: ["app"]`, je `proposal_id` und `key`: `card_status`, `card_confirm`, `card_discard`. Antwort: `ok`, `status`, `project_name`, `changes`, `preview`, `result`. Ablehnungen sind Ergebnisse mit `isError` und `error.code`: `proposal_gone`, `proposal_used`, `cards_unavailable`, `project_reading_disabled`.
+
+**Status.** `open` → `running` → `done` oder `failed`; `open` wird durch einen neueren Vorschlag `replaced`, durch Verwerfen oder die App `discarded`. Der Eingang zeigt `open` und `failed`. Solange ein Projekt `running` ist, wird für es kein neuer Vorschlag angenommen (`project_busy`).
+
+**Genau einmal.** `card_confirm` setzt unter einer Dateisperre `open` auf `running`; jeder weitere Aufruf wird abgelehnt. Die Chat-Anwendung darf mehrere `rib mcp` starten, deshalb liegt alles auf der Platte.
+
+**Lauf.** Ein eigener Prozess (`rib card-run <id>`) führt aus und läuft weiter, wenn die Chat-Anwendung beendet wird. Er hält eine Sperre, solange er lebt; ist sie frei und kein Ergebnis da, gilt `failed` mit `interrupted`. Startet er nicht innerhalb von 90 Sekunden, gilt ebenfalls `failed`. Je Projekt läuft nur ein Nachrüsten gleichzeitig, auch zusammen mit der App.
+
+**Bindung an die Vorschau.** Gespeichert wird eine Prüfsumme aus Commit, Vorschau und Rib-Version. Weicht sie beim Lauf ab, geschieht nichts (`project_changed`).
+
+**Ergebnis** ohne Pfade und Programmausgabe: `branch`, `checks` (`name`, `ok`, `skipped`), Anzahl `by_hand`; bei Fehler `code`, `step`, `reason`, `rolled_back`.
+
+**Grenze.** Dass nur der Nutzer die Werkzeuge der Karte auslöst, setzt die Chat-Anwendung durch. Rib prüft Schlüssel, Einmaligkeit, Schalter und Ankündigung; gegen ein Modell, das den Bildschirm steuern oder Befehle auf dem Rechner ausführen darf, schützt das nicht.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 

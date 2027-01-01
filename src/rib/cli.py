@@ -24,6 +24,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "engine", help="answer JSON lines from the app on stdin and stdout"
     )
     commands.add_parser("mcp", help="MCP server for chats (four tools, stdio)")
+    card = commands.add_parser(
+        "card-run", help="carry out a change confirmed on a card (started by `rib mcp`)"
+    )
+    card.add_argument("proposal_id")
     new = commands.add_parser(
         "new", help="review a draft file, then create the project"
     )
@@ -49,6 +53,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         serve_mcp()
         return 0
+    if args.command == "card-run":
+        from .cardrun import run
+
+        return run(Engine(), args.proposal_id)
     if args.command == "new":
         return run_new(
             Engine(),

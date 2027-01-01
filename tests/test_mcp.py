@@ -67,7 +67,12 @@ DRAFT = {
 
 def test_exactly_these_tools(server):
     tools = asyncio.run(server.list_tools())
-    assert sorted(tool.name for tool in tools) == [
+    for_the_model = [
+        tool.name
+        for tool in tools
+        if (tool.meta or {}).get("ui", {}).get("visibility") != ["app"]
+    ]
+    assert sorted(for_the_model) == [
         "get_project_status",
         "get_template_options",
         "list_projects",

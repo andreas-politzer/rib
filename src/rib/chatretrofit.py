@@ -8,6 +8,9 @@ Nothing that comes back holds a path on this machine, an address or program outp
 
 from __future__ import annotations
 
+import hashlib
+import json
+from pathlib import Path
 from typing import Any
 
 from .engine import Engine
@@ -40,6 +43,9 @@ _PREVIEW = (
     "branch",
     "checks",
 )
+# What the card shows of a preview, and what the confirmation is bound to.
+_CARD = ("would_add", "would_replace", "would_merge", "scripts", "installs", "branch")
+_BOUND = (*_CARD, "by_hand", "skipped", "blocked")
 # Error details that are names, ids and paths inside the project.
 _DETAILS = (
     "reason",
@@ -127,6 +133,19 @@ def preview(engine: Engine, path: str, changes: Any) -> dict[str, Any]:
     return {"ok": True, **shown}
 
 
+def fingerprint(engine: Engine, path: str, shown: dict[str, Any]) -> str:
+    """The state a proposal was made for: the commit and what would be done. The
+    preview blocks a dirty folder, so the commit stands for the files."""
+    head = engine.tools.capture(
+        ["git", "--no-optional-locks", "rev-parse", "HEAD"], cwd=Path(path)
+    )
+    state = {key: shown.get(key) for key in _BOUND}
+    state["head"] = (head.stdout or "").strip() if head.returncode == 0 else None
+    state["version"] = engine.version()
+    text = json.dumps(state, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
 def propose(engine: Engine, path: str, name: str, changes: Any) -> dict[str, Any]:
     """Check the changes like a preview and, if nothing blocks them, put them into
     the app's inbox."""
@@ -135,5 +154,11 @@ def propose(engine: Engine, path: str, name: str, changes: Any) -> dict[str, Any
     shown = preview(engine, path, changes)
     if not shown["ok"] or shown.get("blocked"):
         return {**shown, "proposed": False}
-    proposal_id = engine.proposals.save(path, name, changes)
+    proposal_id = engine.proposals.save(
+        path,
+        name,
+        changes,
+        preview={key: shown.get(key) for key in _CARD},
+        fingerprint=fingerprint(engine, path, shown),
+    )
     return {**shown, "proposed": True, "proposal_id": proposal_id}
