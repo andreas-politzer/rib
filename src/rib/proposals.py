@@ -42,7 +42,13 @@ class ProposalBook:
         self._now = now
 
     def save(
-        self, path: str, name: str, changes: dict[str, Any], **details: Any
+        self,
+        path: str,
+        name: str,
+        changes: dict[str, Any],
+        *,
+        kind: str = "retrofit",
+        **details: Any,
     ) -> str:
         with self._locked():
             older = [r for r in self._records() if r["path"] == path]
@@ -52,10 +58,11 @@ class ProposalBook:
                     "A confirmed change of this project is still running.",
                 )
             for old in older:
-                if old["status"] in WAITING:
+                if old.get("kind", "retrofit") == kind and old["status"] in WAITING:
                     self._write({**old, "status": "replaced"})
             record = {
                 "proposal_id": "p-" + secrets.token_hex(6),
+                "kind": kind,
                 "path": path,
                 "project_name": name,
                 "changes": changes,
@@ -67,9 +74,14 @@ class ProposalBook:
         return record["proposal_id"]
 
     def list(self) -> list[dict[str, Any]]:
-        """What the inbox shows, newest first. Old and unreadable ones are left out."""
+        """What the inbox shows, newest first. Old and unreadable ones are left out.
+        Commits and pushes live on their card only; the inbox cannot show them yet."""
         with self._locked():
-            found = [r for r in self._records() if r["status"] in WAITING]
+            found = [
+                r
+                for r in self._records()
+                if r["status"] in WAITING and r.get("kind", "retrofit") == "retrofit"
+            ]
         found.sort(key=lambda record: record["created_at"], reverse=True)
         return [
             {

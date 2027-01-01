@@ -11,7 +11,8 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -603,6 +604,16 @@ class Engine:
             request_id=request_id,
         )
 
+    @contextmanager
+    def project_lock(self, path: str) -> Generator[None]:
+        """One change per project at a time, whether the app or a card asks."""
+        name = hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        with exclusive(self.proposals.root / "locks" / name):
+            yield
+
+    def listed_folder(self, path: str) -> Path:
+        return self._listed_folder({"path": path})
+
     def run_retrofit(
         self,
         path: str,
@@ -615,8 +626,7 @@ class Engine:
     ) -> dict[str, Any]:
         """`retrofit_project` with one run per project at a time: the app and a card
         in a chat must not work in the same folder. `before` runs under that lock."""
-        name = hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()[:16]
-        with exclusive(self.proposals.root / "locks" / name):
+        with self.project_lock(path):
             if before is not None:
                 before()
             folder, manifest = self._projects().readable(path)
@@ -655,14 +665,16 @@ class Engine:
     def _commit_project(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
-        return commit_project(
-            self.tools,
-            self._listed_folder(message),
-            message.get("files"),
-            message.get("message"),
-            emit=emit,
-            request_id=request_id,
-        )
+        folder = self._listed_folder(message)
+        with self.project_lock(str(message.get("path"))):
+            return commit_project(
+                self.tools,
+                folder,
+                message.get("files"),
+                message.get("message"),
+                emit=emit,
+                request_id=request_id,
+            )
 
     def _project_push_preview(self, message: dict[str, Any]) -> dict[str, Any]:
         return push_preview(self.tools, self._listed_folder(message))
@@ -670,9 +682,9 @@ class Engine:
     def _push_project(
         self, message: dict[str, Any], emit: Emit, request_id: Any
     ) -> dict[str, Any]:
-        return push_project(
-            self.tools, self._listed_folder(message), emit=emit, request_id=request_id
-        )
+        folder = self._listed_folder(message)
+        with self.project_lock(str(message.get("path"))):
+            return push_project(self.tools, folder, emit=emit, request_id=request_id)
 
     def _unlink_remote(self, message: dict[str, Any]) -> dict[str, Any]:
         return unlink_remote(self.tools, self._listed_folder(message))

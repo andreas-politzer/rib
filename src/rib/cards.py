@@ -67,6 +67,7 @@ def add_card_tools(
         return {
             "ok": True,
             "status": record["status"],
+            "kind": record.get("kind", "retrofit"),
             "project_name": record["project_name"],
             "changes": record["changes"],
             "preview": record.get("preview") or {},

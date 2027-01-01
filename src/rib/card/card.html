@@ -30,7 +30,13 @@
 <script>
   const DE = (navigator.language || "").toLowerCase().startsWith("de");
   const T = DE ? {
-    retrofit: "Nachrüsten", go: "Bestätigen", no: "Verwerfen", add: "neu", replace: "ersetzt", merge: "ergänzt",
+    retrofit: "Nachrüsten", commit: "Committen", push: "Pushen", message: "Nachricht",
+    heldBack: "bleibt draußen (sieht nach Schlüssel aus)", leftOut: "bleibt draußen", to: "Ziel", commitLine: "Commit",
+    firstBranch: "zuerst wird auch gesendet", removes: "wird auf dem Server gelöscht (schon enthalten)",
+    states: { new: "neu", modified: "geändert", deleted: "gelöscht", renamed: "umbenannt" },
+    commitNote: "Committet nur diese Dateien. Gepusht wird nichts.", pushNote: "Kein Force-Push.",
+    mainWarn: "Das ist der Hauptzweig.", dirtyNote: "Nicht Committetes bleibt hier.",
+    committed: "Committet", pushed: "Gepusht", files: "Dateien", commits: "Commits", go: "Bestätigen", no: "Verwerfen", add: "neu", replace: "ersetzt", merge: "ergänzt",
     installs: "wird installiert", scripts: "Skripte, die dabei laufen", branch: "Auf einem eigenen Zweig. Nichts wird committet oder gepusht.",
     open: "Läuft erst nach deinem Klick.", running: "Wird ausgeführt … Du kannst den Chat schließen.",
     done: "Erledigt", failed: "Nicht ausgeführt", discarded: "Verworfen", replaced: "Durch einen neueren Vorschlag ersetzt",
@@ -40,9 +46,18 @@
     errors: { project_changed: "Das Projekt hat sich seit der Vorschau geändert. Nichts wurde ausgeführt.",
       interrupted: "Der Lauf wurde abgebrochen. Bitte das Projekt in Rib prüfen.", not_started: "Der Lauf ließ sich nicht starten.",
       proposal_used: "Diese Karte wurde schon benutzt.", project_reading_disabled: "Der Chat-Zugriff ist in Rib ausgeschaltet.",
-      other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
+      commit_failed: "Der Commit ist gescheitert, zum Beispiel an einem Git-Hook. Nichts wurde committet.",
+      push_rejected: "Der Server hat den Push abgelehnt. Er hat vermutlich neuere Commits.",
+      push_auth: "Die Anmeldung am Server ist gescheitert.", push_hook_failed: "Der pre-push-Hook hat den Push verhindert.",
+      push_failed: "Der Push ist gescheitert.", other: "Fehler" }, rolledBack: "Alles wurde zurückgenommen.", notRolledBack: "Bitte das Projekt in Rib prüfen." }
   : {
-    retrofit: "Add to", go: "Confirm", no: "Discard", add: "new", replace: "replaced", merge: "merged",
+    retrofit: "Add to", commit: "Commit", push: "Push", message: "Message",
+    heldBack: "stays out (looks like a key)", leftOut: "stays out", to: "Target", commitLine: "Commit",
+    firstBranch: "also sent first", removes: "gets deleted on the server (already included)",
+    states: { new: "new", modified: "modified", deleted: "deleted", renamed: "renamed" },
+    commitNote: "Commits only these files. Nothing is pushed.", pushNote: "No force push.",
+    mainWarn: "This is the default branch.", dirtyNote: "What is not committed stays here.",
+    committed: "Committed", pushed: "Pushed", files: "files", commits: "commits", go: "Confirm", no: "Discard", add: "new", replace: "replaced", merge: "merged",
     installs: "gets installed", scripts: "Scripts that run", branch: "On a branch of its own. Nothing is committed or pushed.",
     open: "Runs only after your click.", running: "Running … You can close the chat.",
     done: "Done", failed: "Not carried out", discarded: "Discarded", replaced: "Replaced by a newer proposal",
@@ -52,7 +67,10 @@
     errors: { project_changed: "The project changed since the preview. Nothing was run.",
       interrupted: "The run was interrupted. Please check the project in Rib.", not_started: "The run could not be started.",
       proposal_used: "This card has already been used.", project_reading_disabled: "Chat access is switched off in Rib.",
-      other: "Error" }, rolledBack: "Everything was taken back.", notRolledBack: "Please check the project in Rib." };
+      commit_failed: "The commit failed, for example on a Git hook. Nothing was committed.",
+      push_rejected: "The server rejected the push. It probably has newer commits.",
+      push_auth: "Signing in to the server failed.", push_hook_failed: "The pre-push hook stopped the push.",
+      push_failed: "The push failed.", other: "Error" }, rolledBack: "Everything was taken back.", notRolledBack: "Please check the project in Rib." };
 
   const $ = (id) => document.getElementById(id);
   const pending = new Map();
@@ -76,26 +94,54 @@
     $("files").append(row);
   };
 
-  function render(data) {
+  const notes = { retrofit: () => T.branch, commit: () => T.commitNote,
+    push: (p) => [T.pushNote, p.is_default_branch ? T.mainWarn : "", p.dirty ? T.dirtyNote : ""].join(" ") };
+
+  function content(kind, data) {
     const preview = data.preview || {};
-    $("title").textContent = T.retrofit + ": " + data.project_name;
-    $("sub").textContent = Object.values(data.changes).flat().join(", ");
+    if (kind === "commit") {
+      $("sub").textContent = preview.branch || "";
+      line(T.message + ":", data.changes.message);
+      for (const file of preview.files || []) line(T.states[file.state] || file.state, file.path);
+      for (const path of preview.held_back || []) line(T.heldBack + ":", path);
+      for (const path of preview.left_out || []) line(T.leftOut + ":", path);
+    } else if (kind === "push") {
+      $("sub").textContent = preview.branch + " · " + preview.ahead + " " + T.commits;
+      line(T.to + ":", preview.target || "origin");
+      if (preview.first) line(T.firstBranch + ":", preview.first);
+      for (const subject of preview.commits || []) line(T.commitLine, subject);
+      for (const name of preview.removes_remote_branches || []) line(T.removes + ":", name);
+    } else {
+      $("sub").textContent = Object.values(data.changes).flat().join(", ");
+      const names = (items) => (items || []).map((i) => typeof i === "string" ? i : i.path || i.name || i.tool || JSON.stringify(i));
+      for (const [key, label] of [["would_add", T.add], ["would_replace", T.replace], ["would_merge", T.merge], ["installs", T.installs], ["scripts", T.scripts]])
+        for (const name of names(preview[key])) line(label, name);
+    }
+  }
+
+  function success(kind, outcome) {
+    if (kind === "commit") return [T.committed + " " + T.onBranch + " " + outcome.branch + ": " + outcome.commit + ", " + outcome.files + " " + T.files + "."];
+    if (kind === "push") return [T.pushed + ": " + outcome.pushed + " " + T.commits + " (" + outcome.branch + ")."];
+    const parts = [T.done + " " + T.onBranch + " " + outcome.branch + "."];
+    const checks = (outcome.checks || []).map((c) => c.name + ": " + (c.skipped ? T.skipped : c.ok ? T.passed : T.notPassed));
+    if (checks.length) parts.push(T.checks + ": " + checks.join(", ") + ".");
+    if (outcome.by_hand) parts.push(T.byHand + ": " + outcome.by_hand + ".");
+    return parts;
+  }
+
+  function render(data) {
+    const kind = data.kind || "retrofit";
+    $("title").textContent = T[kind] + ": " + data.project_name;
     $("files").textContent = "";
-    const names = (items) => (items || []).map((i) => typeof i === "string" ? i : i.path || i.name || i.tool || JSON.stringify(i));
-    for (const [key, label] of [["would_add", T.add], ["would_replace", T.replace], ["would_merge", T.merge], ["installs", T.installs], ["scripts", T.scripts]])
-      for (const name of names(preview[key])) line(label, name);
+    content(kind, data);
     clearTimeout(timer);
     buttons(data.status === "open");
     const outcome = data.result || {};
-    if (data.status === "open") say(T.open + " " + T.branch);
+    if (data.status === "open") say(T.open + " " + notes[kind](data.preview || {}));
     else if (data.status === "running") { say(T.running); timer = setTimeout(refresh, 2000); }
-    else if (data.status === "done") {
-      const parts = [T.done + " " + T.onBranch + " " + outcome.branch + "."];
-      const checks = (outcome.checks || []).map((c) => c.name + ": " + (c.skipped ? T.skipped : c.ok ? T.passed : T.notPassed));
-      if (checks.length) parts.push(T.checks + ": " + checks.join(", ") + ".");
-      if (outcome.by_hand) parts.push(T.byHand + ": " + outcome.by_hand + ".");
-      say(parts.join(" "), (outcome.checks || []).some((c) => c.ok === false) ? "warn" : "ok");
-    } else if (data.status === "failed") {
+    else if (data.status === "done")
+      say(success(kind, outcome).join(" "), (outcome.checks || []).some((c) => c.ok === false) ? "warn" : "ok");
+    else if (data.status === "failed") {
       const why = T.errors[outcome.code] || T.errors.other + ": " + outcome.code + (outcome.step ? " (" + outcome.step + ")" : "");
       const back = outcome.rolled_back === true ? " " + T.rolledBack : outcome.rolled_back === false ? " " + T.notRolledBack : "";
       say(T.failed + ". " + why + back, "err");

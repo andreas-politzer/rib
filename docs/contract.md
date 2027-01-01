@@ -304,7 +304,7 @@ Das Frontend baut die Schrittanzeige aus der Liste `steps` der Engine (Abschnitt
 
 ## 3. Teil A: MCP (Chat zur Engine)
 
-Transport: `stdio`. Genau sechs Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
+Transport: `stdio`. Genau neun Werkzeuge für das Modell, dazu drei nur für die Karte (Abschnitt 3.6). Es gibt kein `generate` und kein `template_url`; ein neues Projekt entsteht nur, wenn der Nutzer den Entwurf in der App bestätigt. Die Werkzeuge für vorhandene Projekte (Abschnitte 3.4 und 3.5) sind aus, bis der Nutzer sie einschaltet.
 
 ### 3.1 `get_template_options()`
 
@@ -388,6 +388,20 @@ Werkzeuge der Karte, `visibility: ["app"]`, je `proposal_id` und `key`: `card_st
 **Ergebnis** ohne Pfade und Programmausgabe: `branch`, `checks` (`name`, `ok`, `skipped`), Anzahl `by_hand`; bei Fehler `code`, `step`, `reason`, `rolled_back`.
 
 **Grenze.** Dass nur der Nutzer die Werkzeuge der Karte auslöst, setzt die Chat-Anwendung durch. Rib prüft Schlüssel, Einmaligkeit, Schalter und Ankündigung; gegen ein Modell, das den Bildschirm steuern oder Befehle auf dem Rechner ausführen darf, schützt das nicht.
+
+### 3.7 Committen und Pushen aus dem Chat (seit 0.25.0)
+
+Nur mit Karte: Ohne MCP Apps antworten beide Vorschläge mit `proposed: false`, `blocked: cards_unavailable`, und es wird nichts abgelegt. Der Eingang zeigt diese beiden Arten noch nicht.
+
+| Werkzeug | Inhalt |
+|---|---|
+| `preview_commit(project_id)` | `branch`, `blocked` (wie 5.11), `files` (`path`, `state`), `held_back` (Namen, die nach Schlüssel aussehen), `left_out`, `suggested_message`. Liest nur |
+| `propose_commit(project_id, message)` | legt eine Karte über alle `files` an. `held_back` und `left_out` werden nie committet. Committet nie selbst, pusht nie |
+| `propose_push(project_id)` | legt eine Karte für den aktuellen Zweig an: `branch`, `ahead`, `dirty`, `is_default_branch`, `removes_remote_branches` |
+
+Nur die Karte bekommt zusätzlich die Betreffzeilen (höchstens 20) und das Ziel des Pushs.
+
+**Bindung.** Commit: Commit, Zweig und Inhalt jeder gezeigten Datei. Push: Commit, Zweig, Adresse des Remotes und alles, was der Push täte. Weicht beim Lauf etwas ab: `project_changed`, nichts geschieht. Der Lauf nutzt dieselben Regeln wie die App (5.11, 5.12); je Projekt läuft nur eine Änderung gleichzeitig. Ein neuer Vorschlag ersetzt nur einen älteren derselben Art.
 
 ## 4. Namen ableiten (Regel für Engine und Frontend)
 

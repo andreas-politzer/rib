@@ -77,7 +77,10 @@ def test_exactly_these_tools(server):
         "get_template_options",
         "list_projects",
         "open_project_draft",
+        "preview_commit",
         "preview_retrofit",
+        "propose_commit",
+        "propose_push",
         "propose_retrofit",
     ]
 

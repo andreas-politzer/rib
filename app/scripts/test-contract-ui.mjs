@@ -10122,11 +10122,11 @@ function getAutoPackageOwners(pkgId, activeAddonIds, availableAddons) {
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsHint", "en"),
-    "Without this, a chat can neither see your projects nor propose changes. It sees names, parts and Git state, never paths, addresses or file contents. A proposal shows as a card in the chat and in the inbox; only your click runs it. Off by default."
+    "Without this, a chat can neither see your projects nor propose changes. It sees names, parts and Git state, never addresses or file contents, and no paths outside a project. A proposal runs only on your click: on a card in the chat, additions also in the inbox. Off by default."
   );
   assert.equal(
     getUiText("settings.chatReadsProjectsHint", "de"),
-    "Ohne diesen Haken kann der Chat deine Projekte weder sehen noch Änderungen vorschlagen. Er sieht Namen, Teile und Git-Stand, nie Pfade, Adressen oder Dateiinhalte. Ein Vorschlag erscheint als Karte im Chat und im Eingang; ausgeführt wird er nur durch deinen Klick. Standardmäßig aus."
+    "Ohne diesen Haken kann der Chat deine Projekte weder sehen noch Änderungen vorschlagen. Er sieht Namen, Teile und Git-Stand, nie Adressen oder Dateiinhalte und keine Pfade außerhalb eines Projekts. Ein Vorschlag läuft nur durch deinen Klick: auf der Karte im Chat, Nachrüstungen auch im Eingang. Standardmäßig aus."
   );
 
   // ConnectChatModal immediate toggle behaviour:

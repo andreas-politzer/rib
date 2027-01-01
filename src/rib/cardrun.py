@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import chatretrofit
+from . import chatpublish, chatretrofit, publish
 from .engine import Engine
 from .errors import RibError
 
@@ -39,36 +39,52 @@ def run(engine: Engine, proposal_id: str) -> int:
     with engine.proposals.running(proposal_id) as record:
         if record is None:
             return 1
-        status, result = _retrofit(engine, record)
+        status, result = _carry_out(engine, record)
         engine.proposals.finish(proposal_id, status, result)
     return 0 if status == "done" else 1
 
 
-def _retrofit(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    path, changes = record["path"], record["changes"]
-
-    def unchanged() -> None:
-        shown = chatretrofit.preview(engine, path, changes)
-        if not shown["ok"] or record.get("fingerprint") != chatretrofit.fingerprint(
-            engine, path, shown
-        ):
-            raise RibError("project_changed", "The project changed since the preview.")
-
+def _carry_out(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    kind = record.get("kind", "retrofit")
     try:
-        done = engine.run_retrofit(
-            path,
-            changes,
-            run_checks=True,
-            emit=lambda line: None,
-            request_id="card",
-            before=unchanged,
-        )
+        if kind == "retrofit":
+            return "done", _retrofit(engine, record)
+        if kind == "commit":
+            return "done", _commit(engine, record)
+        if kind == "push":
+            return "done", _push(engine, record)
+        return "failed", {"code": "internal_error"}
     except RibError as error:
         safe = {k: error.details[k] for k in _ERROR_DETAILS if k in error.details}
         return "failed", {"code": error.code, **safe}
     except Exception as error:  # noqa: BLE001 - never leak details of the unexpected
         return "failed", {"code": "internal_error", "reason": type(error).__name__}
-    return "done", {
+
+
+def _same(record: dict[str, Any], now: str) -> None:
+    if record.get("fingerprint") != now:
+        raise RibError("project_changed", "The project changed since the preview.")
+
+
+def _retrofit(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path, changes = record["path"], record["changes"]
+
+    def unchanged() -> None:
+        shown = chatretrofit.preview(engine, path, changes)
+        _same(
+            record,
+            chatretrofit.fingerprint(engine, path, shown) if shown["ok"] else "",
+        )
+
+    done = engine.run_retrofit(
+        path,
+        changes,
+        run_checks=True,
+        emit=_quiet,
+        request_id="card",
+        before=unchanged,
+    )
+    return {
         "branch": done["branch"],
         "by_hand": len(done["by_hand"]),
         "checks": [
@@ -76,3 +92,42 @@ def _retrofit(engine: Engine, record: dict[str, Any]) -> tuple[str, dict[str, An
             for check in done["checks"]
         ],
     }
+
+
+def _commit(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path, files = record["path"], record["changes"]["files"]
+    with engine.project_lock(path):
+        folder = engine.listed_folder(path)
+        _same(record, chatpublish.commit_fingerprint(engine, path, files))
+        done = publish.commit_project(
+            engine.tools,
+            folder,
+            files,
+            record["changes"]["message"],
+            emit=_quiet,
+            request_id="card",
+        )
+    return {
+        "branch": done["branch"],
+        "commit": done["commit"],
+        "files": len(done["committed"]),
+    }
+
+
+def _push(engine: Engine, record: dict[str, Any]) -> dict[str, Any]:
+    path = record["path"]
+    with engine.project_lock(path):
+        folder = engine.listed_folder(path)
+        _same(record, chatpublish.push_fingerprint(engine, path))
+        done = publish.push_project(
+            engine.tools, folder, emit=_quiet, request_id="card"
+        )
+    return {
+        "branch": done["branch"],
+        "pushed": done["pushed"],
+        "removed": done["removed_remote_branches"],
+    }
+
+
+def _quiet(line: dict[str, Any]) -> None:
+    """Progress and program output are not kept."""
